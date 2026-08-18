@@ -132,7 +132,7 @@
   }
 
   function renderActiveTab() {
-    if (activeTab === 'diagram') HDiagram.render();
+    if (activeTab === 'diagram') { HDiagram.render(); HDiagram.onShown(); }
     else if (activeTab === 'assembly') renderAssembly();
     else if (activeTab === 'wiring') renderWiring();
     else if (activeTab === 'faces') HFaces.render();
@@ -383,6 +383,13 @@
     });
     document.addEventListener('click', () => {
       document.querySelectorAll('.dropdown.open').forEach((d) => d.classList.remove('open'));
+    });
+    /* Dosya menüsündeki komutlar seçilince menü kapanır */
+    document.querySelectorAll('#ddFileMenu .dropdown-item').forEach((it) => {
+      it.addEventListener('click', () => {
+        const dd = it.closest('.dropdown');
+        if (dd) dd.classList.remove('open');
+      });
     });
 
     buildDropdown('ddTerminalMenu',
@@ -643,10 +650,21 @@
 
   function updateThemeButton() {
     const b = document.getElementById('btnTheme');
-    if (b) b.textContent = HTheme.get() === 'dark' ? '☀' : '🌙';
+    if (!b || !window.HIcons) return;
+    b.innerHTML = HIcons.svg(HTheme.get() === 'dark' ? 'sun' : 'moon');
+    b.title = (HTheme.get() === 'dark' ? 'Açık' : 'Koyu') + ' temaya geç (Ctrl+Shift+D)';
   }
 
   /* ================= Başlatma ================= */
+
+  /* data-icon taşıyan her düğme / sekme için simgeyi başa ekler. */
+  function applyIcons() {
+    if (!window.HIcons) return;
+    document.querySelectorAll('[data-icon]').forEach((el) => {
+      if (el.querySelector('svg.icn')) return;
+      HIcons.prepend(el, el.dataset.icon);
+    });
+  }
 
   function applyVersionBadge() {
     const n = document.getElementById('brandName');
@@ -658,6 +676,7 @@
 
   function init() {
     HTheme.init();
+    applyIcons();
     updateThemeButton();
     applyVersionBadge();
     bindMetaFields();
@@ -672,6 +691,8 @@
     document.getElementById('btnSaveAs').addEventListener('click', () => saveProject(true));
     document.getElementById('btnExportPdf').addEventListener('click', exportPdf);
     document.getElementById('btnTheme').addEventListener('click', toggleTheme);
+    const helpBtn = document.getElementById('btnHelp');
+    if (helpBtn) helpBtn.addEventListener('click', showHelp);
 
     document.getElementById('btnAddConnector').addEventListener('click', () => { HDiagram.addConnector(); toast('Konektör eklendi.'); });
     document.getElementById('btnUndo').addEventListener('click', doUndo);
@@ -697,6 +718,7 @@
 
     initLibModal();
     initDropdowns();
+    applyIcons();
     initShortcuts();
     initMenuBridge();
 

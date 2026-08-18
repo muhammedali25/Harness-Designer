@@ -287,6 +287,7 @@
   }
 
   function zoomAt(clientX, clientY, factor) {
+    if (!canMeasure()) return;
     const rect = svg.getBoundingClientRect();
     const cx = clientX - rect.left;
     const cy = clientY - rect.top;
@@ -300,12 +301,31 @@
   }
 
   function setZoom(z) {
+    if (!canMeasure()) return;
     const rect = svg.getBoundingClientRect();
     zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, z / view.zoom);
   }
 
+  /* Kanvas gizliyken (başka sekme etkinken) ölçüsü 0×0'dır; bu durumda
+   * yapılan sığdırma hesabı yakınlaştırmayı alt sınıra çökertip çizimi
+   * ekran dışına atar. Ölçü alınamıyorsa istek ertelenir ve sekme
+   * görünür olduğunda uygulanır. */
+  let pendingFit = false;
+
+  function canMeasure() {
+    const r = svg ? svg.getBoundingClientRect() : null;
+    return !!(r && r.width > 20 && r.height > 20);
+  }
+
+  /* Sekme yeniden görünür olduğunda çağrılır. */
+  function onShown() {
+    if (pendingFit) { pendingFit = false; fitToView(); }
+    else applyView();
+  }
+
   /* Tüm içeriği görünüme sığdırır. */
   function fitToView() {
+    if (!canMeasure()) { pendingFit = true; return; }
     const state = getState();
     const items = HSchema.placedEntities(state);
     if (!items.length) { view.zoom = 1; view.panX = 40; view.panY = 40; applyView(); return; }
@@ -587,9 +607,11 @@
       sh.style.pointerEvents = 'none';
     }
 
-    /* Etiket */
+    /* Etiket — eğri üzerinde sıraya göre kaydırılır, böylece yan yana giden
+       kabloların etiketleri üst üste binmez. */
     const label = HSchema.computeWireLabel(state, w);
-    const mid = bezierMid(a, c1, c2, b);
+    const tOff = 0.5 + ((index % 3) - 1) * 0.13;
+    const mid = bezierAt(a, c1, c2, b, tOff);
     const boxW = Math.max(34, label.length * 6.1 + 10);
     el('rect', { x: mid.x - boxW / 2, y: mid.y - 17, width: boxW, height: 14, rx: 3, class: 'wire-label-bg' }, g)
       .style.pointerEvents = 'none';
@@ -617,8 +639,8 @@
     bt.style.pointerEvents = 'none';
   }
 
-  function bezierMid(p0, p1, p2, p3) {
-    const t = 0.5, mt = 0.5;
+  function bezierAt(p0, p1, p2, p3, t) {
+    const mt = 1 - t;
     return {
       x: mt * mt * mt * p0.x + 3 * mt * mt * t * p1.x + 3 * mt * t * t * p2.x + t * t * t * p3.x,
       y: mt * mt * mt * p0.y + 3 * mt * mt * t * p1.y + 3 * mt * t * t * p2.y + t * t * t * p3.y
@@ -810,7 +832,7 @@
   window.HDiagram = {
     init, render, renderSvg, setSelection, getSelection, deleteSelection,
     addConnector, addTerminal, addNode, addComponent,
-    cancelPending, fitToView, setZoom, zoomAt, setGrid, setSnap, getView,
+    cancelPending, fitToView, onShown, setZoom, zoomAt, setGrid, setSnap, getView,
     computeLayout, endpointPos
   };
 })();

@@ -12,35 +12,40 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.4.0</span>
+      <span class="ver" id="brandVer">v2.5.0</span>
     </div>
 
     <div class="meta-fields">
       <label>Proje Adı <input id="metaProjectName" type="text" /></label>
       <label>Dok. No <input id="metaDrawingNumber" type="text" /></label>
-      <label>Rev <input id="metaRevision" type="text" style="width:56px" /></label>
-      <label>Tarih <input id="metaDate" type="date" /></label>
     </div>
 
     <div class="topbar-actions">
-      <button id="btnTheme" class="btn icon" title="Açık / koyu tema (Ctrl+Shift+D)">🌙</button>
-      <button id="btnAntet" class="btn" title="Antet / başlık bloğu bilgileri">Antet</button>
-      <button id="btnNew" class="btn" title="Yeni proje (Ctrl+N)">Yeni</button>
-      <button id="btnOpen" class="btn" title="Proje aç (Ctrl+O)">Aç</button>
-      <button id="btnSave" class="btn" title="Kaydet (Ctrl+S)">Kaydet</button>
-      <button id="btnSaveAs" class="btn" title="Farklı kaydet (Ctrl+Shift+S)">Farklı Kaydet</button>
-      <button id="btnExportPdf" class="btn primary" title="PDF dışa aktar (Ctrl+E)">PDF Dışa Aktar</button>
+      <div class="dropdown" id="ddFile">
+        <button class="btn" data-dd-toggle data-icon="file">Dosya</button>
+        <div class="dropdown-menu" id="ddFileMenu">
+          <button class="dropdown-item" id="btnNew" data-icon="newFile">Yeni Proje<span class="dd-key">Ctrl+N</span></button>
+          <button class="dropdown-item" id="btnOpen" data-icon="open">Aç…<span class="dd-key">Ctrl+O</span></button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" id="btnSave" data-icon="save">Kaydet<span class="dd-key">Ctrl+S</span></button>
+          <button class="dropdown-item" id="btnSaveAs" data-icon="saveAs">Farklı Kaydet…<span class="dd-key">Ctrl+Shift+S</span></button>
+        </div>
+      </div>
+      <button id="btnAntet" class="btn" data-icon="header" title="Antet / başlık bloğu bilgileri">Antet</button>
+      <button id="btnExportPdf" class="btn primary" data-icon="pdf" title="PDF dışa aktar (Ctrl+E)">PDF Dışa Aktar</button>
+      <button id="btnHelp" class="btn icon" data-icon="help" title="Klavye kısayolları (F1)"></button>
+      <button id="btnTheme" class="btn icon" data-icon="moon" title="Açık / koyu tema (Ctrl+Shift+D)"></button>
     </div>
   </header>
 
   <nav id="tabbar">
-    <button class="tab-btn active" data-tab="diagram">Blok Şema</button>
-    <button class="tab-btn" data-tab="assembly">Montaj Çizimi</button>
-    <button class="tab-btn" data-tab="wiring">Wiring Diagram</button>
-    <button class="tab-btn" data-tab="faces">Konektör Yüzleri</button>
-    <button class="tab-btn" data-tab="notes">Montaj Notları</button>
-    <button class="tab-btn" data-tab="bom">Malzeme Listesi</button>
-    <button class="tab-btn" data-tab="testplan">Test Planı</button>
+    <button class="tab-btn active" data-tab="diagram" data-icon="diagram">Blok Şema</button>
+    <button class="tab-btn" data-tab="assembly" data-icon="assembly">Montaj Çizimi</button>
+    <button class="tab-btn" data-tab="wiring" data-icon="wiring">Wiring Diagram</button>
+    <button class="tab-btn" data-tab="faces" data-icon="faces">Konektör Yüzleri</button>
+    <button class="tab-btn" data-tab="notes" data-icon="notes">Montaj Notları</button>
+    <button class="tab-btn" data-tab="bom" data-icon="bom">Malzeme Listesi</button>
+    <button class="tab-btn" data-tab="testplan" data-icon="testplan">Test Planı</button>
     <div id="tabIndicator"></div>
   </nav>
 
@@ -49,35 +54,35 @@
     <!-- ================= Blok şema ================= -->
     <section id="tab-diagram" class="tab-panel active">
       <div class="toolbar">
-        <button id="btnAddConnector" class="tbtn">＋ Konektör</button>
+        <button id="btnAddConnector" class="tbtn" data-icon="connector">Konektör</button>
 
         <div class="dropdown" id="ddTerminal">
-          <button class="tbtn" data-dd-toggle>＋ Terminal ▾</button>
+          <button class="tbtn" data-dd-toggle data-icon="terminal">Terminal</button>
           <div class="dropdown-menu" id="ddTerminalMenu"></div>
         </div>
 
         <div class="dropdown" id="ddNode">
-          <button class="tbtn" data-dd-toggle>＋ Demet Noktası ▾</button>
+          <button class="tbtn" data-dd-toggle data-icon="node">Demet Noktası</button>
           <div class="dropdown-menu" id="ddNodeMenu"></div>
         </div>
 
         <div class="dropdown" id="ddComponent">
-          <button class="tbtn" data-dd-toggle>＋ Eleman ▾</button>
+          <button class="tbtn" data-dd-toggle data-icon="component">Eleman</button>
           <div class="dropdown-menu" id="ddComponentMenu"></div>
         </div>
 
         <span class="toolbar-sep"></span>
 
         <div class="tbtn-group">
-          <button id="btnUndo" class="tbtn icon" title="Geri al (Ctrl+Z)">↶</button>
-          <button id="btnRedo" class="tbtn icon" title="Yinele (Ctrl+Y)">↷</button>
+          <button id="btnUndo" class="tbtn icon" title="Geri al (Ctrl+Z)" data-icon="undo"></button>
+          <button id="btnRedo" class="tbtn icon" title="Yinele (Ctrl+Y)" data-icon="redo"></button>
         </div>
 
         <span class="toolbar-sep"></span>
 
-        <button id="btnGrid" class="tbtn on" title="Izgarayı göster / gizle">Izgara</button>
-        <button id="btnSnap" class="tbtn on" title="Izgaraya yapıştır">Yapıştır</button>
-        <button id="btnConnLib" class="tbtn">Kütüphane</button>
+        <button id="btnGrid" class="tbtn on" title="Izgarayı göster / gizle" data-icon="grid">Izgara</button>
+        <button id="btnSnap" class="tbtn on" title="Izgaraya yapıştır" data-icon="magnet">Yapıştır</button>
+        <button id="btnConnLib" class="tbtn" data-icon="library">Kütüphane</button>
 
         <span class="spacer"></span>
         <button id="btnCancelWire" class="tbtn warn" style="display:none">Kablo çizimini iptal et (Esc)</button>
@@ -88,10 +93,10 @@
         <div id="canvasWrap">
           <svg id="canvasSvg"></svg>
           <div class="canvas-hud">
-            <button id="btnZoomOut" title="Uzaklaştır">−</button>
+            <button id="btnZoomOut" title="Uzaklaştır" data-icon="zoomOut"></button>
             <span id="zoomLabel">100%</span>
-            <button id="btnZoomIn" title="Yakınlaştır">＋</button>
-            <button id="btnZoomFit" title="Ekrana sığdır (Ctrl+0)">⤢</button>
+            <button id="btnZoomIn" title="Yakınlaştır" data-icon="zoomIn"></button>
+            <button id="btnZoomFit" title="Ekrana sığdır (Ctrl+0)" data-icon="fit"></button>
           </div>
         </div>
         <aside id="inspector"></aside>
@@ -215,6 +220,7 @@
 <script src="data/contacts.js"></script>
 <script src="core/schema.js"></script>
 <script src="core/numbering.js"></script>
+<script src="render/icons.js"></script>
 <script src="render/symbols.js"></script>
 <script src="data/library.js"></script>
 <script src="core/migrate.js"></script>
