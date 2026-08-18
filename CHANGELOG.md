@@ -5,6 +5,74 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.6.0] - 2026-08-18 — Kıvırma çizelgesi, kural denetimi, kablo veritabanı ve sivil konektörler
+
+### Kıvırma (Crimp) Çizelgesi — yeni sayfa
+Kontak ve alet bilgisi veri modelinde vardı ama hiçbir ekranda görünmüyordu.
+Artık üretim sahasına verilebilecek bir çizelge var:
+- Uç bazında tablo: Ref Des · kavite · sinyal · kontak tipi · boyut · kontak P/N ·
+  AWG · renk · **soyma boyu** · **kıvırma aleti** · **pozisyoner** · **asgari çekme kuvveti**.
+  Konektör pinleri, terminaller ve ek noktalarının hepsi listelenir.
+- Girilmemiş kontak P/N ve alet M39029 / M22520 referans tablosundan tamamlanır ve
+  *italik* gösterilir; elle girilen değerle karışmaz, tek tuşla kalıcı hale getirilir.
+- **Hazırlanacak alet listesi** (hangi alet + pozisyoner kaç uç için) ve
+  **kontak sipariş özeti** (P/N bazında adet ve kullanıldığı konektörler).
+- Kabul kriterleri: görsel muayene, çekme testi, kıvırma yüksekliği yöntemi, alet kalibrasyonu.
+- CSV dışa aktarma + PDF'e ayrı sayfa.
+- Yeni `data/crimpspec.js`: AWG bazında asgari çekme kuvveti (lbf ve N), kontak
+  boyutuna göre soyma boyu aralığı. Kıvırma yüksekliği kontak/alet çiftine özgü
+  olduğu için sayısal tablo değil, uygulanacak **yöntem** tanımlandı.
+
+### Tasarım Kural Denetimi (DRC) — yeni sayfa
+`core/drc.js` — 22 kural: aynı pinde çift kablo, geçersiz uç referansı, kontak
+boyutu ↔ AWG uyumsuzluğu, akım taşıma kapasitesi ve kontak akım sınırı aşımı,
+ekran sonlandırılmamış, gövdesiz konektörde SH bağlantısı, yinelenen pin etiketi
+ve Ref Des, bağlantısız varlık, kopuk demet, sıfır uzunluk, aynı yolu izleyen
+kabloların farklı uzunluğu ve diğerleri. Bulgular hata / uyarı / bilgi olarak
+sınıflanır, kurala göre gruplanır ve "Şemada göster" ile kaynağına gidilir.
+100 konektör / 400 kablo ölçeğinde sınandı.
+
+### Kablo veritabanı ve ağırlık hesabı
+- `data/wirespec.js` — 17 kablo tipi (M22759 ve M27500 aileleri), AWG 32–8 için
+  kesit, tel yapısı, DC direnç, akım kapasitesi, dış çap ve birim ağırlık; kılıf
+  malzemeleri için birim ağırlık ve duvar payı.
+- `core/mass.js` — **demet dış çapı** (kesit toplamı / doluluk faktörü 0.65),
+  hesaplanan çapa uygun **standart kılıf ölçüsü önerisi** ve **proje ağırlık
+  dökümü**. Askeri projede ikisi de kritik. Konektör ve kontak kütleleri
+  veritabanında olmadığı için uydurulmaz, "bilinmeyen" olarak raporlanır.
+
+### MIL insert düzeni tabloları
+`data/inserts.js` — MIL-DTL-38999 kabuk boyutu + düzen kodu için kavite sayısı ve
+kontak boyutu dağılımı, her girdide kaynak künyesi ve doğrulanma bayrağı.
+
+### Sivil / ticari konektörler — kütüphane 24 → 49 kayıt
+- **USB**: Tip A, Tip B, Mini-B, Micro-B, Tip C (24 kontak, A/B sıra etiketleriyle)
+- **Ağ**: RJ45 (8P8C), RJ45 ekranlı (STP), RJ11 / RJ12
+- **Klemens**: DIN ray vidalı, yaylı / geçmeli (push-in), topraklama klemensi,
+  PCB vidalı (5.08 mm), fişli (Combicon), baryer tipi
+- **Endüstriyel**: M12 A-kodlu ve D-kodlu, M8, Harting Han modüler
+- **Şebeke / ses**: IEC 60320 C13-C14 (L/N/PE etiketli), XLR 3 ve 4/5 pin, TRS jak
+- **Güç**: Anderson Powerpole, bıçak sigorta yuvası (ATO/ATC)
+- Yeni **tek sıra** yüz yerleşimi: USB, RJ, klemens ve M12 gibi konektörlerde
+  kaviteler yan yana çizilir (önceden ikiye bölünüyordu).
+
+### Konektör yüz diyagramı — D-Sub ailesi düzeltmeleri
+- **D profili ters çiziliyordu.** Gerçek D-Sub'da geniş kenar, kontak sayısı fazla
+  olan 1. sıranın tarafındadır; düzeltildi.
+- Kilit vidası kulakları kabuktan kopuk duruyordu, kabuk siluetine kaynatıldı.
+- DB-25'te kontaklar cidara değiyordu; kabuk payları eklendi.
+- 3 sıralı yüksek yoğunluklu (HD) düzende sıra kaydırması yoktu, eklendi.
+- IDC header numaralandırması yanlıştı (üst sıra 1,5,9,4,8); artık tek sayılar
+  üst, çift sayılar alt sırada.
+- SH rozeti görünüş notunun üstüne biniyordu, kabuğun sağ üstüne alındı.
+
+### Doğrulama
+43 yeni test (`tests/engineering-test.js`): DRC çerçevesi ve kural davranışları,
+insert tablosu tutarlılığı, AWG tablosu monotonluğu, demet çapı ve ağırlık,
+sivil konektör kayıtları, kıvırma kabul değerleri. Toplam **201 test** geçiyor.
+
+---
+
 ## [2.5.0] - 2026-08-18 — Arayüz sadeleştirme, simge seti ve blok şema düzeltmeleri
 
 ### Düzeltilen hata — blok şema boş açılıyordu

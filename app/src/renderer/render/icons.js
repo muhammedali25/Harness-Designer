@@ -31,6 +31,9 @@
       '<circle cx="4" cy="15" r="1.2" fill="currentColor" stroke="none" />',
     // Test planı: onay
     testplan: P('M4 10.5l4 4 8-9'),
+    // Kıvırma çizelgesi: pense ağzı + kontak
+    crimp: P('M3 5l6 4.5') + P('M3 15l6-4.5') + P('M9 9.5h3') + P('M9 10.5h3') +
+      '<rect x="12" y="7.5" width="5.5" height="5" rx="1" />',
 
     /* --- Araç çubuğu --- */
     connector: '<rect x="2.5" y="6" width="5" height="8" rx="1" />' +

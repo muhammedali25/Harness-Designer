@@ -31,7 +31,7 @@
     j1.accessories.dustCover.lanyard = true;
     const j1p = HSchema.signalPins(j1);
     [['ADC1_SIGNAL', '20'], ['ADC1_RETURN', '20'], ['ADC1_PWR_28V', '16'], ['ADC1_GND', '16']]
-      .forEach(([sig, size], i) => { if (j1p[i]) { j1p[i].signal = sig; j1p[i].contactSize = size; j1p[i].contactPN = 'M39029/58-360'; } });
+      .forEach(([sig, size], i) => { if (j1p[i]) { j1p[i].signal = sig; j1p[i].contactSize = size; } });
 
     const j2 = HSchema.addConnector(s, {
       refDes: 'J2', name: 'Sensör Modülü', gender: 'socket', x: 880, y: 90, pinCount: 3,

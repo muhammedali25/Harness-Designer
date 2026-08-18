@@ -14,6 +14,7 @@
     faces: 'Konektör Yüz Diyagramları ve Pin Tabloları',
     notes: 'Montaj ve Entegrasyon Notları',
     bom: 'Malzeme Listesi (BOM)',
+    crimp: 'Kıvırma Çizelgesi ve Alet Listesi',
     test: 'Test Planı'
   };
 
@@ -283,6 +284,67 @@
     return pages;
   }
 
+  /* Kıvırma çizelgesi — üretim sahasına verilen sayfa */
+  function pageCrimp(state, n, total) {
+    if (!window.HCrimp) return '';
+    const rows = HCrimp.buildRows(state);
+    if (!rows.length) return '';
+
+    let body = '';
+    rows.forEach((r, i) => {
+      body += '<tr' + (r.mismatch ? ' class="mm"' : '') + '>' +
+        '<td class="c">' + (i + 1) + '</td>' +
+        '<td class="b">' + esc(r.refDes) + '</td>' +
+        '<td class="c">' + esc(r.cavity) + '</td>' +
+        '<td>' + esc(r.signal || '—') + '</td>' +
+        '<td>' + esc(r.contactType) + '</td>' +
+        '<td class="c">' + esc(r.size || '—') + '</td>' +
+        '<td>' + esc(r.pn || '—') + '</td>' +
+        '<td class="c">' + esc(r.awg || '—') + '</td>' +
+        '<td class="c">' + esc(r.color || '—') + '</td>' +
+        '<td class="c">' + esc(r.strip) + '</td>' +
+        '<td>' + esc(r.tool || '—') + '</td>' +
+        '<td>' + esc(r.positioner || '—') + '</td>' +
+        '<td class="c">' + esc(r.pull) + '</td></tr>';
+    });
+
+    let tools = '';
+    HCrimp.toolSummary(rows).forEach((t) => {
+      tools += '<tr><td class="b">' + esc(t.tool) + '</td><td>' + esc(t.positioner || '—') +
+        '</td><td class="c">' + esc(t.sizes.join(', ') || '—') + '</td><td class="c">' + t.count + '</td></tr>';
+    });
+    if (!tools) tools = '<tr><td colspan="4" class="empty">Alet bilgisi girilmedi.</td></tr>';
+
+    let contacts = '';
+    HCrimp.contactSummary(rows).forEach((c) => {
+      contacts += '<tr><td class="b">' + esc(c.pn || '—') + '</td><td class="c">' + esc(c.size || '—') +
+        '</td><td>' + esc(c.type) + '</td><td class="c">' + c.count + '</td><td>' + esc(c.refs.join(', ')) + '</td></tr>';
+    });
+    if (!contacts) contacts = '<tr><td colspan="5" class="empty">—</td></tr>';
+
+    return '<section class="pdf-page">' + pageHeader(state, SHEET.crimp, n) +
+      '<table class="pdf-table small"><thead><tr>' +
+      '<th>#</th><th>Ref Des</th><th>Kavite</th><th>Sinyal</th><th>Kontak</th><th>Boyut</th><th>Kontak P/N</th>' +
+      '<th>AWG</th><th>Renk</th><th>Soyma Boyu</th><th>Kıvırma Aleti</th><th>Pozisyoner</th><th>Asgari Çekme</th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table>' +
+      '<div class="pdf-crimp-row">' +
+      '  <div><div class="pdf-section-title">Hazırlanacak Alet Listesi</div>' +
+      '    <table class="pdf-table small"><thead><tr><th>Kıvırma Aleti</th><th>Pozisyoner</th><th>Kontak Boyutu</th><th>Uç Adedi</th></tr></thead>' +
+      '    <tbody>' + tools + '</tbody></table></div>' +
+      '  <div><div class="pdf-section-title">Kontak Sipariş Özeti</div>' +
+      '    <table class="pdf-table small"><thead><tr><th>Kontak P/N</th><th>Boyut</th><th>Tip</th><th>Adet</th><th>Konektörler</th></tr></thead>' +
+      '    <tbody>' + contacts + '</tbody></table></div>' +
+      '</div>' +
+      '<div class="pdf-notes-box"><div class="pdf-notes-title">KABUL KRİTERLERİ:</div>' +
+      '<ol class="pdf-notes-list">' +
+      '<li>Tel telciklerinin tamamı kıvırma namlusunda olmalı; yalıtım kıvırma bölgesinde yalıtım kavranmış, iletken kıvırmasında dışarıda telcik kalmamış olmalıdır (IPC/WHMA-A-620 Sınıf 3).</li>' +
+      '<li>Her kıvırma, çizelgede belirtilen asgari çekme kuvvetinde kopmadan dayanmalıdır.</li>' +
+      '<li>' + esc(window.HCrimpSpec ? HCrimpSpec.CRIMP_HEIGHT_METHOD : '') + '</li>' +
+      '<li>Kıvırma aletleri kalibrasyon geçerlilik süresi içinde olmalı; her vardiya başında ilk parça onayı yapılmalıdır.</li>' +
+      '</ol></div>' +
+      pageFooter(state, n, total) + '</section>';
+  }
+
   function pageNotes(state, n, total) {
     let steps = '';
     state.assemblySteps.forEach((s) => { steps += '<li>' + esc(s.text) + '</li>'; });
@@ -485,6 +547,9 @@
       '.pdf-face-table th { padding: 0.7mm 1mm; }',
       '.pdf-face-table td { padding: 0.5mm 1mm; }',
       '.pdf-face-table tr.shell td { background: #eaf4ec; font-weight: 700; }',
+      '.pdf-crimp-row { display: flex; gap: 4mm; margin-top: 2mm; }',
+      '.pdf-crimp-row > div { flex: 1; min-width: 0; }',
+      '.pdf-table tr.mm td { background: #fdf3e0; }',
       (window.HFace ? window.HFace.CSS : '')
     ].join('\n');
   }
@@ -492,7 +557,8 @@
   function buildPdfHtml(state, svgEl) {
     /* Konektör yüz sayfaları sayıya göre çoğaldığı için toplam önce hesaplanır. */
     const faceCount = state.connectors.length ? Math.ceil(state.connectors.length / 3) : 0;
-    const total = 6 + faceCount;
+    const hasCrimp = !!(window.HCrimp && HCrimp.buildRows(state).length);
+    const total = 6 + faceCount + (hasCrimp ? 1 : 0);
 
     let n = 1;
     const pages = [];
@@ -500,6 +566,7 @@
     pages.push(pageBlock(state, svgEl, n++, total));
     pages.push(pageWiring(state, n++, total));
     pagesFaces(state, n, total).forEach((p) => { pages.push(p); n++; });
+    if (hasCrimp) { pages.push(pageCrimp(state, n++, total)); }
     pages.push(pageNotes(state, n++, total));
     pages.push(pageBom(state, n++, total));
     pages.push(pageTest(state, n++, total));

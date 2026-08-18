@@ -136,6 +136,8 @@
     else if (activeTab === 'assembly') renderAssembly();
     else if (activeTab === 'wiring') renderWiring();
     else if (activeTab === 'faces') HFaces.render();
+    else if (activeTab === 'crimp') HCrimp.render();
+    else if (activeTab === 'drc') HDrcUi.render();
     else if (activeTab === 'notes') HNotes.render();
     else if (activeTab === 'bom') HBom.render();
     else if (activeTab === 'testplan') HTestPlan.render();
@@ -146,6 +148,8 @@
     renderAssembly();
     renderWiring();
     HFaces.render();
+    HCrimp.render();
+    HDrcUi.render();
     HNotes.render();
     HBom.render();
     HTestPlan.render();
@@ -749,6 +753,8 @@
     });
     HInspector.init({ container: document.getElementById('inspector'), getState, onChange, onEdit });
     HFaces.init({ container: document.getElementById('facesPanel'), getState, onChange, onEdit });
+    HCrimp.init({ container: document.getElementById('crimpPanel'), getState, onChange, onEdit });
+    HDrcUi.init({ container: document.getElementById('drcPanel'), getState, onChange, onEdit });
     HNotes.init({ container: document.getElementById('notesPanel'), getState, onChange, onEdit });
     HBom.init({ container: document.getElementById('bomPanel'), getState, onChange, onEdit });
     HTestPlan.init({ container: document.getElementById('testplanPanel'), getState, onChange, onEdit });
