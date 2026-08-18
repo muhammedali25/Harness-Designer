@@ -1,169 +1,170 @@
 /* Harness Designer - Harness Montaj (Assembly) Teknik Çizimi
  *
- * Çizim, projedeki BAĞLANTI GRAFİĞİNDEN üretilir; yıldız topolojisi varsaymaz.
+ * MODEL
+ *   Bir kablo demeti FİZİKSEL olarak bir ağaçtır: konektörler, dallanma ve ek
+ *   noktaları düğüm, aralarındaki demet parçaları daldır. Kablolar bu ağacın
+ *   üzerinde yol alır. İki konektör arasında doğrudan kablo olması ayrı bir
+ *   demet parçası anlamına gelmez — o kablo, ağaç üzerindeki yolu izler ve
+ *   geçtiği HER parçanın damar sayısını artırır.
  *
- *   1) Aynı iki varlık arasındaki kablolar tek bir demet parçasına (edge) toplanır.
- *   2) En çok bağlantısı olan konektör kök seçilir, grafik üzerinde genişlik
- *      öncelikli arama ile kapsayan ağaç kurulur.
- *   3) Ana yol (en ağır dal zinciri) yatay olarak düz çizilir; ondan ayrılan
- *      dallar, çakışmayan şeritlere sırayla yukarı ve aşağı yerleştirilir.
- *   4) Ağaca girmeyen kenarlar (çevrim) ve kopuk parçalar sessizce atılmaz:
- *      kopuk parçalar ayrı bir demet olarak alt kısımda çizilir, çevrimler
- *      uyarı olarak raporlanır.
+ *   Bu yüzden çizim:
+ *     1) Bağlantı grafiğinden fiziksel demet ağacını kurar,
+ *     2) her kablonun ağaç üzerindeki yolunu bulur,
+ *     3) her parçanın damar sayısını bu yollardan toplar,
+ *     4) parçayı damar sayısıyla orantılı KALINLIKTA bir demet olarak çizer,
+ *        üzerine tanımlıysa çorap / makaron / örgü desenini işler.
  *
- * Böylece ikinci ve daha derin seviyedeki bağlantılar (dallanma noktasından
- * diyoda, diyottan konektöre, ek noktasından topraklamaya …) çizimde görünür.
+ *   Ana demet kalın, uç dallar ince görünür; tek damarlı dallar tek kablo
+ *   olarak çizilir. Teknik çizim kuralları gereği etiketler demetin altında,
+ *   referanslar üstünde, ölçüler en altta ayrı bir kuşakta toplanır.
  */
 (function () {
-  /* Tuval genisligi icerige gore hesaplanir (bkz. build) */
-  const ROOT_X = 150;         // kök konektörün kablo çıkış noktası
-  const LANE = 104;           // dal şeridi yüksekliği
-  const MIN_SEG = 132;        // en kısa çizilen demet parçası
-  const MAX_SEG = 290;        // en uzun çizilen demet parçası
-  const TARGET_RUN = 700;     // kökten en uzak uca hedef genişlik
-  const TREE_GAP = 150;       // kopuk demetler arası dikey boşluk
+  const ROOT_X = 190;
+  const LANE = 150;            // dal şeridi yüksekliği
+  const MIN_SEG = 170;
+  const MAX_SEG = 330;
+  const TARGET_RUN = 780;
+  const TREE_GAP = 190;
+  const SYM = 1.35;            // konektör sembol ölçeği (çizim ölçeğinde büyük)
 
   function esc(v) {
     return String(v == null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+  const n1 = (v) => Number(v).toFixed(1);
 
-  /* ---------------- Kaplama desenleri ---------------- */
+  /* ================= Demet kalınlığı ================= */
 
-  function coverSingle(x1, x2, y) {
-    return '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" class="as-wire" />';
+  /* Damar sayısından yarı kalınlık. Tek damar ince kablo, çok damar kalın demet. */
+  function halfWidth(count) {
+    if (count <= 1) return 0;                       // tek damar: düz kablo çizgisi
+    return Math.min(15, 2.6 + Math.sqrt(count) * 2.3);
   }
 
-  function coverHeatShrink(x1, x2, y) {
-    const h = 5;
-    let s = '<path d="M ' + x1 + ' ' + y + ' L ' + (x1 + 6) + ' ' + (y - h) + ' L ' + (x2 - 6) + ' ' + (y - h) +
-      ' L ' + x2 + ' ' + y + ' L ' + (x2 - 6) + ' ' + (y + h) + ' L ' + (x1 + 6) + ' ' + (y + h) + ' Z" class="as-cover-fill" />';
-    s += '<line x1="' + (x1 + 6) + '" y1="' + (y - h) + '" x2="' + (x2 - 6) + '" y2="' + (y - h) + '" class="as-cover-line" />';
-    s += '<line x1="' + (x1 + 6) + '" y1="' + (y + h) + '" x2="' + (x2 - 6) + '" y2="' + (y + h) + '" class="as-cover-line" />';
-    s += '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" class="as-wire-hidden" />';
-    return s;
-  }
+  /* ================= Kaplama (çorap) desenleri ================= */
+  /* Hepsi yatay bir demet parçası üzerine işlenir: (x1..x2, y, hw) */
 
-  function coverConvoluted(x1, x2, y) {
-    const h = 7;
-    let s = '<rect x="' + x1 + '" y="' + (y - h) + '" width="' + (x2 - x1) + '" height="' + (h * 2) + '" class="as-cover-fill" />';
-    for (let x = x1 + 3; x < x2 - 1; x += 5) {
-      s += '<line x1="' + x + '" y1="' + (y - h) + '" x2="' + x + '" y2="' + (y + h) + '" class="as-cover-rib" />';
-    }
-    s += '<line x1="' + x1 + '" y1="' + (y - h) + '" x2="' + x2 + '" y2="' + (y - h) + '" class="as-cover-line" />';
-    s += '<line x1="' + x1 + '" y1="' + (y + h) + '" x2="' + x2 + '" y2="' + (y + h) + '" class="as-cover-line" />';
-    return s;
-  }
-
-  function coverBraiding(x1, x2, y) {
-    const h = 7.5, step = 9;
-    let s = '<rect x="' + x1 + '" y="' + (y - h) + '" width="' + (x2 - x1) + '" height="' + (h * 2) + '" class="as-cover-fill" />';
+  function hatchBraid(x1, x2, y, hw) {
+    const step = Math.max(7, hw * 1.1);
+    let s = '';
     for (let x = x1; x < x2; x += step) {
       const xe = Math.min(x + step, x2);
-      s += '<line x1="' + x + '" y1="' + (y - h) + '" x2="' + xe + '" y2="' + (y + h) + '" class="as-cover-braid" />';
-      s += '<line x1="' + x + '" y1="' + (y + h) + '" x2="' + xe + '" y2="' + (y - h) + '" class="as-cover-braid" />';
-    }
-    s += '<line x1="' + x1 + '" y1="' + (y - h) + '" x2="' + x2 + '" y2="' + (y - h) + '" class="as-cover-line" />';
-    s += '<line x1="' + x1 + '" y1="' + (y + h) + '" x2="' + x2 + '" y2="' + (y + h) + '" class="as-cover-line" />';
-    return s;
-  }
-
-  function coverEmiBraid(x1, x2, y) {
-    return coverBraiding(x1, x2, y) +
-      '<line x1="' + x1 + '" y1="' + (y - 10) + '" x2="' + x2 + '" y2="' + (y - 10) + '" class="as-emi-line" />';
-  }
-
-  function coverSpiral(x1, x2, y) {
-    const h = 7;
-    let s = '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" class="as-wire" />';
-    for (let x = x1; x < x2 - 4; x += 8) {
-      s += '<path d="M ' + x + ' ' + (y + h) + ' Q ' + (x + 4) + ' ' + (y - h - 3) + ' ' + (x + 8) + ' ' + (y + h) + '" class="as-cover-braid" />';
+      s += '<line x1="' + n1(x) + '" y1="' + n1(y - hw) + '" x2="' + n1(xe) + '" y2="' + n1(y + hw) + '" class="as-cover-braid" />';
+      s += '<line x1="' + n1(x) + '" y1="' + n1(y + hw) + '" x2="' + n1(xe) + '" y2="' + n1(y - hw) + '" class="as-cover-braid" />';
     }
     return s;
   }
 
-  function coverTape(x1, x2, y) {
-    const h = 6.5;
-    let s = '<rect x="' + x1 + '" y="' + (y - h) + '" width="' + (x2 - x1) + '" height="' + (h * 2) + '" class="as-cover-fill" />';
-    for (let x = x1; x < x2; x += 11) {
-      s += '<line x1="' + x + '" y1="' + (y + h) + '" x2="' + Math.min(x + 7, x2) + '" y2="' + (y - h) + '" class="as-cover-rib" />';
+  function hatchConvoluted(x1, x2, y, hw) {
+    let s = '';
+    for (let x = x1 + 4; x < x2 - 1; x += 6) {
+      s += '<line x1="' + n1(x) + '" y1="' + n1(y - hw) + '" x2="' + n1(x) + '" y2="' + n1(y + hw) + '" class="as-cover-rib" />';
     }
-    s += '<rect x="' + x1 + '" y="' + (y - h) + '" width="' + (x2 - x1) + '" height="' + (h * 2) + '" class="as-cover-frame" />';
     return s;
   }
 
-  const COVERS = {
-    'none': coverSingle, 'braid': coverBraiding, 'heatshrink': coverHeatShrink,
-    'spiral': coverSpiral, 'convoluted': coverConvoluted, 'tape': coverTape,
-    'emi-braid': coverEmiBraid
+  function hatchSpiral(x1, x2, y, hw) {
+    let s = '';
+    for (let x = x1; x < x2 - 5; x += 11) {
+      s += '<path d="M ' + n1(x) + ' ' + n1(y + hw) + ' Q ' + n1(x + 5.5) + ' ' + n1(y - hw * 1.5) +
+        ' ' + n1(x + 11) + ' ' + n1(y + hw) + '" class="as-cover-braid" />';
+    }
+    return s;
+  }
+
+  function hatchTape(x1, x2, y, hw) {
+    let s = '';
+    for (let x = x1; x < x2; x += 13) {
+      s += '<line x1="' + n1(x) + '" y1="' + n1(y + hw) + '" x2="' + n1(Math.min(x + 9, x2)) + '" y2="' + n1(y - hw) + '" class="as-cover-rib" />';
+    }
+    return s;
+  }
+
+  /* Isıyla daralan makaron: uçlarda daralma konileri */
+  function hatchHeatShrink(x1, x2, y, hw) {
+    const t = Math.min(9, (x2 - x1) * 0.14);
+    return '<path d="M ' + n1(x1) + ' ' + n1(y - hw * 0.55) + ' L ' + n1(x1 + t) + ' ' + n1(y - hw) +
+      ' M ' + n1(x1) + ' ' + n1(y + hw * 0.55) + ' L ' + n1(x1 + t) + ' ' + n1(y + hw) +
+      ' M ' + n1(x2) + ' ' + n1(y - hw * 0.55) + ' L ' + n1(x2 - t) + ' ' + n1(y - hw) +
+      ' M ' + n1(x2) + ' ' + n1(y + hw * 0.55) + ' L ' + n1(x2 - t) + ' ' + n1(y + hw) +
+      '" class="as-cover-line" />';
+  }
+
+  const HATCH = {
+    'braid': hatchBraid, 'emi-braid': hatchBraid, 'convoluted': hatchConvoluted,
+    'spiral': hatchSpiral, 'tape': hatchTape, 'heatshrink': hatchHeatShrink
   };
 
-  function drawCover(type, x1, x2, y) {
-    if (x2 - x1 < 4) return '';
-    return (COVERS[type] || coverSingle)(x1, x2, y);
+  /* Demet gövdesi: koyu dış hat + açık iç dolgu (eğrilerde de çalışır). */
+  function bundleBody(pathD, hw) {
+    if (hw <= 0) {
+      return '<path d="' + pathD + '" class="as-wire" />';
+    }
+    return '<path d="' + pathD + '" class="as-bundle-edge" stroke-width="' + n1(hw * 2) + '" />' +
+      '<path d="' + pathD + '" class="as-bundle-fill" stroke-width="' + n1(hw * 2 - 2.6) + '" />';
   }
 
-  /* ---------------- Ölçü çizgisi / balon / etiket ---------------- */
+  /* Yatay parça: gövde + çorap deseni */
+  function drawRun(x1, x2, y, hw, sleeve) {
+    if (x2 - x1 < 3) return '';
+    const d = 'M ' + n1(x1) + ' ' + n1(y) + ' L ' + n1(x2) + ' ' + n1(y);
+    let s = bundleBody(d, hw);
+    const fn = HATCH[sleeve];
+    if (fn && hw > 0) s += fn(x1, x2, y, hw);
+    else if (fn && hw === 0) s += fn(x1, x2, y, 3.2);
+    if (sleeve === 'emi-braid') {
+      s += '<line x1="' + n1(x1) + '" y1="' + n1(y - hw - 4) + '" x2="' + n1(x2) + '" y2="' + n1(y - hw - 4) + '" class="as-emi-line" />';
+    }
+    return s;
+  }
+
+  /* ================= Ölçü / balon / etiket ================= */
 
   function arrowHead(x, y, dir) {
     const d = dir > 0 ? 1 : -1;
-    return '<path d="M ' + x + ' ' + y + ' L ' + (x - d * 7) + ' ' + (y - 2.6) + ' L ' + (x - d * 7) + ' ' + (y + 2.6) + ' Z" class="as-dim-arrow" />';
+    return '<path d="M ' + n1(x) + ' ' + n1(y) + ' L ' + n1(x - d * 8) + ' ' + n1(y - 2.9) +
+      ' L ' + n1(x - d * 8) + ' ' + n1(y + 2.9) + ' Z" class="as-dim-arrow" />';
   }
 
+  /* Ölçü çizgisi. Uzantı çizgileri geometriden KOPMA BOŞLUĞU bırakarak başlar. */
   function dimLine(x1, x2, y, text, fromY1, fromY2) {
     let s = '';
-    if (fromY1 != null) s += '<line x1="' + x1 + '" y1="' + fromY1 + '" x2="' + x1 + '" y2="' + (y + 7) + '" class="as-ext" />';
-    if (fromY2 != null) s += '<line x1="' + x2 + '" y1="' + fromY2 + '" x2="' + x2 + '" y2="' + (y + 7) + '" class="as-ext" />';
-    s += '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" class="as-dim" />';
+    const GAP = 8;
+    if (fromY1 != null) s += '<line x1="' + n1(x1) + '" y1="' + n1(fromY1 + GAP) + '" x2="' + n1(x1) + '" y2="' + n1(y + 6) + '" class="as-ext" />';
+    if (fromY2 != null) s += '<line x1="' + n1(x2) + '" y1="' + n1(fromY2 + GAP) + '" x2="' + n1(x2) + '" y2="' + n1(y + 6) + '" class="as-ext" />';
+    s += '<line x1="' + n1(x1) + '" y1="' + n1(y) + '" x2="' + n1(x2) + '" y2="' + n1(y) + '" class="as-dim" />';
     s += arrowHead(x1, y, -1) + arrowHead(x2, y, 1);
     const mid = (x1 + x2) / 2;
-    const w = String(text).length * 6.8 + 10;
-    s += '<rect x="' + (mid - w / 2) + '" y="' + (y - 12) + '" width="' + w + '" height="14" class="as-dim-bg" />';
-    s += '<text x="' + mid + '" y="' + (y - 1.5) + '" text-anchor="middle" class="as-dim-text">' + esc(text) + '</text>';
+    const w = String(text).length * 7 + 12;
+    s += '<rect x="' + n1(mid - w / 2) + '" y="' + n1(y - 12) + '" width="' + n1(w) + '" height="15" class="as-dim-bg" />';
+    s += '<text x="' + n1(mid) + '" y="' + n1(y - 1) + '" text-anchor="middle" class="as-dim-text">' + esc(text) + '</text>';
     return s;
   }
 
   function balloon(x, y, n, leaderTo) {
     let s = '';
-    if (leaderTo) s += '<line x1="' + x + '" y1="' + y + '" x2="' + leaderTo.x + '" y2="' + leaderTo.y + '" class="as-leader" />';
-    s += '<circle cx="' + x + '" cy="' + y + '" r="13" class="as-balloon" />';
-    s += '<text x="' + x + '" y="' + (y + 4.6) + '" text-anchor="middle" class="as-balloon-text">' + n + '</text>';
+    if (leaderTo) s += '<line x1="' + n1(x) + '" y1="' + n1(y) + '" x2="' + n1(leaderTo.x) + '" y2="' + n1(leaderTo.y) + '" class="as-leader" />';
+    s += '<circle cx="' + n1(x) + '" cy="' + n1(y) + '" r="13.5" class="as-balloon" />';
+    s += '<text x="' + n1(x) + '" y="' + n1(y + 4.8) + '" text-anchor="middle" class="as-balloon-text">' + n + '</text>';
     return s;
   }
 
-  function labelBox(x, y, text) {
-    const lines = String(text).split('\n');
-    const w = Math.max.apply(null, lines.map((l) => l.length)) * 6.1 + 14;
-    const h = lines.length * 13 + 8;
-    let s = '<rect x="' + (x - w / 2) + '" y="' + (y - h / 2) + '" width="' + w + '" height="' + h + '" class="as-label-box" />';
-    lines.forEach((l, i) => {
-      s += '<text x="' + x + '" y="' + (y - h / 2 + 14 + i * 13) + '" text-anchor="middle" class="as-label-text">' + esc(l) + '</text>';
-    });
-    return { svg: s, w, h };
-  }
-
-  /* ================= Bağlantı grafiği ================= */
+  /* ================= Bağlantı grafiği ve fiziksel ağaç ================= */
 
   const keyOf = (end) => end.kind + ':' + end.refId;
-
+  const kindOf = (key) => key.slice(0, key.indexOf(':'));
   function entityOf(state, key) {
     const i = key.indexOf(':');
     return HSchema.findEntity(state, key.slice(0, i), key.slice(i + 1));
   }
-  const kindOf = (key) => key.slice(0, key.indexOf(':'));
 
-  /* Aynı iki varlık arasındaki tüm kablolar tek bir demet parçasında toplanır. */
   function buildGraph(state) {
-    const adj = {};        // key -> [edgeId]
-    const edges = {};      // edgeId -> { a, b, wires, lengthMm, sleeve }
-    const nodes = {};      // key -> true
-
+    const adj = {}, edges = {}, nodes = {};
     state.wires.forEach((w) => {
       if (!w.endA || !w.endB) return;
       const ka = keyOf(w.endA), kb = keyOf(w.endB);
-      if (ka === kb) return;                       // aynı varlık içinde köprü
+      if (ka === kb) return;
       if (!entityOf(state, ka) || !entityOf(state, kb)) return;
-
       const id = ka < kb ? ka + '|' + kb : kb + '|' + ka;
       if (!edges[id]) {
         edges[id] = { id, a: ka < kb ? ka : kb, b: ka < kb ? kb : ka, wires: [], lengthMm: 0, sleeve: 'none' };
@@ -176,29 +177,28 @@
       if (w.sleeveType && w.sleeveType !== 'none' && e.sleeve === 'none') e.sleeve = w.sleeveType;
       nodes[ka] = true; nodes[kb] = true;
     });
-
     return { adj, edges, nodes: Object.keys(nodes) };
   }
 
-  /* Kök: en çok demet parçasına sahip konektör; konektör yoksa en çok bağlantılı varlık. */
   function pickRoot(state, g, candidates) {
     let best = null, bestScore = -1;
     candidates.forEach((k) => {
       const deg = (g.adj[k] || []).length;
-      const isConn = kindOf(k) === 'connector';
-      const score = deg + (isConn ? 100 : 0);
+      const score = deg + (kindOf(k) === 'connector' ? 100 : 0);
       if (score > bestScore) { bestScore = score; best = k; }
     });
     return best;
   }
 
-  /* Kapsayan ağaç (BFS). Ağaca girmeyen kenarlar çevrim olarak raporlanır. */
+  /* Fiziksel demet ağacı. Ağaca girmeyen kenarlar ayrı hat DEĞİLDİR;
+   * o kablolar ağaç üzerindeki yollarını izler (bkz. loadSegments). */
   function buildTree(g, rootKey, visited) {
-    const children = {}; const parentEdge = {}; const order = [];
+    const children = {}, parent = {}, parentEdge = {}, depth = {}, order = [];
     const extra = [];
     const queue = [rootKey];
     visited[rootKey] = true;
     children[rootKey] = [];
+    depth[rootKey] = 0;
 
     while (queue.length) {
       const cur = queue.shift();
@@ -207,21 +207,67 @@
         const e = g.edges[eid];
         const other = e.a === cur ? e.b : e.a;
         if (visited[other]) {
-          /* Ağaca dahil edilmemiş kenar: ya ebeveyne dönüş ya çevrim */
-          if (parentEdge[cur] !== eid && extra.indexOf(eid) < 0 && parentEdge[other] !== eid) extra.push(eid);
+          if (parentEdge[cur] !== eid && parentEdge[other] !== eid && extra.indexOf(eid) < 0) extra.push(eid);
           return;
         }
         visited[other] = true;
         children[other] = [];
+        parent[other] = cur;
         parentEdge[other] = eid;
+        depth[other] = depth[cur] + 1;
         children[cur].push({ key: other, edge: e });
         queue.push(other);
       });
     }
-    return { rootKey, children, parentEdge, order, extra };
+    return { rootKey, children, parent, parentEdge, depth, order, extra };
   }
 
-  /* Alt ağaçtaki yaprak sayısı — dal şeridi yüksekliğini belirler. */
+  /* İki düğüm arasındaki ağaç yolundaki düğüm anahtarları (uçlar dahil). */
+  function treePath(tree, a, b) {
+    const pa = [], pb = [];
+    let x = a, y = b;
+    while (tree.depth[x] > tree.depth[y]) { pa.push(x); x = tree.parent[x]; }
+    while (tree.depth[y] > tree.depth[x]) { pb.push(y); y = tree.parent[y]; }
+    while (x !== y) {
+      pa.push(x); x = tree.parent[x];
+      pb.push(y); y = tree.parent[y];
+      if (x === undefined || y === undefined) break;
+    }
+    pa.push(x);
+    return pa.concat(pb.reverse());
+  }
+
+  /* Her ağaç parçasının taşıdığı damar sayısı ve kılıfı.
+   * Bir kablo, uçları arasındaki ağaç yolundaki tüm parçalardan geçer. */
+  function loadSegments(state, g, tree) {
+    const load = {};   // childKey -> { count, sleeve, lengthMm, wires:[] }
+    tree.order.forEach((k) => {
+      (tree.children[k] || []).forEach((c) => {
+        load[c.key] = { count: 0, sleeve: c.edge.sleeve, lengthMm: c.edge.lengthMm, wires: [] };
+      });
+    });
+
+    state.wires.forEach((w) => {
+      if (!w.endA || !w.endB) return;
+      const ka = keyOf(w.endA), kb = keyOf(w.endB);
+      if (ka === kb) return;
+      if (tree.depth[ka] === undefined || tree.depth[kb] === undefined) return;
+      const path = treePath(tree, ka, kb);
+      for (let i = 0; i < path.length - 1; i++) {
+        /* Yol üzerindeki her adımda çocuk tarafındaki parça yüklenir. */
+        const u = path[i], v = path[i + 1];
+        const childKey = tree.parent[v] === u ? v : (tree.parent[u] === v ? u : null);
+        if (!childKey || !load[childKey]) continue;
+        load[childKey].count++;
+        load[childKey].wires.push(w);
+        if (w.sleeveType && w.sleeveType !== 'none' && load[childKey].sleeve === 'none') {
+          load[childKey].sleeve = w.sleeveType;
+        }
+      }
+    });
+    return load;
+  }
+
   function leafCount(tree, key, memo) {
     memo = memo || {};
     if (memo[key] != null) return memo[key];
@@ -233,10 +279,8 @@
 
   /* ================= Yerleşim ================= */
 
-  /* Ana yol düz; dallar çakışmayan şeritlere yukarı/aşağı dağıtılır. */
   function layoutTree(tree, baseY) {
     const memo = {};
-    /* Çocukları ağırlığa göre sırala: en ağır dal ana yolu sürdürür. */
     Object.keys(tree.children).forEach((k) => {
       tree.children[k].sort((c1, c2) => leafCount(tree, c2.key, memo) - leafCount(tree, c1.key, memo));
     });
@@ -244,7 +288,6 @@
     const y = {};
     let up = 0, down = 0, flip = true;
 
-    /* Bir alt ağacı, kendi bandı içinde düzenli olarak yerleştirir. */
     function tidy(key, cursor) {
       const kids = tree.children[key] || [];
       if (!kids.length) { y[key] = cursor.v; cursor.v += LANE; return y[key]; }
@@ -253,7 +296,6 @@
       return y[key];
     }
 
-    /* Ana yol: köke en ağır çocuk zinciri */
     const mainPath = [];
     let cur = tree.rootKey;
     while (cur) {
@@ -263,7 +305,6 @@
       cur = kids.length ? kids[0].key : null;
     }
 
-    /* Ana yoldaki her düğümün diğer çocukları birer dal */
     mainPath.forEach((m) => {
       (tree.children[m] || []).slice(1).forEach((branch) => {
         const h = leafCount(tree, branch.key, memo) * LANE;
@@ -274,7 +315,6 @@
         if (flip) { up += h; target = baseY - up + (h - span) / 2; }
         else { down += h; target = baseY + down - h + (h - span) / 2; }
         flip = !flip;
-        /* Bandı hedef konuma taşı */
         const delta = target - y[branch.key];
         const stack = [branch.key];
         while (stack.length) {
@@ -288,9 +328,7 @@
     return { y, mainPath, up, down };
   }
 
-  /* Yatay konumlar: parça uzunlukları ölçekli ama sınırlı. */
   function layoutX(tree, rootX) {
-    /* Kökten en uzak uca kadar toplam uzunluk */
     let maxCum = 0;
     const cum = {};
     cum[tree.rootKey] = 0;
@@ -301,8 +339,7 @@
       });
     });
     const scale = maxCum > 0 ? TARGET_RUN / maxCum : 1;
-
-    const x = {}; const segLen = {};
+    const x = {}, segLen = {};
     x[tree.rootKey] = rootX;
     tree.order.forEach((k) => {
       (tree.children[k] || []).forEach((c) => {
@@ -316,11 +353,10 @@
 
   /* ================= Varlık çizimi ================= */
 
-  /* role: 'root' | 'leaf' | 'inline' */
   function drawEntity(state, key, x, y, role) {
     const kind = kindOf(key);
     const e = entityOf(state, key);
-    if (!e) return { svg: '', entryX: x, exitX: x, faceX: x, desc: '?', refDes: '?' };
+    if (!e) return { svg: '', entryX: x, exitX: x, faceX: x, desc: '?', refDes: '?', h: 0 };
 
     if (kind === 'connector') {
       const sym = e.symbol || 'circular-plug';
@@ -329,109 +365,178 @@
       const desc = e.name || e.partNumber || e.refDes;
 
       if (role === 'root') {
-        const body = HSymbols.renderConnector(sym, x, y, 1, false);
-        const back = HSymbols.renderBackshell(bsT, x, y, 1, false);
-        const boot = HSymbols.renderBoot(bootT, x + back.len, y, 1, false);
+        const body = HSymbols.renderConnector(sym, x, y, SYM, false);
+        const back = HSymbols.renderBackshell(bsT, x, y, SYM, false);
+        const boot = HSymbols.renderBoot(bootT, x + back.len, y, SYM, false);
         return {
           svg: body.svg + back.svg + boot.svg,
           entryX: x - body.len, exitX: x + back.len + boot.len, faceX: x - body.len,
-          desc, refDes: e.refDes, accLen: back.len + boot.len
+          desc, refDes: e.refDes, h: body.h
         };
       }
-      /* leaf / inline: kablo soldan gelir, gövde sağa uzanır */
-      const boot = HSymbols.renderBoot(bootT, x, y, 1, true);
-      const back = HSymbols.renderBackshell(bsT, x - boot.len, y, 1, true);
-      const bodyX = x;
-      const body = HSymbols.renderConnector(sym, bodyX, y, 1, true);
+      const boot = HSymbols.renderBoot(bootT, x, y, SYM, true);
+      const back = HSymbols.renderBackshell(bsT, x - boot.len, y, SYM, true);
+      const body = HSymbols.renderConnector(sym, x, y, SYM, true);
       return {
         svg: boot.svg + back.svg + body.svg,
         entryX: x - boot.len - back.len, exitX: x + body.len, faceX: x + body.len,
-        desc, refDes: e.refDes, accLen: boot.len + back.len
+        desc, refDes: e.refDes, h: body.h
       };
     }
 
     if (kind === 'terminal') {
       const symId = HSymbols.symbolForTerminal(e.type);
-      const body = HSymbols.renderConnector(symId, x, y, 1, true);
+      const body = HSymbols.renderConnector(symId, x, y, SYM, true);
       return {
         svg: body.svg, entryX: x, exitX: x + body.len, faceX: x + body.len,
-        desc: e.signal || HSchema.labelOf(HSchema.TERMINAL_TYPES, e.type), refDes: e.refDes
+        desc: e.signal || HSchema.labelOf(HSchema.TERMINAL_TYPES, e.type), refDes: e.refDes, h: body.h
       };
     }
 
     if (kind === 'node') {
-      const m = HSymbols.renderNode(e.type, x, y, 1);
+      const m = HSymbols.renderNode(e.type, x, y, SYM);
       const half = m.w / 2;
       return {
         svg: m.svg, entryX: x - half, exitX: x + half, faceX: x + half,
-        desc: HSchema.labelOf(HSchema.NODE_TYPES, e.type), refDes: e.refDes
+        desc: HSchema.labelOf(HSchema.NODE_TYPES, e.type), refDes: e.refDes, h: m.h
       };
     }
 
     if (kind === 'component') {
-      const m = HSymbols.renderComponent(e.type, x, y, 1);
+      const m = HSymbols.renderComponent(e.type, x, y, SYM);
       const half = m.w / 2;
       return {
         svg: m.svg, entryX: x - half, exitX: x + half, faceX: x + half,
         desc: (e.value || '') + ' ' + HSchema.labelOf(HSchema.COMPONENT_TYPES, e.type),
-        refDes: e.refDes
+        refDes: e.refDes, h: m.h
       };
     }
-
-    return { svg: '', entryX: x, exitX: x, faceX: x, desc: '?', refDes: '?' };
+    return { svg: '', entryX: x, exitX: x, faceX: x, desc: '?', refDes: '?', h: 0 };
   }
 
-  /* ================= Bir demet ağacının çizimi ================= */
+  /* ================= Çakışma önleyici yerleştirici =================
+   * Teknik çizimde hiçbir yazı başka bir yazının, demetin veya sembolün
+   * üstüne binmemelidir. Çizilen her nesnenin sınır kutusu ayrılır; sonra
+   * eklenen etiketler boş bir konum bulana kadar kaydırılır. */
+  function Placer() {
+    const boxes = [];
+    return {
+      reserve(x1, y1, x2, y2) { boxes.push({ x1, y1, x2, y2 }); },
+      hits(b) {
+        return boxes.some((o) => !(b.x2 <= o.x1 || b.x1 >= o.x2 || b.y2 <= o.y1 || b.y1 >= o.y2));
+      },
+      /* Kutuyu tercih edilen konumdan başlayarak dir yönünde kaydırır. */
+      place(b, dir, step, maxTries) {
+        let t = 0;
+        const s = step || 15;
+        while (this.hits(b) && t < (maxTries || 14)) {
+          b.y1 += dir * s; b.y2 += dir * s; t++;
+        }
+        boxes.push(b);
+        return b;
+      },
+      bottom() { return boxes.reduce((m, o) => Math.max(m, o.y2), -Infinity); },
+      top() { return boxes.reduce((m, o) => Math.min(m, o.y1), Infinity); }
+    };
+  }
+
+  const textBox = (cx, cy, text, fs, anchor) => {
+    const w = String(text).length * fs * 0.56 + 8;
+    const x1 = anchor === 'start' ? cx - 3 : (anchor === 'end' ? cx - w + 3 : cx - w / 2);
+    return { x1, y1: cy - fs * 0.85, x2: x1 + w, y2: cy + fs * 0.4 };
+  };
+
+  /* ================= Bir demetin çizimi ================= */
 
   function drawTree(state, g, tree, baseY, ctx) {
     const lay = layoutTree(tree, baseY);
     const xs = layoutX(tree, ROOT_X);
+    const load = loadSegments(state, g, tree);
     let out = '';
 
-    /* Varlık geometrileri */
     const geom = {};
     tree.order.forEach((k) => {
       const isRoot = k === tree.rootKey;
       const isLeaf = !(tree.children[k] || []).length;
-      const role = isRoot ? 'root' : (isLeaf ? 'leaf' : 'inline');
-      geom[k] = drawEntity(state, k, xs.x[k], lay.y[k], role);
+      geom[k] = drawEntity(state, k, xs.x[k], lay.y[k], isRoot ? 'root' : (isLeaf ? 'leaf' : 'inline'));
     });
 
-    /* --- Demet parçaları --- */
+    /* --- Demet parçaları (damar sayısıyla orantılı kalınlık) --- */
+    const segInfo = [];
     tree.order.forEach((k) => {
-      const kids = tree.children[k] || [];
-      kids.forEach((c) => {
+      (tree.children[k] || []).forEach((c) => {
         const p = geom[k], q = geom[c.key];
         const py = lay.y[k], qy = lay.y[c.key];
         const x1 = p.exitX, x2 = q.entryX;
-        const multi = c.edge.wires.length > 1 || c.edge.sleeve !== 'none';
+        const ld = load[c.key] || { count: c.edge.wires.length, sleeve: c.edge.sleeve };
+        const hw = halfWidth(ld.count);
 
         if (Math.abs(py - qy) < 0.5) {
-          out += multi ? drawCover(c.edge.sleeve, x1, x2, py) : coverSingle(x1, x2, py);
+          out += drawRun(x1, x2, py, hw, ld.sleeve);
+          segInfo.push({ x: (x1 + x2) / 2, x1, x2, y: py, hw, ld, len: c.edge.lengthMm });
         } else {
-          /* Dal: S eğrisi, son düz kısımda kaplama deseni */
-          const flat = Math.min(56, Math.max(0, (x2 - x1) * 0.3));
+          /* Dal: demet gövdesinden ayrılan S eğrisi + düz uç kısmı */
+          const flat = Math.min(78, Math.max(0, (x2 - x1) * 0.34));
           const cx = x2 - flat;
-          const dx = Math.max(30, (cx - x1) * 0.5);
-          out += '<path d="M ' + x1 + ' ' + py + ' C ' + (x1 + dx) + ' ' + py + ', ' +
-            (cx - dx) + ' ' + qy + ', ' + cx + ' ' + qy + '" class="as-wire" />';
-          if (flat > 4) {
-            out += multi ? drawCover(c.edge.sleeve, cx, x2, qy) : coverSingle(cx, x2, qy);
-          }
-          out += '<circle cx="' + x1 + '" cy="' + py + '" r="3.4" class="as-breakout" />';
+          const dx = Math.max(36, (cx - x1) * 0.5);
+          const d = 'M ' + n1(x1) + ' ' + n1(py) + ' C ' + n1(x1 + dx) + ' ' + n1(py) + ', ' +
+            n1(cx - dx) + ' ' + n1(qy) + ', ' + n1(cx) + ' ' + n1(qy);
+          out += bundleBody(d, hw);
+          if (flat > 6) out += drawRun(cx, x2, qy, hw, ld.sleeve);
+          /* Dallanma noktası işareti ana gövde üzerinde */
+          out += '<circle cx="' + n1(x1) + '" cy="' + n1(py) + '" r="' + n1(Math.max(3.6, hw * 0.5)) + '" class="as-breakout" />';
+          segInfo.push({ x: (cx + x2) / 2, x1: cx, x2, y: qy, hw, ld, len: c.edge.lengthMm,
+            curve: { x1: Math.min(x1, cx), x2: cx, y1: Math.min(py, qy) - hw - 3, y2: Math.max(py, qy) + hw + 3 } });
         }
-
-        /* Parça bilgisi: uzunluk + damar sayısı */
-        const midX = (x1 + x2) / 2;
-        const info = (c.edge.lengthMm || 0) + ' mm · ' + c.edge.wires.length + ' damar';
-        const tw = info.length * 5.4 + 8;
-        const ty = Math.abs(py - qy) < 0.5 ? py - 13 : qy - 13;
-        out += '<rect x="' + (midX - tw / 2) + '" y="' + (ty - 9) + '" width="' + tw + '" height="12" class="as-dim-bg" />';
-        out += '<text x="' + midX + '" y="' + ty + '" text-anchor="middle" class="as-seg-text">' + esc(info) + '</text>';
       });
     });
 
-    /* --- Varlıklar, etiketler, balonlar --- */
+    /* --- Çizilmiş geometriyi yerleştiriciye tanıt --- */
+    const place = Placer();
+    segInfo.forEach((si) => {
+      place.reserve(si.x1, si.y - si.hw - 3, si.x2, si.y + si.hw + 3);
+      if (si.curve) place.reserve(si.curve.x1, si.curve.y1, si.curve.x2, si.curve.y2);
+    });
+    tree.order.forEach((k) => {
+      const gm = geom[k];
+      const hh = Math.max(gm.h / 2, 18);
+      place.reserve(gm.entryX - 4, lay.y[k] - hh, gm.faceX + 6, lay.y[k] + hh);
+    });
+
+    /* --- Parça bilgisi: demetin ALTINDA (referanslar üstte kalır) --- */
+    segInfo.forEach((si) => {
+      const info = si.len + ' mm · ' + si.ld.count + ' damar' +
+        (si.ld.sleeve && si.ld.sleeve !== 'none'
+          ? ' · ' + HSchema.labelOf(HSchema.SLEEVE_TYPES, si.ld.sleeve).split(' (')[0] : '');
+      const b = place.place(textBox(si.x, si.y + si.hw + 16, info, 9.5, 'middle'), 1, 14, 10);
+      const ty = b.y2 - 2;
+      out += '<rect x="' + n1(b.x1) + '" y="' + n1(b.y1) + '" width="' + n1(b.x2 - b.x1) +
+        '" height="' + n1(b.y2 - b.y1) + '" class="as-dim-bg" />';
+      out += '<text x="' + n1((b.x1 + b.x2) / 2) + '" y="' + n1(ty) + '" text-anchor="middle" class="as-seg-text">' + esc(info) + '</text>';
+    });
+
+    /* İki satırlık etiket bloğu (referans + açıklama) tek parça yerleştirilir;
+     * satırlar birbirinden kopmaz. dir: -1 yukarı, +1 aşağı arar. */
+    function placeBlock(x, topY, refDes, desc, anchor, dir, refFs) {
+      const fs = refFs || 15;
+      const lineH = desc ? fs + 15 : fs + 4;
+      const wRef = String(refDes).length * fs * 0.58;
+      const wDesc = desc ? String(desc).length * 5.9 : 0;
+      const w = Math.max(wRef, wDesc) + 10;
+      const x1 = anchor === 'start' ? x - 3 : x - w / 2;
+      const box = place.place({ x1, y1: topY, x2: x1 + w, y2: topY + lineH }, dir, 16, 12);
+      const mid = anchor === 'start' ? x : x;
+      const ta = anchor === 'middle' ? ' text-anchor="middle"' : '';
+      let s = '<text x="' + n1(mid) + '" y="' + n1(box.y1 + fs) + '"' + ta +
+        ' class="' + (fs >= 14 ? 'as-conn-ref' : 'as-conn-ref-sm') + '">' + esc(refDes) + '</text>';
+      if (desc) {
+        s += '<text x="' + n1(mid) + '" y="' + n1(box.y1 + fs + 13) + '"' + ta +
+          ' class="as-note">' + esc(desc) + '</text>';
+      }
+      return { svg: s, box };
+    }
+
+    /* --- Varlıklar + referanslar + balonlar --- */
     const leaves = [];
     tree.order.forEach((k) => {
       const gm = geom[k];
@@ -439,80 +544,65 @@
       const isRoot = k === tree.rootKey;
       const isLeaf = !(tree.children[k] || []).length;
       const yy = lay.y[k];
-
+      const hh = Math.max(gm.h / 2, 18);
       const no = ctx.balloonNo++;
+      /* Trunk'ın üstündeki varlıkların etiketi yukarı, altındakilerin aşağı
+       * aranır; aksi halde alt daldaki bir etiket tüm çizimi tırmanıp
+       * üstteki etiketlerle çakışır. */
+      const dir = yy <= baseY ? -1 : 1;
+
       ctx.labels.push({
         no,
         text: gm.refDes + ' — ' + gm.desc +
           (kindOf(k) === 'connector' ? '  (' + HSchema.signalPins(entityOf(state, k)).length + ' pin)' : '')
       });
 
-      if (isRoot) {
-        const lbl = labelBox(xs.x[k] + 92, yy - 62, gm.refDes + '\n' + gm.desc);
-        out += lbl.svg;
-        out += '<line x1="' + (xs.x[k] + 92) + '" y1="' + (yy - 62 + lbl.h / 2) + '" x2="' + (gm.exitX + 14) + '" y2="' + (yy - 11) + '" class="as-leader" />';
-        out += balloon(xs.x[k] + 92, yy - 62 - lbl.h / 2 - 18, no, { x: xs.x[k] + 92, y: yy - 62 - lbl.h / 2 });
-      } else if (isLeaf) {
-        out += '<text x="' + (gm.faceX + 10) + '" y="' + (yy + 4) + '" class="as-conn-ref">' + esc(gm.refDes) + '</text>';
-        out += '<text x="' + (gm.faceX + 10) + '" y="' + (yy + 16) + '" class="as-note">' + esc(gm.desc) + '</text>';
-        out += balloon(gm.faceX + 22, yy - 24, no, { x: gm.faceX + 14, y: yy - 8 });
+      if (isLeaf && !isRoot) {
+        /* Uç: referans + açıklama konektörün sağında */
+        const blk = placeBlock(gm.faceX + 14, yy - 13, gm.refDes, gm.desc, 'start', dir, 15);
+        out += blk.svg;
+        const bb = place.place(
+          { x1: gm.faceX + 4, y1: yy - hh - 40, x2: gm.faceX + 31, y2: yy - hh - 13 }, -1, 17, 8);
+        out += balloon((bb.x1 + bb.x2) / 2, (bb.y1 + bb.y2) / 2, no, { x: gm.faceX + 2, y: yy - hh + 2 });
         leaves.push({ key: k, faceX: gm.faceX, y: yy, refDes: gm.refDes, cum: xs.cum[k] || 0 });
-      } else {
-        /* Hat üstü varlık: dallanma noktası, splice, diyot … */
-        out += '<text x="' + xs.x[k] + '" y="' + (yy - 20) + '" text-anchor="middle" class="as-conn-ref-sm">' + esc(gm.refDes) + '</text>';
-        out += balloon(xs.x[k], yy + 34, no, { x: xs.x[k], y: yy + 14 });
+        return;
       }
+
+      /* Kök: referans + ad konektörün üstünde. Hat üstü: yalnızca referans. */
+      const anchor = isRoot ? 'start' : 'middle';
+      const rx = isRoot ? gm.faceX : xs.x[k];
+      const fs = isRoot ? 15 : 12.5;
+      const topY = isRoot ? yy - hh - 46 : (dir < 0 ? yy - hh - 22 : yy + hh + 6);
+      const blk = placeBlock(rx, topY, gm.refDes, isRoot ? gm.desc : '', anchor, dir, fs);
+      out += blk.svg;
+
+      const bLeadY = dir < 0 ? blk.box.y1 : blk.box.y2;
+      const bb = place.place({
+        x1: rx - 14, y1: dir < 0 ? blk.box.y1 - 32 : blk.box.y2 + 5,
+        x2: rx + 14, y2: dir < 0 ? blk.box.y1 - 4 : blk.box.y2 + 33
+      }, dir, 17, 8);
+      out += balloon((bb.x1 + bb.x2) / 2, (bb.y1 + bb.y2) / 2, no, { x: rx, y: bLeadY });
     });
 
-    /* --- Ağaç dışı kalan hatlar (çevrim) ---
-     * Demet topolojisi her zaman ağaç değildir; ortak bir noktada birleşen
-     * dallar çevrim oluşturur. Bu hatlar atlanmaz: içerik altında ayrı
-     * şeritlere dik açılı olarak çizilir. */
-    let routeY = baseY + lay.down + LANE * 0.55 + 30;
-    tree.extra.forEach((eid) => {
-      const e = g.edges[eid];
-      const ax = xs.x[e.a], ay = lay.y[e.a];
-      const bx = xs.x[e.b], by = lay.y[e.b];
-      const sgn = bx >= ax ? 1 : -1;
-      const r = 9;
-
-      out += '<path d="M ' + ax + ' ' + ay +
-        ' L ' + ax + ' ' + (routeY - r) +
-        ' Q ' + ax + ' ' + routeY + ' ' + (ax + sgn * r) + ' ' + routeY +
-        ' L ' + (bx - sgn * r) + ' ' + routeY +
-        ' Q ' + bx + ' ' + routeY + ' ' + bx + ' ' + (routeY - r) +
-        ' L ' + bx + ' ' + by + '" class="as-wire" />';
-      out += '<circle cx="' + ax + '" cy="' + ay + '" r="3.4" class="as-breakout" />';
-      out += '<circle cx="' + bx + '" cy="' + by + '" r="3.4" class="as-breakout" />';
-
-      const midX = (ax + bx) / 2;
-      const info = (e.lengthMm || 0) + ' mm · ' + e.wires.length + ' damar';
-      const tw = info.length * 5.4 + 8;
-      out += '<rect x="' + (midX - tw / 2) + '" y="' + (routeY - 9) + '" width="' + tw + '" height="12" class="as-dim-bg" />';
-      out += '<text x="' + midX + '" y="' + routeY + '" text-anchor="middle" class="as-seg-text">' + esc(info) + '</text>';
-
-      routeY += 34;
-    });
-
-    /* --- Kökten uçlara toplam uzunluk ölçüleri --- */
+    /* --- Kökten uçlara toplam uzunluk ölçüleri (ayrı kuşak) --- */
     const rootFace = geom[tree.rootKey].faceX;
-    let dimY = routeY + 26;
+    let dimY = place.bottom() + 56;
     leaves.sort((a, b) => a.cum - b.cum);
     leaves.forEach((lf) => {
-      out += dimLine(rootFace, lf.faceX, dimY, lf.cum + ' mm', null, lf.y);
-      dimY += 32;
+      out += dimLine(rootFace, lf.faceX, dimY, lf.cum + ' mm', null, lf.y + 16);
+      dimY += 34;
     });
 
-    /* En sağdaki içerik: uç yüzü + referans/açıklama metni için pay */
     let maxX = 0;
     tree.order.forEach((k) => {
       const isLeaf = !(tree.children[k] || []).length;
       const gm = geom[k];
-      const textPad = isLeaf ? Math.max(110, (gm.desc || '').length * 5.4 + 40) : 30;
-      maxX = Math.max(maxX, gm.faceX + textPad);
+      const pad = isLeaf ? Math.max(130, (gm.desc || '').length * 5.6 + 40) : 40;
+      maxX = Math.max(maxX, gm.faceX + pad);
     });
 
-    return { svg: out, top: baseY - lay.up - LANE * 0.6, bottom: dimY, maxX, leaves };
+    const topY = Math.min(place.top(), baseY - lay.up) - 22;
+    return { svg: out, top: topY, bottom: dimY, maxX, leaves };
   }
 
   /* ================= Ana çizim ================= */
@@ -527,7 +617,6 @@
     if (!state.wires.length) {
       return empty('Bağlantı tanımlanmadı — önce Blok Şema sayfasında konektör ve kablo ekleyin.');
     }
-
     const g = buildGraph(state);
     if (!g.nodes.length) return empty('Çizilebilir bağlantı bulunamadı.');
 
@@ -535,22 +624,18 @@
     const warnings = [];
     const visited = {};
     let out = '';
-    let cursorY = 260;
+    let cursorY = 300;
     let minTop = Infinity, maxBottom = -Infinity, maxRight = 0;
     let treeIndex = 0;
 
-    /* Bağlı bileşenler: her biri ayrı bir demet olarak çizilir. */
-    let remaining = g.nodes.slice();
-    while (remaining.some((k) => !visited[k])) {
-      const pool = remaining.filter((k) => !visited[k]);
+    while (g.nodes.some((k) => !visited[k])) {
+      const pool = g.nodes.filter((k) => !visited[k]);
       const rootKey = pickRoot(state, g, pool);
       const tree = buildTree(g, rootKey, visited);
 
       if (treeIndex > 0) {
-        out += '<text x="' + (ROOT_X - 20) + '" y="' + (cursorY - 70) + '" class="as-section">' +
+        out += '<text x="' + n1(ROOT_X - 40) + '" y="' + n1(cursorY - 96) + '" class="as-section">' +
           'AYRI DEMET ' + (treeIndex + 1) + '</text>';
-        warnings.push('Proje birbirine bağlı olmayan ' + (treeIndex + 1) +
-          ' ayrı demet içeriyor; her biri çizimde ayrı olarak gösterilmiştir.');
       }
 
       const res = drawTree(state, g, tree, cursorY, ctx);
@@ -560,40 +645,40 @@
       maxRight = Math.max(maxRight, res.maxX || 0);
       cursorY = res.bottom + TREE_GAP;
       treeIndex++;
-
-      /* Çevrim oluşturan hatlar çizilir; yalnızca bilgi amaçlı listelenir. */
-      if (tree.extra.length) {
-        const names = tree.extra.map((eid) => {
-          const e = g.edges[eid];
-          const ea = entityOf(state, e.a), eb = entityOf(state, e.b);
-          return (ea ? ea.refDes : '?') + '↔' + (eb ? eb.refDes : '?');
-        });
-        warnings.push('Demet, ana dal yapısının dışında ' + tree.extra.length +
-          ' bağlantı içeriyor (' + names.join(', ') + '). Bunlar çizimin altında ayrı ' +
-          'şeritlere dik açılı hatlar olarak gösterilmiştir.');
-      }
     }
 
-    /* --- Ekran uyarısı --- */
-    let noteY = maxBottom + 26;
+    if (treeIndex > 1) {
+      warnings.push('Proje birbirine bağlı olmayan ' + treeIndex + ' ayrı demet içeriyor; ' +
+        'her biri çizimde ayrı olarak gösterilmiştir.');
+    }
+
+    /* --- Notlar --- */
+    let noteY = maxBottom + 34;
+    const noteLines = [];
     if (state.wires.some((w) => w.shielded)) {
-      out += '<path d="M ' + (ROOT_X - 10) + ' ' + (noteY - 9) + ' L ' + (ROOT_X + 1) + ' ' + (noteY + 3) +
-        ' L ' + (ROOT_X - 21) + ' ' + (noteY + 3) + ' Z" class="as-warn" />';
-      out += '<text x="' + (ROOT_X - 10) + '" y="' + (noteY + 1) + '" text-anchor="middle" class="as-warn-text">!</text>';
-      out += '<text x="' + (ROOT_X + 12) + '" y="' + (noteY + 2) + '" class="as-note">' +
-        'Ekranlı kablolarda ekran, belirtilen topraklama noktasına / backshell EMI bandına sonlandırılacaktır.</text>';
-      noteY += 20;
+      noteLines.push('Ekranlı kablolarda ekran, belirtilen topraklama noktasına / backshell EMI bandına sonlandırılacaktır.');
     }
+    noteLines.push('Demet kalınlığı, o parçadan geçen damar sayısıyla orantılı çizilmiştir. Ölçüler mm cinsindendir' +
+      (state.meta && state.meta.lengthTolerance ? ', tolerans ' + state.meta.lengthTolerance + ' mm' : '') + '.');
 
-    const top = Math.min(minTop, 60) - 46;
-    const height = (noteY + 24) - top;
-    /* Tuval genisligi icerige gore daraltilir; cizim panelde ve PDF'te buyur. */
-    const vbW = Math.max(760, Math.min(1700, maxRight + 40));
-    out = '<text x="' + (vbW / 2) + '" y="' + (top + 28) + '" text-anchor="middle" class="as-title">' +
+    noteLines.forEach((txt, i) => {
+      if (i === 0 && state.wires.some((w) => w.shielded)) {
+        out += '<path d="M ' + n1(ROOT_X - 40) + ' ' + n1(noteY - 9) + ' L ' + n1(ROOT_X - 29) + ' ' + n1(noteY + 3) +
+          ' L ' + n1(ROOT_X - 51) + ' ' + n1(noteY + 3) + ' Z" class="as-warn" />';
+        out += '<text x="' + n1(ROOT_X - 40) + '" y="' + n1(noteY + 1) + '" text-anchor="middle" class="as-warn-text">!</text>';
+      }
+      out += '<text x="' + n1(ROOT_X - 18) + '" y="' + n1(noteY + 2) + '" class="as-note">' + esc(txt) + '</text>';
+      noteY += 17;
+    });
+
+    const top = Math.min(minTop, 100) - 54;
+    const height = (noteY + 20) - top;
+    const vbW = Math.max(900, Math.min(1800, maxRight + 60));
+    out = '<text x="' + n1(vbW / 2) + '" y="' + n1(top + 30) + '" text-anchor="middle" class="as-title">' +
       'HARNESS MONTAJ ÇİZİMİ / HARNESS ASSEMBLY DRAWING</text>' + out;
 
     return {
-      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ' + top + ' ' + vbW + ' ' + height +
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ' + n1(top) + ' ' + n1(vbW) + ' ' + n1(height) +
         '" class="as-svg" preserveAspectRatio="xMidYMid meet">' + out + '</svg>',
       labels: ctx.labels,
       warnings
@@ -604,24 +689,23 @@
 
   function buildCoveringGuide() {
     const rows = [
-      ['none', 'TEK KABLO / KORUMASIZ'],
-      ['heatshrink', 'ISIYLA DARALAN MAKARON'],
-      ['convoluted', 'KONVOLÜT BORU'],
-      ['braid', 'ÖRGÜ KILIF (BRAIDING)'],
-      ['emi-braid', 'EMI EKRAN ÖRGÜSÜ'],
-      ['spiral', 'SPİRAL SARIM'],
-      ['tape', 'KABLO BANDI']
+      ['none', 'TEK KABLO / KORUMASIZ', 0],
+      ['none', 'KORUMASIZ DEMET', 8],
+      ['heatshrink', 'ISIYLA DARALAN MAKARON', 9],
+      ['convoluted', 'KONVOLÜT BORU', 10],
+      ['braid', 'ÖRGÜ KILIF (BRAIDING)', 10],
+      ['emi-braid', 'EMI EKRAN ÖRGÜSÜ', 10],
+      ['spiral', 'SPİRAL SARIM', 8],
+      ['tape', 'KABLO BANDI', 9]
     ];
-    const W = 520, rowH = 34, top = 40;
-    let s = '<text x="' + (W / 2) + '" y="24" text-anchor="middle" class="as-guide-title">KABLO KAPLAMA KILAVUZU</text>';
+    const W = 560, rowH = 38, top = 44;
+    let s = '<text x="' + (W / 2) + '" y="26" text-anchor="middle" class="as-guide-title">KABLO / DEMET KAPLAMA KILAVUZU</text>';
     rows.forEach((row, i) => {
       const y = top + i * rowH;
-      s += drawCover(row[0], 34, 210, y);
-      s += '<circle cx="30" cy="' + y + '" r="5" class="as-guide-dot" />';
-      s += '<circle cx="214" cy="' + y + '" r="5" class="as-guide-dot" />';
-      s += '<text x="238" y="' + (y + 4) + '" class="as-guide-text">' + esc(row[1]) + '</text>';
+      s += drawRun(40, 230, y, row[2], row[0]);
+      s += '<text x="256" y="' + (y + 4) + '" class="as-guide-text">' + esc(row[1]) + '</text>';
     });
-    const H = top + rows.length * rowH + 10;
+    const H = top + rows.length * rowH + 12;
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H +
       '" class="as-svg" preserveAspectRatio="xMidYMid meet">' +
       '<rect x="1" y="1" width="' + (W - 2) + '" height="' + (H - 2) + '" class="as-guide-frame" />' + s + '</svg>';
@@ -629,8 +713,9 @@
 
   const CSS = [
     '.as-svg { width: 100%; height: 100%; display: block; }',
-    '.as-title { font-size: 17px; font-weight: 700; fill: #14202c; text-decoration: underline; }',
-    '.as-section { font-size: 11px; font-weight: 700; fill: #14202c; letter-spacing: 0.6px; }',
+    '.as-title { font-size: 18px; font-weight: 700; fill: #14202c; text-decoration: underline; }',
+    '.as-section { font-size: 12px; font-weight: 700; fill: #14202c; letter-spacing: 0.6px; }',
+    /* Sembol gövdeleri */
     '.as-body { fill: #ffffff; stroke: #14202c; stroke-width: 1.3; }',
     '.as-body-line { stroke: #14202c; stroke-width: 2; fill: none; }',
     '.as-body-open { fill: none; stroke: #14202c; stroke-width: 1.6; }',
@@ -639,43 +724,40 @@
     '.as-strand { stroke: #14202c; stroke-width: 1; }',
     '.as-boot { fill: #dfe6ec; stroke: #14202c; stroke-width: 1.2; }',
     '.as-emi-band { fill: #9aa8b5; stroke: #14202c; stroke-width: 0.8; }',
-    '.as-emi-line { stroke: #4a5b6b; stroke-width: 0.8; stroke-dasharray: 4 2; }',
+    '.as-emi-line { stroke: #4a5b6b; stroke-width: 0.9; stroke-dasharray: 5 3; }',
     '.as-node-dot { fill: #14202c; stroke: none; }',
     '.as-shield-tie { fill: #ffffff; stroke: #14202c; stroke-width: 1.3; }',
-    '.as-wire { stroke: #14202c; stroke-width: 1.5; fill: none; }',
-    '.as-wire-hidden { stroke: #14202c; stroke-width: 1.1; fill: none; }',
-    '.as-cover-fill { fill: #ffffff; stroke: none; }',
-    '.as-cover-line { stroke: #14202c; stroke-width: 1.1; }',
-    '.as-cover-frame { fill: none; stroke: #14202c; stroke-width: 1.1; }',
-    '.as-cover-rib { stroke: #4a5b6b; stroke-width: 0.8; }',
-    '.as-cover-braid { stroke: #4a5b6b; stroke-width: 0.7; fill: none; }',
+    /* Demet gövdesi */
+    '.as-wire { stroke: #14202c; stroke-width: 1.9; fill: none; stroke-linecap: round; }',
+    '.as-bundle-edge { stroke: #14202c; fill: none; stroke-linecap: round; }',
+    '.as-bundle-fill { stroke: #ffffff; fill: none; stroke-linecap: round; }',
+    '.as-cover-line { stroke: #14202c; stroke-width: 1.1; fill: none; }',
+    '.as-cover-rib { stroke: #58697a; stroke-width: 0.85; }',
+    '.as-cover-braid { stroke: #58697a; stroke-width: 0.8; fill: none; }',
     '.as-breakout { fill: #14202c; stroke: none; }',
-    '.as-conn-ref { font-size: 14px; font-weight: 700; fill: #14202c; }',
-    '.as-conn-ref-sm { font-size: 11.5px; font-weight: 700; fill: #14202c; }',
-    '.as-label-box { fill: #ffffff; stroke: #14202c; stroke-width: 1; }',
-    '.as-label-text { font-size: 10.5px; fill: #14202c; }',
+    /* Yazılar */
+    '.as-conn-ref { font-size: 15px; font-weight: 700; fill: #14202c; }',
+    '.as-conn-ref-sm { font-size: 12.5px; font-weight: 700; fill: #14202c; }',
     '.as-leader { stroke: #b93a3a; stroke-width: 1; fill: none; }',
-    '.as-balloon { fill: #ffffff; stroke: #b93a3a; stroke-width: 1.4; }',
-    '.as-balloon-text { font-size: 12px; font-weight: 700; fill: #b93a3a; }',
+    '.as-balloon { fill: #ffffff; stroke: #b93a3a; stroke-width: 1.5; }',
+    '.as-balloon-text { font-size: 13px; font-weight: 700; fill: #b93a3a; }',
     '.as-dim { stroke: #14202c; stroke-width: 0.9; }',
     '.as-dim-arrow { fill: #14202c; }',
-    '.as-ext { stroke: #8a97a3; stroke-width: 0.7; stroke-dasharray: 3 2; }',
+    '.as-ext { stroke: #8a97a3; stroke-width: 0.7; stroke-dasharray: 4 3; }',
     '.as-dim-bg { fill: #ffffff; }',
-    '.as-dim-text { font-size: 12px; fill: #14202c; font-weight: 600; }',
-    '.as-seg-text { font-size: 9px; fill: #46566a; }',
-    '.as-acc-note { font-size: 10px; fill: #1e7a3a; }',
-    '.as-note { font-size: 10px; fill: #46566a; }',
+    '.as-dim-text { font-size: 12.5px; fill: #14202c; font-weight: 600; }',
+    '.as-seg-text { font-size: 9.5px; fill: #46566a; }',
+    '.as-note { font-size: 10.5px; fill: #46566a; }',
     '.as-warn { fill: #ffffff; stroke: #14202c; stroke-width: 1.2; }',
     '.as-warn-text { font-size: 9px; fill: #14202c; font-weight: 700; }',
     '.as-empty { font-size: 13px; fill: #8a97a3; }',
     '.as-guide-frame { fill: none; stroke: #14202c; stroke-width: 1.2; }',
     '.as-guide-title { font-size: 15px; font-weight: 700; fill: #14202c; text-decoration: underline; }',
-    '.as-guide-text { font-size: 12.5px; fill: #14202c; letter-spacing: 0.3px; }',
-    '.as-guide-dot { fill: #ffffff; stroke: #b93a3a; stroke-width: 1.2; }'
+    '.as-guide-text { font-size: 12px; fill: #14202c; letter-spacing: 0.3px; }'
   ].join('\n');
 
   window.HAssembly = {
-    build, buildCoveringGuide, CSS, COVERS, drawCover,
-    buildGraph, buildTree, layoutTree, layoutX, pickRoot
+    build, buildCoveringGuide, CSS, drawRun, halfWidth,
+    buildGraph, buildTree, treePath, loadSegments, layoutTree, layoutX, pickRoot
   };
 })();

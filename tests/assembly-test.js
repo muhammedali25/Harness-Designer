@@ -1,9 +1,12 @@
 /* Montaj çizimi topoloji testleri
  *
- * v2.2.0'da bulunan hata: çizim yıldız topolojisi varsayıyordu; yalnızca ana
- * konektöre DOĞRUDAN bağlı kablolar dallanıyor, ikinci ve daha derin seviyedeki
- * bağlantılar (BP1→D1, D1→J3, SP1→J3, GND1→E1 …) çizime hiç girmiyordu.
- * Bu paket, her bağlantının ve her varlığın çizimde yer aldığını doğrular.
+ * v2.2.0 hatası: çizim yıldız topolojisi varsayıyordu; yalnızca ana konektöre
+ * DOĞRUDAN bağlı kablolar dallanıyor, daha derin bağlantılar (BP1→D1, D1→J3,
+ * SP1→J3, GND1→E1 …) çizime hiç girmiyordu.
+ *
+ * v2.4.0 modeli: demet FİZİKSEL olarak bir ağaçtır; kablolar bu ağaç üzerinde
+ * yol alır ve geçtikleri her parçanın damar sayısını artırır. Bu paket hem
+ * kapsamı (hiçbir varlık/kablo düşmüyor) hem de damar yükü hesabını doğrular.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,7 +32,7 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
   'render/symbols.js', 'render/face.js', 'data/library.js', 'core/migrate.js', 'core/derive.js',
   'core/demo.js', 'render/assembly.js'].forEach(load);
 
-const { HSchema, HAssembly, HDemo } = sandbox;
+const { HSchema, HAssembly, HDemo, HMigrate } = sandbox;
 
 let pass = 0, fail = 0;
 function t(name, fn) {
@@ -37,15 +40,25 @@ function t(name, fn) {
   catch (e) { fail++; console.log('  ✗ ' + name + '\n      ' + e.message); }
 }
 function eq(a, b, m) { if (a !== b) throw new Error((m || '') + ' beklenen=' + JSON.stringify(b) + ' gelen=' + JSON.stringify(a)); }
+function deq(a, b, m) { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error((m || '') + ' beklenen=' + y + ' gelen=' + x); }
 function ok(v, m) { if (!v) throw new Error(m || 'false'); }
 
-/* Çizimdeki parça bilgi etiketlerini ("450 mm · 2 damar") çıkarır */
+/* Çizimdeki parça bilgi etiketleri ("450 mm · 3 damar …") */
 function segLabels(svg) {
-  return (svg.match(/>(\d+) mm · (\d+) damar</g) || []).map((x) => x.slice(1, -1));
+  return (svg.match(/>(\d+) mm · (\d+) damar/g) || []).map((x) => x.slice(1));
 }
-/* Balon etiketlerindeki referansları çıkarır */
 function drawnRefs(res) {
   return res.labels.map((l) => l.text.split(' ')[0]);
+}
+/* Fiziksel demet ağacı */
+function treeOf(state) {
+  const g = HAssembly.buildGraph(state);
+  const visited = {};
+  const root = HAssembly.pickRoot(state, g, g.nodes);
+  return { g, tree: HAssembly.buildTree(g, root, visited) };
+}
+function segCountOf(tree) {
+  return Object.keys(tree.children).reduce((a, k) => a + tree.children[k].length, 0);
 }
 
 console.log('\n=== Bağlantı grafiği ===');
@@ -53,13 +66,8 @@ const demo = HDemo.build();
 const graph = HAssembly.buildGraph(demo);
 
 t('aynı iki varlık arasındaki kablolar tek parçada toplanır', () => {
-  /* J1–J2 arasında 2 kablo var (koaks + bükümlü çift) -> tek parça */
-  const ids = Object.keys(graph.edges);
-  eq(ids.length, 10, 'demet parçası sayısı');
-  const j1j2 = Object.values(graph.edges).find((e) => {
-    const a = e.a + '|' + e.b;
-    return /conn/.test(a) && e.wires.length === 2;
-  });
+  eq(Object.keys(graph.edges).length, 10, 'grafik kenar sayısı');
+  const j1j2 = Object.values(graph.edges).find((e) => e.wires.length === 2);
   ok(j1j2, 'J1–J2 iki damarlı parça bulunamadı');
 });
 t('grafikte tüm varlıklar var', () => eq(graph.nodes.length, 8));
@@ -69,51 +77,94 @@ t('kablosuz varlık grafiğe girmez', () => {
   eq(HAssembly.buildGraph(s).nodes.length, 8, 'bağlantısız konektör grafiğe girdi');
 });
 
-console.log('\n=== Çizim kapsamı (asıl hata) ===');
+console.log('\n=== Çizim kapsamı (bildirilen hata) ===');
 const res = HAssembly.build(demo);
 
-t('her demet parçası çizimde bir hat olarak yer alır', () => {
-  const drawn = segLabels(res.svg);
-  eq(drawn.length, Object.keys(graph.edges).length,
-    'çizilen parça sayısı grafikteki parça sayısıyla eşleşmiyor');
+t('çizilen parça sayısı fiziksel ağaç parçası sayısına eşit', () => {
+  const { g, tree } = treeOf(demo);
+  const segCount = segCountOf(tree);
+  eq(segCount, g.nodes.length - 1, 'ağaç parça sayısı düğüm-1 olmalı');
+  eq(segLabels(res.svg).length, segCount, 'çizilen parça sayısı ağaçla eşleşmiyor');
 });
-t('her parçanın uzunluğu ve damar sayısı çizimde doğru', () => {
-  const drawn = segLabels(res.svg).slice().sort();
-  const expected = Object.values(graph.edges)
-    .map((e) => (e.lengthMm || 0) + ' mm · ' + e.wires.length + ' damar').sort();
-  eq(JSON.stringify(drawn), JSON.stringify(expected), 'parça bilgileri eşleşmiyor');
-});
-t('BP1 → D1 bağlantısı çizimde (bildirilen hata)', () => {
-  const e = Object.values(graph.edges).find((x) => /node/.test(x.a + x.b) && /comp/.test(x.a + x.b));
-  ok(e, 'BP1–D1 parçası grafikte yok');
-  ok(segLabels(res.svg).indexOf(e.lengthMm + ' mm · ' + e.wires.length + ' damar') >= 0,
-    'BP1–D1 çizimde yok');
-});
-t('D1 ve J3 çizimde görünür (bildirilen hata)', () => {
-  const refs = drawnRefs(res);
-  ok(refs.indexOf('D1') >= 0, 'D1 çizimde yok');
-  ok(refs.indexOf('J3') >= 0, 'J3 çizimde yok');
-});
-t('grafikteki her varlık çizimde balonlanır', () => {
+t('her varlık çizimde balonlanır', () => {
   const refs = drawnRefs(res);
   ['J1', 'J2', 'J3', 'BP1', 'SP1', 'GND1', 'E1', 'D1'].forEach((r) => {
     ok(refs.indexOf(r) >= 0, r + ' çizimde yok');
   });
   eq(res.labels.length, 8, 'etiket sayısı varlık sayısıyla eşleşmiyor');
 });
+t('D1 ve J3 çizimde görünür', () => {
+  const refs = drawnRefs(res);
+  ok(refs.indexOf('D1') >= 0, 'D1 çizimde yok');
+  ok(refs.indexOf('J3') >= 0, 'J3 çizimde yok');
+});
+t('diyoda giden parça çizimde ve damar taşıyor', () => {
+  const { g, tree } = treeOf(demo);
+  const load = HAssembly.loadSegments(demo, g, tree);
+  const compKey = Object.keys(load).find((k) => k.indexOf('component') === 0);
+  ok(compKey, 'diyota giden parça yok');
+  ok(load[compKey].count >= 1, 'diyot parçasında damar yok');
+});
 t('çizimde NaN / undefined yok', () => {
   ok(!/NaN|undefined/.test(res.svg), 'çizimde NaN veya undefined var');
 });
 
-console.log('\n=== Çevrimli topoloji ===');
-t('çevrim kenarları da çizilir, atlanmaz', () => {
-  /* Demo grafiği 8 düğüm / 10 kenar -> kapsayan ağaç 7 kenar, 3 çevrim */
-  const nodes = graph.nodes.length, edges = Object.keys(graph.edges).length;
-  eq(edges - (nodes - 1), 3, 'beklenen çevrim sayısı');
-  eq(segLabels(res.svg).length, edges, 'çevrim kenarları çizilmemiş');
+console.log('\n=== Damar yükü (demet kalınlığı) ===');
+t('hiçbir kablo düşmez — her kablo en az bir parçadan geçer', () => {
+  const { g, tree } = treeOf(demo);
+  const load = HAssembly.loadSegments(demo, g, tree);
+  const seen = new Set();
+  Object.keys(load).forEach((k) => load[k].wires.forEach((w) => seen.add(w.id)));
+  eq(seen.size, demo.wires.length, 'bazı kablolar hiçbir parçaya yüklenmemiş');
 });
-t('çevrim bilgi notu üretilir', () => {
-  ok(res.warnings.some((w) => /ana dal yapısının dışında/.test(w)), 'bilgi notu yok');
+t('damar sayıları parçadan parçaya değişir', () => {
+  const { g, tree } = treeOf(demo);
+  const load = HAssembly.loadSegments(demo, g, tree);
+  const counts = Object.keys(load).map((k) => load[k].count);
+  ok(Math.max.apply(null, counts) > Math.min.apply(null, counts), 'tüm parçalar aynı damar sayısında');
+});
+t('en yüklü parça kökten çıkar (ana demet)', () => {
+  const { g, tree } = treeOf(demo);
+  const load = HAssembly.loadSegments(demo, g, tree);
+  const rootKids = tree.children[tree.rootKey].map((c) => load[c.key].count);
+  const all = Object.keys(load).map((k) => load[k].count);
+  eq(Math.max.apply(null, rootKids), Math.max.apply(null, all), 'en yüklü parça kökten çıkmıyor');
+});
+t('kalınlık damar sayısıyla artar, tek damar demet değildir', () => {
+  eq(HAssembly.halfWidth(1), 0, 'tek damar demet olarak çizilmemeli');
+  ok(HAssembly.halfWidth(6) > HAssembly.halfWidth(2), 'kalınlık artmalı');
+  ok(HAssembly.halfWidth(200) <= 15, 'kalınlık sınırlanmalı');
+});
+t('uç parçası yalnızca o uca giden kabloları taşır', () => {
+  const { g, tree } = treeOf(demo);
+  const load = HAssembly.loadSegments(demo, g, tree);
+  const e1Key = Object.keys(load).find((k) => k.indexOf('terminal') === 0);
+  ok(e1Key, 'terminale giden parça yok');
+  eq(load[e1Key].count, 1, 'halka uca giden parçada 1 damar olmalı');
+});
+
+console.log('\n=== Ağaç yolu (kablo yönlendirme) ===');
+t('iki uç arasındaki yol uçlardan başlar ve biter', () => {
+  const { tree } = treeOf(demo);
+  const keys = Object.keys(tree.depth);
+  const a = keys[1], b = keys[keys.length - 1];
+  const p = HAssembly.treePath(tree, a, b);
+  eq(p[0], a, 'yol A ucundan başlamalı');
+  eq(p[p.length - 1], b, 'yol B ucunda bitmeli');
+  eq(new Set(p).size, p.length, 'yolda tekrar var');
+});
+t('aynı düğüm için yol tek elemanlı', () => {
+  const { tree } = treeOf(demo);
+  deq(HAssembly.treePath(tree, tree.rootKey, tree.rootKey), [tree.rootKey]);
+});
+t('yol üzerindeki ardışık düğümler ağaçta komşudur', () => {
+  const { tree } = treeOf(demo);
+  const keys = Object.keys(tree.depth);
+  const p = HAssembly.treePath(tree, keys[keys.length - 1], keys[1]);
+  for (let i = 0; i < p.length - 1; i++) {
+    const u = p[i], v = p[i + 1];
+    ok(tree.parent[u] === v || tree.parent[v] === u, u + ' ile ' + v + ' komşu değil');
+  }
 });
 
 console.log('\n=== Kopuk demetler ===');
@@ -127,11 +178,11 @@ t('birbirine bağlı olmayan demetler ayrı çizilir', () => {
     lengthMm: 500
   });
   const r2 = HAssembly.build(s);
-  const refs = r2.labels.map((l) => l.text.split(' ')[0]);
+  const refs = drawnRefs(r2);
   ok(refs.indexOf('JA') >= 0 && refs.indexOf('JB') >= 0, 'ikinci demet çizilmemiş');
   ok(r2.warnings.some((w) => /ayrı demet/.test(w)), 'ayrı demet uyarısı yok');
   ok(/AYRI DEMET 2/.test(r2.svg), 'ayrı demet başlığı yok');
-  ok(segLabels(r2.svg).indexOf('500 mm · 1 damar') >= 0, 'ikinci demetin hattı çizilmemiş');
+  ok(segLabels(r2.svg).some((l) => /^500 mm/.test(l)), 'ikinci demetin hattı çizilmemiş');
 });
 
 console.log('\n=== Sınır durumları ===');
@@ -153,7 +204,7 @@ t('tek kablolu proje', () => {
   eq(r.labels.length, 2);
   eq(segLabels(r.svg).length, 1);
 });
-t('uzun zincir (5 seviye) tamamen çizilir', () => {
+t('uzun zincir (6 düğüm) tamamen çizilir', () => {
   const s = HSchema.createEmpty();
   const items = [];
   for (let i = 0; i < 6; i++) items.push(HSchema.addConnector(s, { refDes: 'K' + i, pinCount: 2 }));
@@ -190,8 +241,7 @@ t('aynı varlık içinde köprü kablo çizimi bozmaz', () => {
   const p = HSchema.signalPins(c);
   HSchema.addWire(s, {
     endA: { kind: 'connector', refId: c.id, pinId: p[0].id },
-    endB: { kind: 'connector', refId: c.id, pinId: p[1].id },
-    lengthMm: 50
+    endB: { kind: 'connector', refId: c.id, pinId: p[1].id }, lengthMm: 50
   });
   const t2 = HSchema.addTerminal(s, { refDes: 'E1', type: 'ring' });
   HSchema.addWire(s, {
@@ -214,7 +264,7 @@ t('taşınmış v1 projesi çizilebilir', () => {
       { id: 'w2', endA: { kind: 'connector', refId: 'c1', pinId: 'p2' }, endB: { kind: 'looseEnd', refId: 'l1' }, lengthMm: 150 }
     ]
   };
-  const m = sandbox.HMigrate.migrate(v1);
+  const m = HMigrate.migrate(v1);
   const r = HAssembly.build(m);
   eq(r.labels.length, 3);
   eq(segLabels(r.svg).length, 2);
@@ -231,12 +281,9 @@ t('dallar çakışmayan şeritlere yerleşir', () => {
       endB: { kind: 'terminal', refId: t2.id }, lengthMm: 200
     });
   }
-  const g = HAssembly.buildGraph(s);
-  const visited = {};
-  const root = HAssembly.pickRoot(s, g, g.nodes);
-  const tree = HAssembly.buildTree(g, root, visited);
+  const { tree } = treeOf(s);
   const lay = HAssembly.layoutTree(tree, 0);
-  const ys = Object.keys(lay.y).filter((k) => k !== root).map((k) => lay.y[k]);
+  const ys = Object.keys(lay.y).filter((k) => k !== tree.rootKey).map((k) => lay.y[k]);
   eq(new Set(ys).size, ys.length, 'iki dal aynı y konumunda');
 });
 t('kök en çok bağlantılı konektör seçilir', () => {
@@ -253,6 +300,19 @@ t('konektör yoksa da kök seçilebilir', () => {
   const r = HAssembly.build(s);
   ok(r.svg.indexOf('<svg') === 0);
   eq(r.labels.length, 2);
+});
+
+console.log('\n=== Çorap / kılıf gösterimi ===');
+t('kılıf tanımlı parçada desen çizilir', () => {
+  ok(/as-cover-line|as-cover-braid|as-cover-rib/.test(res.svg), 'çorap deseni yok');
+});
+t('kılıf adı parça etiketinde görünür', () => {
+  ok(/Isıyla Daralan Makaron/.test(res.svg), 'kılıf adı etikette yok');
+});
+t('kaplama kılavuzu tüm tipleri gösterir', () => {
+  const guide = HAssembly.buildCoveringGuide();
+  ['ÖRGÜ KILIF', 'KONVOLÜT BORU', 'SPİRAL SARIM', 'KABLO BANDI', 'EMI EKRAN ÖRGÜSÜ']
+    .forEach((n) => ok(guide.indexOf(n) >= 0, n + ' kılavuzda yok'));
 });
 
 console.log('\n' + (fail === 0 ? '✅ ' : '❌ ') + pass + ' başarılı, ' + fail + ' başarısız\n');
