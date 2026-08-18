@@ -471,33 +471,36 @@
 
   /* Bir uç noktasının kısa etiketi, sinyali ve referansı */
   function endpointInfo(state, end) {
-    const none = { label: '?', signal: '', refDes: '?', pinNum: '-', kind: '' };
+    const none = { label: '?', short: '?', signal: '', refDes: '?', pinNum: '-', kind: '' };
     if (!end) return none;
     const e = findEntity(state, end.kind, end.refId);
     if (!e) return none;
 
     if (end.kind === 'connector' || end.kind === 'component') {
       const p = (e.pins || []).find((x) => x.id === end.pinId);
-      if (!p) return { kind: end.kind, refDes: e.refDes, pinNum: '?', signal: '', label: e.refDes + '-?' };
+      if (!p) return { kind: end.kind, refDes: e.refDes, pinNum: '?', signal: '', label: e.refDes + '-?', short: e.refDes };
       return {
         kind: end.kind,
         refDes: e.refDes,
         pinNum: p.num,
         signal: p.signal || '',
         isShell: !!p.isShell,
-        label: e.refDes + '-' + p.num
+        label: e.refDes + '-' + p.num,
+        short: e.refDes + '-' + p.num
       };
     }
     if (end.kind === 'terminal') {
       return {
         kind: 'terminal', refDes: e.refDes, pinNum: '-', signal: e.signal || '',
-        label: e.refDes + ' (' + labelOf(TERMINAL_TYPES, e.type) + ')'
+        label: e.refDes + ' (' + labelOf(TERMINAL_TYPES, e.type) + ')',
+        short: e.refDes
       };
     }
     if (end.kind === 'node') {
       return {
         kind: 'node', refDes: e.refDes, pinNum: '-', signal: '',
-        label: e.refDes + ' (' + labelOf(NODE_TYPES, e.type) + ')'
+        label: e.refDes + ' (' + labelOf(NODE_TYPES, e.type) + ')',
+        short: e.refDes
       };
     }
     return none;
@@ -512,7 +515,7 @@
     if (sigA && sigB) return sigA === sigB ? sigA : (sigA + '_' + sigB);
     if (sigA) return sigA;
     if (sigB) return sigB;
-    return a.label + '_' + b.label;
+    return (a.short || a.label) + '_' + (b.short || b.label);
   }
 
   /* Bir varlığı ve ona bağlı tüm kabloları siler */

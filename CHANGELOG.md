@@ -5,6 +5,42 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.5.0] - 2026-08-18 — Arayüz sadeleştirme, simge seti ve blok şema düzeltmeleri
+
+### Düzeltilen hata — blok şema boş açılıyordu
+Blok şema sekmesi **gizliyken** proje açıldığında (`Aç` / `Yeni` → `fitToView`),
+kanvasın ölçüsü 0×0 olduğu için sığdırma hesabı yakınlaştırmayı alt sınıra
+(%15) çökertiyor ve çizimi ekran dışına atıyordu; sekmeye dönüldüğünde sayfa
+boş görünüyordu. Artık ölçü alınamadığında istek erteleniyor ve sekme görünür
+olduğunda uygulanıyor. `zoomAt` ve `setZoom` de aynı şekilde korumalı.
+
+### Arayüz sadeleştirme
+- **Üst çubuk 7 düğmeden 4'e indi:** Yeni / Aç / Kaydet / Farklı Kaydet tek bir
+  **Dosya** menüsünde toplandı; menü öğelerinde kısayol rozetleri var.
+  Geriye Dosya · Antet · PDF Dışa Aktar · yardım · tema kaldı.
+- Üst çubuktaki Rev ve Tarih alanları kaldırıldı (Antet penceresinde zaten var);
+  Proje Adı ve Dok. No alanları genişletildi.
+- **Yardım düğmesi** eklendi (kısayol listesi, F1).
+
+### Simge seti (`render/icons.js`)
+- 40'ı aşkın tek renkli SVG çizgi simge. Emoji yerine SVG: her platformda aynı
+  görünür, tema rengini alır, teknik uygulamaya yakışır.
+- **Sekmelerin tamamı simgeli** — blok şema, montaj çizimi, wiring diagram,
+  konektör yüzü, notlar, malzeme listesi, test planı ayırt edilebilir.
+- Araç çubuğu düğmeleri simgeli: konektör, terminal, demet noktası, eleman,
+  geri al / yinele, ızgara, yapıştır, kütüphane, yakınlaştırma denetimleri.
+- Tema düğmesi güneş / ay simgesiyle durumu gösteriyor.
+
+### Blok şema
+- **Kablo adları kısaldı:** uçlarda sinyal adı yoksa üretilen ad artık tip
+  açıklamasını taşımıyor. `SP1 (Ek Noktası (Splice))_GND1 (Topraklama Noktası
+  (Ground Stud))` gibi kanvası kaplayan etiketler yerine `SP1_GND1` yazılıyor.
+  `endpointInfo` artık kısa etiket (`short`) de döndürüyor.
+- **Etiket kaydırma:** yan yana giden kabloların etiketleri eğri üzerinde
+  sıraya göre farklı noktalara yerleştiriliyor, üst üste binme azaldı.
+
+---
+
 ## [2.4.0] - 2026-08-18 — Teknik çizim kalitesi: gerçekçi konektör yüzü ve demet gösterimi
 
 Çizimler ekran görüntüsü alınarak gözle denetlendi ve harness / teknik resim
