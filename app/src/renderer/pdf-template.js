@@ -4,17 +4,22 @@
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
-  const SHEETS = [
-    'Sayfa 1 — Harness Montaj Çizimi',
-    'Sayfa 2 — Kablaj Blok Şeması',
-    'Sayfa 3 — Wiring Diagram (Elektriksel Bağlantı Şeması)',
-    'Sayfa 4 — Montaj ve Entegrasyon Notları',
-    'Sayfa 5 — Malzeme Listesi (BOM)',
-    'Sayfa 6 — Test Planı'
-  ];
+  /* Sayfa adları. Konektör yüz sayfası projedeki konektör sayısına göre
+   * çoğaldığından sayfa numarası sabit değildir; başlık, gerçek sayfa
+   * numarasıyla birlikte pageHeader() içinde kurulur. */
+  const SHEET = {
+    assembly: 'Harness Montaj Çizimi',
+    block: 'Kablaj Blok Şeması',
+    wiring: 'Wiring Diagram (Elektriksel Bağlantı Şeması)',
+    faces: 'Konektör Yüz Diyagramları ve Pin Tabloları',
+    notes: 'Montaj ve Entegrasyon Notları',
+    bom: 'Malzeme Listesi (BOM)',
+    test: 'Test Planı'
+  };
 
   /* ---- Üst bant: gizlilik + başlık + doküman değişiklik çizelgesi ---- */
-  function pageHeader(state, title) {
+  function pageHeader(state, sheetName, pageNum) {
+    const title = (pageNum != null ? 'Sayfa ' + pageNum + ' — ' : '') + sheetName;
     const m = state.meta;
     let revRows = '';
     (state.revisionHistory || []).forEach((r) => {
@@ -208,7 +213,7 @@
 
     const guide = window.HAssembly ? window.HAssembly.buildCoveringGuide() : '';
 
-    return '<section class="pdf-page">' + pageHeader(state, SHEETS[0]) +
+    return '<section class="pdf-page">' + pageHeader(state, SHEET.assembly, n) +
       '<div class="pdf-asm-row">' +
       '  <div class="pdf-asm-wrap">' + res.svg + '</div>' +
       '  <div class="pdf-side-col">' +
@@ -220,7 +225,7 @@
   }
 
   function pageBlock(state, svgEl, n, total) {
-    return '<section class="pdf-page">' + pageHeader(state, SHEETS[1]) +
+    return '<section class="pdf-page">' + pageHeader(state, SHEET.block, n) +
       '<div class="pdf-diagram-row">' +
       '  <div class="pdf-diagram-wrap">' + cloneSvgMarkup(svgEl) + '</div>' +
       '  <div class="pdf-side-col">' + buildLabelLegend(state) + '</div>' +
@@ -232,9 +237,50 @@
 
   function pageWiring(state, n, total) {
     const svg = window.HWireDrawing ? window.HWireDrawing.buildSvg(state) : '';
-    return '<section class="pdf-page">' + pageHeader(state, SHEETS[2]) +
+    return '<section class="pdf-page">' + pageHeader(state, SHEET.wiring, n) +
       '<div class="pdf-wiring-wrap">' + svg + '</div>' + buildMfgNotes(state) +
       pageFooter(state, n, total) + '</section>';
+  }
+
+  /* Konektör yüz diyagramları + pin tabloları.
+   * Konektör sayısı fazlaysa sayfa başına 3 konektör olacak şekilde bölünür. */
+  function pagesFaces(state, startNo, total) {
+    if (!window.HFace || !state.connectors.length) return [];
+    const PER_PAGE = 3;
+    const pages = [];
+    for (let i = 0; i < state.connectors.length; i += PER_PAGE) {
+      const chunk = state.connectors.slice(i, i + PER_PAGE);
+      let cards = '';
+      chunk.forEach((c) => {
+        const svg = HFace.buildSvg(c, { state, view: c.faceView });
+        let rows = '';
+        c.pins.forEach((p) => {
+          const used = HSchema.wiresAtPin(state, 'connector', c.id, p.id);
+          const w = used[0];
+          rows += '<tr' + (p.isShell ? ' class="shell"' : '') + '>' +
+            '<td class="b c">' + esc(p.isShell ? 'SH' : p.num) + '</td>' +
+            '<td>' + esc(p.signal || '—') + '</td>' +
+            '<td class="c">' + esc(p.contactSize || '—') + '</td>' +
+            '<td>' + esc(p.contactPN || '—') + '</td>' +
+            '<td class="c">' + (w ? esc(HSchema.wireAwg(state, w)) : '—') + '</td>' +
+            '<td class="c">' + (w ? esc(HColors.codeLabel(HSchema.wireColor(state, w)) || '—') : '—') + '</td>' +
+            '<td>' + (used.length ? esc(HSchema.endpointInfo(state,
+              (used[0].endA.refId === c.id && used[0].endA.pinId === p.id) ? used[0].endB : used[0].endA).label) : 'boş') + '</td>' +
+            '</tr>';
+        });
+        cards += '<div class="pdf-face-card">' +
+          '<div class="pdf-face-svg">' + svg + '</div>' +
+          '<table class="pdf-table small pdf-face-table"><thead><tr>' +
+          '<th>Kavite</th><th>Sinyal</th><th>Kontak</th><th>Kontak P/N</th><th>AWG</th><th>Renk</th><th>Karşı Uç</th>' +
+          '</tr></thead><tbody>' + rows + '</tbody></table>' +
+          '</div>';
+      });
+      const pageNo = startNo + pages.length;
+      pages.push('<section class="pdf-page">' + pageHeader(state, SHEET.faces, pageNo) +
+        '<div class="pdf-face-list">' + cards + '</div>' +
+        pageFooter(state, pageNo, total) + '</section>');
+    }
+    return pages;
   }
 
   function pageNotes(state, n, total) {
@@ -264,7 +310,7 @@
         '<td>' + (esc(nd.note) || '<span class="empty">—</span>') + '</td></tr>';
     });
 
-    return '<section class="pdf-page">' + pageHeader(state, SHEETS[3]) +
+    return '<section class="pdf-page">' + pageHeader(state, SHEET.notes, n) +
       '<div class="pdf-section-title">Genel Montajcı Talimatları</div>' +
       '<ol class="pdf-steps">' + steps + '</ol>' +
       (nodeRows
@@ -288,7 +334,7 @@
         '<td>' + esc(r.manufacturer) + '</td><td>' + esc(r.notes) + '</td></tr>';
     });
     if (!rows) rows = '<tr><td colspan="9" class="empty">Malzeme listesi boş.</td></tr>';
-    return '<section class="pdf-page">' + pageHeader(state, SHEETS[4]) +
+    return '<section class="pdf-page">' + pageHeader(state, SHEET.bom, n) +
       '<table class="pdf-table"><thead><tr>' +
       '<th>#</th><th>Kalem</th><th>Ref Des</th><th>Parça No</th><th>Açıklama</th><th>Miktar</th><th>Birim</th><th>Üretici</th><th>Not</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>' +
@@ -303,7 +349,7 @@
         '<td>' + esc(r.procedure) + '</td><td>' + esc(r.equipment) + '</td><td>' + esc(r.expectedResult) + '</td></tr>';
     });
     if (!rows) rows = '<tr><td colspan="6" class="empty">Test planı boş.</td></tr>';
-    return '<section class="pdf-page">' + pageHeader(state, SHEETS[5]) +
+    return '<section class="pdf-page">' + pageHeader(state, SHEET.test, n) +
       '<table class="pdf-table small"><thead><tr>' +
       '<th>#</th><th>Bağlantı / Ağ</th><th>Test Adı</th><th>Prosedür</th><th>Ekipman</th><th>Beklenen Sonuç</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>' +
@@ -428,24 +474,39 @@
       '.pdf-asm-row { display: flex; gap: 3mm; margin-bottom: 2.5mm; align-items: stretch; }',
       '.pdf-asm-wrap { flex: 1; height: 108mm; border: 1px solid #ccc; overflow: hidden; }',
       '.pdf-guide-wrap { border: 1px solid #ccc; padding: 1mm; }',
-      (window.HAssembly ? window.HAssembly.CSS : '')
+      (window.HAssembly ? window.HAssembly.CSS : ''),
+
+      /* Konektör yüz sayfası */
+      '.pdf-face-list { display: flex; gap: 4mm; align-items: flex-start; }',
+      '.pdf-face-card { flex: 1; min-width: 0; border: 1px solid #ccc; padding: 2mm; page-break-inside: avoid; }',
+      '.pdf-face-svg { height: 62mm; margin-bottom: 2mm; }',
+      '.pdf-face-svg .fc-svg { width: 100%; height: 100%; }',
+      '.pdf-face-table { font-size: 5.9pt; }',
+      '.pdf-face-table th { padding: 0.7mm 1mm; }',
+      '.pdf-face-table td { padding: 0.5mm 1mm; }',
+      '.pdf-face-table tr.shell td { background: #eaf4ec; font-weight: 700; }',
+      (window.HFace ? window.HFace.CSS : '')
     ].join('\n');
   }
 
   function buildPdfHtml(state, svgEl) {
-    const total = 6;
-    const pages = [
-      pageAssembly(state, 1, total),
-      pageBlock(state, svgEl, 2, total),
-      pageWiring(state, 3, total),
-      pageNotes(state, 4, total),
-      pageBom(state, 5, total),
-      pageTest(state, 6, total)
-    ].join('\n');
+    /* Konektör yüz sayfaları sayıya göre çoğaldığı için toplam önce hesaplanır. */
+    const faceCount = state.connectors.length ? Math.ceil(state.connectors.length / 3) : 0;
+    const total = 6 + faceCount;
+
+    let n = 1;
+    const pages = [];
+    pages.push(pageAssembly(state, n++, total));
+    pages.push(pageBlock(state, svgEl, n++, total));
+    pages.push(pageWiring(state, n++, total));
+    pagesFaces(state, n, total).forEach((p) => { pages.push(p); n++; });
+    pages.push(pageNotes(state, n++, total));
+    pages.push(pageBom(state, n++, total));
+    pages.push(pageTest(state, n++, total));
 
     return '<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8" />' +
       '<title>' + esc(state.meta.projectName) + '</title>' +
-      '<style>' + printCss() + '</style></head><body>' + pages + '</body></html>';
+      '<style>' + printCss() + '</style></head><body>' + pages.join('\n') + '</body></html>';
   }
 
   window.HPdf = { buildPdfHtml, cloneSvgMarkup };

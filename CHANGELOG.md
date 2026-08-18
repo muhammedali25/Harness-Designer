@@ -5,6 +5,67 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.2.0] - 2026-08-18 — Faz 3: Konektör yüz (face) diyagramı
+
+### Yüz diyagramı motoru (`render/face.js`)
+Konektörün kavite yerleşimi artık gerçek geometrisiyle çiziliyor ve pin
+numaraları kavitelerin üzerine yazılıyor.
+
+| Yerleşim | Geometri |
+|---|---|
+| Dairesel (MIL / Circular) | Altıgen kafes üzerinde merkeze en yakın N kavite — gerçek insert düzenlerinin yapısı (1, 7, 19, 37 … merkezli altıgen sayılar) |
+| D-Sub — 2 sıra | Kaydırmalı iki sıra + D biçimli kabuk (9 = 5+4, 25 = 13+12, 37 = 19+18) |
+| D-Sub HD — 3 sıra | Yüksek yoğunluk (HD-15 = 5+5+5) |
+| Micro-D | Dar adımlı iki sıra |
+| Dikdörtgen Izgara | Molex / Deutsch / header; zikzak (IDC) sırası desteklenir |
+| Koaksiyel | Tek merkez kontak + dış iletken halkası |
+
+### Görünüş yönü — kontakt tarafı / lehim tarafı
+- **Kontakt tarafı (mating / front):** konektöre eşleşme yüzünden bakış.
+- **Lehim tarafı (rear / wire side):** kablo tarafından bakış — **yatay ayna**.
+- Aynalama yalnızca konumları çevirir; **pin numaraları değişmez**.
+- Hangi taraftan bakıldığı çizimin üzerine her zaman kırmızı olarak yazılır
+  (`KONTAKT TARAFINDAN GÖRÜNÜŞ` / `LEHİM TARAFINDAN GÖRÜNÜŞ — AYNA`), böylece
+  imalatta sağ–sol karışıklığı önlenir.
+- Görünüş yönü konektör bazında ya da tüm proje için topluca değiştirilebilir.
+
+### Diyagram üzerindeki bilgiler
+- **Doluluk durumu:** bağlı kaviteler yeşil, boş kaviteler beyaz.
+- **Pim / soket ayrımı:** pim içi dolu nokta, soket içi boş halka olarak çizilir.
+- **Gövde (SH) rozeti:** gövdesi olan konektörlerde ekran bağlantısı ayrı bir
+  rozetle gösterilir ve bağlı olup olmadığı renklenir.
+- **Anahtarlama (keying) işareti:** dairesel kabuklarda kutup göstergesi çizilir.
+- Kavite üzerine gelindiğinde sinyal adı, kontak boyutu ve bağlantı durumu
+  ipucu olarak görünür.
+- Altta kavite sayısı, gövde boyutu, keying ve cinsiyet özeti.
+
+### Arayüz
+- **Yeni "Konektör Yüzleri" sayfası:** projedeki tüm konektörlerin yüz
+  diyagramları kart düzeninde; kavite doluluk oranı, görünüş yönünü çevirme ve
+  doğrudan düzenlemeye geçiş.
+- **Denetçide "Konektör Yüzü" bölümü:** canlı diyagram, yerleşim seçici ve
+  görünüş yönü düğmeleri. Diyagramdaki bir kaviteye tıklandığında ilgili pin
+  satırı işaretlenir, görünür alana kaydırılır ve sinyal alanı odaklanır.
+
+### PDF çıktısı
+- Yeni **"Konektör Yüz Diyagramları ve Pin Tabloları"** sayfası: her konektör
+  için yüz çizimi + kavite / sinyal / kontak boyutu / kontak P/N / AWG / renk /
+  karşı uç tablosu. Sayfa başına 3 konektör; konektör sayısına göre çoğalır.
+- Sayfa numaralandırması dinamik hale getirildi: başlıktaki numara, antetteki
+  "SAYFA n / N" değeri ve toplam sayfa sayısı artık her durumda tutarlı.
+  (Yeni sayfa eklenirken eski sabit indeksler kaydığı için başlıklar yanlış
+  numara gösteriyordu — düzeltildi.)
+- Konektörü olmayan projelerde yüz sayfası hiç üretilmez.
+
+### Doğrulama
+36 yeni birim testi (altıgen kafes halka yapısı, D-Sub sıra dağılımı, aynalama
+doğruluğu, etiket korunumu, doluluk / pim-soket / gövde / keying işaretleri,
+128 kaviteye kadar ölçeklenme, tüm kütüphane kayıtlarının çizilebilirliği) +
+Faz 1 ve Faz 2'nin 93 testi regresyon olarak yeniden çalıştırıldı.
+Toplam **129 test**, tarayıcı arayüz doğrulaması ve Electron açılış kontrolü.
+
+---
+
 ## [2.1.0] - 2026-08-18 — Faz 2: Pin numaralandırma motoru, kontak ve crimp veritabanı
 
 ### Pin numaralandırma motoru (`core/numbering.js`)

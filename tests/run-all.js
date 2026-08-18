@@ -1,0 +1,18 @@
+/* Tüm test paketlerini sırayla çalıştırır: node tests/run-all.js */
+const { execFileSync } = require('child_process');
+const path = require('path');
+
+const suites = ['model-test.js', 'numbering-test.js', 'face-test.js'];
+let failed = 0;
+
+suites.forEach((s) => {
+  process.stdout.write('\n=========== ' + s + ' ===========\n');
+  try {
+    execFileSync(process.execPath, [path.join(__dirname, s)], { stdio: 'inherit' });
+  } catch (e) {
+    failed++;
+  }
+});
+
+process.stdout.write('\n' + (failed ? '❌ ' + failed + ' pakette hata var\n' : '✅ Tüm test paketleri geçti\n'));
+process.exit(failed ? 1 : 0);

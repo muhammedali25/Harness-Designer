@@ -1,0 +1,444 @@
+/* Faz 1 model doğrulama testi (DOM'suz) */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const R = path.resolve(__dirname, '..', 'app', 'src', 'renderer');
+
+const store = {};
+const sandbox = {
+  console,
+  localStorage: {
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; }
+  },
+  Date, JSON, Math, Object, Array, String, Number, Set, Map, RegExp, Boolean, Error,
+  parseInt, parseFloat, isNaN, isFinite
+};
+sandbox.window = sandbox;
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+
+const load = (rel) => {
+  const src = fs.readFileSync(path.join(R, rel), 'utf8');
+  vm.runInContext(src, sandbox, { filename: rel });
+};
+
+['core/version.js', 'data/colors.js', 'data/contacts.js', 'core/schema.js', 'core/numbering.js',
+  'render/symbols.js', 'data/library.js', 'core/migrate.js', 'core/derive.js', 'core/demo.js'].forEach(load);
+
+const { HSchema, HColors, HMigrate, HDerive, HDemo, HLibrary, HSymbols, HVersion } = sandbox;
+
+let pass = 0, fail = 0;
+function t(name, fn) {
+  try { fn(); pass++; console.log('  ✓ ' + name); }
+  catch (e) { fail++; console.log('  ✗ ' + name + '\n      ' + e.message); }
+}
+function eq(a, b, msg) {
+  if (a !== b) throw new Error((msg || '') + ' beklenen=' + JSON.stringify(b) + ' gelen=' + JSON.stringify(a));
+}
+function ok(v, msg) { if (!v) throw new Error(msg || 'false'); }
+
+console.log('\n=== Sürüm ===');
+t('APP_VERSION package.json ile senkron', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'app', 'package.json'),'utf8'));
+  eq(HVersion.APP_VERSION, pkg.version, 'version.js ile package.json uyusmuyor');
+});
+t('SCHEMA_VERSION 2', () => eq(HSchema.SCHEMA_VERSION, 2));
+
+console.log('\n=== Renk veritabanı ===');
+t('kod ayrıştırma WH/BU', () => {
+  const c = HColors.parse('WH/BU');
+  eq(c.base, 'WH'); eq(c.stripe, 'BU');
+});
+t('eski Türkçe metin -> kod', () => eq(HColors.parse('Kirmizi').base, 'RD'));
+t('eski Türkçe (diyakritik) -> kod', () => eq(HColors.parse('Kırmızı').base, 'RD'));
+t('Siyah/Beyaz -> BK/WH', () => {
+  const c = HColors.parse('Siyah/Beyaz');
+  eq(c.base, 'BK'); eq(c.stripe, 'WH');
+});
+t('etiketler', () => {
+  eq(HColors.codeLabel({ base: 'WH', stripe: 'BU' }), 'WH/BU');
+  eq(HColors.trLabel({ base: 'WH', stripe: 'BU' }), 'Beyaz / Mavi şeritli');
+});
+t('GNYE gömülü şerit rengi', () => ok(HColors.stripeHexOf({ base: 'GNYE' })));
+
+console.log('\n=== Şema ===');
+t('boş proje yapısı', () => {
+  const s = HSchema.createEmpty();
+  ['connectors', 'terminals', 'nodes', 'components', 'cables', 'wires', 'segments'].forEach((k) => {
+    ok(Array.isArray(s[k]), k + ' dizi değil');
+  });
+  eq(s.schemaVersion, 2);
+});
+t('konektör shell pini otomatik eklenir', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { pinCount: 4 });
+  eq(HSchema.signalPins(c).length, 4, 'sinyal pini');
+  eq(c.pins.length, 5, 'toplam pin (shell dahil)');
+  ok(HSchema.shellPin(c), 'shell pini yok');
+  eq(c.shell.pinId, HSchema.shellPin(c).id);
+});
+t('shell kaldırma / geri ekleme', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { pinCount: 3 });
+  HSchema.detachShellPin(c);
+  eq(c.pins.length, 3);
+  eq(c.shell.pinId, null);
+  HSchema.attachShellPin(c);
+  eq(c.pins.length, 4);
+});
+t('pin sayısı değiştirme shell pinini korur', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { pinCount: 4 });
+  HSchema.resizeConnectorPins(c, 10);
+  eq(HSchema.signalPins(c).length, 10);
+  ok(HSchema.shellPin(c), 'büyütmede shell kayboldu');
+  eq(c.pins[c.pins.length - 1].isShell, true, 'shell sonda değil');
+  HSchema.resizeConnectorPins(c, 2);
+  eq(HSchema.signalPins(c).length, 2);
+  ok(HSchema.shellPin(c), 'küçültmede shell kayboldu');
+});
+t('varlık silme bağlı kabloları da siler', () => {
+  const s = HSchema.createEmpty();
+  const c1 = HSchema.addConnector(s, { pinCount: 2 });
+  const c2 = HSchema.addConnector(s, { pinCount: 2 });
+  HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: c1.id, pinId: c1.pins[0].id },
+    endB: { kind: 'connector', refId: c2.id, pinId: c2.pins[0].id }
+  });
+  eq(s.wires.length, 1);
+  HSchema.removeEntity(s, 'connector', c1.id);
+  eq(s.wires.length, 0, 'kablo silinmedi');
+  eq(s.connectors.length, 1);
+});
+t('çok damarlı kablo damar üretir', () => {
+  const s = HSchema.createEmpty();
+  const cab = HSchema.addCable(s, { type: 'stp' });
+  eq(cab.conductors.length, 3, '2 damar + ekran');
+  ok(cab.conductors[2].isShield);
+  ok(cab.shielded);
+});
+t('wireColor damardan gelir', () => {
+  const s = HSchema.createEmpty();
+  const cab = HSchema.addCable(s, { type: 'twisted-pair' });
+  const w = HSchema.addWire(s, { endA: null, endB: null, cableId: cab.id, conductorId: cab.conductors[1].id, color: 'RD' });
+  eq(HSchema.wireColor(s, w).base, cab.conductors[1].color.base, 'damar rengi kullanılmadı');
+});
+t('eleman uçları tip tanımından gelir', () => {
+  const s = HSchema.createEmpty();
+  const d = HSchema.addComponent(s, { type: 'diode' });
+  eq(d.pins.length, 2);
+  eq(d.pins[0].num, 'A'); eq(d.pins[1].num, 'K');
+  eq(d.refDes[0], 'D');
+  const r = HSchema.addComponent(s, { type: 'resistor' });
+  eq(r.refDes, 'R1');
+});
+t('endpointInfo tüm tipleri çözer', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J9', pinCount: 1 });
+  const term = HSchema.addTerminal(s, { refDes: 'E9', type: 'ring' });
+  const n = HSchema.addNode(s, { refDes: 'SP9', type: 'splice' });
+  eq(HSchema.endpointInfo(s, { kind: 'connector', refId: c.id, pinId: c.pins[0].id }).label, 'J9-1');
+  ok(HSchema.endpointInfo(s, { kind: 'terminal', refId: term.id }).label.indexOf('E9') === 0);
+  ok(HSchema.endpointInfo(s, { kind: 'node', refId: n.id }).label.indexOf('SP9') === 0);
+});
+
+console.log('\n=== v1 -> v2 taşıma ===');
+const v1Project = {
+  meta: { projectName: 'Eski Proje', classification: 'HIZMETE OZEL', partNumber: 'X-1' },
+  connectors: [{
+    id: 'conn_old_1', refDes: 'J1', name: 'ADC', partNumber: 'PN1', gender: 'Erkek (Pin)',
+    manufacturer: 'Amphenol', viewDirection: 'Lehim Tarafi (Rear / Solder View)',
+    symbol: 'dsub', pinSide: 'right', bootType: '90 Derece Buson', bootPartNumber: 'B-1',
+    breakoutMm: 30, stripLengthMm: 6, backshellPartNumber: 'BS-1', x: 100, y: 140, pinCount: 2,
+    pins: [{ id: 'pin_a', num: 1, signal: 'SIG' }, { id: 'pin_b', num: 2, signal: 'GND' }]
+  }],
+  looseEnds: [{ id: 'loose_1', refDes: 'FE1', terminationType: 'Ring Terminal', signal: 'CHASSIS', x: 400, y: 400 }],
+  wires: [
+    {
+      id: 'wire_1', endA: { kind: 'connector', refId: 'conn_old_1', pinId: 'pin_a' },
+      endB: { kind: 'looseEnd', refId: 'loose_1' },
+      cableType: 'Ekranli Tek Damar (Shielded Single)', awg: '22', color: 'Kirmizi',
+      shielded: true, lengthMm: 200, partNumber: 'M27500', sleeveType: 'Orgu Kilif (Braided Sleeving)', notes: 'not'
+    },
+    {
+      id: 'wire_2', endA: { kind: 'connector', refId: 'conn_old_1', pinId: 'pin_b' },
+      endB: { kind: 'connector', refId: 'conn_old_1', pinId: 'pin_a' },
+      cableType: 'Bukumlu Cift (Twisted Pair)', awg: '20', color: 'Siyah/Beyaz', lengthMm: 300
+    }
+  ],
+  manufacturingNotes: ['Eski not'],
+  bom: [], testPlan: []
+};
+
+const mig = HMigrate.migrate(JSON.parse(JSON.stringify(v1Project)));
+t('şema sürümü yükseldi', () => eq(mig.schemaVersion, 2));
+t('konektör taşındı, kimlik korundu', () => {
+  eq(mig.connectors.length, 1);
+  eq(mig.connectors[0].id, 'conn_old_1');
+  eq(mig.connectors[0].gender, 'pin');
+  eq(mig.connectors[0].faceView, 'rear');
+  eq(mig.connectors[0].faceLayout, 'dsub');
+});
+t('buşon / backshell kimliğe çevrildi', () => {
+  eq(mig.connectors[0].accessories.boot.type, 'angle90');
+  eq(mig.connectors[0].accessories.boot.partNumber, 'B-1');
+  eq(mig.connectors[0].accessories.backshell.partNumber, 'BS-1');
+});
+t('pinler + shell', () => {
+  eq(HSchema.signalPins(mig.connectors[0]).length, 2);
+  ok(HSchema.shellPin(mig.connectors[0]), 'shell eklenmedi');
+  eq(mig.connectors[0].pins[0].signal, 'SIG');
+});
+t('looseEnd -> terminal', () => {
+  eq(mig.terminals.length, 1);
+  eq(mig.terminals[0].type, 'ring');
+  eq(mig.terminals[0].refDes, 'FE1');
+});
+t('kablo uçları yeniden eşlendi', () => {
+  const w = mig.wires[0];
+  eq(w.endB.kind, 'terminal');
+  eq(w.endB.refId, mig.terminals[0].id);
+  eq(w.endA.pinId, 'pin_a');
+});
+t('kablo tipi ve renk çevrildi', () => {
+  eq(mig.wires[0].cableType, 'shielded-single');
+  eq(mig.wires[0].color.base, 'RD');
+  eq(mig.wires[0].sleeveType, 'braid');
+  eq(mig.wires[1].cableType, 'twisted-pair');
+  eq(mig.wires[1].twisted, true);
+  eq(mig.wires[1].color.base, 'BK');
+  eq(mig.wires[1].color.stripe, 'WH');
+});
+t('gizlilik derecesi düzeltildi', () => eq(mig.meta.classification, 'HİZMETE ÖZEL'));
+t('imalat notları korundu', () => eq(mig.manufacturingNotes[0], 'Eski not'));
+t('taşınan projede endpointInfo çalışıyor', () => {
+  const a = HSchema.endpointInfo(mig, mig.wires[0].endA);
+  eq(a.label, 'J1-1');
+});
+t('boş / bozuk girdi çökmez', () => {
+  ok(HMigrate.migrate(null).schemaVersion === 2);
+  ok(HMigrate.migrate({}).schemaVersion === 2);
+  ok(HMigrate.migrate({ connectors: [] }).schemaVersion === 2);
+});
+t('v2 projesi tekrar taşınınca bozulmaz', () => {
+  const again = HMigrate.migrate(JSON.parse(JSON.stringify(mig)));
+  eq(again.connectors.length, 1);
+  eq(HSchema.signalPins(again.connectors[0]).length, 2);
+  eq(again.wires.length, 2);
+  eq(again.terminals.length, 1);
+});
+
+console.log('\n=== Örnek proje ===');
+const demo = HDemo.build();
+t('demo oluşuyor', () => {
+  ok(demo.connectors.length >= 3, 'konektör');
+  ok(demo.wires.length >= 10, 'kablo');
+  ok(demo.nodes.length >= 3, 'nokta');
+  ok(demo.terminals.length >= 2, 'terminal');
+  ok(demo.components.length >= 1, 'eleman');
+});
+t('demo kablolarının uçları geçerli', () => {
+  demo.wires.forEach((w, i) => {
+    const a = HSchema.findEntity(demo, w.endA.kind, w.endA.refId);
+    const b = HSchema.findEntity(demo, w.endB.kind, w.endB.refId);
+    ok(a, 'kablo ' + i + ' uç A bulunamadı');
+    ok(b, 'kablo ' + i + ' uç B bulunamadı');
+    if (w.endA.pinId) ok(a.pins.some((p) => p.id === w.endA.pinId), 'kablo ' + i + ' pin A yok');
+    if (w.endB.pinId) ok(b.pins.some((p) => p.id === w.endB.pinId), 'kablo ' + i + ' pin B yok');
+  });
+});
+t('shell bağlantısı var', () => {
+  const shellWire = demo.wires.find((w) => {
+    const info = HSchema.endpointInfo(demo, w.endA);
+    return info.isShell;
+  });
+  ok(shellWire, 'shell üzerinden kablo yok');
+});
+t('BOM üretildi', () => {
+  ok(demo.bom.length > 0, 'BOM boş');
+  const items = demo.bom.map((r) => r.item);
+  ['Konektör', 'Kablo', 'Terminal'].forEach((i) => ok(items.indexOf(i) >= 0, i + ' kalemi yok'));
+});
+t('BOM kontak ve aksesuar içeriyor', () => {
+  const items = demo.bom.map((r) => r.item);
+  ok(items.indexOf('Kontak (Crimp)') >= 0, 'kontak yok');
+  ok(items.indexOf('Buşon') >= 0, 'buşon yok');
+  ok(items.indexOf('Backshell') >= 0, 'backshell yok');
+  ok(items.indexOf('Toz Kapağı') >= 0, 'toz kapağı yok');
+  ok(items.indexOf('Ek Noktası (Splice)') >= 0, 'splice yok');
+});
+t('test planı üretildi', () => {
+  ok(demo.testPlan.length > 0);
+  const names = demo.testPlan.map((r) => r.testName);
+  ok(names.some((n) => /VSWR/.test(n)), 'koaks VSWR testi yok');
+  ok(names.some((n) => /Ekran Süreklilik/.test(n)), 'ekran testi yok');
+  ok(names.some((n) => /Çekme/.test(n)), 'splice çekme testi yok');
+  ok(names.some((n) => /Kutup/.test(n)), 'diyot kutup testi yok');
+  ok(names.some((n) => /Hi-Pot/.test(n)), 'hipot testi yok');
+});
+
+console.log('\n=== Otomatik senkronizasyon (kilit davranışı) ===');
+t('kilitli satır senkronizasyonda korunur', () => {
+  const s = HDemo.build();
+  const row = s.bom.find((r) => r.item === 'Kablo');
+  row.locked = true;
+  row.description = 'ELLE DEĞİŞTİRİLDİ';
+  HDerive.syncBom(s);
+  const after = s.bom.find((r) => r.autoKey === row.autoKey);
+  eq(after.description, 'ELLE DEĞİŞTİRİLDİ');
+});
+t('kilitsiz satır yeniden hesaplanır', () => {
+  const s = HDemo.build();
+  const row = s.bom.find((r) => r.item === 'Konektör');
+  const before = row.qty;
+  row.qty = 999;
+  HDerive.syncBom(s);
+  eq(s.bom.find((r) => r.autoKey === row.autoKey).qty, before);
+});
+t('tekrarlı senkronizasyon satır çoğaltmaz', () => {
+  const s = HDemo.build();
+  const n1 = s.bom.length, t1 = s.testPlan.length;
+  HDerive.syncAll(s); HDerive.syncAll(s); HDerive.syncAll(s);
+  eq(s.bom.length, n1, 'BOM satır sayısı değişti');
+  eq(s.testPlan.length, t1, 'test planı satır sayısı değişti');
+});
+t('varlık silinince otomatik satır düşer', () => {
+  const s = HDemo.build();
+  const before = s.bom.filter((r) => r.item === 'Terminal').length;
+  ok(before > 0);
+  s.terminals.slice().forEach((tm) => HSchema.removeEntity(s, 'terminal', tm.id));
+  HDerive.syncBom(s);
+  eq(s.bom.filter((r) => r.item === 'Terminal').length, 0);
+});
+
+console.log('\n=== Kütüphane ===');
+t('yerleşik kayıtlar', () => ok(HLibrary.all().length >= 20));
+t('kayıt konektöre uygulanıyor', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { pinCount: 4 });
+  HLibrary.applyToConnector(c, HLibrary.findById('dsub-9'));
+  eq(c.symbol, 'dsub');
+  eq(c.faceLayout, 'dsub');
+  eq(HSchema.signalPins(c).length, 9, 'sabit pin sayısı uygulanmadı');
+  ok(c.shell.present);
+  eq(c.accessories.boot.type, 'molded');
+});
+t('shell içermeyen aile shell pinini kaldırır', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { pinCount: 4 });
+  HLibrary.applyToConnector(c, HLibrary.findById('molex-microfit'));
+  eq(c.shell.present, false);
+  eq(HSchema.shellPin(c), null);
+});
+t('kullanıcı kaydı ekleme / silme', () => {
+  const n0 = HLibrary.all().length;
+  const e = HLibrary.addCustom({ name: 'Test Konektör', symbol: 'dsub', gender: 'pin' });
+  eq(HLibrary.all().length, n0 + 1);
+  HLibrary.removeCustom(e.id);
+  eq(HLibrary.all().length, n0);
+});
+
+console.log('\n=== Semboller ===');
+t('tüm terminal tipleri sembol üretir', () => {
+  HSchema.TERMINAL_TYPES.forEach((tt) => {
+    const id = HSymbols.symbolForTerminal(tt.id);
+    const m = HSymbols.symbolMeta(id);
+    ok(m && m.svg && m.svg.length > 10, tt.id + ' sembolü boş');
+  });
+});
+t('tüm eleman tipleri sembol üretir', () => {
+  HSchema.COMPONENT_TYPES.forEach((ct) => {
+    const m = HSymbols.renderComponent(ct.id, 0, 0, 1);
+    ok(m.svg.length > 10, ct.id + ' sembolü boş');
+  });
+});
+t('tüm nokta tipleri sembol üretir', () => {
+  HSchema.NODE_TYPES.forEach((nt) => {
+    const m = HSymbols.renderNode(nt.id, 0, 0, 1);
+    ok(m.svg.length > 10, nt.id + ' sembolü boş');
+  });
+});
+t('tüm buşon / backshell tipleri çizilebilir', () => {
+  HSchema.BOOT_TYPES.forEach((b) => { HSymbols.renderBoot(b.id, 0, 0, 1, false); });
+  HSchema.BACKSHELL_TYPES.forEach((b) => { HSymbols.renderBackshell(b.id, 0, 0, 1, false); });
+});
+
+console.log('\n=== Çizim üreticileri ===');
+['render/assembly.js', 'render/wiredrawing.js'].forEach(load);
+t('montaj çizimi üretiliyor', () => {
+  const res = sandbox.HAssembly.build(demo);
+  ok(res.svg.indexOf('<svg') === 0, 'svg değil');
+  ok(res.labels.length > 0, 'etiket yok');
+});
+t('boş projede montaj çizimi çökmez', () => {
+  const res = sandbox.HAssembly.build(HSchema.createEmpty());
+  ok(res.svg.indexOf('<svg') === 0);
+});
+t('wiring diagram üretiliyor', () => {
+  const svg = sandbox.HWireDrawing.buildSvg(demo);
+  ok(svg.indexOf('<svg') === 0);
+  ok(svg.indexOf('WIRING DIAGRAM') > 0);
+});
+t('boş projede wiring diagram çökmez', () => {
+  ok(sandbox.HWireDrawing.buildSvg(HSchema.createEmpty()).indexOf('<svg') === 0);
+});
+t('taşınmış v1 projesinde çizimler üretiliyor', () => {
+  ok(sandbox.HAssembly.build(mig).svg.indexOf('<svg') === 0);
+  ok(sandbox.HWireDrawing.buildSvg(mig).indexOf('<svg') === 0);
+});
+t('ana demet dışı bağlantılar uyarı üretiyor', () => {
+  const s = HDemo.build();
+  const res = sandbox.HAssembly.build(s);
+  ok(Array.isArray(res.warnings), 'warnings dizisi yok');
+});
+
+console.log('\n=== Geçmiş (undo/redo) ===');
+load('core/history.js');
+t('geri al / yinele', () => {
+  let st = HSchema.createEmpty();
+  sandbox.HHistory.init({
+    getState: () => st,
+    applyState: (s) => { st = s; },
+    onUpdate: () => {}
+  });
+  eq(sandbox.HHistory.canUndo(), false);
+  HSchema.addConnector(st, { pinCount: 2 });
+  sandbox.HHistory.commit('a');
+  HSchema.addConnector(st, { pinCount: 2 });
+  sandbox.HHistory.commit('b');
+  eq(st.connectors.length, 2);
+  sandbox.HHistory.undo();
+  eq(st.connectors.length, 1, 'geri alma çalışmadı');
+  sandbox.HHistory.undo();
+  eq(st.connectors.length, 0);
+  eq(sandbox.HHistory.canUndo(), false);
+  sandbox.HHistory.redo();
+  eq(st.connectors.length, 1, 'yineleme çalışmadı');
+  sandbox.HHistory.redo();
+  eq(st.connectors.length, 2);
+});
+t('aynı etiketli hızlı düzenlemeler birleşir', () => {
+  let st = HSchema.createEmpty();
+  sandbox.HHistory.init({ getState: () => st, applyState: (s) => { st = s; }, onUpdate: () => {} });
+  const d0 = sandbox.HHistory.status().depth;
+  st.meta.projectName = 'A'; sandbox.HHistory.commit('ad');
+  st.meta.projectName = 'AB'; sandbox.HHistory.commit('ad');
+  st.meta.projectName = 'ABC'; sandbox.HHistory.commit('ad');
+  eq(sandbox.HHistory.status().depth, d0 + 1, 'birleştirme çalışmadı');
+});
+t('yeni düzenleme yinele kuyruğunu temizler', () => {
+  let st = HSchema.createEmpty();
+  sandbox.HHistory.init({ getState: () => st, applyState: (s) => { st = s; }, onUpdate: () => {} });
+  HSchema.addConnector(st, {}); sandbox.HHistory.commit('a');
+  HSchema.addConnector(st, {}); sandbox.HHistory.commit('b');
+  sandbox.HHistory.undo();
+  eq(sandbox.HHistory.canRedo(), true);
+  HSchema.addTerminal(st, {}); sandbox.HHistory.commit('c');
+  eq(sandbox.HHistory.canRedo(), false);
+});
+
+console.log('\n' + (fail === 0 ? '✅ ' : '❌ ') + pass + ' başarılı, ' + fail + ' başarısız\n');
+process.exit(fail ? 1 : 0);

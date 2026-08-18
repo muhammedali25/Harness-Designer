@@ -12,7 +12,7 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.1.0</span>
+      <span class="ver" id="brandVer">v2.2.0</span>
     </div>
 
     <div class="meta-fields">
@@ -37,6 +37,7 @@
     <button class="tab-btn active" data-tab="diagram">Blok Şema</button>
     <button class="tab-btn" data-tab="assembly">Montaj Çizimi</button>
     <button class="tab-btn" data-tab="wiring">Wiring Diagram</button>
+    <button class="tab-btn" data-tab="faces">Konektör Yüzleri</button>
     <button class="tab-btn" data-tab="notes">Montaj Notları</button>
     <button class="tab-btn" data-tab="bom">Malzeme Listesi</button>
     <button class="tab-btn" data-tab="testplan">Test Planı</button>
@@ -111,6 +112,14 @@
         <span class="hint">Elektriksel bağlantı şeması; hatlar gerçek kablo renginde çizilir ve bağlantılardan otomatik üretilir.</span>
       </div>
       <div class="panel-scroll" id="wiringPanel"></div>
+    </section>
+
+    <!-- ================= Konektör yüzleri ================= -->
+    <section id="tab-faces" class="tab-panel">
+      <div class="toolbar">
+        <span class="hint">Her konektörün kavite yerleşimi, pin numaraları ve doluluk durumu. Bir kaviteye tıklayarak o konektörü düzenleyebilirsiniz.</span>
+      </div>
+      <div class="panel-scroll" id="facesPanel"></div>
     </section>
 
     <section id="tab-notes" class="tab-panel"><div class="panel-scroll" id="notesPanel"></div></section>
@@ -215,8 +224,10 @@
 <script src="core/demo.js"></script>
 <script src="ui/diagram.js"></script>
 <script src="ui/inspector.js"></script>
+<script src="render/face.js"></script>
 <script src="render/assembly.js"></script>
 <script src="render/wiredrawing.js"></script>
+<script src="ui/faces.js"></script>
 <script src="ui/notes.js"></script>
 <script src="ui/bom.js"></script>
 <script src="ui/testplan.js"></script>

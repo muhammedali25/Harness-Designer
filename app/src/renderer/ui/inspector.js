@@ -296,8 +296,70 @@
     /* -- Numaralandırma -- */
     box.appendChild(buildNumberingSection(state, conn));
 
+    /* -- Yüz diyagramı -- */
+    box.appendChild(buildFaceSection(state, conn));
+
     /* -- Pinler -- */
     box.appendChild(buildPinSection(state, conn));
+  }
+
+  /* ---------- Konektör yüz diyagramı ---------- */
+
+  let focusPinId = null;
+
+  function buildFaceSection(state, conn) {
+    const sec = section('Konektör Yüzü', {
+      badge: conn.faceView === 'rear' ? 'LEHİM' : 'KONTAKT'
+    });
+
+    sec.body.appendChild(field('Yüz Yerleşimi', selectInput(HFace.LAYOUTS, conn.faceLayout, (v) => {
+      conn.faceLayout = v; onChange('face-layout');
+    })));
+
+    /* Görünüş yönü — iki durumlu düğme çifti */
+    const viewWrap = h('div', 'fld');
+    viewWrap.appendChild(h('label', null, 'Görünüş Yönü'));
+    const grp = h('div', 'tbtn-group face-view-group');
+    HSchema.VIEW_SIDES.forEach((vs) => {
+      const b = h('button', 'tbtn' + (conn.faceView === vs.id ? ' on' : ''), vs.tr.split(' (')[0]);
+      b.type = 'button';
+      b.title = vs.tr;
+      b.addEventListener('click', () => { conn.faceView = vs.id; onChange('face-view'); });
+      grp.appendChild(b);
+    });
+    viewWrap.appendChild(grp);
+    sec.body.appendChild(viewWrap);
+
+    /* Diyagram */
+    const wrap = h('div', 'face-wrap print-surface');
+    wrap.innerHTML = '<style>' + HFace.CSS + '</style>' + HFace.buildSvg(conn, { state, view: conn.faceView });
+    sec.body.appendChild(wrap);
+
+    /* Kavitelere tıklayınca ilgili pin satırı işaretlenir */
+    wrap.querySelectorAll('.fc-cav').forEach((g) => {
+      const pid = g.getAttribute('data-pin');
+      if (pid === focusPinId) g.classList.add('selected');
+      g.addEventListener('click', () => {
+        focusPinId = (focusPinId === pid) ? null : pid;
+        render();
+        if (focusPinId) {
+          const rowEl = box.querySelector('tr[data-pin="' + focusPinId + '"]');
+          if (rowEl) {
+            rowEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            const inp = rowEl.querySelector('input[type=text]:nth-of-type(1)');
+            const sig = rowEl.querySelectorAll('input[type=text]')[1] || inp;
+            if (sig) sig.focus();
+          }
+        }
+      });
+    });
+
+    sec.body.appendChild(h('div', 'fld-hint',
+      conn.faceView === 'rear'
+        ? 'Lehim tarafı görünüşü kontakt tarafının yatay aynasıdır; pin numaraları değişmez. Kabloları bu yönden takarken sağ–sol karışıklığına dikkat edin.'
+        : 'Kontakt tarafı görünüşü, konektöre eşleşme yüzünden bakışı gösterir. Kablolama lehim tarafından yapılıyorsa görünüşü değiştirin.'));
+
+    return sec;
   }
 
   /* ---------- Pin numaralandırma ---------- */
@@ -504,7 +566,9 @@
 
     conn.pins.forEach((p) => {
       const tr = document.createElement('tr');
+      tr.setAttribute('data-pin', p.id);
       if (p.isShell) tr.className = 'shell-row';
+      if (p.id === focusPinId) tr.classList.add('focus-row');
 
       /* Pin etiketi */
       const tdNum = document.createElement('td');
