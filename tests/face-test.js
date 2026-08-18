@@ -219,11 +219,17 @@ t('boş kaviteler serbest işaretlenir', () => {
   eq((svg.match(/fc-free/g) || []).length, 6);
   eq((svg.match(/fc-used/g) || []).length, 0);
 });
-t('pim / soket görsel ayrımı', () => {
+t('pim / soket görsel ayrımı (numarayı kapatmadan)', () => {
   const { s: s1, c: cp } = mkConn(4, 'circular', { gender: 'pin' });
   const { s: s2, c: cs } = mkConn(4, 'circular', { gender: 'socket' });
-  ok(/fc-pin-dot/.test(HFace.buildSvg(cp, { state: s1 })), 'pim işareti yok');
-  ok(/fc-socket-hole/.test(HFace.buildSvg(cs, { state: s2 })), 'soket işareti yok');
+  const pinSvg = HFace.buildSvg(cp, { state: s1 });
+  const sockSvg = HFace.buildSvg(cs, { state: s2 });
+  ok(/fc-pin/.test(pinSvg), 'pim sınıfı yok');
+  ok(/fc-socket/.test(sockSvg), 'soket sınıfı yok');
+  ok(/fc-bore/.test(sockSvg), 'soket yuva ağzı yok');
+  ok(!/fc-bore/.test(pinSvg), 'pimde yuva ağzı çizilmemeli');
+  /* Asıl hata: kavite ortasındaki işaret numarayı kapatıyordu. */
+  ok(!/fc-pin-dot/.test(pinSvg), 'numarayı kapatan merkez nokta geri gelmiş');
 });
 t('gövde rozeti dairesel konektörde var', () => {
   const { s, c } = mkConn(6, 'circular');
@@ -254,7 +260,7 @@ t('alt bilgi satırı kavite / gövde / keying gösterir', () => {
   const svg = HFace.buildSvg(c, { state: s });
   ok(/6 kavite/.test(svg));
   ok(/gövde 13/.test(svg));
-  ok(/keying A/.test(svg));
+  ok(/kama A/.test(svg));
 });
 t('MIL harf etiketleri yüzde görünüyor', () => {
   const { s, c } = mkConn(6, 'circular');

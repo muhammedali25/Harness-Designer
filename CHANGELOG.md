@@ -5,6 +5,64 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.4.0] - 2026-08-18 — Teknik çizim kalitesi: gerçekçi konektör yüzü ve demet gösterimi
+
+Çizimler ekran görüntüsü alınarak gözle denetlendi ve harness / teknik resim
+kurallarına göre yeniden ele alındı.
+
+### Konektör yüz diyagramı — gerçek insert geometrisi
+**Düzeltilen hata:** kavitenin ortasına çizilen pim/soket işareti **pin
+numarasının üstünü kapatıyordu**; harfler okunmuyordu. Artık MIL-STD-1560 insert
+düzeni sayfalarındaki gösterim uygulanıyor: kavite, numarası içine yazılan bir
+dairedir ve numaranın üstüne hiçbir işaret konmaz. Cinsiyet, çemberin biçimiyle
+belirtilir — pim tek kalın çember, soket içte ince ikinci çember (yuva ağzı).
+
+- **Gerçek kabuk kesiti:** kavrama tırtılı (knurl), kabuk cidarı ve dielektrik
+  (insert) yüzeyi ayrı ayrı çizilir; konektör artık tanınır bir profile sahip.
+- **Kama yuvaları (keyway):** anahtarlama, kırmızı bir işaret yerine kabuğa
+  açılmış çentikler olarak çizilir; ana kama ile yardımcı kamalar ayrılır ve
+  konumları anahtarlama harfine (N/A/B/C/D/E) göre değişir.
+- **Dielektrik yüzey kavite desenini sarar** — 4 kaviteli bir konektörde artık
+  kocaman boş halka kalmıyor; insert çapı desene göre hesaplanıyor.
+- **Panel konektörlerinde flanş** ve montaj delikleri, D-Sub'da **kilit vidası
+  kulakları**, dikdörtgen gövdelerde **kilit dili** çiziliyor.
+- **SH (gövde) rozeti** havada durmuyor; kabuğa bir kılavuz çizgiyle bağlanıyor.
+- Görünüş notu kartlardan taşıp kırpılıyordu; tuval genişliği artık metne göre
+  hesaplanıyor. Lehim tarafı görünüşünde "— AYNA" uyarısı korunuyor.
+
+### Montaj çizimi — demet gösterimi ve yerleşim
+**Kavramsal düzeltme:** demet fiziksel olarak bir ağaçtır; kablolar bu ağaç
+üzerinde yol alır. Önceki sürümde "çevrim" sayılan bağlantılar çizimin ortasından
+geçen dikey hatlar olarak çiziliyor ve çizimi okunmaz hale getiriyordu. Artık her
+kablo ağaç üzerindeki yolunu izliyor ve **geçtiği her parçanın damar sayısını
+artırıyor**.
+
+- **Kablolar artık demet olarak çiziliyor:** her parçanın kalınlığı o parçadan
+  geçen damar sayısıyla orantılı. Ana demet kalın, uç dallar ince, tek damarlı
+  hatlar tek kablo çizgisi. Önceden hepsi aynı kalınlıkta düz çizgiydi.
+- **Çorap / kılıf gösterimi:** örgü kılıf, EMI ekran örgüsü, konvolüt boru,
+  spiral sarım, kablo bandı ve ısıyla daralan makaron demet üzerine desen olarak
+  işleniyor; kılıf adı parça etiketinde yazıyor. Kaplama kılavuzu farklı demet
+  kalınlıklarıyla yenilendi.
+- **Çakışma önleyici etiket yerleştirme:** çizilen her demet, sembol ve yazı için
+  sınır kutusu ayrılıyor; etiketler boş konum bulana kadar kaydırılıyor.
+  Referans + açıklama tek blok halinde yerleştiriliyor, satırlar kopmuyor.
+  Alt daldaki etiketler aşağı, üst daldakiler yukarı aranıyor — önceden alt
+  daldaki bir etiket tüm çizimi tırmanıp üstteki balonlarla çakışıyordu.
+- **Konektörler büyütüldü** (sembol ölçeği 1.35×) ve ölçek tutarlı hale geldi.
+- **Ölçü çizgileri** artık geometriden kopma boşluğu bırakarak başlıyor ve
+  içerikten ayrı bir kuşakta toplanıyor.
+- Parça etiketleri demetin altında, referanslar üstünde — teknik çizim düzeni.
+
+### Doğrulama
+Montaj testleri yeni fiziksel-ağaç modeline göre yeniden yazıldı (29 test):
+damar yükü hesabı, hiçbir kablonun düşmemesi, en yüklü parçanın kökten çıkması,
+ağaç yolu doğruluğu, çorap gösterimi. Yüz testleri gerçek insert gösterimine
+uyarlandı — merkez işaretinin geri gelmediğini doğrulayan regresyon testi dahil.
+Toplam **158 test** geçiyor.
+
+---
+
 ## [2.3.0] - 2026-08-18 — Montaj çizimi topoloji motoru (hata düzeltmesi)
 
 ### Düzeltilen hata
