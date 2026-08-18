@@ -180,6 +180,22 @@
     };
   }
 
+  /* Pin numaralandırma ayarları — ayrıntılı davranış core/numbering.js içinde. */
+  function defaultNumbering(opts) {
+    opts = opts || {};
+    return {
+      scheme: opts.scheme || 'numeric',
+      start: opts.start || 1,
+      order: opts.order || 'row',
+      prefix: opts.prefix || '',
+      suffix: opts.suffix || '',
+      reverse: !!opts.reverse,
+      rowSize: opts.rowSize || 10,
+      customLabels: opts.customLabels || [],
+      groups: opts.groups || []
+    };
+  }
+
   function defaultAccessories(opts) {
     opts = opts || {};
     return {
@@ -211,15 +227,7 @@
       faceLayout: opts.faceLayout || 'circular',
       faceView: opts.faceView || 'mating',
       shell: defaultShell(opts.shell),
-      numbering: {
-        scheme: (opts.numbering && opts.numbering.scheme) || 'numeric',
-        start: (opts.numbering && opts.numbering.start) || 1,
-        order: (opts.numbering && opts.numbering.order) || 'row',
-        prefix: (opts.numbering && opts.numbering.prefix) || '',
-        suffix: (opts.numbering && opts.numbering.suffix) || '',
-        reverse: !!(opts.numbering && opts.numbering.reverse),
-        groups: (opts.numbering && opts.numbering.groups) || []
-      },
+      numbering: defaultNumbering(opts.numbering),
       accessories: defaultAccessories(opts),
       breakoutMm: opts.breakoutMm != null ? opts.breakoutMm : 30,
       stripLengthMm: opts.stripLengthMm != null ? opts.stripLengthMm : 6,
@@ -636,7 +644,7 @@
     GENDERS, MOUNT_TYPES, VIEW_SIDES, CABLE_TYPES, AWG_OPTIONS,
     TERMINAL_TYPES, NODE_TYPES, SPLICE_METHODS, COMPONENT_TYPES, COMP_PREFIX,
     BOOT_TYPES, BACKSHELL_TYPES, SLEEVE_TYPES, COLLECTIONS, KIND_LABELS,
-    makePin, attachShellPin, detachShellPin, signalPins, shellPin,
+    makePin, defaultNumbering, attachShellPin, detachShellPin, signalPins, shellPin,
     addConnector, resizeConnectorPins, addTerminal, addNode, addComponent, addCable, addWire, addSegment,
     findEntity, findConnector, findTerminal, findNode, findComponent, findCable, findWire, findPin,
     endpointInfo, computeWireLabel, removeEntity, removeWire, wiresAtPin, wiresAtEntity,

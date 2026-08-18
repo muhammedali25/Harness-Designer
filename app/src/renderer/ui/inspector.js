@@ -293,24 +293,220 @@
     mfg.body.appendChild(field('Yüz Diyagramı Görünüş Yönü', selectInput(HSchema.VIEW_SIDES, conn.faceView, (v) => { conn.faceView = v; onChange('faceview'); })));
     box.appendChild(mfg);
 
+    /* -- Numaralandırma -- */
+    box.appendChild(buildNumberingSection(state, conn));
+
     /* -- Pinler -- */
+    box.appendChild(buildPinSection(state, conn));
+  }
+
+  /* ---------- Pin numaralandırma ---------- */
+
+  function buildNumberingSection(state, conn) {
+    const N = conn.numbering;
     const sig = HSchema.signalPins(conn);
-    const pins = section('Pinler', { badge: String(sig.length) + (conn.shell.present ? ' + SH' : '') });
-    pins.body.appendChild(field('Pin Sayısı', numCommit(sig.length, (v) => {
+    const schemeLabel = HSchema.labelOf(HNumbering.SCHEMES, N.scheme).split(' (')[0].split(' —')[0];
+    const sec = section('Pin Numaralandırma', { collapsed: true, badge: schemeLabel });
+
+    sec.body.appendChild(field('Numaralandırma Şeması', selectInput(HNumbering.SCHEMES, N.scheme, (v) => {
+      N.scheme = v;
+      if (v === 'custom' && !N.customLabels.length) N.customLabels = HNumbering.captureCustom(conn);
+      onChange('num-sema');
+    })));
+
+    if (N.scheme === 'custom') {
+      sec.body.appendChild(field('Etiket Listesi (virgül veya satır ile ayırın)',
+        textArea(N.customLabels.join(', '), (v) => {
+          N.customLabels = v.split(/[,\n;]/).map((x) => x.trim()).filter((x) => x !== '');
+          onEdit('num-liste');
+        }), sig.length + ' kavite için ' + N.customLabels.length + ' etiket girildi.'));
+    } else {
+      sec.body.appendChild(row(
+        field('Başlangıç', numInput(N.start, (v) => { N.start = Number(v) || 1; onEdit('num-start'); }, { min: 1 })),
+        field('Ön Ek', textInput(N.prefix, (v) => { N.prefix = v; onEdit('num-prefix'); }, 'ör. P'))
+      ));
+      sec.body.appendChild(row(
+        field('Son Ek', textInput(N.suffix, (v) => { N.suffix = v; onEdit('num-suffix'); })),
+        N.scheme === 'rowAlpha'
+          ? field('Sıra Uzunluğu', numInput(N.rowSize, (v) => { N.rowSize = Number(v) || 10; onEdit('num-rowsize'); }, { min: 1 }))
+          : field('Sıralama', selectInput(HNumbering.ORDERS, N.order, (v) => { N.order = v; onEdit('num-order'); }))
+      ));
+      if (N.scheme === 'rowAlpha') {
+        sec.body.appendChild(field('Sıralama', selectInput(HNumbering.ORDERS, N.order, (v) => { N.order = v; onEdit('num-order'); })));
+      }
+      sec.body.appendChild(checkRow('Ters sırada numaralandır', N.reverse, (v) => { N.reverse = v; onEdit('num-reverse'); }));
+    }
+
+    /* Önizleme */
+    const previewOpts = {
+      scheme: N.scheme, start: N.start, prefix: N.prefix, suffix: N.suffix,
+      reverse: N.reverse, order: N.order, rowSize: N.rowSize, customLabels: N.customLabels
+    };
+    const groups = (N.groups || []).filter((g) => Number(g.count) > 0);
+    let previewText;
+    if (groups.length) {
+      const parts = [];
+      let used = 0;
+      groups.forEach((g) => {
+        const n = Math.min(Number(g.count) || 0, sig.length - used);
+        if (n <= 0) return;
+        parts.push(g.name + ': ' + HNumbering.generate(n, g).slice(0, 4).join(', ') + (n > 4 ? ' …' : ''));
+        used += n;
+      });
+      if (sig.length - used > 0) {
+        parts.push('Diğer: ' + HNumbering.generate(sig.length - used, previewOpts).slice(0, 4).join(', ') +
+          (sig.length - used > 4 ? ' …' : ''));
+      }
+      previewText = parts.join('   |   ');
+    } else {
+      previewText = HNumbering.preview(previewOpts, Math.min(sig.length, 10)) + (sig.length > 10 ? ' …' : '');
+    }
+    sec.body.appendChild(infoChip('Önizleme: ' + previewText, 'computed'));
+
+    const applyBtn = h('button', 'mini-btn', '⟳ Şemayı Pinlere Uygula');
+    applyBtn.type = 'button';
+    applyBtn.title = 'Elle girilmiş pin etiketlerinin üzerine yazar.';
+    applyBtn.addEventListener('click', () => {
+      const res = HNumbering.applyToConnector(conn);
+      onChange('num-uygula');
+      if (window.HApp) {
+        HApp.toast(res.duplicates.length
+          ? 'Uygulandı — dikkat: çakışan etiket var (' + res.duplicates.join(', ') + ')'
+          : 'Pin numaraları yeniden üretildi.', res.duplicates.length ? 'warn' : null);
+      }
+    });
+    sec.body.appendChild(applyBtn);
+
+    /* Çakışma uyarısı */
+    const val = HNumbering.validate(conn);
+    if (val.duplicates.length) {
+      sec.body.appendChild(infoChip('Çakışan pin etiketi: ' + val.duplicates.join(', '), 'warn'));
+    }
+    if (val.empties.length) {
+      sec.body.appendChild(infoChip(val.empties.length + ' pinin etiketi boş.', 'warn'));
+    }
+
+    /* -- Gruplar -- */
+    sec.body.appendChild(h('div', 'insp-divider'));
+    const gLabel = h('div', 'fld');
+    gLabel.appendChild(h('label', null, 'Kavite Grupları (karışık kontak boyutu için)'));
+    sec.body.appendChild(gLabel);
+
+    if (!(N.groups || []).length) {
+      sec.body.appendChild(h('div', 'fld-hint',
+        'Grup tanımlanmadı — tüm kaviteler yukarıdaki şemayı kullanır. ' +
+        'Örnek: ilk 4 kavite güç (size 16), kalanlar sinyal (size 22).'));
+    }
+
+    (N.groups || []).forEach((g, gi) => {
+      const gw = h('div', 'group-card');
+      const head = h('div', 'group-card-head');
+      head.appendChild(h('span', null, 'Grup ' + (gi + 1)));
+      const del = h('button', 'row-del-btn', '✕');
+      del.type = 'button';
+      del.addEventListener('click', () => {
+        N.groups.splice(gi, 1);
+        onChange('grup-sil');
+      });
+      head.appendChild(del);
+      gw.appendChild(head);
+
+      gw.appendChild(row(
+        field('Grup Adı', textInput(g.name, (v) => { g.name = v; onEdit('grup-ad'); }, 'ör. Güç')),
+        field('Kavite Adedi', numInput(g.count, (v) => { g.count = Number(v) || 0; onEdit('grup-adet'); }, { min: 0 }))
+      ));
+      gw.appendChild(row(
+        field('Şema', selectInput(HNumbering.SCHEMES.filter((s) => s.id !== 'custom'), g.scheme, (v) => { g.scheme = v; onEdit('grup-sema'); })),
+        field('Başlangıç', numInput(g.start, (v) => { g.start = Number(v) || 1; onEdit('grup-start'); }, { min: 1 }))
+      ));
+      gw.appendChild(row(
+        field('Ön Ek', textInput(g.prefix, (v) => { g.prefix = v; onEdit('grup-prefix'); })),
+        field('Kontak Boyutu', selectInput(
+          [{ id: '', tr: '— seçilmedi —' }].concat(HContacts.CONTACTS.map((c) => ({ id: c.size, tr: c.size + '  (' + HContacts.awgRangeLabel(c.size) + ')' }))),
+          g.contactSize, (v) => { g.contactSize = v; onEdit('grup-kontak'); }))
+      ));
+      sec.body.appendChild(gw);
+    });
+
+    const addG = h('button', 'mini-btn', '＋ Kavite Grubu Ekle');
+    addG.type = 'button';
+    addG.addEventListener('click', () => {
+      if (!N.groups) N.groups = [];
+      const used = N.groups.reduce((a, g) => a + (Number(g.count) || 0), 0);
+      const remaining = Math.max(0, sig.length - used);
+      const isFirst = N.groups.length === 0;
+      /* Sonraki grup, aynı şemada kaldığı sürece numaralandırmayı kaldığı
+         yerden sürdürür; aksi halde etiketler çakışır. */
+      const scheme = isFirst ? 'alphaMil' : N.scheme;
+      N.groups.push(HNumbering.makeGroup({
+        name: isFirst ? 'Güç' : (N.groups.length === 1 ? 'Sinyal' : 'Grup ' + (N.groups.length + 1)),
+        count: isFirst ? Math.min(4, sig.length) : remaining,
+        scheme: scheme,
+        start: isFirst ? 1 : used + 1,
+        contactSize: isFirst ? '16' : '22D'
+      }));
+      onChange('grup-ekle');
+    });
+    sec.body.appendChild(addG);
+
+    return sec;
+  }
+
+  /* ---------- Pin tablosu ---------- */
+
+  /* Bir pine bağlı kablonun AWG değeri (kontak uyum kontrolü için) */
+  function awgAtPin(state, conn, pin) {
+    const wires = HSchema.wiresAtPin(state, 'connector', conn.id, pin.id);
+    if (!wires.length) return null;
+    return HSchema.wireAwg(state, wires[0]);
+  }
+
+  function buildPinSection(state, conn) {
+    const sig = HSchema.signalPins(conn);
+    const sec = section('Pinler', { badge: String(sig.length) + (conn.shell.present ? ' + SH' : '') });
+
+    sec.body.appendChild(field('Pin Sayısı', numCommit(sig.length, (v) => {
       HSchema.resizeConnectorPins(conn, parseInt(v, 10) || 1);
       onChange('pin-sayisi');
     }, { min: 1, max: 256 }), 'Gövde (SH) bu sayıya dahil değildir.'));
 
+    /* Toplu kontak doldurma */
+    const fillBtn = h('button', 'mini-btn', '⟳ Kontakları Bağlı Kablo AWG\'sinden Doldur');
+    fillBtn.type = 'button';
+    fillBtn.title = 'Her pine bağlı kablonun AWG değerine göre kontak boyutu, parça no ve kıvırma aleti önerilir.';
+    fillBtn.addEventListener('click', () => {
+      let n = 0;
+      sig.forEach((p) => {
+        const awg = awgAtPin(state, conn, p);
+        if (!awg) return;
+        const size = HContacts.suggestSize(awg);
+        if (!size) return;
+        p.contactSize = size;
+        p.contactPN = HContacts.partNumberFor(size, conn.gender === 'socket' ? 'socket' : 'pin');
+        p.crimpTool = HContacts.toolFor(size).tool;
+        n++;
+      });
+      onChange('kontak-doldur');
+      if (window.HApp) HApp.toast(n ? n + ' pinin kontak bilgisi dolduruldu.' : 'Bağlı kablosu olan pin bulunamadı.', n ? null : 'warn');
+    });
+    sec.body.appendChild(fillBtn);
+
     const table = document.createElement('table');
-    table.className = 'pin-table';
+    table.className = 'pin-table pin-table-wide';
     const thead = document.createElement('tr');
-    ['Pin', 'Sinyal Adı', 'Kontak', ''].forEach((t) => { const th = document.createElement('th'); th.textContent = t; thead.appendChild(th); });
+    ['Pin', 'Sinyal Adı', 'Kontak', ''].forEach((t) => {
+      const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
+    });
     table.appendChild(thead);
+
+    const sizeOpts = [{ id: '', tr: '—' }].concat(HContacts.CONTACTS.map((c) => ({ id: c.size, tr: c.size })));
+    const mismatches = [];
 
     conn.pins.forEach((p) => {
       const tr = document.createElement('tr');
       if (p.isShell) tr.className = 'shell-row';
 
+      /* Pin etiketi */
       const tdNum = document.createElement('td');
       if (p.isShell) {
         tdNum.textContent = 'SH';
@@ -320,8 +516,10 @@
         ni.type = 'text'; ni.value = p.num; ni.className = 'pin-num-input';
         ni.addEventListener('input', () => { p.num = ni.value; onEdit('pin-num'); HDiagram.renderSvg(); });
         tdNum.appendChild(ni);
+        if (p.group) tdNum.title = 'Grup: ' + p.group;
       }
 
+      /* Sinyal */
       const tdSig = document.createElement('td');
       const si = document.createElement('input');
       si.type = 'text'; si.value = p.signal || '';
@@ -329,18 +527,38 @@
       si.addEventListener('input', () => { p.signal = si.value; onEdit('pin-signal'); HDiagram.renderSvg(); });
       tdSig.appendChild(si);
 
+      /* Kontak boyutu */
       const tdCon = document.createElement('td');
       if (p.isShell) {
         tdCon.textContent = '—';
       } else {
-        const ci = document.createElement('input');
-        ci.type = 'text'; ci.value = p.contactSize || '';
-        ci.placeholder = 'boy';
-        ci.title = 'Kontak boyutu (ör. 20, 16, 22D)';
-        ci.addEventListener('input', () => { p.contactSize = ci.value; onEdit('pin-contact'); });
-        tdCon.appendChild(ci);
+        const sel = selectInput(sizeOpts, p.contactSize, (v) => {
+          p.contactSize = v;
+          if (v) {
+            p.contactPN = HContacts.partNumberFor(v, conn.gender === 'socket' ? 'socket' : 'pin');
+            p.crimpTool = HContacts.toolFor(v).tool;
+          }
+          onChange('pin-kontak');
+        });
+        sel.className = 'pin-contact-select';
+        const awg = awgAtPin(state, conn, p);
+        if (p.contactSize) {
+          const t = HContacts.toolFor(p.contactSize);
+          sel.title = HContacts.awgRangeLabel(p.contactSize) +
+            ' · ' + HContacts.currentFor(p.contactSize) + ' A' +
+            (t.tool ? ' · Alet: ' + t.tool + ' / ' + t.positioner : '');
+        }
+        if (awg && p.contactSize) {
+          const compat = HContacts.isCompatible(p.contactSize, awg);
+          if (compat === false) {
+            sel.classList.add('mismatch');
+            mismatches.push(p.num + ' (kontak ' + p.contactSize + ' ↔ AWG' + awg + ')');
+          }
+        }
+        tdCon.appendChild(sel);
       }
 
+      /* Durum */
       const tdSt = document.createElement('td');
       const used = HSchema.wiresAtPin(state, 'connector', conn.id, p.id).length;
       const dot = h('span', 'pin-state ' + (used ? 'used' : 'free'));
@@ -350,8 +568,16 @@
       tr.appendChild(tdNum); tr.appendChild(tdSig); tr.appendChild(tdCon); tr.appendChild(tdSt);
       table.appendChild(tr);
     });
-    pins.body.appendChild(table);
-    box.appendChild(pins);
+    sec.body.appendChild(table);
+
+    if (mismatches.length) {
+      sec.body.appendChild(infoChip('Kontak / kablo kesiti uyumsuz: ' + mismatches.join(', '), 'warn'));
+    }
+    sec.body.appendChild(h('div', 'fld-hint',
+      'Kontak parça numaraları ve kıvırma aletleri M39029 / M22520 referans tablosundan gelir; ' +
+      'nihai seçimi konektör üreticisinin veri sayfasından doğrulayın.'));
+
+    return sec;
   }
 
   function accessoryCount(conn) {
@@ -555,6 +781,15 @@
       field('AWG', selectInput(HSchema.AWG_OPTIONS, w.awg, (v) => { w.awg = v; onEdit('awg'); HDiagram.renderSvg(); })),
       field('Uzunluk (mm)', numInput(w.lengthMm, (v) => { w.lengthMm = Number(v) || 0; onEdit('uzunluk'); HDiagram.renderSvg(); }))
     ));
+    /* AWG'ye uygun kontak boyutu önerisi */
+    const sugSize = HContacts.suggestSize(HSchema.wireAwg(state, w));
+    if (sugSize) {
+      const tool = HContacts.toolFor(sugSize);
+      s1.body.appendChild(infoChip(
+        'AWG' + HSchema.wireAwg(state, w) + ' için önerilen kontak: boyut ' + sugSize +
+        ' · ' + HContacts.currentFor(sugSize) + ' A' + (tool.tool ? ' · alet ' + tool.tool : ''), 'info'));
+    }
+
     s1.body.appendChild(field('Renk', colorPicker(w.color, () => { onEdit('renk'); HDiagram.renderSvg(); })));
     s1.body.appendChild(field('Kablo Parça Numarası', textInput(w.partNumber, (v) => { w.partNumber = v; onEdit('pn'); }, 'ör. M22759/16-22-9')));
     s1.body.appendChild(checkRow('Ekranlı (shielded)', w.shielded, (v) => { w.shielded = v; onChange('ekran'); }));

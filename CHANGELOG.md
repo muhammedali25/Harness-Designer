@@ -5,6 +5,62 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.1.0] - 2026-08-18 — Faz 2: Pin numaralandırma motoru, kontak ve crimp veritabanı
+
+### Pin numaralandırma motoru (`core/numbering.js`)
+Bir konektörün kavite etiketleri artık seçilebilir şemalarla üretilir:
+
+| Şema | Çıktı |
+|---|---|
+| Sayısal | 1, 2, 3, 4 … |
+| Alfabetik — MIL | A, B, C, D, E, F, G, H, **J**, K … (**I, O, Q, S, X, Z atlanır**), 20 harf bitince AA, AB, AC … |
+| Alfabetik — Tam | A … Z, AA, AB … |
+| Sıra Harfi + Sütun No | A1, A2, A3 … B1, B2 … (sıra uzunluğu ayarlanabilir) |
+| Özel Liste | Kullanıcının girdiği etiketler (ör. TX+, TX−, RX+, RX−) |
+
+- **Sıralama seçenekleri:** satır öncelikli, sütun öncelikli, zikzak/IDC
+  (1-2 / 3-4 karşılıklı), dairesel saat yönü ve saat yönünün tersi.
+  Zikzak ve ters çevirme anında uygulanır; dairesel sıralamalar Faz 3'teki
+  yüz diyagramı geometrisiyle birlikte devreye girer.
+- **Ön ek / son ek / başlangıç değeri** desteği (ör. `P1`, `P2` … veya 10'dan başlama).
+- **Kavite grupları:** karışık kontak boyutlu konektörler için kavite aralıklarına
+  ayrı şema, başlangıç, ön ek ve kontak boyutu atanır. Tipik kullanım:
+  ilk 4 kavite güç (size 16, harf etiketli), kalanlar sinyal (size 22D, sayısal).
+  Yeni eklenen grup, numaralandırmayı bir öncekinin bittiği yerden sürdürür.
+- **Doğrulama:** çakışan ve boş pin etiketleri denetçide uyarı olarak gösterilir.
+- Denetçide **canlı önizleme** ve "Şemayı Pinlere Uygula" düğmesi.
+- Gövde (shell) pini numaralandırmadan etkilenmez, her zaman `SH` kalır.
+
+### Kontak ve kıvırma aleti veritabanı (`data/contacts.js`)
+- M39029 kontak boyutları (23, 22D, 20, 16, 12, 8, 4, 0) için AWG aralığı,
+  akım kapasitesi, pim / soket parça numarası, M22520 kıvırma aleti ve pozisyoner.
+- **AWG → kontak boyutu önerisi:** kablo denetçisinde AWG seçildiğinde uygun
+  kontak boyutu, akım kapasitesi ve kıvırma aleti gösterilir.
+- **Uyumsuzluk denetimi:** pine bağlı kablonun AWG'si ile seçilen kontak boyutu
+  uyuşmuyorsa pin tablosunda ilgili hücre işaretlenir ve uyarı listelenir.
+- **"Kontakları bağlı kablo AWG'sinden doldur"** toplu işlemi — her pine boyut,
+  parça numarası ve kıvırma aleti atar.
+- Konektörün cinsiyetine göre pim veya soket parça numarası seçilir.
+- BOM'daki kontak satırları artık AWG aralığını ve kıvırma aleti / pozisyoner
+  bilgisini taşır; parça numarası girilmemişse referans tablodan tamamlanır.
+
+### Kütüphane
+- Kütüphane kayıtları artık numaralandırma şemasını da taşır ve konektöre
+  uygulandığında pin etiketleri otomatik üretilir: MIL-DTL-38999 ailesi harf,
+  D-Sub / Deutsch / Molex sayısal, IDC header zikzak, koaksiyel tek kontak (`C`).
+
+### Not
+Kontak tablosu tasarım kolaylığı için sunulan bir referanstır; nihai parça,
+alet ve pozisyoner seçimi konektör üreticisinin veri sayfasından doğrulanmalıdır.
+Bu uyarı denetçide de gösterilir.
+
+### Doğrulama
+37 yeni birim testi (etiket üretimi, MIL harf atlama, gruplar, çakışma tespiti,
+kontak uyumu, kütüphane entegrasyonu, taşıma uyumluluğu) + Faz 1'in 56 testi
+regresyon olarak yeniden çalıştırıldı. Arayüz tarayıcıda doğrulandı.
+
+---
+
 ## [2.0.0] - 2026-08-18 — Faz 1: Veri modeli v2, çekirdek altyapı ve hata düzeltmeleri
 
 ### Yeni veri modeli (şema v2)

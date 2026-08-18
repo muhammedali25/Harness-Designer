@@ -320,10 +320,16 @@
       Object.assign(conn.shell, entry.shell);
       if (conn.shell.present) HSchema.attachShellPin(conn); else HSchema.detachShellPin(conn);
     }
-    if (entry.numbering) Object.assign(conn.numbering, entry.numbering);
     if (entry.defaultBoot) conn.accessories.boot.type = entry.defaultBoot;
     if (entry.defaultBackshell) conn.accessories.backshell.type = entry.defaultBackshell;
     if (entry.fixedPinCount) HSchema.resizeConnectorPins(conn, entry.fixedPinCount);
+
+    /* Numaralandırma şeması ailelere göre değişir (D38999 harf, D-Sub sayı...);
+     * şema uygulandıktan sonra pin etiketleri yeniden üretilir. */
+    if (entry.numbering) {
+      Object.assign(conn.numbering, entry.numbering);
+      if (window.HNumbering) HNumbering.applyToConnector(conn);
+    }
     return conn;
   }
 

@@ -240,7 +240,7 @@
         gender: 'pin', mountType: 'plug', symbol: 'circular-plug',
         faceLayout: guessFaceLayout(c.symbol), faceView: 'mating',
         shell: { present: true, size: '', style: '', keying: 'N', material: '', finish: '', groundable: true, pinId: null },
-        numbering: { scheme: 'numeric', start: 1, order: 'row', prefix: '', suffix: '', reverse: false, groups: [] },
+        numbering: HSchema.defaultNumbering(),
         accessories: {
           boot: { type: 'none', partNumber: '', lengthMm: 0 },
           backshell: { type: 'none', partNumber: '', emiBand: false, strainRelief: false },
