@@ -2,6 +2,7 @@ node_modules/
 app/node_modules/
 app/dist/
 app/dist-new/
+app/build-v*/
 *.log
 .DS_Store
 Thumbs.db
