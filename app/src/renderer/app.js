@@ -345,7 +345,17 @@
     setStatus('PDF olusturuldu: ' + res.filePath);
   }
 
+  function applyVersionBadge() {
+    if (!window.HVersion) return;
+    const n = document.getElementById("brandName");
+    const v = document.getElementById("brandVer");
+    if (n) n.textContent = HVersion.APP_NAME;
+    if (v) v.textContent = "v" + HVersion.APP_VERSION;
+    document.title = HVersion.full();
+  }
+
   function init() {
+    applyVersionBadge();
     bindMetaFields();
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
