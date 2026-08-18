@@ -5,6 +5,63 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.3.0] - 2026-08-18 — Montaj çizimi topoloji motoru (hata düzeltmesi)
+
+### Düzeltilen hata
+Montaj çizimi **yıldız topolojisi varsayıyordu**: yalnızca ana konektöre
+*doğrudan* bağlı kablolar dal olarak çiziliyordu. İkinci ve daha derin
+seviyedeki bağlantılar çizime hiç girmiyor, yalnızca çizimin altında metin
+listesi olarak yazılıyordu.
+
+Örnek projede 11 bağlantının **6'sı çizimde yoktu**; `D1` (diyot), `J3` ve `E1`
+hiç görünmüyordu:
+
+| Bağlantı | Önce | Sonra |
+|---|---|---|
+| BP1 → D1 (dallanma → diyot) | çizimde yok | çiziliyor |
+| D1 → J3 (diyot → konektör) | çizimde yok | çiziliyor |
+| BP1 → J2 | çizimde yok | çiziliyor |
+| SP1 → J3 | çizimde yok | çiziliyor |
+| SP1 → GND1 | çizimde yok | çiziliyor |
+| GND1 → E1 (topraklama → halka uç) | çizimde yok | çiziliyor |
+
+### Yeni topoloji motoru
+Çizim artık projenin **bağlantı grafiğinden** üretiliyor:
+1. Aynı iki varlık arasındaki kablolar tek bir demet parçasına toplanır
+   (ör. J1–J2 arasındaki koaks + bükümlü çift → 2 damarlı tek parça).
+2. En çok bağlantılı konektör kök seçilir, genişlik öncelikli aramayla kapsayan
+   ağaç kurulur.
+3. En ağır dal zinciri **ana yol** olarak yatay ve düz çizilir; ondan ayrılan
+   dallar, çakışmayan şeritlere sırayla yukarı ve aşağı yerleştirilir. Şerit
+   yüksekliği alt ağaçtaki uç sayısına göre ayrılır, bu yüzden dallar hiçbir
+   derinlikte üst üste binmez.
+4. Yatay konumlar gerçek uzunluklarla ölçeklenir (alt ve üst sınırlı), böylece
+   uzun parçalar çizimde de uzun görünür.
+
+### Çevrimler ve kopuk demetler artık atlanmıyor
+- Demet topolojisi her zaman ağaç değildir; ortak bir noktada birleşen dallar
+  **çevrim** oluşturur (örnek projede 3 tane). Bu hatlar artık çizimin altında
+  ayrı şeritlere **dik açılı hatlar** olarak çiziliyor ve bilgi notu veriliyor.
+- Birbirine bağlı olmayan parçalar **"AYRI DEMET n"** başlığıyla alt alta ayrı
+  çizimler olarak üretiliyor.
+
+### Diğer iyileştirmeler
+- Her demet parçasının üzerine **uzunluk ve damar sayısı** yazılıyor.
+- Hat üstü varlıklar (dallanma noktası, ek noktası, diyot, topraklama) demet
+  üzerinde kendi sembolleriyle, referans adları ve balon numaralarıyla çiziliyor.
+- Uç varlıkların yanına referans + açıklama yazılıyor; kökten her uca toplam
+  uzunluk ölçü zinciri olarak veriliyor.
+- Tuval genişliği içeriğe göre hesaplanıyor — çizim panelde ve PDF'te daha
+  büyük görünüyor (örnek projede yatay doluluk %63 → %80).
+
+### Doğrulama
+21 yeni test (`tests/assembly-test.js`): her demet parçasının ve her varlığın
+çizimde yer alması, uzunluk/damar bilgilerinin eşleşmesi, çevrimli topoloji,
+kopuk demetler, uzun zincir, 10 dallı yıldız, aynı konektör içinde köprü kablo,
+taşınmış v1 projesi ve dal çakışmaması. Toplam **150 test** geçiyor.
+
+---
+
 ## [2.2.0] - 2026-08-18 — Faz 3: Konektör yüz (face) diyagramı
 
 ### Yüz diyagramı motoru (`render/face.js`)
