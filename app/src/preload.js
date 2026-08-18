@@ -5,5 +5,10 @@ contextBridge.exposeInMainWorld('harnessAPI', {
   saveProjectAs: (payload) => ipcRenderer.invoke('project:save-as', payload),
   openProject: () => ipcRenderer.invoke('project:open'),
   exportPdf: (payload) => ipcRenderer.invoke('pdf:export', payload),
-  setDirty: (value) => ipcRenderer.send('app:set-dirty', value)
+  getVersion: () => ipcRenderer.invoke('app:get-version'),
+  setDirty: (value) => ipcRenderer.send('app:set-dirty', value),
+
+  /* Uygulama menüsünden gelen komutlar */
+  onMenuCommand: (fn) => ipcRenderer.on('menu:command', (evt, cmd) => fn(cmd)),
+  onMenuTab: (fn) => ipcRenderer.on('menu:tab', (evt, tab) => fn(tab))
 });
