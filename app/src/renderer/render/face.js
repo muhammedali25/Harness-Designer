@@ -23,11 +23,21 @@
   const WALL = 9;         // kabuk cidar kalınlığı
   const KNURL = 7;        // kavrama tırtılı bandı
 
+  /* D biçimli kabuk (D-Sub / Micro-D) payları.
+   * Kavite ile dielektrik iç kenarı arasında GÖRÜNÜR boşluk kalması,
+   * kontakların cidara değmemesi için bu paylar kabuk boyutuna eklenir. */
+  const D_INSET_X = 9;    // kabuk dış kenarı ile dielektrik arası (yatay)
+  const D_INSET_Y = 8;    // kabuk dış kenarı ile dielektrik arası (dikey)
+  const D_CLEAR = 10;     // dielektrik iç kenarı ile kavite arası boşluk
+  const D_CHAMFER = 11;   // D profilinde DAR kenarın daralma miktarı
+  const TAG_R = 10;       // gövde (SH) rozeti yarıçapı
+
   const LAYOUTS = [
     { id: 'circular', tr: 'Dairesel (MIL / Circular)' },
     { id: 'dsub', tr: 'D-Sub — 2 Sıra' },
     { id: 'dsub3', tr: 'D-Sub HD — 3 Sıra' },
     { id: 'microd', tr: 'Micro-D — 2 Sıra' },
+    { id: 'row', tr: 'Tek Sıra (USB / RJ / Klemens)' },
     { id: 'grid', tr: 'Dikdörtgen Izgara' },
     { id: 'coax', tr: 'Koaksiyel (Tek Kontak)' }
   ];
@@ -78,7 +88,19 @@
     return idx.map((o) => o.i);
   }
 
-  /* Kaydırmalı sıralar (D-Sub ailesi) */
+  /* Kaydırmalı sıralar (D-Sub ailesi)
+   *
+   * SIRA SAYILARI — 1. sıra (üstteki) daima en kalabalık sıradır.
+   *   DE-9  : 5 + 4      DB-25 : 13 + 12     DC-37 : 19 + 18
+   *   HD-15 : 5 + 5 + 5
+   *
+   * YATAY KAYDIRMA — Gerçek D-Sub'da kontaklar üçgen kafes üzerindedir.
+   *   2 sırada sıraların kontak sayısı farklı olduğu için ortalama zaten
+   *   yarım adımlık kaydırma üretir. 3 sıralı yüksek yoğunluklu (HD)
+   *   düzende sıralar eşit sayıda olduğundan kaydırma AYRICA verilmelidir:
+   *   her sıra bir öncekine göre ~1/3 adım kayar (HD-15'te 2.29 mm adımda
+   *   0.76 mm). Aksi hâlde sıralar sütun sütun hizalı çıkar.
+   */
   function rowPositions(n, rows, pitch, rowGap) {
     const counts = [];
     let left = n;
@@ -87,16 +109,19 @@
       counts.push(c);
       left -= c;
     }
+    /* 2 sırada kaydırma sıra sayılarından doğar; 3+ sırada açıkça verilir. */
+    const stagger = rows > 2 ? pitch / rows : 0;
     const pts = [];
-    let maxW = 0;
     counts.forEach((c, r) => {
       const w = (c - 1) * pitch;
-      maxW = Math.max(maxW, w);
-      const x0 = -w / 2;
+      const x0 = -w / 2 + stagger * (r - (rows - 1) / 2);
       const y = (r - (rows - 1) / 2) * rowGap;
       for (let i = 0; i < c; i++) pts.push({ x: x0 + i * pitch, y });
     });
-    return { pts, counts, maxW };
+    /* Desenin gerçek yatay yayılımı (kaydırma dâhil) */
+    const xs = pts.map((p) => p.x);
+    const maxW = xs.length ? Math.max.apply(null, xs) - Math.min.apply(null, xs) : 0;
+    return { pts, counts, maxW, stagger };
   }
 
   function gridPositions(n, cols, pitch) {
@@ -170,27 +195,64 @@
     return { svg: s, outerR: mount === 'receptacle' ? outerR + 17 : outerR, wallR, insertR };
   }
 
-  /* D biçimli kabuk (D-Sub / Micro-D): kilit vidası kulakları ile */
+  /* D biçimli kabuk (D-Sub / Micro-D): kilit vidası kulakları ile
+   *
+   * D PROFİLİNİN YÖNÜ — Gerçek D-Sub kabuğunda GENİŞ kenar, kontak sayısı
+   * FAZLA olan 1. sıranın bulunduğu taraftadır (DE-9: üstte 5, altta 4 →
+   * üst kenar geniş, alt kenar dar). rowPositions() 1. sırayı üste koyduğu
+   * için trapez üstten geniş, alttan dar çizilir.
+   */
   function dShell(w, h, screws) {
     const hw = w / 2, hh = h / 2;
-    const c = Math.min(11, hh * 0.55);
+    const c = Math.min(D_CHAMFER, hh * 0.55);   // alt köşelerin içeri kaçması
+    const hasEar = screws !== false;
+    /* Kilit vidası bosu: yan kenarın ORTASINA oturan yarım daire. Merkez
+     * kenarın üzerinde olduğu için kulak ile kabuk TEK bir siluet oluşturur —
+     * kenar çizgisi kulağın içinden geçmez, kulak kopuk durmaz. */
+    const earR = hasEar ? Math.min(13, hh * 0.34) : 0;
+    /* Sağ kenar: (hw, -hh) → (hw - c, hh). Birim yön ve dışa normal. */
+    const eLen = Math.hypot(-c, 2 * hh);
+    const dx = -c / eLen, dy = (2 * hh) / eLen;      // kenar boyunca (yukarıdan aşağı)
+    const nx = dy, ny = -dx;                          // dışa doğru normal (+x tarafı)
+    const mx = hw - c / 2, my = 0;                    // sağ kenarın orta noktası
+    /* Bos tabanının üst / alt bağlanma noktaları */
+    const aRx = mx - dx * earR, aRy = my - dy * earR;
+    const bRx = mx + dx * earR, bRy = my + dy * earR;
+    const P = (x, y) => n1(x) + ' ' + n1(y);
+
     let s = '';
-    /* Dış kabuk */
-    s += '<path d="M ' + n1(-hw + c) + ' ' + n1(-hh) + ' L ' + n1(hw - c) + ' ' + n1(-hh) +
-      ' L ' + n1(hw) + ' ' + n1(hh) + ' L ' + n1(-hw) + ' ' + n1(hh) + ' Z" class="fc-shell-outer" />';
-    /* İç dielektrik, kabuktan içeri girintili */
-    const iw = hw - 7, ih = hh - 6, ic = c * 0.7;
-    s += '<path d="M ' + n1(-iw + ic) + ' ' + n1(-ih) + ' L ' + n1(iw - ic) + ' ' + n1(-ih) +
-      ' L ' + n1(iw) + ' ' + n1(ih) + ' L ' + n1(-iw) + ' ' + n1(ih) + ' Z" class="fc-insert" />';
-    /* Kilit vidası kulakları */
-    if (screws !== false) {
-      const sx = hw + 16;
-      [-sx, sx].forEach((x) => {
-        s += '<circle cx="' + n1(x) + '" cy="0" r="8.5" class="fc-shell-outer" />';
-        s += '<circle cx="' + n1(x) + '" cy="0" r="4" class="fc-flange-hole" />';
-      });
+    /* Dış kabuk: geniş kenar ÜSTTE (1. sıra tarafı), dar kenar altta.
+     * Yan kenarlardaki yarım daire yaylar kilit vidası kulaklarıdır. */
+    let d = 'M ' + P(-hw, -hh) + ' L ' + P(hw, -hh);
+    if (hasEar) {
+      d += ' L ' + P(aRx, aRy) + ' A ' + n1(earR) + ' ' + n1(earR) + ' 0 0 1 ' + P(bRx, bRy);
     }
-    return { svg: s, outerR: hw + (screws !== false ? 26 : 8), w, h };
+    d += ' L ' + P(hw - c, hh) + ' L ' + P(-hw + c, hh);
+    if (hasEar) {
+      d += ' L ' + P(-bRx, bRy) + ' A ' + n1(earR) + ' ' + n1(earR) + ' 0 0 1 ' + P(-aRx, aRy);
+    }
+    d += ' L ' + P(-hw, -hh) + ' Z';
+    s += '<path d="' + d + '" class="fc-shell-outer" />';
+
+    /* İç dielektrik, kabuktan içeri girintili — aynı D yönünde */
+    const iw = hw - D_INSET_X, ih = hh - D_INSET_Y, ic = c * 0.7;
+    s += '<path d="M ' + P(-iw, -ih) + ' L ' + P(iw, -ih) +
+      ' L ' + P(iw - ic, ih) + ' L ' + P(-iw + ic, ih) + ' Z" class="fc-insert" />';
+
+    /* Vida delikleri bosun ortasına, kabuk cidarının dışına doğru kaçık */
+    let earTip = 0;
+    if (hasEar) {
+      const hx = mx + nx * earR * 0.3, hy = my + ny * earR * 0.3;
+      [1, -1].forEach((sg) => {
+        s += '<circle cx="' + n1(sg * hx) + '" cy="' + n1(hy) + '" r="' + n1(earR * 0.38) +
+          '" class="fc-flange-hole" />';
+      });
+      earTip = mx + earR;                 // bosun en dış noktası
+    }
+    return {
+      svg: s, w, h, earR,
+      outerR: (hasEar ? earTip : hw) + 4
+    };
   }
 
   /* Dikdörtgen gövde (Molex / Deutsch / header): kilit dili ile */
@@ -246,15 +308,36 @@
       const rows = layout === 'dsub3' ? 3 : 2;
       const pitch = layout === 'microd' ? 25 : 32;
       const rowGap = layout === 'microd' ? 24 : 30;
-      const cr = layout === 'microd' ? 9.5 : CR;
+      const cr = layout === 'microd' ? 9.5 : (layout === 'dsub3' ? 11.5 : CR);
       const res = rowPositions(n, rows, pitch, rowGap);
-      const w = res.maxW + cr * 2 + 26;
-      const h = (rows - 1) * rowGap + cr * 2 + 22;
+      /* Kabuk, kavitelerin GERÇEK yayılımından türetilir (kaydırma dâhil).
+       * Payların toplamı, en dış kontağın kenarı ile dielektrik iç kenarı
+       * arasında D_CLEAR kadar görünür boşluk bırakır; D profilinin dar
+       * kenarı için ayrıca pah (D_CHAMFER) payı eklenir. Böylece DB-25 gibi
+       * kalabalık düzenlerde de kontaklar cidara değmez. */
+      const maxAbsX = Math.max.apply(null, res.pts.map((p) => Math.abs(p.x)));
+      const maxAbsY = (rows - 1) * rowGap / 2;
+      const w = (maxAbsX + cr + D_CLEAR + D_CHAMFER * 0.7 + D_INSET_X) * 2;
+      const h = (maxAbsY + cr + D_CLEAR + D_INSET_Y) * 2;
       const shell = dShell(w, h, layout !== 'microd');
       return {
         items: res.pts.map((p, i) => ({ pin: pins[i], x: p.x, y: p.y })), cr,
         shellSvg: shell.svg, outerR: shell.outerR,
+        shellW: w, shellH: h,
         w: shell.outerR * 2 + 24, h: h + 34, kind: 'dsub'
+      };
+    }
+
+    if (layout === 'row') {
+      /* Tek sıra: tüm kaviteler yan yana (USB-A, RJ45, klemens, M12 …) */
+      const res = gridPositions(n, n, PITCH);
+      const w = (n - 1) * PITCH + CR * 2 + 24;
+      const hh = CR * 2 + 24;
+      const shell = rectShell(w, hh);
+      return {
+        items: res.pts.map((p, i) => ({ pin: pins[i], x: p.x, y: p.y })),
+        cr: CR, shellSvg: shell.svg, outerR: shell.outerR,
+        w: w + 24, h: shell.h + 26, kind: 'grid'
       };
     }
 
@@ -268,6 +351,7 @@
       if (order === 'zigzag') items = applyZigzagGrid(items, res.cols);
       return {
         items, cr: CR, shellSvg: shell.svg, outerR: shell.outerR,
+        shellW: w, shellH: h,
         w: w + 24, h: shell.h + 26, kind: 'grid'
       };
     }
@@ -287,19 +371,29 @@
     };
   }
 
+  /* IDC / pin header (zikzak) yerleşimi — kavite KONUMLARINI pin sırasına eşler.
+   *
+   * Gerçek 2 sıralı IDC header'da tek numaralar ÜST sırada soldan sağa
+   * (1, 3, 5, 7, 9), çift numaralar ALT sırada soldan sağa (2, 4, 6, 8, 10)
+   * durur.
+   *
+   * Tek/çift ayrımını core/numbering.js zaten yapıyor: 'zigzag' sıralamada
+   * pin dizisi [1,3,5,7,9, 2,4,6,8,10] biçiminde gelir. Dolayısıyla burada
+   * yapılacak tek iş, dizinin ilk yarısını üst sıraya, kalanını alt sıraya
+   * soldan sağa dağıtmaktır. Burada İKİNCİ bir permütasyon uygulanırsa
+   * numaralar karışır (eski hata: üst sıra 1, 5, 9, 4, 8 çıkıyordu).
+   *
+   * Pinlerin num alanına DOKUNULMAZ; yalnızca konum eşlemesi değişir.
+   */
   function applyZigzagGrid(items, cols) {
     const rows = Math.ceil(items.length / cols);
     if (rows !== 2) return items.slice();
-    const positions = items.map((it) => ({ x: it.x, y: it.y }));
-    const pins = items.map((it) => it.pin);
-    const res = [];
-    for (let i = 0; i < pins.length; i++) {
-      const col = Math.floor(i / 2);
-      const row = i % 2;
-      const pi = row * cols + col;
-      res.push({ pin: pins[i], x: positions[pi] ? positions[pi].x : 0, y: positions[pi] ? positions[pi].y : 0 });
-    }
-    return res;
+    /* Kavite konumlarını sıraya göre düzenle: önce üst sıra (küçük y),
+     * her sıra kendi içinde soldan sağa. Konum dizisinin geliş sırasına
+     * güvenilmez, sıralama açıkça yapılır. */
+    const slots = items.map((it) => ({ x: it.x, y: it.y }))
+      .sort((a, b) => (a.y - b.y) || (a.x - b.x));
+    return items.map((it, i) => ({ pin: it.pin, x: slots[i].x, y: slots[i].y }));
   }
 
   /* ================= Kavite çizimi ================= */
@@ -362,19 +456,44 @@
       s += '</g>';
     });
 
-    /* Gövde (shell) etiketi — kabuk cidarına oturur, havada durmaz */
+    /* Gövde (shell) rozeti — kabuğun sağ ÜST tarafına konur.
+     *
+     * Rozet eskiden 45° ile SAĞ ALTA, üstelik yatay yarı genişlik (outerR)
+     * yarıçapıyla konumlanıyordu; yassı D kabuklarında bu, rozeti kabuğun
+     * çok altına düşürüp alttaki kırmızı görünüş notunun üstüne bindiriyordu.
+     * Artık dayanak noktası kabuğun üst kenarı; rozet yazı alanının dışında,
+     * başlık satırının da altında kalır. */
+    let tagX = 0;
+    let hasTag = false;
     if (conn.shell.present) {
       const shellPin = HSchema.shellPin(conn);
       const used = shellPin && opts.state
         ? HSchema.wiresAtPin(opts.state, 'connector', conn.id, shellPin.id).length > 0 : false;
-      const a = 45 * Math.PI / 180;
-      const rr = (L.kind === 'circular' ? (L.outerR - KNURL / 2 - 1) : L.outerR - 4);
-      const bx = mirror * Math.cos(a) * rr;
-      const by = Math.sin(a) * rr;
+      let ax, ay, bx, by;
+      if (L.kind === 'circular') {
+        /* Dairesel kabuk: sağ üst çeyrekte, kavrama tırtılından dışarı */
+        const a = -45 * Math.PI / 180;
+        ax = Math.cos(a) * L.outerR;
+        ay = Math.sin(a) * L.outerR;
+        bx = Math.cos(a) * (L.outerR + TAG_R + 6);
+        by = Math.sin(a) * (L.outerR + TAG_R + 6);
+      } else {
+        /* Yassı kabuklar (D-Sub / ızgara): üst kenarın sağ ucundan çıkar */
+        const shw = (L.shellW || L.outerR * 2) / 2;
+        const shh = (L.shellH || L.h) / 2;
+        ax = shw * 0.72;
+        ay = -shh;
+        bx = shw + TAG_R + 7;
+        by = -shh + TAG_R * 0.3;
+      }
+      tagX = bx;
+      hasTag = true;
       s += '<g class="fc-cav" data-pin="' + (shellPin ? esc(shellPin.id) : '') + '">';
-      s += '<line x1="' + n1(bx) + '" y1="' + n1(by) + '" x2="' + n1(bx + mirror * 22) + '" y2="' + n1(by + 20) + '" class="fc-shell-leader" />';
-      s += '<circle cx="' + n1(bx + mirror * 22) + '" cy="' + n1(by + 20) + '" r="10" class="fc-shell-tag' + (used ? ' used' : '') + '" />';
-      s += '<text x="' + n1(bx + mirror * 22) + '" y="' + n1(by + 23.4) + '" text-anchor="middle" class="fc-shell-tag-text">SH</text>';
+      s += '<line x1="' + n1(mirror * ax) + '" y1="' + n1(ay) + '" x2="' + n1(mirror * bx) + '" y2="' + n1(by) +
+        '" class="fc-shell-leader" />';
+      s += '<circle cx="' + n1(mirror * bx) + '" cy="' + n1(by) + '" r="' + n1(TAG_R) +
+        '" class="fc-shell-tag' + (used ? ' used' : '') + '" />';
+      s += '<text x="' + n1(mirror * bx) + '" y="' + n1(by + 3.4) + '" text-anchor="middle" class="fc-shell-tag-text">SH</text>';
       s += '<title>' + esc('Gövde / ekran bağlantısı' + (used ? ' (bağlı)' : ' (boş)')) + '</title>';
       s += '</g>';
     }
@@ -392,9 +511,11 @@
     sub.push(HSchema.labelOf(HSchema.GENDERS, conn.gender));
     s += '<text x="0" y="' + n1(halfH + 32) + '" text-anchor="middle" class="fc-sub-note">' + esc(sub.join('  ·  ')) + '</text>';
 
-    /* Görünüş notu uzun; tuval genişliği metni kırpmayacak kadar geniş tutulur. */
+    /* Görünüş notu uzun; tuval genişliği metni kırpmayacak kadar geniş tutulur.
+     * Gövde rozeti kabuğun dışına taştığı için tuval ona da yer açar. */
     const textW = Math.max(noteText.length * 6.6, sub.join('  ·  ').length * 5.4) + 24;
-    const w = Math.max(L.w, textW);
+    const tagW = hasTag ? (Math.abs(tagX) + TAG_R + 6) * 2 : 0;
+    const w = Math.max(L.w, textW, tagW);
     const h = L.h + titleH + noteH;
     const vbX = -w / 2, vbY = -halfH - titleH;
 

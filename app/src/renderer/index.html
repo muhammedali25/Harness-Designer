@@ -12,7 +12,7 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.5.0</span>
+      <span class="ver" id="brandVer">v2.6.0</span>
     </div>
 
     <div class="meta-fields">
@@ -43,6 +43,8 @@
     <button class="tab-btn" data-tab="assembly" data-icon="assembly">Montaj Çizimi</button>
     <button class="tab-btn" data-tab="wiring" data-icon="wiring">Wiring Diagram</button>
     <button class="tab-btn" data-tab="faces" data-icon="faces">Konektör Yüzleri</button>
+    <button class="tab-btn" data-tab="crimp" data-icon="crimp">Kıvırma Çizelgesi</button>
+    <button class="tab-btn" data-tab="drc" data-icon="warn">Kural Denetimi</button>
     <button class="tab-btn" data-tab="notes" data-icon="notes">Montaj Notları</button>
     <button class="tab-btn" data-tab="bom" data-icon="bom">Malzeme Listesi</button>
     <button class="tab-btn" data-tab="testplan" data-icon="testplan">Test Planı</button>
@@ -125,6 +127,22 @@
         <span class="hint">Her konektörün kavite yerleşimi, pin numaraları ve doluluk durumu. Bir kaviteye tıklayarak o konektörü düzenleyebilirsiniz.</span>
       </div>
       <div class="panel-scroll" id="facesPanel"></div>
+    </section>
+
+    <!-- ================= Kıvırma çizelgesi ================= -->
+    <section id="tab-crimp" class="tab-panel">
+      <div class="toolbar">
+        <span class="hint">Her kıvrılacak uç için kontak, alet, pozisyoner, soyma boyu ve kabul kriteri. Üretim sahasına verilecek çizelge.</span>
+      </div>
+      <div class="panel-scroll" id="crimpPanel"></div>
+    </section>
+
+    <!-- ================= Tasarım kural denetimi ================= -->
+    <section id="tab-drc" class="tab-panel">
+      <div class="toolbar">
+        <span class="hint">Tasarımı elektriksel, kontak, akım, ekran ve topoloji kurallarına göre denetler. Bulgular kaynağına tıklanarak düzeltilebilir.</span>
+      </div>
+      <div class="panel-scroll" id="drcPanel"></div>
     </section>
 
     <section id="tab-notes" class="tab-panel"><div class="panel-scroll" id="notesPanel"></div></section>
@@ -218,13 +236,18 @@
 <script src="logo.js"></script>
 <script src="data/colors.js"></script>
 <script src="data/contacts.js"></script>
+<script src="data/crimpspec.js"></script>
 <script src="core/schema.js"></script>
 <script src="core/numbering.js"></script>
 <script src="render/icons.js"></script>
 <script src="render/symbols.js"></script>
 <script src="data/library.js"></script>
+<script src="data/wirespec.js"></script>
+<script src="data/inserts.js"></script>
 <script src="core/migrate.js"></script>
 <script src="core/derive.js"></script>
+<script src="core/drc.js"></script>
+<script src="core/mass.js"></script>
 <script src="core/history.js"></script>
 <script src="core/theme.js"></script>
 <script src="core/demo.js"></script>
@@ -234,6 +257,8 @@
 <script src="render/assembly.js"></script>
 <script src="render/wiredrawing.js"></script>
 <script src="ui/faces.js"></script>
+<script src="ui/crimp.js"></script>
+<script src="ui/drc.js"></script>
 <script src="ui/notes.js"></script>
 <script src="ui/bom.js"></script>
 <script src="ui/testplan.js"></script>
