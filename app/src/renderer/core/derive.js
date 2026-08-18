@@ -68,16 +68,24 @@
     });
     flush(conns, out);
 
-    /* --- Kontaklar (crimp) --- */
+    /* --- Kontaklar (crimp) ---
+     * Parça numarası ve kıvırma aleti girilmemişse M39029 / M22520 referans
+     * tablosundan tamamlanır. */
     const contacts = {};
     state.connectors.forEach((c) => {
       HSchema.signalPins(c).forEach((p) => {
         if (!HSchema.wiresAtPin(state, 'connector', c.id, p.id).length) return;
-        const size = p.contactSize || '—';
-        const key = 'contact:' + (p.contactPN || 'NOPN') + ':' + size + ':' + p.contactType;
+        const size = p.contactSize || '';
+        const type = p.contactType === 'socket' ? 'socket' : 'pin';
+        const pn = p.contactPN || (size ? HContacts.partNumberFor(size, type) : '');
+        const tool = p.crimpTool || (size ? HContacts.toolFor(size).tool : '');
+        const positioner = size ? HContacts.toolFor(size).positioner : '';
+        const key = 'contact:' + (pn || 'NOPN') + ':' + (size || '?') + ':' + type;
         const g = group(contacts, key, {
-          item: 'Kontak (Crimp)', partNumber: p.contactPN,
-          description: (p.contactType === 'socket' ? 'Soket kontak' : 'Pim kontak') + ', boyut ' + size,
+          item: 'Kontak (Crimp)', partNumber: pn,
+          description: (type === 'socket' ? 'Soket kontak' : 'Pim kontak') +
+            (size ? ', boyut ' + size + ' (' + HContacts.awgRangeLabel(size) + ')' : ', boyut belirtilmedi'),
+          notes: tool ? ('Alet: ' + tool + (positioner && positioner !== '—' ? ' / ' + positioner : '')) : '',
           unit: 'adet'
         });
         if (g.refDesList.indexOf(c.refDes) < 0) g.refDesList.push(c.refDes);
