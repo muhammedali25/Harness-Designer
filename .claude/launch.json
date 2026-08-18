@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "harness-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/Users/MUHAMM~1.HAS/AppData/Local/Temp/claude/C--Users-muhammed-hasiloglu-Desktop-HARNESS/43d6f036-a96e-474b-b318-60a7586b2aff/scratchpad/serve.js"],
+      "port": 4321
+    }
+  ]
+}
