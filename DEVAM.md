@@ -13,7 +13,7 @@ Son durum: **v2.7.0**, commit `a586731`, etiket `v2.7.0`. Çalışma ağacı tem
 | `app/src/renderer/ui/` | diagram, inspector, faces, crimp, drc, notes, bom, testplan |
 | `tests/` | 9 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
 | `versions/v1.1.0 … v2.7.0` | Her sürümün tam kaynak kopyası |
-| `app/build-v260/`, `build-v250/` | Derlenmiş portable exe'ler (gitignore'da) |
+| `app/build-v270/` | Derlenmiş portable exe (`Harness Designer 2.7.0.exe`, 68 MB). Eski sürümler `build-v260/`, `build-v250/`. Hepsi gitignore'da |
 
 **Script yükleme sırası `index.html`'de önemlidir**: `data/colors.js` ve `data/contacts.js` → `core/schema.js`; `data/wirespec.js` → `data/cables.js`; `data/teststd.js` → `core/derive.js`.
 
@@ -37,17 +37,15 @@ Son durum: **v2.7.0**, commit `a586731`, etiket `v2.7.0`. Çalışma ağacı tem
 
 ## Sıradaki işler
 
-### Hemen yapılacak (v2.7.0 sonrası doğrulama)
-1. **Uygulamayı açıp yeni özellikleri gözle denemek** — bu oturumda kod ve test düzeyinde doğrulandı, ancak dört ajanın çalışması aynı anda indiği için uçtan uca elle bir tur atılmadı:
+### Hemen yapılacak
+1. **Uygulamayı açıp yeni özellikleri elle denemek.** Montaj çizimi 5 senaryoda
+   PNG alınıp gözle doğrulandı (eşleşme yüzünden demet çıkmıyor, ara konektörler
+   arkalarındaki dallanmaya sapla asılı). Diğerleri yalnızca kod ve test düzeyinde
+   doğrulandı — dört ajanın çalışması aynı anda indiği için uçtan uca tur atılmadı:
    - Hazır Kablo menüsünden Cat6 ekleyip bir damarı bir kabloya atamak
    - İki kablo seçip "Bükümlü Çift Yap"
    - BP/SP taşıma, kement seçimi
-   - Wiring diagram ve montaj çiziminin görsel durumu
-2. **v2.7.0 exe derlemesi** yapılmadı. Komut:
-   ```
-   cd app && CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --win portable -c.directories.output=build-v270
-   ```
-   Not: `dist/` ve `dist-new/` kilitli kalabiliyor (çalışan uygulama `app.asar`'ı tutuyor), o yüzden her sürüm yeni klasöre derleniyor.
+   - PDF çıktısının tüm sayfalarını gözden geçirmek
 
 ### Kapatılmamış boşluklar (profesyonel değerlendirmeden)
 | # | Alan | Eksik |
