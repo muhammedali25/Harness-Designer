@@ -50,6 +50,80 @@ function segLabels(svg) {
 function drawnRefs(res) {
   return res.labels.map((l) => l.text.split(' ')[0]);
 }
+
+/* --- Eşleşme yüzü denetimi ---------------------------------------------
+ * Çizilen her konektör / terminal sembolü, arka (kablo) tarafını ve eşleşme
+ * yüzünü data-rear / data-face ile bildirir. Fiziksel kural: demet YALNIZCA
+ * arka taraftan bağlanır; eşleşme yüzü (pin yüzü) serbest kalır. */
+function symbolsOf(svg) {
+  return (svg.match(/<g class="as-sym"[^>]*>/g) || []).map((tag) => ({
+    ref: /data-ref="([^"]*)"/.exec(tag)[1],
+    rear: parseFloat(/data-rear="([^"]*)"/.exec(tag)[1]),
+    face: parseFloat(/data-face="([^"]*)"/.exec(tag)[1]),
+    y: parseFloat(/data-y="([^"]*)"/.exec(tag)[1])
+  }));
+}
+/* Çizilmiş demet parçalarının (düz ve eğri) uç noktaları */
+function bundleEnds(svg) {
+  const out = [];
+  const re = /<path d="([^"]+)" class="(as-wire|as-bundle-edge)"/g;
+  let m;
+  while ((m = re.exec(svg))) {
+    const n = m[1].match(/-?\d+(\.\d+)?/g).map(Number);
+    out.push({ x: n[0], y: n[1] });
+    out.push({ x: n[n.length - 2], y: n[n.length - 1] });
+  }
+  return out;
+}
+/* Bir sembolün hizasındaki demet uçları (aynı y kuşağında olanlar) */
+function endsAt(svg, sym) {
+  return bundleEnds(svg).filter((p) => Math.abs(p.y - sym.y) <= 2);
+}
+/* Eşleşme yüzü tarafından bağlanan demet uçları — hepsi kural ihlalidir. */
+function faceViolations(svg) {
+  const ends = bundleEnds(svg), bad = [];
+  symbolsOf(svg).forEach((s) => {
+    const faceRight = s.face > s.rear;
+    ends.forEach((p) => {
+      if (Math.abs(p.y - s.y) > 2) return;
+      if (faceRight ? p.x > s.rear + 0.6 : p.x < s.rear - 0.6) {
+        bad.push(s.ref + ' eşleşme yüzünde demet ucu x=' + p.x + ' (arka=' + s.rear + ')');
+      }
+    });
+  });
+  return bad;
+}
+const symOf = (svg, ref) => symbolsOf(svg).find((s) => s.ref === ref);
+
+/* HUB → J2 → {J3, J4}: J2 ağaçta ARA düğümdür (bildirilen hatanın kaynağı). */
+function midConnectorProject() {
+  const s = HSchema.createEmpty();
+  const hub = HSchema.addConnector(s, { refDes: 'HUB', pinCount: 8 });
+  const j2 = HSchema.addConnector(s, { refDes: 'J2', pinCount: 6, symbol: 'dsub' });
+  const j3 = HSchema.addConnector(s, { refDes: 'J3', pinCount: 3 });
+  const j4 = HSchema.addConnector(s, { refDes: 'J4', pinCount: 3 });
+  const hp = HSchema.signalPins(hub), jp = HSchema.signalPins(j2);
+  [0, 1, 2].forEach((i) => HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: hub.id, pinId: hp[i].id },
+    endB: { kind: 'connector', refId: j2.id, pinId: jp[i].id }, lengthMm: 400
+  }));
+  HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: j2.id, pinId: jp[3].id },
+    endB: { kind: 'connector', refId: j3.id, pinId: HSchema.signalPins(j3)[0].id }, lengthMm: 250
+  });
+  HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: j2.id, pinId: jp[4].id },
+    endB: { kind: 'connector', refId: j4.id, pinId: HSchema.signalPins(j4)[0].id }, lengthMm: 300
+  });
+  [5, 6, 7].forEach((i, k) => {
+    const t = HSchema.addTerminal(s, { refDes: 'E' + k, type: 'ring' });
+    HSchema.addWire(s, {
+      endA: { kind: 'connector', refId: hub.id, pinId: hp[i].id },
+      endB: { kind: 'terminal', refId: t.id }, lengthMm: 120
+    });
+  });
+  return s;
+}
 /* Fiziksel demet ağacı */
 function treeOf(state) {
   const g = HAssembly.buildGraph(state);
@@ -313,6 +387,146 @@ t('kaplama kılavuzu tüm tipleri gösterir', () => {
   const guide = HAssembly.buildCoveringGuide();
   ['ÖRGÜ KILIF', 'KONVOLÜT BORU', 'SPİRAL SARIM', 'KABLO BANDI', 'EMI EKRAN ÖRGÜSÜ']
     .forEach((n) => ok(guide.indexOf(n) >= 0, n + ' kılavuzda yok'));
+});
+
+console.log('\n=== Konektör eşleşme yüzü (bildirilen hata) ===');
+/* Konektörün iki ucu aynı değildir: eşleşme yüzü karşı konektöre takılır ve
+ * oradan ASLA kablo çıkmaz; kablolar yalnızca arka (backshell/buşon) taraftan
+ * çıkar. Yani konektör hattın SONUDUR, geçiş elemanı değildir. */
+
+t('örnek projede hiçbir konektörün eşleşme yüzünden demet çıkmaz', () => {
+  deq(faceViolations(res.svg), []);
+  ok(symbolsOf(res.svg).length >= 4, 'denetlenecek sembol bulunamadı');
+});
+
+t('kök konektörün TÜM parçaları arka taraftan çıkar', () => {
+  const j1 = symOf(res.svg, 'J1');
+  ok(j1, 'kök konektör çizimde yok');
+  ok(j1.face < j1.rear, 'kökün eşleşme yüzü solda olmalı');
+  const near = endsAt(res.svg, j1);
+  ok(near.length >= 2, 'kök hizasında demet ucu yok');
+  near.forEach((p) => ok(p.x >= j1.rear - 0.6,
+    'kök konektörün eşleşme yüzünden demet çıkıyor: x=' + p.x + ' < arka=' + j1.rear));
+});
+
+t('uç konektörde kablo yalnızca arkadan girer', () => {
+  const j2 = symOf(res.svg, 'J2');
+  ok(j2 && j2.face > j2.rear, 'uç konektörün eşleşme yüzü sağda olmalı');
+  endsAt(res.svg, j2).forEach((p) => ok(p.x <= j2.rear + 0.6, 'uçtan sağa demet çıkıyor'));
+});
+
+t('ARA konumdaki konektörde de kural geçerli', () => {
+  const s = midConnectorProject();
+  const { tree } = treeOf(s);
+  const midKey = Object.keys(tree.children)
+    .find((k) => k.indexOf('connector') === 0 && k !== tree.rootKey && tree.children[k].length > 0);
+  ok(midKey, 'kurgu ara konumda konektör üretmiyor — test anlamsız olurdu');
+  const r = HAssembly.build(s);
+  deq(faceViolations(r.svg), []);
+  const j2 = symOf(r.svg, 'J2');
+  ok(j2, 'ara konektör çizilmemiş');
+  const near = endsAt(r.svg, j2);
+  ok(near.length >= 1, 'ara konektöre bağlanan demet yok');
+  near.forEach((p) => ok(p.x <= j2.rear + 0.6,
+    'ara konektörün eşleşme yüzünden demet çıkıyor: x=' + p.x + ' > arka=' + j2.rear));
+});
+
+t('ara konektör demetin üstünde/altında ayrı şeritte gösterilir', () => {
+  const r = HAssembly.build(midConnectorProject());
+  const hub = symOf(r.svg, 'HUB'), j2 = symOf(r.svg, 'J2');
+  ok(Math.abs(j2.y - hub.y) > 20, 'ara konektör hâlâ ana demetin üzerinde duruyor');
+  ok(/class="as-breakout"/.test(r.svg), 'konektörün arkasında dallanma noktası yok');
+});
+
+t('ara konektör çizimde YAPRAK olur — arkasından demet devam etmez', () => {
+  const r = HAssembly.build(midConnectorProject());
+  const j2 = symOf(r.svg, 'J2');
+  const beyond = bundleEnds(r.svg).filter((p) => Math.abs(p.y - j2.y) <= 2 && p.x > j2.rear + 0.6);
+  eq(beyond.length, 0, 'konektörün ötesinde demet ucu var');
+});
+
+t('zincirdeki her konektör kuralı korur', () => {
+  const s = HSchema.createEmpty();
+  const items = [];
+  for (let i = 0; i < 6; i++) items.push(HSchema.addConnector(s, { refDes: 'K' + i, pinCount: 2 }));
+  for (let i = 0; i < 5; i++) {
+    HSchema.addWire(s, {
+      endA: { kind: 'connector', refId: items[i].id, pinId: HSchema.signalPins(items[i])[1].id },
+      endB: { kind: 'connector', refId: items[i + 1].id, pinId: HSchema.signalPins(items[i + 1])[0].id },
+      lengthMm: 100 * (i + 1)
+    });
+  }
+  const r = HAssembly.build(s);
+  deq(faceViolations(r.svg), []);
+  eq(symbolsOf(r.svg).length, 6, 'zincirdeki tüm konektörler çizilmeli');
+  eq(segLabels(r.svg).length, 5, 'sap, ayrı bir demet parçası gibi ölçülendirilmemeli');
+});
+
+t('ara terminalde kablo yalnızca kıvırma namlusundan girer', () => {
+  const s = HSchema.createEmpty();
+  const j1 = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
+  const j2 = HSchema.addConnector(s, { refDes: 'J2', pinCount: 4 });
+  const e1 = HSchema.addTerminal(s, { refDes: 'E1', type: 'ring' });
+  HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: j1.id, pinId: HSchema.signalPins(j1)[0].id },
+    endB: { kind: 'terminal', refId: e1.id }, lengthMm: 300
+  });
+  HSchema.addWire(s, {
+    endA: { kind: 'terminal', refId: e1.id },
+    endB: { kind: 'connector', refId: j2.id, pinId: HSchema.signalPins(j2)[0].id }, lengthMm: 220
+  });
+  const { tree } = treeOf(s);
+  const midKey = Object.keys(tree.children)
+    .find((k) => k.indexOf('terminal') === 0 && tree.children[k].length > 0);
+  ok(midKey, 'kurgu ara konumda terminal üretmiyor');
+  const r = HAssembly.build(s);
+  deq(faceViolations(r.svg), []);
+  const t1 = symOf(r.svg, 'E1');
+  endsAt(r.svg, t1).forEach((p) => ok(p.x <= t1.rear + 0.6, 'halka ucundan demet devam ediyor'));
+});
+
+t('hat üstü eleman (diyot) İSTİSNA: iki uçlu geçiş elemanı kalır', () => {
+  const s = HSchema.createEmpty();
+  const j1 = HSchema.addConnector(s, { refDes: 'J1', pinCount: 2 });
+  const d1 = HSchema.addComponent(s, { type: 'diode', refDes: 'D1', value: '1N4007' });
+  const j2 = HSchema.addConnector(s, { refDes: 'J2', pinCount: 2 });
+  HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: j1.id, pinId: HSchema.signalPins(j1)[0].id },
+    endB: { kind: 'component', refId: d1.id, pinId: d1.pins[0].id }, lengthMm: 180
+  });
+  HSchema.addWire(s, {
+    endA: { kind: 'component', refId: d1.id, pinId: d1.pins[1].id },
+    endB: { kind: 'connector', refId: j2.id, pinId: HSchema.signalPins(j2)[0].id }, lengthMm: 160
+  });
+  const { tree } = treeOf(s);
+  const compKey = Object.keys(tree.children)
+    .find((k) => k.indexOf('component') === 0 && tree.children[k].length > 0);
+  ok(compKey, 'diyot ağaçta ara düğüm değil — test anlamsız olurdu');
+  const r = HAssembly.build(s);
+  deq(faceViolations(r.svg), []);
+  eq(r.labels.length, 3, 'diyot çizimden düşmemeli');
+  eq(segLabels(r.svg).length, 2, 'diyotun iki ucu da hatta kalmalı');
+  ok(!/class="as-breakout"/.test(r.svg), 'diyot için gereksiz dallanma noktası açılmış');
+});
+
+t('her konektör sembolü ara konumda kuralı korur', () => {
+  Object.keys(sandbox.HSymbols.SYMBOLS).forEach((sym) => {
+    const s = midConnectorProject();
+    s.connectors.find((c) => c.refDes === 'J2').symbol = sym;
+    const r = HAssembly.build(s);
+    deq(faceViolations(r.svg), [], sym + ' sembolünde ihlal:');
+  });
+});
+
+t('yıldız ve kopuk demetlerde de ihlal yok', () => {
+  const s = HDemo.build();
+  const a = HSchema.addConnector(s, { refDes: 'JA', pinCount: 2 });
+  const b = HSchema.addConnector(s, { refDes: 'JB', pinCount: 2 });
+  HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: a.id, pinId: HSchema.signalPins(a)[0].id },
+    endB: { kind: 'connector', refId: b.id, pinId: HSchema.signalPins(b)[0].id }, lengthMm: 500
+  });
+  deq(faceViolations(HAssembly.build(s).svg), []);
 });
 
 console.log('\n' + (fail === 0 ? '✅ ' : '❌ ') + pass + ' başarılı, ' + fail + ' başarısız\n');

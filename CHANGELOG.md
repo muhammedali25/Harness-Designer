@@ -5,6 +5,80 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.7.0] - 2026-08-18 — MIL-STD-202G test şartnamesi, kanvas etkileşimi, damar grupları ve hazır kablolar
+
+### MIL-STD-202G standart kabul testleri (`data/teststd.js`)
+Proje şartnamesi olarak verilen beş test, metinleri ve limit değerleri **birebir
+korunarak** veri modülüne alındı; test planının başında yer alıyor:
+
+| Test | Standart | Limit |
+|---|---|---|
+| Bağlantı Testi | MIL-STD-202G Metod 303 | R < 1 Ω |
+| Dielektrik Dayanım | MIL-STD-202G Metod 301 | 1000 V DC'de atlama yok |
+| İzolasyon Direnci | MIL-STD-202G Metod 302, Test Koşulu B (500 V DC ±%10) | R > 100 MΩ |
+| Dış Ekran Direnci | Mili-ohmmetre, iki uçtaki konnektörler üzerinden | R < 100 mΩ |
+| Sızdırmazlık | MIL-STD-202G Metod 104A, kapaklar kapalı, HTR-IST-URG-006 | İş talimatı kriteri |
+
+- Bağlantı testi **her bağlantı için ayrı satır** üretir ve ölçüm noktalarını yazar.
+- Dış ekran ve sızdırmazlık **koşulludur**: projede ekran / sızdırmaz konektör yoksa
+  çizelgeye girmez, PDF'te "Kapsam Dışı Standart Testler" başlığında gerekçesiyle listelenir.
+- Standart paketle çakışan eski jenerik testler (Süreklilik, İzolasyon, Hi-Pot) kaldırıldı.
+- Testler şartname metinlerinin sessizce değişmediğini de doğrular.
+
+### Karşılık (mating) konektör tedariki
+Tedarik aşamasında her konektörün karşılığının da sipariş edilmesi gerektiğinden,
+BOM'a ayrı bir **"Karşılık Konektör (Tedarik)"** kalemi eklendi. Eşleşme kütüphaneden
+gelir (fiş ↔ priz çiftleri), tanımlı değilse aynı aileden ters cinsiyetli kayıt aranır,
+o da yoksa yalnızca tarif üretilip **"parça numarası doğrulanmalı"** işaretlenir —
+uydurma parça numarası yazılmaz. Hermafrodit konektörlerde karşılık kendisidir.
+
+### Kanvas: taşıma hatası ve çoklu seçim (`ui/diagram.js`)
+- **Hata:** demet noktaları (BP/SP/GND) taşınamıyordu. Kablo çekme portu
+  `fill: transparent` ile çiziliyordu; SVG'de `transparent` ≠ `none`, yani şeffaf
+  alan hâlâ tıklama yakalıyor ve sürüklenebilir gövdeyi tamamen örtüyordu. Port
+  artık **halka** (ortası boş): içi sürükleme, dış halka kablo çekme.
+- **Çoklu seçim:** Ctrl/Cmd+tık, boş alanda kement, Ctrl+A, Esc, birlikte sürükleme,
+  toplu silme. `getSelections()` / `setSelections()` API'si eklendi; tek öğe API'si
+  geriye dönük çalışmaya devam ediyor.
+- `Ctrl+A` masaüstünde menü `selectAll` rolüne takılıp kanvasa ulaşmıyordu; komut
+  artık renderer'a iletiliyor ve odak metin alanındaysa metin, değilse kanvas seçiliyor.
+
+### Damar grupları — bükümlü çift artık ilişki (`core/schema.js`, `ui/inspector.js`)
+Büküm tek kablonun onay kutusu olmaktan çıktı; **kablolar arası grup** oldu:
+bükümlü çift / üçlü / dörtlü / demet / ortak ekranlı grup. Denetçide birden fazla
+kablo seçilince "Damar Grubu Oluştur" paneli çıkar; tip için yeterli damar yoksa
+düğme gerekçesiyle devre dışı kalır. Toplu düzenleme (AWG, uzunluk, renk, kılıf)
+de aynı panelden yapılır. `wire.twisted` kaldırılmadı, grup üyeliğinden **türetilen**
+bir yansımaya dönüştü — mevcut çizim ve PDF kodu değişmeden çalışıyor. Üye sayısı
+tipin altına düşerse grup silinmez, nötr "demet"e indirilir (2+ damar kalıyorsa);
+1 veya 0 damarda tamamen silinir.
+
+### Wiring diagram: tüm bağlantılar (`render/wiredrawing.js`)
+Şema tek bir "ana konektör" seçip yalnızca ona değen kabloları çiziyordu; kalanlar
+altta düz metin listesine düşüyordu (örnek projede 11 kablonun 6'sı). Artık
+**her kablo tam olarak bir satır** üretir — kapsam yapının kendisinden garanti.
+Aynı iki varlık arasındaki kablolar tek blokta toplanır, bloklar sayfa oranına göre
+sütunlara dengeli dağıtılır. Açık renkli kablolar (WH, CL, SR) beyaz zeminde
+kaybolmasın diye altlarına gri gölge hat çizilir. 200 kablo 5 ms'de çiziliyor.
+
+### Hazır kablo kataloğu (`data/cables.js`)
+21 kayıt, damar renkleri ve işlevleriyle tam tanımlı:
+- **Ağ / Veri:** Cat5e UTP, Cat6 UTP/FTP (tam T568B), USB 2.0, USB 3.0, RS-485,
+  PROFIBUS DP-A, CAN (J1939), DMX512, RS-422
+- **Havacılık / Askeri:** M27500 ailesi (2/3/4 damar × ekranlı/ekransız), RG-58, RG-316, RG-179
+- **Güç / Endüstriyel:** şebeke 3 damar (IEC 60446), ekranlı motor kablosu
+
+Araç çubuğuna **"Hazır Kablo"** menüsü eklendi; seçilen kayıttan damarları hazır bir
+kablo üretilir. Kablo denetçisinde damar ataması yapılır — atandığında renk ve kesit
+o damardan gelir. Emin olunmayan değerler (büküm adımı, bazı dış çap / sıcaklık /
+gerilim alanları) **null bırakıldı ve notlarda belirtildi**, uydurulmadı.
+
+### Doğrulama
+Beş yeni test paketi: `teststd-test.js` (27), `group-test.js` (34), `cables-test.js` (38),
+`wiring-test.js` (37) + mevcut paketler. Toplam **337 test** geçiyor.
+
+---
+
 ## [2.6.0] - 2026-08-18 — Kıvırma çizelgesi, kural denetimi, kablo veritabanı ve sivil konektörler
 
 ### Kıvırma (Crimp) Çizelgesi — yeni sayfa

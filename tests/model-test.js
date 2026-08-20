@@ -26,7 +26,7 @@ const load = (rel) => {
 };
 
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'core/schema.js', 'core/numbering.js',
-  'render/symbols.js', 'data/library.js', 'core/migrate.js', 'core/derive.js', 'core/demo.js'].forEach(load);
+  'render/symbols.js', 'data/library.js', 'data/teststd.js', 'core/migrate.js', 'core/derive.js', 'core/demo.js'].forEach(load);
 
 const { HSchema, HColors, HMigrate, HDerive, HDemo, HLibrary, HSymbols, HVersion } = sandbox;
 
@@ -277,7 +277,9 @@ t('test planı üretildi', () => {
   ok(names.some((n) => /Ekran Süreklilik/.test(n)), 'ekran testi yok');
   ok(names.some((n) => /Çekme/.test(n)), 'splice çekme testi yok');
   ok(names.some((n) => /Kutup/.test(n)), 'diyot kutup testi yok');
-  ok(names.some((n) => /Hi-Pot/.test(n)), 'hipot testi yok');
+  ok(names.some((n) => /DİELEKTRİK DAYANIM/.test(n)), 'dielektrik dayanım testi yok');
+  ok(names.some((n) => /İZOLASYON DİRENCİ/.test(n)), 'izolasyon direnci testi yok');
+  ok(names.some((n) => /BAĞLANTI TESTİ/.test(n)), 'bağlantı testi yok');
 });
 
 console.log('\n=== Otomatik senkronizasyon (kilit davranışı) ===');

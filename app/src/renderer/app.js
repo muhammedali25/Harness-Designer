@@ -407,6 +407,29 @@
     buildDropdown('ddComponentMenu',
       [{ head: 'Hat Üstü Elemanlar' }].concat(HSchema.COMPONENT_TYPES.map((t) => ({ id: t.id, tr: t.tr }))),
       (id) => { HDiagram.addComponent(id); toast('Eleman eklendi.'); });
+
+    /* Hazır kablo kataloğu: seçilen kayıttan damarları hazır bir kablo üretir.
+     * Kablo kanvasa yerleşmez; damarları kablo denetçisinden atanır. */
+    if (window.HCables) {
+      const items = [];
+      HCables.categories().forEach((cat) => {
+        items.push({ head: HCables.categoryLabel ? HCables.categoryLabel(cat) : cat });
+        HCables.byCategory(cat).forEach((e) => {
+          items.push({
+            id: e.id,
+            tr: e.name + (e.conductorCount ? '  ·  ' + e.conductorCount + ' damar' : '')
+          });
+        });
+      });
+      buildDropdown('ddCableMenu', items, (id) => {
+        const entry = HCables.findById(id);
+        if (!entry) return;
+        const cab = HCables.createCable(currentState, id, {});
+        onChange('kablo-katalog');
+        toast(cab.refDes + ' eklendi: ' + entry.name + ' (' + cab.conductors.length + ' damar). ' +
+          'Damarları bir kabloya atamak için kabloyu seçin.', null, 4200);
+      });
+    }
   }
 
   /* ================= Proje işlemleri ================= */
@@ -595,7 +618,20 @@
       zoomIn: () => HDiagram.setZoom(HDiagram.getView().zoom * 1.2),
       zoomOut: () => HDiagram.setZoom(HDiagram.getView().zoom / 1.2),
       help: showHelp,
-      delete: () => { if (HDiagram.deleteSelection()) toast('Seçili öğe silindi.'); }
+      delete: () => { if (HDiagram.deleteSelection()) toast('Seçili öğe silindi.'); },
+      /* Odak bir metin alanındaysa metni, değilse kanvastaki tüm öğeleri seçer. */
+      selectAll: () => {
+        const ae = document.activeElement;
+        const tag = ae && ae.tagName ? ae.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || (ae && ae.isContentEditable)) {
+          if (ae.select) ae.select();
+          return;
+        }
+        if (activeTab === 'diagram' && HDiagram.selectAll) {
+          const n = HDiagram.selectAll();
+          toast((typeof n === 'number' ? n : HDiagram.getSelections().length) + ' öğe seçildi.', null, 1400);
+        }
+      }
     };
     window.harnessAPI.onMenuCommand((cmd) => { if (commands[cmd]) commands[cmd](); });
     window.harnessAPI.onMenuTab((tab) => switchTab(tab));

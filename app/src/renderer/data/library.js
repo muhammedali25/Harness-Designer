@@ -483,6 +483,97 @@
     }
   ];
 
+
+  /* ================= Karşılık (mating) konektör eşleşmeleri =================
+   * Tedarik aşamasında bir konektörün karşılığının da sipariş edilmesi gerekir.
+   * Burada kütüphane kayıtları arasındaki eşleşmeler tanımlanır. Eşleşmesi
+   * tanımlı olmayan aileler için karşılık, aynı aileden TERS CİNSİYETLİ kayıt
+   * olarak türetilir; bulunamazsa yalnızca tarif üretilir ve parça numarasının
+   * üretici kataloğundan doğrulanması istenir. */
+  const MATING_PAIRS = {
+    'd38999-3-plug': 'd38999-3-recep',
+    'd38999-3-recep': 'd38999-3-plug',
+    'glenair-mm-plug': 'glenair-mm-recep',
+    'glenair-mm-recep': 'glenair-mm-plug'
+  };
+
+  /* Aynı aileden ters cinsiyetli kaydı arar. */
+  function oppositeInFamily(entry) {
+    if (!entry || !entry.family) return null;
+    const want = entry.gender === 'socket' ? 'pin' : (entry.gender === 'pin' ? 'socket' : null);
+    if (!want) return null;
+    return all().find((e) => e.id !== entry.id && e.family === entry.family && e.gender === want) || null;
+  }
+
+  /* Bir kütüphane kaydının karşılığını döndürür.
+   * { libraryId, name, partPattern, gender, confirmed, note }
+   * confirmed=false ise parça numarası tarif düzeyindedir, doğrulanmalıdır. */
+  function matingFor(entry) {
+    if (!entry) return null;
+
+    const pairId = MATING_PAIRS[entry.id];
+    if (pairId) {
+      const m = findById(pairId);
+      if (m) {
+        return {
+          libraryId: m.id, name: m.name, partPattern: m.partPattern || "",
+          gender: m.gender, confirmed: true,
+          note: 'Kütüphanede tanımlı karşılık kaydı'
+        };
+      }
+    }
+
+    const opp = oppositeInFamily(entry);
+    if (opp) {
+      return {
+        libraryId: opp.id, name: opp.name, partPattern: opp.partPattern || "",
+        gender: opp.gender, confirmed: true,
+        note: 'Aynı aileden ters cinsiyetli kayıt'
+      };
+    }
+
+    /* Hermafrodit konektörler kendileriyle eşleşir. */
+    if (entry.gender === 'herm') {
+      return {
+        libraryId: entry.id, name: entry.name, partPattern: entry.partPattern || "",
+        gender: 'herm', confirmed: true,
+        note: 'Hermafrodit — karşılığı kendisidir'
+      };
+    }
+
+    const wantTr = entry.gender === 'socket' ? 'erkek (pim)' : 'dişi (soket)';
+    return {
+      libraryId: null,
+      name: entry.family + ' — ' + wantTr + ' karşılık',
+      partPattern: "",
+      gender: entry.gender === 'socket' ? 'pin' : 'socket',
+      confirmed: false,
+      note: 'Kütüphanede eşleşme kaydı yok; parça numarası üretici kataloğundan doğrulanmalıdır.'
+    };
+  }
+
+  /* Bir KONEKTÖR nesnesi (state içindeki) için karşılık bilgisi. */
+  function matingForConnector(conn) {
+    if (!conn) return null;
+    const entry = conn.libraryId ? findById(conn.libraryId) : null;
+    if (entry) {
+      const m = matingFor(entry);
+      if (m && !m.partPattern && conn.partNumber) m.basePartNumber = conn.partNumber;
+      return m;
+    }
+    /* Kütüphane kaydı yoksa yalnızca cinsiyetten tarif üretilir. */
+    const wantTr = conn.gender === 'socket' ? 'erkek (pim)' : 'dişi (soket)';
+    return {
+      libraryId: null,
+      name: (conn.family || conn.name || conn.refDes) + ' — ' + wantTr + ' karşılık',
+      partPattern: "",
+      gender: conn.gender === 'socket' ? 'pin' : 'socket',
+      confirmed: false,
+      basePartNumber: conn.partNumber || "",
+      note: 'Konektör kütüphane kaydına bağlı değil; karşılık parça numarası elle girilmelidir.'
+    };
+  }
+
   /* ---- Kullanıcı kayıtları ---- */
   function getCustom() {
     try {
@@ -576,6 +667,7 @@
   }
 
   window.HLibrary = {
-    BUILTIN, all, findById, families, getCustom, addCustom, removeCustom, saveCustom, applyToConnector
+    BUILTIN, MATING_PAIRS, all, findById, families, getCustom, addCustom, removeCustom, saveCustom,
+    applyToConnector, matingFor, matingForConnector
   };
 })();
