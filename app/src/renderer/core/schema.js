@@ -222,7 +222,11 @@
     const pinCount = opts.pinCount != null ? opts.pinCount : 4;
     const conn = {
       id: nextId('conn'),
-      refDes: opts.refDes || ('J' + (state.connectors.length + 1)),
+      /* Ref Des BENZERSİZ üretilir. Eskiden dizi uzunluğundan türetiliyordu
+         ('J' + length+1); araya silme girdiğinde çakışıyordu (3 konektörden
+         ortadaki silinince yeni konektör yine J3 oluyordu). Elle verilen değer
+         de kullanımdaysa ilk boş numaraya kaydırılır — bkz. uniqueRefDes. */
+      refDes: uniqueRefDes(state, opts.refDes, 'J'),
       name: opts.name || '',
       partNumber: opts.partNumber || '',
       /* EHSİM'in kendi iç stok numarası. Üreticinin parça numarasından
@@ -302,7 +306,7 @@
     opts = opts || {};
     const t = {
       id: nextId('term'),
-      refDes: opts.refDes || ('E' + (state.terminals.length + 1)),
+      refDes: uniqueRefDes(state, opts.refDes, 'E'),
       type: opts.type || 'loose',
       partNumber: opts.partNumber || '',
       ehsimStockNo: opts.ehsimStockNo || '',
@@ -326,7 +330,7 @@
     const prefix = type === 'splice' ? 'SP' : (type === 'ground' ? 'GND' : (type === 'shieldTie' ? 'SHT' : 'BP'));
     const n = {
       id: nextId('node'),
-      refDes: opts.refDes || (prefix + (state.nodes.filter((x) => x.type === type).length + 1)),
+      refDes: uniqueRefDes(state, opts.refDes, prefix),
       type: type,
       method: opts.method || 'crimp',
       partNumber: opts.partNumber || '',
@@ -344,10 +348,9 @@
     opts = opts || {};
     const typeDef = COMPONENT_TYPES.find((t) => t.id === (opts.type || 'diode')) || COMPONENT_TYPES[0];
     const prefix = COMP_PREFIX[typeDef.id] || 'X';
-    const sameType = state.components.filter((c) => c.type === typeDef.id).length + 1;
     const c = {
       id: nextId('comp'),
-      refDes: opts.refDes || (prefix + sameType),
+      refDes: uniqueRefDes(state, opts.refDes, prefix),
       type: typeDef.id,
       value: opts.value || '',
       partNumber: opts.partNumber || '',
@@ -369,7 +372,7 @@
     const count = opts.conductorCount != null ? opts.conductorCount : def.cond;
     const cable = {
       id: nextId('cable'),
-      refDes: opts.refDes || ('W' + (state.cables.length + 1)),
+      refDes: uniqueRefDes(state, opts.refDes, 'W'),
       partNumber: opts.partNumber || '',
       ehsimStockNo: opts.ehsimStockNo || '',
       manufacturer: opts.manufacturer || '',
@@ -415,6 +418,10 @@
       shielded: !!opts.shielded,
       twisted: !!opts.twisted,
       twistPerMeter: opts.twistPerMeter || '',
+      /* Ekran sonlandırma yalnızca ekranlı damarda anlamlıdır; ekransız
+         damarda boş kalır (bkz. core/wirerules.js alan kuralları). Eski
+         projelerde bu alan hiç bulunmaz, okuyan taraf '' varsaymalıdır. */
+      shieldTermination: opts.shieldTermination || '',
       lengthMode: opts.lengthMode || 'manual',
       lengthMm: opts.lengthMm != null ? opts.lengthMm : 300,
       route: opts.route || [],
@@ -434,7 +441,7 @@
     opts = opts || {};
     const s = {
       id: nextId('seg'),
-      refDes: opts.refDes || ('S' + (state.segments.length + 1)),
+      refDes: uniqueRefDes(state, opts.refDes, 'S'),
       fromRef: opts.fromRef || null,
       toRef: opts.toRef || null,
       lengthMm: opts.lengthMm != null ? opts.lengthMm : 0,
@@ -519,10 +526,10 @@
     group.wireIds.forEach((id) => refreshWireTwist(state, id));
   }
 
+  /* Grup referansı da TEK isim uzayını paylaşır (TP1 ile konektör TP1 çakışır),
+     bu yüzden tip başına sayım yerine benzersizlik üzerinden üretilir. */
   function nextGroupRefDes(state, def) {
-    const prefix = (def && def.prefix) || 'G';
-    const n = wireGroupList(state).filter((g) => g.type === (def && def.id)).length + 1;
-    return prefix + n;
+    return uniqueRefDes(state, '', (def && def.prefix) || 'G');
   }
 
   function addWireGroup(state, opts) {
@@ -535,7 +542,7 @@
     });
     const g = {
       id: nextId('wgrp'),
-      refDes: opts.refDes || nextGroupRefDes(state, def),
+      refDes: uniqueRefDes(state, opts.refDes, (def && def.prefix) || 'G'),
       type: def.id,
       wireIds: ids,
       twistPerMeter: opts.twistPerMeter || '',
@@ -694,31 +701,130 @@
     return wireGroupList(state);
   }
 
-  /* ================= Referans tanımlayıcı (Ref Des) üretimi =================
+  /* ================= Referans tanımlayıcı (Ref Des) benzersizliği =============
    *
-   * addConnector / addCable gibi fabrikalar varsayılan olarak "J" + (dizi
-   * uzunluğu + 1) üretir. Bu, araya silme girdiğinde ÇAKIŞABİLİR (3 konektörden
-   * ortadaki silinince yeni konektör yine J3 olur). Toplu üretim yapan işlemler
-   * (ör. hazır kablaj takımı) bu yüzden numarayı elle uydurmaz, buradan ister:
-   * projedeki TÜM referans tanımlayıcılar taranır ve ilk boş numara verilir.
+   * TEK İSİM UZAYI: konektör, terminal, demet noktası, eleman, kablo, demet
+   * parçası ve damar grubu AYNI havuzu paylaşır. Konektör J1 ile terminal J1
+   * çakışır — imalatta ikisi de "J1" diye çağrılır.
+   *
+   * KARŞILAŞTIRMA: baştaki/sondaki boşluklar atılır ve Türkçe kurallarına göre
+   * büyük harfe çevrilir; "j1", " J1 " ve "J1" AYNI sayılır. Boş değer geçersizdir.
+   *
+   * ÜRETİM: fabrikalar (addConnector, addCable…) numarayı artık dizi
+   * uzunluğundan türetmez — silme sonrası çakışırdı. Hepsi uniqueRefDes'ten
+   * ilk BOŞ numarayı ister. Elle verilen (opts.refDes) değer de kullanımdaysa
+   * sessizce ilk boş numaraya kaydırılır: programatik yollarda (çoğaltma, hazır
+   * kablaj takımı, kütüphaneden ekleme) kullanıcıya soracak bir an yoktur ve
+   * çakışan bir referans üretmek kabul edilemez.
+   *
+   * ELLE DÜZENLEME denetçiden yapılır ve farklı davranır — bkz. setRefDes.
    */
-  function allRefDes(state) {
+
+  const REFDES_COLLECTIONS = ['connectors', 'terminals', 'nodes', 'components', 'cables', 'segments'];
+
+  /* Çakışma karşılaştırma anahtarı. */
+  function refDesKey(v) {
+    return String(v == null ? '' : v).trim().toLocaleUpperCase('tr');
+  }
+
+  /* Ref Des taşıyan tüm varlıklar (savunmacı: eksik diziler atlanır). */
+  function refDesEntries(state) {
     const out = [];
-    ['connectors', 'terminals', 'nodes', 'components', 'cables', 'segments'].forEach((k) => {
+    REFDES_COLLECTIONS.forEach((k) => {
       const list = (state && Array.isArray(state[k])) ? state[k] : [];
-      list.forEach((o) => { if (o && o.refDes) out.push(String(o.refDes)); });
+      list.forEach((o) => { if (o) out.push(o); });
     });
-    wireGroupList(state).forEach((g) => { if (g && g.refDes) out.push(String(g.refDes)); });
+    wireGroupList(state).forEach((g) => { if (g) out.push(g); });
     return out;
   }
 
+  function allRefDes(state) {
+    const out = [];
+    refDesEntries(state).forEach((o) => { if (o.refDes) out.push(String(o.refDes)); });
+    return out;
+  }
+
+  /* "J12" -> "J" ; sondaki sayı atılır, kalan yoksa '' */
+  function refDesPrefixOf(refDes) {
+    return String(refDes == null ? '' : refDes).trim().replace(/\d+$/, '');
+  }
+
+  /* Bu Ref Des halihazırda kullanılıyor mu?
+     excludeId verilirse o varlık (düzenlenen öğenin kendisi) sayılmaz. */
+  function isRefDesTaken(state, refDes, excludeId) {
+    const key = refDesKey(refDes);
+    if (!key) return false;
+    return refDesEntries(state).some((o) => o.id !== excludeId && refDesKey(o.refDes) === key);
+  }
+
   function nextRefDes(state, prefix) {
-    const p = String(prefix == null || prefix === '' ? 'X' : prefix);
+    return uniqueRefDes(state, '', prefix);
+  }
+
+  /* İstenen değeri benzersiz hale getirir:
+     · istenen değer boş değilse ve boştaysa aynen döner (kırpılmış hâliyle),
+     · aksi hâlde ön ekten (verilen prefix ya da istenen değerin harf kısmı)
+       ilk kullanılmayan numara üretilir. */
+  function uniqueRefDes(state, desired, prefix, excludeId) {
+    const want = String(desired == null ? '' : desired).trim();
+    if (want && !isRefDesTaken(state, want, excludeId)) return want;
+    const p = String(prefix || refDesPrefixOf(want) || 'X');
     const used = {};
-    allRefDes(state).forEach((r) => { used[r] = true; });
+    refDesEntries(state).forEach((o) => {
+      if (o.id !== excludeId) used[refDesKey(o.refDes)] = true;
+    });
     let n = 1;
-    while (used[p + n]) n++;
+    while (used[refDesKey(p + n)]) n++;
     return p + n;
+  }
+
+  /* ---- Denetçiden ELLE düzenleme ----
+   *
+   * DAVRANIŞ KARARI: çakışan / boş değer KABUL EDİLMEZ, eski değer korunur ve
+   * kullanıcıya Türkçe gerekçe döner. Sessizce benzersize çevirmek (J1 -> J2)
+   * seçilmedi: kullanıcı elle yazdığı referansı bilinçli olarak istiyor,
+   * altından değiştirmek şemayla imalat evrakı arasında sessiz bir sapma yaratır.
+   *
+   * DOĞRULAMA ANI: bu fonksiyon her TUŞ VURUŞUNDA değil, ONAYDA (Enter / odak
+   * kaybı) çağrılmak üzere tasarlandı. Sebebi: "J10" yazarken ara durum "J1"dir
+   * ve J1 kullanımdadır; her vuruşta müdahale edilseydi kullanıcı hedeflediği
+   * değeri yazamazdı. Arayüz tarafı bu sözleşmeye uyar (ui/inspector.js).
+   *
+   * Dönen: { ok, value, reason, previous, trimmed } */
+  function setRefDes(state, entity, value) {
+    if (!entity || typeof entity !== 'object') {
+      return { ok: false, value: '', reason: 'Düzenlenecek varlık bulunamadı.', previous: '', trimmed: false };
+    }
+    const previous = entity.refDes == null ? '' : String(entity.refDes);
+    const raw = String(value == null ? '' : value);
+    const want = raw.trim();
+    if (!want) {
+      return { ok: false, value: previous, reason: 'Referans tanımlayıcı boş bırakılamaz.', previous: previous, trimmed: false };
+    }
+    if (isRefDesTaken(state, want, entity.id)) {
+      return {
+        ok: false, value: previous, previous: previous, trimmed: false,
+        reason: '"' + want + '" referansı projede zaten kullanılıyor. ' +
+          'Büyük/küçük harf ve baştaki/sondaki boşluk farkı çakışmayı ortadan kaldırmaz.'
+      };
+    }
+    entity.refDes = want;
+    return { ok: true, value: want, reason: '', previous: previous, trimmed: want !== raw };
+  }
+
+  /* Projedeki tüm çakışmaları raporlar (denetçi / DRC bilgilendirmesi için).
+     Veriyi DEĞİŞTİRMEZ — eski projeler açılırken sessizce düzeltilmemelidir.
+     Dönen: [{ key, refDes, count, ids }] */
+  function refDesConflicts(state) {
+    const byKey = {};
+    refDesEntries(state).forEach((o) => {
+      const key = refDesKey(o.refDes);
+      if (!key) return;
+      if (!byKey[key]) byKey[key] = { key: key, refDes: String(o.refDes).trim(), count: 0, ids: [] };
+      byKey[key].count++;
+      byKey[key].ids.push(o.id);
+    });
+    return Object.keys(byKey).map((k) => byKey[k]).filter((x) => x.count > 1);
   }
 
   /* ================= Sorgular ================= */
@@ -922,9 +1028,18 @@
       revisionHistory: [
         { id: nextId('rev'), no: '-', date: today, bs: '-', tr: '-', description: 'İlk Yayın' }
       ],
+      /* Varsayılan imalat notları BİLEREK AZDIR: okunmayan uzun not listesi,
+       * gerçekten iş değiştiren notun da atlanmasına yol açar. Ölçüt "tezgâhta
+       * ne yapılacağını değiştiriyor mu" — değiştirmiyorsa nota gerek yok.
+       *
+       * Kaldırıldı: "Kullanılan tüm malzemeler RoHS standardına uygun
+       * olmalıdır." — tedarik şartnamesinin konusudur, operatörün yaptığı işi
+       * değiştirmez; askerî kablajda ayrıca muafiyet kapsamına girebilir.
+       *
+       * IPC/WHMA-A-620 çağrısı KALDI: kabul kriterlerinin dayandığı işçilik
+       * standardıdır, kaldırılırsa muayene neyi esas alacağını kaybeder. */
       manufacturingNotes: [
         'Kablo demetini IPC/WHMA-A-620 standardına uygun olarak imal edin.',
-        'Kullanılan tüm malzemeler RoHS standardına uygun olmalıdır.',
         'Tüm kablo uzunlukları mm cinsindendir, aksi belirtilmedikçe tolerans ±10 mm.',
         'Kıvırma (crimp) işlemleri kalibreli el aletiyle yapılacak, her uç çekme testine tabi tutulacaktır.'
       ],
@@ -950,7 +1065,9 @@
     addConnector, resizeConnectorPins, addTerminal, addNode, addComponent, addCable, addWire, addSegment,
     findEntity, findConnector, findTerminal, findNode, findComponent, findCable, findWire, findPin,
     endpointInfo, computeWireLabel, removeEntity, removeWire, wiresAtPin, wiresAtEntity,
-    placedEntities, wireColor, wireAwg, allRefDes, nextRefDes,
+    placedEntities, wireColor, wireAwg,
+    allRefDes, nextRefDes, refDesKey, refDesPrefixOf, isRefDesTaken, uniqueRefDes,
+    setRefDes, refDesConflicts,
     wireGroupType, isTwistedGroupType, wireGroupList, addWireGroup, removeWireGroup,
     findWireGroup, groupsOfWire, validateWireGroup, wireGroupLabel,
     addWireToGroup, removeWireFromGroup, detachWiresFromGroups,

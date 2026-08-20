@@ -78,7 +78,12 @@
     if (!state.assemblySteps.length) list.appendChild(h('div', 'empty-note', 'Henüz genel montaj adımı eklenmedi.'));
     container.appendChild(list);
 
-    container.appendChild(h('div', 'section-title', 'Bağlantı Bazlı Özel Notlar (otomatik listelenir)'));
+    /* Ekranda tüm kablolar listelenir (not girebilmek için gerekli); PDF'e
+     * yalnızca doldurulmuş notlar basılır — boş satırlar bağlantı listesinin
+     * ikinci bir kopyasına dönüşüyordu. Kullanıcı bunu bilsin diye başlıkta
+     * belirtilir. */
+    container.appendChild(h('div', 'section-title',
+      'Bağlantı Bazlı Özel Notlar (otomatik listelenir — PDF\'e yalnız dolu notlar basılır)'));
 
     const table = document.createElement('table');
     table.className = 'data-table';

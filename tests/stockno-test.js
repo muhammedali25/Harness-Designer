@@ -331,8 +331,14 @@ t('girilen stok numarası malzeme listesine basılıyor', () => {
   ok(tbl.indexOf('EHS-PDF-KON') >= 0, 'değer tabloda yok');
 });
 
-t('konektör listesinde de sütun var', () => {
-  ok(demoHtml.indexOf('<th>EHSİM Stok No</th><th>Cinsiyet</th>') >= 0, 'konektör listesi sütunu yok');
+/* v2.10.1: EHSİM stok numarası (ve parça numarası) belgede YALNIZCA malzeme
+ * listesinde basılır. Konektör listesindeki kopya sütunlar kaldırıldı —
+ * "malzeme listesi birkaç defa verilmiş" şikâyetinin kaynaklarından biriydi.
+ * Değer, konektör satırı üzerinden BOM'da bulunabildiği için bilgi kaybı yok. */
+t('konektör listesi tedarik sütunlarını tekrarlamıyor', () => {
+  ok(demoHtml.indexOf('<th>EHSİM Stok No</th><th>Cinsiyet</th>') < 0, 'kopya sütun geri gelmiş');
+  ok(demoHtml.indexOf('<th>Ref Des</th><th>Adı</th><th>Cinsiyet</th>') >= 0, 'konektör listesi bulunamadı');
+  ok(bomTable(demoHtml).indexOf('EHS-PDF-KON') >= 0, 'stok numarası belgede hiç yok');
 });
 
 t('malzeme listesi tablosunda sütun sayısı başlık ve gövdede tutarlı', () => {
@@ -362,8 +368,9 @@ t('konektörsüz projede konektör listesi colspan\'i sütun sayısıyla eşit',
   const tblStart = html.lastIndexOf('<table', i);
   const tbl = html.slice(tblStart, html.indexOf('</table>', i) + 8);
   const head = tbl.slice(tbl.indexOf('<thead>'), tbl.indexOf('</thead>'));
-  eq(cellSpan(head, 'th'), 9, 'konektör listesi başlık sütunu:');
-  rowsOf(tbl).forEach((tr, k) => eq(cellSpan(tr, 'td'), 9, 'boş satır ' + (k + 1) + ':'));
+  /* 9 → 7: parça no ve EHSİM stok no sütunları malzeme listesine bırakıldı */
+  eq(cellSpan(head, 'th'), 7, 'konektör listesi başlık sütunu:');
+  rowsOf(tbl).forEach((tr, k) => eq(cellSpan(tr, 'td'), 7, 'boş satır ' + (k + 1) + ':'));
 });
 
 t('stok numarası boş bırakılan projede sütun yer tutucu uydurmuyor', () => {

@@ -154,11 +154,19 @@ t('kablosuz varlık grafiğe girmez', () => {
 console.log('\n=== Çizim kapsamı (bildirilen hata) ===');
 const res = HAssembly.build(demo);
 
-t('çizilen parça sayısı fiziksel ağaç parçası sayısına eşit', () => {
+/* GÜNCELLENDİ (model düzeltmesi): bu test eskiden "çizilen parça sayısı =
+ * KAPSAYAN AĞAÇ parçası sayısı" diyordu; yani çevrim kapatan kenarların
+ * çizilmemesini DOĞRU kabul ediyordu. Demet fiziksel olarak bir graftır:
+ * örnek projede 10 kenar var, ağaç yalnız 7'sini içeriyordu ve D1—J3 (150 mm),
+ * J2—BP1 (210 mm), SP1—GND1 (280 mm) parçaları çizime hiç girmiyordu.
+ * Doğru ölçüt: çizilen parça sayısı = GRAFİN kenar sayısı. */
+t('çizilen parça sayısı grafın kenar sayısına eşittir (çizilmeyen kenar yok)', () => {
   const { g, tree } = treeOf(demo);
-  const segCount = segCountOf(tree);
-  eq(segCount, g.nodes.length - 1, 'ağaç parça sayısı düğüm-1 olmalı');
-  eq(segLabels(res.svg).length, segCount, 'çizilen parça sayısı ağaçla eşleşmiyor');
+  eq(segCountOf(tree), g.nodes.length - 1, 'ağaç parça sayısı düğüm-1 olmalı');
+  eq(segLabels(res.svg).length, Object.keys(g.edges).length,
+    'çizilen parça sayısı graf kenarlarıyla eşleşmiyor');
+  ok(Object.keys(g.edges).length > segCountOf(tree),
+    'örnek proje çevrimli olmalıydı — test anlamsız olurdu');
 });
 t('her varlık çizimde balonlanır', () => {
   const refs = drawnRefs(res);
@@ -812,7 +820,13 @@ function segRows(svg) {
     const L = /data-len="([-\d.]+)"/.exec(tag);
     const D = /data-draw="([-\d.]+)"/.exec(tag);
     const S = /data-stub="([01])"/.exec(tag);
-    if (L && D) rows.push({ mm: Number(L[1]), px: Number(D[1]), stub: !!(S && S[1] === '1') });
+    const RT = /data-ret="([01])"/.exec(tag);
+    if (L && D) {
+      rows.push({
+        mm: Number(L[1]), px: Number(D[1]),
+        stub: !!(S && S[1] === '1'), ret: !!(RT && RT[1] === '1')
+      });
+    }
   }
   return rows;
 }
@@ -826,9 +840,14 @@ t('Her demet parçası gerçek boyunu ve çizilen genişliğini bildirir', () =>
   });
 });
 
+/* GÜNCELLENDİ: geri dönüş (çevrim kapatan) parçaları saplar gibi KIRIK
+ * güzergâhlıdır — iki dikey bacak + şerit koşusu. Yatay açıklıkları gerçek
+ * boyla orantılı değildir, bu yüzden saplarla aynı gerekçeyle monotonluk
+ * garantisinin dışındadır (çizim, ağaç yerleşimindeki parçalar için ölçek
+ * sırasını korumaya devam eder). */
 t('Örnek projede uzun parça daima daha uzun çizilir', () => {
   const rows = segRows(HAssembly.build(HDemo.build()).svg)
-    .filter((r) => !r.stub)
+    .filter((r) => !r.stub && !r.ret)
     .sort((a, b) => a.mm - b.mm);
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1], b = rows[i];
@@ -843,7 +862,7 @@ t('Örnek projede uzun parça daima daha uzun çizilir', () => {
 t('Dal parçalarının genişliği düz uç sabitine çökmemiş', () => {
   /* Dal eğrisinin düz ucu 78 px'de sınırlıdır; farklı boydaki iki dal aynı
    * genişliği bildiriyorsa açıklık yerine düz uç ölçülüyor demektir. */
-  const rows = segRows(HAssembly.build(HDemo.build()).svg).filter((r) => !r.stub);
+  const rows = segRows(HAssembly.build(HDemo.build()).svg).filter((r) => !r.stub && !r.ret);
   const gruplar = {};
   rows.forEach((r) => { (gruplar[r.px] = gruplar[r.px] || []).push(r.mm); });
   Object.keys(gruplar).forEach((px) => {

@@ -397,6 +397,185 @@ t('ana demet dışı bağlantılar uyarı üretiyor', () => {
   ok(Array.isArray(res.warnings), 'warnings dizisi yok');
 });
 
+console.log('\n=== Referans tanımlayıcı (Ref Des) benzersizliği ===');
+
+t('ardışık ekleme benzersiz numara üretir', () => {
+  const s = HSchema.createEmpty();
+  const a = HSchema.addConnector(s, { pinCount: 1 });
+  const b = HSchema.addConnector(s, { pinCount: 1 });
+  const c = HSchema.addConnector(s, { pinCount: 1 });
+  eq(a.refDes, 'J1'); eq(b.refDes, 'J2'); eq(c.refDes, 'J3');
+});
+
+t('SİLME sonrası ekleme çakışmaz (asıl hata)', () => {
+  const s = HSchema.createEmpty();
+  HSchema.addConnector(s, { pinCount: 1 });                      /* J1 */
+  const j2 = HSchema.addConnector(s, { pinCount: 1 });            /* J2 */
+  HSchema.addConnector(s, { pinCount: 1 });                      /* J3 */
+  HSchema.removeEntity(s, 'connector', j2.id);                   /* J2 silindi */
+  const yeni = HSchema.addConnector(s, { pinCount: 1 });
+  eq(yeni.refDes, 'J2', 'ilk boş numara verilmedi:');
+  eq(HSchema.refDesConflicts(s).length, 0, 'çakışma oluştu');
+});
+
+t('sondan silip yeniden eklemek de çakışmaz', () => {
+  const s = HSchema.createEmpty();
+  const a = HSchema.addTerminal(s, {});
+  const b = HSchema.addTerminal(s, {});
+  eq(b.refDes, 'E2');
+  HSchema.removeEntity(s, 'terminal', a.id);
+  const c = HSchema.addTerminal(s, {});
+  eq(c.refDes, 'E1');
+  eq(HSchema.refDesConflicts(s).length, 0);
+});
+
+t('elle verilen çakışan Ref Des ilk boş numaraya kaydırılır', () => {
+  const s = HSchema.createEmpty();
+  HSchema.addConnector(s, { refDes: 'J5', pinCount: 1 });
+  const ikinci = HSchema.addConnector(s, { refDes: 'J5', pinCount: 1 });
+  eq(ikinci.refDes, 'J1', 'çakışan değer kabul edildi/yanlış kaydı:');
+  eq(HSchema.refDesConflicts(s).length, 0);
+});
+
+t('TÜM varlık türleri tek isim uzayını paylaşır', () => {
+  const s = HSchema.createEmpty();
+  HSchema.addConnector(s, { refDes: 'X1', pinCount: 1 });
+  const term = HSchema.addTerminal(s, { refDes: 'X1' });
+  ok(term.refDes !== 'X1', 'terminal konektörle aynı Ref Des aldı');
+  const node = HSchema.addNode(s, { refDes: 'X1' });
+  const comp = HSchema.addComponent(s, { refDes: 'X1', type: 'diode' });
+  const cab = HSchema.addCable(s, { refDes: 'X1' });
+  const seg = HSchema.addSegment(s, { refDes: 'X1' });
+  [term, node, comp, cab, seg].forEach((o) => ok(o.refDes !== 'X1', o.refDes + ' çakıştı'));
+  eq(HSchema.refDesConflicts(s).length, 0);
+});
+
+t('damar grubu referansı da aynı isim uzayında', () => {
+  const s = HSchema.createEmpty();
+  const j = HSchema.addConnector(s, { pinCount: 2 });
+  const k = HSchema.addConnector(s, { pinCount: 2 });
+  const mk = (i) => HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: j.id, pinId: HSchema.signalPins(j)[i].id },
+    endB: { kind: 'connector', refId: k.id, pinId: HSchema.signalPins(k)[i].id }
+  });
+  const w1 = mk(0), w2 = mk(1);
+  HSchema.addConnector(s, { refDes: 'TP1', pinCount: 1 });
+  const g = HSchema.addWireGroup(s, { type: 'twisted-pair', wireIds: [w1.id, w2.id] });
+  ok(g.refDes !== 'TP1', 'grup konektörle çakıştı');
+  eq(HSchema.refDesConflicts(s).length, 0);
+});
+
+t('büyük/küçük harf farkı çakışma sayılır', () => {
+  const s = HSchema.createEmpty();
+  HSchema.addConnector(s, { refDes: 'J1', pinCount: 1 });
+  eq(HSchema.isRefDesTaken(s, 'j1'), true);
+  eq(HSchema.isRefDesTaken(s, 'J1'), true);
+  const t2 = HSchema.addTerminal(s, { refDes: 'j1' });
+  ok(t2.refDes.toLowerCase() !== 'j1', 'küçük harfli kopya kabul edildi: ' + t2.refDes);
+});
+
+t('baştaki / sondaki boşluk farkı çakışma sayılır', () => {
+  const s = HSchema.createEmpty();
+  HSchema.addConnector(s, { refDes: 'J1', pinCount: 1 });
+  eq(HSchema.isRefDesTaken(s, '  J1  '), true);
+  eq(HSchema.isRefDesTaken(s, ' j1 '), true);
+});
+
+t('boş Ref Des kullanımda sayılmaz ve üretimde ön ekten türetilir', () => {
+  const s = HSchema.createEmpty();
+  eq(HSchema.isRefDesTaken(s, ''), false);
+  eq(HSchema.isRefDesTaken(s, '   '), false);
+  const c = HSchema.addConnector(s, { refDes: '   ', pinCount: 1 });
+  eq(c.refDes, 'J1');
+});
+
+t('elle düzenleme: geçerli değer kabul edilir ve kırpılır', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 1 });
+  const r = HSchema.setRefDes(s, c, '  J7  ');
+  eq(r.ok, true);
+  eq(c.refDes, 'J7');
+  eq(r.trimmed, true);
+});
+
+t('elle düzenleme: çakışan değer REDDEDİLİR, eski değer korunur', () => {
+  const s = HSchema.createEmpty();
+  HSchema.addConnector(s, { refDes: 'J1', pinCount: 1 });
+  const c2 = HSchema.addConnector(s, { refDes: 'J2', pinCount: 1 });
+  const r = HSchema.setRefDes(s, c2, 'J1');
+  eq(r.ok, false);
+  eq(c2.refDes, 'J2', 'çakışan değer yazıldı:');
+  eq(r.value, 'J2');
+  ok(r.reason.length > 10, 'Türkçe gerekçe yok');
+});
+
+t('elle düzenleme: büyük/küçük ve boşluk varyantı da reddedilir', () => {
+  const s = HSchema.createEmpty();
+  HSchema.addConnector(s, { refDes: 'J1', pinCount: 1 });
+  const t2 = HSchema.addTerminal(s, { refDes: 'E1' });
+  eq(HSchema.setRefDes(s, t2, ' j1 ').ok, false, 'küçük harfli varyant kabul edildi');
+  eq(t2.refDes, 'E1');
+});
+
+t('elle düzenleme: boş değer REDDEDİLİR', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 1 });
+  ['', '   ', null, undefined].forEach((v) => {
+    const r = HSchema.setRefDes(s, c, v);
+    eq(r.ok, false, JSON.stringify(v) + ' kabul edildi:');
+  });
+  eq(c.refDes, 'J1');
+});
+
+t('elle düzenleme: öğe kendi değerini yeniden yazabilir', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 1 });
+  eq(HSchema.setRefDes(s, c, 'J1').ok, true, 'kendi değeri çakışma sayıldı');
+  eq(HSchema.setRefDes(s, c, 'j1').ok, true, 'kendi değerinin harf varyantı reddedildi');
+  eq(c.refDes, 'j1');
+});
+
+t('çoğaltma benzersiz Ref Des üretir (uniqueRefDes)', () => {
+  const s = HSchema.createEmpty();
+  const src = HSchema.addConnector(s, { refDes: 'J1', pinCount: 2 });
+  /* ui/diagram.js duplicateEntities ile aynı yol: klon + nextRefDes(ön ek) */
+  const copy = HSchema.clone(src);
+  copy.id = HSchema.nextId('conn');
+  copy.refDes = HSchema.nextRefDes(s, HSchema.refDesPrefixOf(src.refDes));
+  s.connectors.push(copy);
+  eq(copy.refDes, 'J2');
+  eq(HSchema.refDesConflicts(s).length, 0);
+});
+
+t('refDesPrefixOf sondaki sayıyı atar', () => {
+  eq(HSchema.refDesPrefixOf('J12'), 'J');
+  eq(HSchema.refDesPrefixOf('GND3'), 'GND');
+  eq(HSchema.refDesPrefixOf(' TP1 '), 'TP');
+  eq(HSchema.refDesPrefixOf('HUB'), 'HUB');
+  eq(HSchema.refDesPrefixOf('123'), '');
+});
+
+t('refDesConflicts mevcut çakışmaları raporlar ama veriyi DEĞİŞTİRMEZ', () => {
+  const s = HSchema.createEmpty();
+  const a = HSchema.addConnector(s, { refDes: 'J1', pinCount: 1 });
+  const b = HSchema.addTerminal(s, { refDes: 'E1' });
+  /* Eski projeden gelmiş gibi elle çakıştırılır */
+  b.refDes = ' j1 ';
+  const conf = HSchema.refDesConflicts(s);
+  eq(conf.length, 1);
+  eq(conf[0].count, 2);
+  eq(b.refDes, ' j1 ', 'rapor veriyi değiştirdi');
+  eq(a.refDes, 'J1');
+});
+
+t('bozuk / eksik state ile Ref Des yardımcıları çökmez', () => {
+  eq(HSchema.isRefDesTaken({}, 'J1'), false);
+  eq(HSchema.nextRefDes({}, 'J'), 'J1');
+  eq(HSchema.uniqueRefDes({}, 'J1', 'J'), 'J1');
+  eq(HSchema.refDesConflicts({}).length, 0);
+  eq(HSchema.setRefDes({}, null, 'J1').ok, false);
+});
+
 console.log('\n=== Geçmiş (undo/redo) ===');
 load('core/history.js');
 t('geri al / yinele', () => {

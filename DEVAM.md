@@ -1,6 +1,6 @@
 # Devam Notu — Harness Designer
 
-Son durum: **v2.10.0**, etiket `v2.10.0`. Çalışma ağacı temiz, **730 test geçiyor** (19 paket).
+Son durum: **v2.11.0**, etiket `v2.11.0`. Çalışma ağacı temiz, **894 test geçiyor** (22 paket).
 
 **GitHub:** https://github.com/muhammedali25/harness-designer (public, `origin/master`).
 `gh` bu makinede **yok** (eski nottaki `%LOCALAPPDATA%\gh-cli\bin\gh.exe` artık duruyor değil).
@@ -11,13 +11,13 @@ Push düz `git` ile yapılıyor; kimlik doğrulama Git Credential Manager üzeri
 | Yol | İçerik |
 |---|---|
 | `app/` | Uygulama (Electron). Build adımı yok; düz script dosyaları, her biri IIFE + tek `window.H*` global'i |
-| `app/src/renderer/core/` | version, schema, migrate, numbering, derive, drc, mass, history, theme, demo |
+| `app/src/renderer/core/` | version, schema, wirerules, migrate, numbering, derive, drc, cirris, mass, history, theme, demo |
 | `app/src/renderer/data/` | colors, contacts, crimpspec, library, inserts, wirespec, cables, teststd |
 | `app/src/renderer/render/` | icons, symbols, face, assembly, wiredrawing |
-| `app/src/renderer/ui/` | diagram, inspector, faces, crimp, drc, notes, bom, testplan |
-| `tests/` | 19 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
-| `versions/v1.1.0 … v2.10.0` | Her sürümün tam kaynak kopyası |
-| `app/build-v2100/` | Derlenmiş exe'ler: portable (`Harness Designer 2.10.0.exe`) + NSIS kurulum, ~69 MB. Eski sürümler `build-v290/`, `build-v280/`, `build-v270/`, `build-v260/`, `build-v250/`. Hepsi gitignore'da |
+| `app/src/renderer/ui/` | diagram, inspector, faces, crimp, drc, notes, bom, testplan, cirris |
+| `tests/` | 22 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
+| `versions/v1.1.0 … v2.11.0` | Her sürümün tam kaynak kopyası |
+| `app/build-v2110/` | Derlenmiş exe'ler: portable (`Harness Designer 2.11.0.exe`) + NSIS kurulum, ~69 MB. Eski sürümler `build-v2100/`, `build-v290/`, `build-v280/`, `build-v270/`, `build-v260/`, `build-v250/`. Hepsi gitignore'da |
 
 **Script yükleme sırası `index.html`'de önemlidir**: `data/colors.js` ve `data/contacts.js` → `core/schema.js`; `data/wirespec.js` → `data/cables.js`; `data/teststd.js` → `core/derive.js`.
 
@@ -106,6 +106,43 @@ antetin üstüne binebiliyordu** (örnek projede pay 6 px'e kadar iniyordu).
 gerçek yerleşim ölçümü ister; sahte DOM ile test edilemiyor, tarayıcıda
 doğrulandı. Düğüm testleri yalnız üretilen işaretlemeyi denetler.
 
+## v2.11.0'da tamamlananlar
+
+Ayrıntı CHANGELOG'da. Dört paralel alt ajanla yapıldı (assembly / inspector+schema /
+pdf+notlar / drc+cirris); dosya sahipliği önceden ayrıldığı için çakışma olmadı.
+
+- **Montaj çizimi artık graf** — demet fiziksel olarak çevrimlidir, çizim onu
+  ağaca indirip çevrim kapatan kenarları hiç çizmiyordu (örnek projede 10
+  kenarın 7'si). Kapsayan ağaç yalnız YERLEŞİM için kaldı; çevrim kenarları
+  gövdenin altındaki geri dönüş şeritlerinde çizilir.
+- **RefDes benzersiz** — numara dizi uzunluğundan türetiliyordu, silme sonrası
+  kesin çakışıyordu. Tüm türler tek isim uzayını paylaşır.
+- **Kablo tipi kural katmanı** (`core/wirerules.js`) — 15 mantıksızlık.
+- **Cirris Test sekmesi** + direnç limitleri + 5 test edilebilirlik kuralı.
+- **PDF'te liste tekrarları kaldırıldı** — aynı projede 57 → 40 yaprak.
+
+Yol boyunca çıkan gerçek hatalar:
+- `loadSegments()` çizilmeyen kenarların kablolarını ağaç yolu boyunca
+  yüklüyordu: `D1—J3` kablosu 150 mm iken yol 980 mm sayılıyor, komşu parçalar
+  **1 damar yerine 3 damar** gösteriyordu.
+- Balon kılavuz çizgisi varlığa değil **referans yazı bloğunun kenarına**
+  gidiyordu; yerleştirici bloğu kaydırınca balon hiçbir şeyi göstermiyordu.
+- v2.9.0'dan beri duran yerleşim hatası: çok yapraklı dal, şerit yuvasının üst
+  kenarına göre konumlanıp ilk yaprağı ana hattın üzerine düşürüyordu —
+  bir demetin konektörün **eşleşme yüzünden** geçmesine yol açabiliyordu.
+- Kablo tipi seçimi `wire.twisted`'ı doğrudan yazıp v2.7.0 grup türetmesini
+  sessizce bozuyordu.
+- `ui/crimp.js` test ortamına hiç yüklenmiyordu → kıvırma yaprağı üretilmiyor,
+  testlerin tamamen dışında kalıyordu.
+
+**Sekme sayısı 9 → 10** (Cirris Test). Aşağıdaki "9 sekmeli gezinme" kararıyla
+çelişmez: sekmeyi kullanıcı istedi.
+
+**Alt ajan notu:** ajanların verdiği ÖLÇÜM KESTİRİMLERİ doğrulanmadan
+aktarılmamalı. PDF ajanı "40 → 29 yaprak" bildirdi; aynı proje v2.10.0 anlık
+kopyasıyla gerçek yerleşimde ölçülünce **57 → 40** çıktı. Yön doğru, sayılar
+değildi.
+
 ## Sıradaki işler
 
 ### Hemen yapılacak
@@ -123,7 +160,7 @@ gündemden kalktı.
 | 2 | Veri alışverişi | Netlist içe/dışa aktarım yok (şematikten from-to, KBL/VEC, PLM). Excel BOM şablonu yok |
 | 3 | Çizim standardı | Sayfa çerçevesi v2.10.0'da geldi (tek çizgi, 6 mm). Kalan: A3/A2 form seçeneği, ölçek, revizyon bulutu / delta üçgeni, detay görünüşü. **Not:** antette "Syf. Boyutu A3 / Ölçek YOK" yazıyor ama baskı A4 yatay; ikisi uyumlanmalı |
 | 4 | Üretim çıktıları | Kesim listesi, etiket (marker) baskı listesi, iş emri / operasyon rotası yok |
-| 5 | Test | Test noktası tanımı ve otomatik test cihazı (Cirris vb.) program çıktısı yok |
+| 5 | Test | v2.11.0'da geldi: ağ bazlı direnç limitleri + 5 test edilebilirlik kuralı + Cirris Test sekmesi. **Kalan (önem sırasıyla):** ① **adaptör / test noktası haritası** — Cirris konektör adıyla değil kendi nokta numarasıyla çalışır (`J1-A → adaptör 1, nokta 14`); bu kavram modelde yok ve gerçek engel budur. ② **gömülü bileşen test parametreleri** — diyot yönü/ileri gerilimi, direnç değeri+toleransı; bunlar tanımlanmazsa cihaz o bağlantıyı kopuk/kaçak sayıp her koşumda hata verir (`component.value`/`rating` şu an serbest metin). ③ izolasyon / hipot değerleri. ④ ekran ve bükümlü çift test tanımları. ⑤ cihaza dosya dışa aktarımı — **cihaz ve yazılım sürümü bilinmeden yapılmaz** (uydurma veri yasağı) |
 | 6 | Uygulama | Çoklu sayfa/varyant, konfigürasyon (opsiyon) yönetimi, otomatik kaydetme yok |
 | 7 | Kütüphane | Parça numarası çözümleyici (PN builder) yok; insert tabloları yalnızca 38999 ailesini kapsıyor |
 | 8 | Kütle | Konektör / kontak / aksesuar kütleleri veritabanında yok — şu an "bilinmeyen" olarak raporlanıyor |

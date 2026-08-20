@@ -49,6 +49,63 @@
     return i;
   }
 
+  /* Enter / odak kaybında işleyen metin alanı.
+     Doğrulaması olan alanlar (Ref Des) bunu kullanır: yazarken müdahale
+     edilmez, yalnızca onayda denetlenir. */
+  function textCommit(value, onCommit, placeholder) {
+    const i = document.createElement('input');
+    i.type = 'text';
+    i.value = value == null ? '' : String(value);
+    if (placeholder) i.placeholder = placeholder;
+    i.addEventListener('change', () => onCommit(i.value, i));
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') i.blur(); });
+    return i;
+  }
+
+  /* Salt-okunur (türetilen) alan kutusu — değeri gösterir, düzenlemeye kapalıdır. */
+  function lockedInput(value, title) {
+    const i = document.createElement('input');
+    i.type = 'text';
+    i.value = value == null ? '' : String(value);
+    i.readOnly = true;
+    i.disabled = true;
+    i.className = 'locked-field';
+    i.style.opacity = '0.7';
+    i.style.cursor = 'not-allowed';
+    if (title) i.title = title;
+    return i;
+  }
+
+  /* ================= Referans tanımlayıcı (Ref Des) alanı =================
+   *
+   * DAVRANIŞ KARARI: çakışan ya da boş Ref Des KABUL EDİLMEZ; alan eski değere
+   * döner ve gerekçe Türkçe bildirilir. Sessizce benzersize çevirmek (J1 -> J2)
+   * seçilmedi — kullanıcı yazdığı referansı bilinçli olarak istiyor, altından
+   * değiştirmek şema ile imalat evrakı arasında sessiz bir sapma yaratırdı.
+   *
+   * DOĞRULAMA ANI: her tuş vuruşunda DEĞİL, onayda (Enter / odak kaybı).
+   * Sebebi: "J10" yazarken ara durum "J1"dir ve J1 kullanımda olabilir; her
+   * vuruşta müdahale edilseydi kullanıcı hedeflediği değeri hiç yazamazdı.
+   */
+  function refDesField(state, entity, labelText) {
+    const inp = textCommit(entity.refDes, (v) => {
+      const res = HSchema.setRefDes(state, entity, v);
+      if (!res.ok) {
+        inp.value = res.value;
+        inp.classList.add('mismatch');
+        toast(res.reason, 'warn');
+        return;
+      }
+      inp.classList.remove('mismatch');
+      inp.value = res.value;
+      onEdit('refdes');
+      if (window.HDiagram && HDiagram.renderSvg) HDiagram.renderSvg();
+    });
+    return field(labelText || 'Referans (Ref Des)', inp,
+      'Proje genelinde benzersiz olmalıdır. Büyük/küçük harf ve baştaki/sondaki ' +
+      'boşluk farkı çakışmayı ortadan kaldırmaz; tüm varlık türleri aynı isim uzayını paylaşır.');
+  }
+
   function numInput(value, onInput, opts) {
     const i = document.createElement('input');
     i.type = 'number';
@@ -80,6 +137,41 @@
     });
     s.addEventListener('change', () => onInput(s.value));
     return s;
+  }
+
+  /* Bazı seçenekleri KİLİTLİ gösterebilen açılır liste.
+     options: [{ id, tr, disabled, title }] — kilitli seçenek listede kalır ama
+     seçilemez; gerekçesi title olarak taşınır (gizlemek yerine kilitlemek,
+     kullanıcıya "neden olmuyor" sorusunun cevabını da verir). */
+  function selectLimited(options, value, onInput) {
+    const s = document.createElement('select');
+    options.forEach((o) => {
+      const opt = document.createElement('option');
+      opt.value = o.id;
+      opt.textContent = o.tr + (o.disabled ? '  — bu damara verilemez' : '');
+      if (o.disabled) opt.disabled = true;
+      if (o.title) opt.title = o.title;
+      if (opt.value === String(value)) opt.selected = true;
+      s.appendChild(opt);
+    });
+    s.addEventListener('change', () => onInput(s.value));
+    return s;
+  }
+
+  /* Türetilen rengin salt-okunur gösterimi (örnek kare + etiket). */
+  function colorReadonly(color, reason) {
+    const wrap = h('div', 'color-picker');
+    const preview = h('span', 'color-swatch');
+    const c = color || { base: '', stripe: '' };
+    const hex = c.base ? HColors.hexOf(c.base) : 'transparent';
+    const stx = HColors.stripeHexOf(c);
+    preview.style.background = stx
+      ? 'repeating-linear-gradient(60deg, ' + hex + ' 0 6px, ' + stx + ' 6px 10px)'
+      : hex;
+    preview.title = reason || '';
+    wrap.appendChild(preview);
+    wrap.appendChild(lockedInput(HColors.trLabel(c) || '— tanımsız —', reason));
+    return wrap;
   }
 
   function checkRow(labelText, checked, onToggle) {
@@ -227,7 +319,7 @@
     }), 'Seçim; sembol, shell, numaralandırma ve varsayılan aksesuarları doldurur.'));
 
     idn.body.appendChild(row(
-      field('Referans (Ref Des)', textInput(conn.refDes, (v) => { conn.refDes = v; onEdit('refdes'); HDiagram.renderSvg(); })),
+      refDesField(state, conn),
       field('Adı / İşlevi', textInput(conn.name, (v) => { conn.name = v; onEdit('ad'); HDiagram.renderSvg(); }))
     ));
     idn.body.appendChild(field('Parça Numarası', textInput(conn.partNumber, (v) => { conn.partNumber = v; onEdit('pn'); HDiagram.renderSvg(); })));
@@ -736,7 +828,7 @@
 
     const s1 = section('Tanım');
     s1.body.appendChild(row(
-      field('Referans (Ref Des)', textInput(t.refDes, (v) => { t.refDes = v; onEdit('refdes'); HDiagram.renderSvg(); })),
+      refDesField(state, t),
       field('Sinyal Adı', textInput(t.signal, (v) => { t.signal = v; onEdit('signal'); HDiagram.renderSvg(); }))
     ));
     s1.body.appendChild(field('Terminal Tipi', selectInput(HSchema.TERMINAL_TYPES, t.type, (v) => { t.type = v; onChange('term-tip'); })));
@@ -771,7 +863,7 @@
     }));
 
     const s1 = section('Tanım');
-    s1.body.appendChild(field('Referans (Ref Des)', textInput(n.refDes, (v) => { n.refDes = v; onEdit('refdes'); HDiagram.renderSvg(); })));
+    s1.body.appendChild(refDesField(state, n));
     s1.body.appendChild(field('Nokta Tipi', selectInput(HSchema.NODE_TYPES, n.type, (v) => { n.type = v; onChange('node-tip'); })));
     const wires = HSchema.wiresAtEntity(state, 'node', n.id);
     s1.body.appendChild(infoChip('Bu noktaya bağlı kablo sayısı: ' + wires.length, 'info'));
@@ -812,7 +904,7 @@
 
     const s1 = section('Tanım');
     s1.body.appendChild(row(
-      field('Referans (Ref Des)', textInput(c.refDes, (v) => { c.refDes = v; onEdit('refdes'); HDiagram.renderSvg(); })),
+      refDesField(state, c),
       field('Değer', textInput(c.value, (v) => { c.value = v; onEdit('value'); HDiagram.renderSvg(); }, 'ör. 1N4007 / 10k'))
     ));
     s1.body.appendChild(field('Eleman Tipi', selectInput(HSchema.COMPONENT_TYPES, c.type, (v) => {
@@ -902,11 +994,37 @@
     }
     box.appendChild(s0);
 
-    /* -- Elektriksel -- */
+    /* -- Elektriksel --
+     *
+     * Bu bölümün TAMAMI core/wirerules.js kural katmanına bağlıdır: hangi alan
+     * geçerli, hangisi türetildiği için kilitli, hangisi bu tipte anlamsız
+     * olduğu için hiç gösterilmiyor — kararı orası verir, burası yalnızca
+     * uygular. Böylece "tek damara bükümlü çift demek" gibi çelişkili
+     * birleşimler ARAYÜZDE HİÇ SUNULMAZ.
+     *
+     * Kural dosyası yüklenmemişse (index.html'de script sırası eksikse) eski
+     * serbest davranışa düşülür; denetçi çökmez. */
     const s1 = section('Kablo Özellikleri');
+    const WR = window.HWireRules || null;
+    const FS = WR ? WR.fieldStates(state, w) : null;
+    const fmode = (id) => (FS && FS[id] ? FS[id].mode : 'edit');
+    const fwhy = (id) => (FS && FS[id] ? FS[id].reason : '');
+    const fhint = (id) => (FS && FS[id] ? (FS[id].hint || FS[id].reason) : '');
+
+    /* Kural katmanı bir alanı düzelttiğinde ne olduğunu kullanıcıya bildirir. */
+    const reportChanges = (changes) => {
+      if (!changes || !changes.length) return;
+      toast(changes.map((c) => c.tr).join(' '), 'warn');
+    };
+    const normalizeNow = (tag) => {
+      const res = WR ? WR.normalize(state, w) : { changes: [] };
+      onChange(tag);
+      reportChanges(res.changes);
+    };
+
     /* --- Hazır kabloya bağlama ---
      * Bir damar, projedeki çok damarlı bir kablonun belirli bir damarı olabilir.
-     * Bağlandığında renk ve kesit o damardan gelir; elle girilenler devre dışı kalır. */
+     * Bağlandığında tip, renk ve kesit o kayıttan gelir; elle girilenler kilitlenir. */
     const cables = state.cables || [];
     if (cables.length) {
       const cabOpts = [{ id: '', tr: '— bağımsız damar —' }].concat(
@@ -914,11 +1032,11 @@
       s1.body.appendChild(field('Ait Olduğu Kablo', selectInput(cabOpts, w.cableId || '', (v) => {
         w.cableId = v || null;
         w.conductorId = null;
-        onChange('kablo-ata');
-      })));
+        normalizeNow('kablo-ata');
+      }), fhint('cableId')));
 
       const cab = w.cableId ? HSchema.findCable(state, w.cableId) : null;
-      if (cab) {
+      if (cab && fmode('conductorId') !== 'hidden') {
         const condOpts = [{ id: '', tr: '— damar seçin —' }].concat(
           cab.conductors.map((cd) => ({
             id: cd.id,
@@ -929,31 +1047,47 @@
           })));
         s1.body.appendChild(field('Damar', selectInput(condOpts, w.conductorId || '', (v) => {
           w.conductorId = v || null;
-          const cd = cab.conductors.find((x) => x.id === v);
-          if (cd && cd.isShield) w.shielded = true;
-          onChange('damar-ata');
-        })));
+          normalizeNow('damar-ata');
+        }), fwhy('conductorId')));
         /* Kablo kaydının kendi stok numarası: çok damarlı kabloda sipariş
            edilen malzeme kablonun tamamıdır, tek tek damarlar değil. */
         s1.body.appendChild(field(cab.refDes + ' Kablosunun EHSİM Stok No',
           textInput(cab.ehsimStockNo, (v) => { cab.ehsimStockNo = v; onEdit('kablo-stok'); }),
           'Damarın kendi stok numarası boşsa malzeme listesine bu değer yazılır.'));
-        if (w.conductorId) {
-          s1.body.appendChild(infoChip(
-            'Renk ve kesit ' + cab.refDes + ' kablosunun damarından geliyor; aşağıdaki AWG ve renk alanları bu damar için geçersizdir.',
-            'info'));
-        }
       }
     }
 
-    s1.body.appendChild(field('Kablo Tipi', selectInput(HSchema.CABLE_TYPES, w.cableType, (v) => {
-      w.cableType = v;
-      const def = HSchema.CABLE_TYPES.find((c) => c.id === v);
-      if (def) { w.twisted = def.twisted; w.shielded = def.shielded || w.shielded; }
-      onChange('kablo-tipi');
-    })));
+    /* --- Kablo tipi ---
+     * Kabloya bağlı damarda tip KİLİTLİDİR (kablo kaydından gelir); bağımsız
+     * damarda yalnızca TEK İLETKENLİ tipler seçilebilir, çok iletkenli tipler
+     * gerekçesiyle birlikte kilitli olarak listede kalır. */
+    if (fmode('cableType') === 'derived') {
+      s1.body.appendChild(field('Kablo Tipi',
+        lockedInput(HSchema.labelOf(HSchema.CABLE_TYPES, w.cableType), fwhy('cableType')),
+        fwhy('cableType')));
+    } else if (WR) {
+      const opts = WR.typeOptions(state, w).map((o) => ({
+        id: o.id, tr: o.tr, disabled: !o.allowed, title: o.reason
+      }));
+      s1.body.appendChild(field('Kablo Tipi', selectLimited(opts, w.cableType, (v) => {
+        const res = WR.applyType(state, w, v);
+        if (!res.ok) { toast(res.reason, 'warn'); onChange('kablo-tipi'); return; }
+        onChange('kablo-tipi');
+        reportChanges(res.changes);
+      }), WR.describe(w.cableType)));
+    } else {
+      s1.body.appendChild(field('Kablo Tipi', selectInput(HSchema.CABLE_TYPES, w.cableType, (v) => {
+        w.cableType = v;
+        onChange('kablo-tipi');
+      })));
+    }
+
+    /* --- Kesit ve uzunluk --- */
+    const awgNode = fmode('awg') === 'derived'
+      ? lockedInput(w.cableId && HSchema.wireAwg(state, w) ? 'AWG ' + HSchema.wireAwg(state, w) : '—', fwhy('awg'))
+      : selectInput(HSchema.AWG_OPTIONS, w.awg, (v) => { w.awg = v; onEdit('awg'); HDiagram.renderSvg(); });
     s1.body.appendChild(row(
-      field('AWG', selectInput(HSchema.AWG_OPTIONS, w.awg, (v) => { w.awg = v; onEdit('awg'); HDiagram.renderSvg(); })),
+      field('AWG', awgNode, fmode('awg') === 'derived' ? fwhy('awg') : null),
       field('Uzunluk (mm)', numInput(w.lengthMm, (v) => { w.lengthMm = Number(v) || 0; onEdit('uzunluk'); HDiagram.renderSvg(); }))
     ));
     /* --- Takım uzunluğu ---
@@ -989,10 +1123,80 @@
         ' · ' + HContacts.currentFor(sugSize) + ' A' + (tool.tool ? ' · alet ' + tool.tool : ''), 'info'));
     }
 
-    s1.body.appendChild(field('Renk', colorPicker(w.color, () => { onEdit('renk'); HDiagram.renderSvg(); })));
-    s1.body.appendChild(field('Kablo Parça Numarası', textInput(w.partNumber, (v) => { w.partNumber = v; onEdit('pn'); }, 'ör. M22759/16-22-9')));
-    s1.body.appendChild(field('EHSİM Stok No', textInput(w.ehsimStockNo, (v) => { w.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
-    s1.body.appendChild(checkRow('Ekranlı (shielded)', w.shielded, (v) => { w.shielded = v; onChange('ekran'); }));
+    /* --- Renk ---
+     * Katalogdan gelen damarda renk damardan gelir ve KİLİTLİDİR; koaksiyelde
+     * alanın anlamı iç iletken değil dış kılıf rengidir (ipucu kural katmanından). */
+    if (fmode('color') === 'derived') {
+      s1.body.appendChild(field('Renk', colorReadonly(HSchema.wireColor(state, w), fwhy('color')), fwhy('color')));
+    } else {
+      s1.body.appendChild(field('Renk', colorPicker(w.color, () => { onEdit('renk'); HDiagram.renderSvg(); }), fhint('color') || null));
+    }
+
+    /* --- Sipariş alanları: kabloya bağlı damarda malzeme kablonun tamamıdır --- */
+    if (fmode('partNumber') === 'derived') {
+      s1.body.appendChild(field('Kablo Parça Numarası',
+        lockedInput((FS.partNumber.value || '— kablo kaydında tanımsız —'), fwhy('partNumber')), fwhy('partNumber')));
+    } else {
+      s1.body.appendChild(field('Kablo Parça Numarası', textInput(w.partNumber, (v) => { w.partNumber = v; onEdit('pn'); }, 'ör. M22759/16-22-9')));
+      s1.body.appendChild(field('EHSİM Stok No', textInput(w.ehsimStockNo, (v) => { w.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
+    }
+
+    /* --- Ekran ---
+     * Ekran ARTIK ELLE İŞARETLENMEZ: kablo tipinden, bağlı kablo kaydından,
+     * damarın ekran teli olmasından ya da ortak ekranlı grup üyeliğinden
+     * TÜRETİLİR. "Ekransız kabloya ekran demek" bu yüzden mümkün değil.
+     * Ekranı açıp kapatmak = eş kablo tipine geçmek (ör. Tek Damar <-> Ekranlı
+     * Tek Damar); karşılığı olmayan yapılarda (koaksiyel, ribbon) geçiş yoktur. */
+    if (WR) {
+      const shielded = !!FS.shielded.value;
+      s1.body.appendChild(infoChip((shielded ? '⛨ Ekranlı — ' : 'Ekransız — ') + fwhy('shielded'),
+        shielded ? 'info' : 'computed'));
+      const sw = WR.shieldToggleTarget(state, w);
+      if (sw.ok) {
+        s1.body.appendChild(miniButton(
+          shielded ? 'Ekranı Kaldır (' + HSchema.labelOf(HSchema.CABLE_TYPES, sw.typeId) + ')'
+            : 'Ekranlı Yap (' + HSchema.labelOf(HSchema.CABLE_TYPES, sw.typeId) + ')',
+          () => {
+            const res = WR.applyType(state, w, sw.typeId);
+            if (!res.ok) { toast(res.reason, 'warn'); return; }
+            onChange('ekran');
+            reportChanges(res.changes);
+          }, { title: 'Ekran, kablo tipinin parçasıdır; bu düğme eş tipe geçirir.' }));
+      } else {
+        s1.body.appendChild(h('div', 'fld-hint', sw.reason));
+      }
+      /* Ekran sonlandırma: ekransız damarda ANLAMSIZ olduğu için hiç çizilmez. */
+      if (fmode('shieldTermination') !== 'hidden') {
+        s1.body.appendChild(field('Ekran Sonlandırma',
+          textInput(w.shieldTermination || '', (v) => { w.shieldTermination = v; onEdit('ekran-son'); },
+            'ör. J1 gövdesine 360° backshell'),
+          fhint('shieldTermination')));
+      }
+    } else {
+      s1.body.appendChild(checkRow('Ekranlı (shielded)', w.shielded, (v) => { w.shielded = v; onChange('ekran'); }));
+    }
+
+    /* --- Tutarlılık raporu ---
+     * Eski projelerden gelen geçersiz birleşimler açılışta SESSİZCE
+     * DÜZELTİLMEZ (bkz. core/wirerules.js karar notu); burada bildirilir ve
+     * düzeltme kullanıcının açık isteğiyle yapılır. */
+    if (WR) {
+      const val = WR.validate(state, w);
+      val.issues.forEach((iss) => {
+        s1.body.appendChild(infoChip(
+          (iss.severity === 'error' ? '✖ ' : '⚠ ') + iss.fieldTr + ': ' + iss.tr +
+          (iss.fix ? ' → ' + iss.fix : ''),
+          iss.severity === 'error' ? 'warn' : 'info'));
+      });
+      if (val.issues.length) {
+        s1.body.appendChild(miniButton('Bu Damarı Kurallara Göre Düzelt', () => {
+          const res = WR.normalize(state, w);
+          onChange('kablo-tutarla');
+          if (res.changes.length) reportChanges(res.changes);
+          else toast('Otomatik düzeltilebilecek bir alan yok; kalan uyarılar elle çözülmeli.', 'warn');
+        }, { title: 'Türetilen alanları yeniden hesaplar, anlamsız alanları temizler. Yalnızca bu damarı etkiler.' }));
+      }
+    }
     box.appendChild(s1);
 
     /* -- Damar grubu (eski "Bükümlü (twisted)" onay kutusunun yerine) -- */
@@ -1078,6 +1282,19 @@
     return table;
   }
 
+  /* Grup değişince üyelerin türetilen alanlarını (ekran / büküm / büküm adımı)
+     kural katmanına göre tazeler. Kural dosyası yoksa hiçbir şey yapmaz. */
+  function syncGroupMemberRules(state, group) {
+    if (!window.HWireRules || !group) return [];
+    const changes = [];
+    (group.wireIds || []).forEach((id) => {
+      const w = HSchema.findWire(state, id);
+      if (!w) return;
+      changes.push.apply(changes, HWireRules.normalize(state, w).changes);
+    });
+    return changes;
+  }
+
   /* Grup küçülünce ne olduğunu kullanıcıya bildirir */
   function reportShrink(res, refDes) {
     if (res === 'silindi') toast(refDes + ' grubu kaldırıldı — tek damar kalan grup fiziksel olarak anlamsızdır.', 'warn');
@@ -1135,8 +1352,12 @@
           onEdit('grup-twist');
         }, 'ör. 12 tur/m'), 'Değer gruptaki tüm damarlara yansıtılır.'));
       }
+      /* Ortak ekran açılıp kapandığında üyelerin TÜRETİLEN ekran bayrağı da
+         tazelenir; yoksa grup ekranlı olurken damarlar "ekransız" kalırdı. */
       card.appendChild(checkRow('Grubun ortak ekranı var', g.shielded, (v) => {
-        g.shielded = v; onChange('grup-ekran');
+        g.shielded = v;
+        syncGroupMemberRules(state, g);
+        onChange('grup-ekran');
       }));
       if (g.shielded) {
         card.appendChild(field('Ekran Sonlandırma', textInput(g.shieldTermination, (v) => {
@@ -1177,6 +1398,8 @@
           const g = HSchema.addWireGroup(state, {
             type: def.id, wireIds: ids, twistPerMeter: pendingTwist
           });
+          /* Üyelerin ekran / büküm alanları grup üyeliğinden türetilir. */
+          syncGroupMemberRules(state, g);
           onChange('grup-olustur');
           toast(HSchema.wireGroupLabel(state, g) + ' oluşturuldu.');
         }, { title: def.tr }));
@@ -1233,11 +1456,18 @@
     const awgCommon = common((w) => w.awg);
     const awgOpts = [{ id: '', tr: awgCommon == null ? MIXED : '— değiştirme —' }]
       .concat(HSchema.AWG_OPTIONS.map((a) => ({ id: a, tr: 'AWG ' + a })));
+    /* Katalog damarına bağlı kablolarda kesit/renk damardan gelir; toplu
+       düzenleme bu damarları ATLAR, yoksa katalog verisi sessizce ezilirdi. */
+    const R0 = window.HWireRules || null;
+    const editable = (w, fieldId) => !R0 || R0.fieldState(state, w, fieldId).mode === 'edit';
+    const skipNote = (n) => (n ? ' ' + n + ' damar atlandı (değer kablo kaydından geliyor).' : '');
+
     sec.body.appendChild(field('AWG', selectInput(awgOpts, '', (v) => {
       if (!v) return;
-      wires.forEach((w) => { w.awg = v; });
+      let n = 0, skip = 0;
+      wires.forEach((w) => { if (editable(w, 'awg')) { w.awg = v; n++; } else skip++; });
       onChange('toplu-awg');
-      toast(wires.length + ' kablonun kesiti AWG' + v + ' yapıldı.');
+      toast(n + ' kablonun kesiti AWG' + v + ' yapıldı.' + skipNote(skip), skip ? 'warn' : null);
     }), awgCommon == null ? 'Seçili kablolarda farklı değerler var.' : 'Şu an hepsi: AWG' + awgCommon));
 
     /* Uzunluk */
@@ -1254,10 +1484,14 @@
     const colCommon = common((w) => (HSchema.wireColor(state, w).base || '') + '/' + (HSchema.wireColor(state, w).stripe || ''));
     const bulkColor = colCommon != null ? HColors.parse(HSchema.wireColor(state, wires[0])) : HColors.parse('');
     sec.body.appendChild(field('Renk', colorPicker(bulkColor, (c) => {
-      wires.forEach((w) => { w.color = HColors.parse({ base: c.base, stripe: c.stripe }); });
+      wires.forEach((w) => {
+        if (editable(w, 'color')) w.color = HColors.parse({ base: c.base, stripe: c.stripe });
+      });
       onEdit('toplu-renk');
       HDiagram.renderSvg();
-    }), colCommon == null ? 'Seçili kablolarda farklı renkler var; seçim hepsine uygulanır.' : null));
+    }), colCommon == null
+      ? 'Seçili kablolarda farklı renkler var; seçim, rengi kablo kaydından gelmeyen damarlara uygulanır.'
+      : 'Rengi kablo kaydından gelen damarlar değişmez.'));
 
     /* Kılıf tipi */
     const slCommon = common((w) => w.sleeveType);
@@ -1268,16 +1502,42 @@
       onChange('toplu-kilif');
     }), slCommon == null ? 'Seçili kablolarda farklı kılıf tipleri var.' : 'Şu an hepsi: ' + HSchema.labelOf(HSchema.SLEEVE_TYPES, slCommon)));
 
-    /* Kablo tipi — büküm alanını grup belirler, tip yalnızca malzemeyi anlatır */
-    const ctOpts = [{ id: '', tr: '— değiştirme —' }].concat(HSchema.CABLE_TYPES);
-    sec.body.appendChild(field('Kablo Tipi', selectInput(ctOpts, '', (v) => {
+    /* Kablo tipi — toplu değişimde de kural katmanı geçerlidir:
+     * bir damara verilemeyen tip (çok iletkenli gövde) listede KİLİTLİ durur ve
+     * uygulanamayan damarlar tek tek raporlanır. Büküm bilgisi tipten değil
+     * damar grubundan gelir; tip yalnızca malzemeyi anlatır. */
+    const ctBase = R0
+      ? R0.TYPE_RULES.map((r) => {
+        const usable = wires.some((w) => R0.isTypeAllowed(state, w, r.id));
+        return {
+          id: r.id, tr: r.tr, disabled: !usable,
+          title: usable ? r.note : 'Seçili damarların hiçbirine verilemez: ' + r.note
+        };
+      })
+      : HSchema.CABLE_TYPES.map((c) => ({ id: c.id, tr: c.tr }));
+    const ctOpts = [{ id: '', tr: '— değiştirme —' }].concat(ctBase);
+    sec.body.appendChild(field('Kablo Tipi', selectLimited(ctOpts, '', (v) => {
       if (!v) return;
-      const def = HSchema.CABLE_TYPES.find((c) => c.id === v);
+      if (!R0) {
+        wires.forEach((w) => { w.cableType = v; });
+        onChange('toplu-kablo-tipi');
+        return;
+      }
+      let done = 0;
+      const skipped = [];
+      const changes = [];
       wires.forEach((w) => {
-        w.cableType = v;
-        if (def && def.shielded) w.shielded = true;
+        const res = R0.applyType(state, w, v);
+        if (res.ok) { done++; changes.push.apply(changes, res.changes); }
+        else skipped.push(HSchema.computeWireLabel(state, w));
       });
       onChange('toplu-kablo-tipi');
+      if (skipped.length) {
+        toast(done + ' damar değiştirildi; ' + skipped.length + ' damarda bu tip geçersiz (' +
+          skipped.slice(0, 3).join(', ') + (skipped.length > 3 ? '…' : '') + ').', 'warn');
+      } else if (changes.length) {
+        toast(done + ' damarın tipi değişti ve bağımlı alanlar tutarlandı.');
+      }
     }), 'Büküm bilgisi kablo tipinden değil, damar grubundan gelir.'));
 
     return sec;

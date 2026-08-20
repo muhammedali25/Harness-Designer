@@ -1,22 +1,46 @@
 /* Harness Designer - Harness Montaj (Assembly) Teknik Çizimi
  *
- * MODEL
- *   Bir kablo demeti FİZİKSEL olarak bir ağaçtır: konektörler, dallanma ve ek
- *   noktaları düğüm, aralarındaki demet parçaları daldır. Kablolar bu ağacın
- *   üzerinde yol alır. İki konektör arasında doğrudan kablo olması ayrı bir
- *   demet parçası anlamına gelmez — o kablo, ağaç üzerindeki yolu izler ve
- *   geçtiği HER parçanın damar sayısını artırır.
+ * MODEL — demet bir AĞAÇ DEĞİL, bir GRAFTIR
+ *   Konektörler, dallanma / ek / topraklama noktaları ve hat üstü elemanlar
+ *   düğümdür; aralarındaki demet parçaları kenardır. `buildGraph` HER kablo
+ *   için uçlarını DOĞRUDAN birleştiren bir kenar üretir — yani her kablonun
+ *   kendi fiziksel parçası vardır, aynı iki uç arasındaki kablolar tek parçada
+ *   toplanır. Graf çevrimli olabilir ve gerçek kablajlarda çoğu zaman öyledir.
+ *
+ *   ESKİ (v2.4.0 — v2.10.0) MODELİN HATASI: graf bir kapsayan ağaca indiriliyor,
+ *   ağaca girmeyen (çevrim kapatan) kenarlar hiç çizilmiyor, o kablolar ağaç
+ *   üzerindeki yol boyunca "geçiriliyordu". Bu fiziksel olarak yanlıştır:
+ *   örnek projede D1—J3 kablosu 150 mm'lik AYRI bir parçadır, ama ağaç yolu
+ *   (D1→BP1→J1→SP1→J3) 980 mm idi ve kablo o yol üzerindeki her parçanın damar
+ *   sayısını sahte olarak şişiriyordu. Kullanıcının bildirdiği "diyodun iki
+ *   ucu bağlı görünmüyor", "SP/BP gerçekten dallandırmıyor" şikâyetlerinin
+ *   kök nedeni buydu.
+ *
+ *   YENİ MODEL: ağaç yalnızca YERLEŞİM içindir (soldan sağa okunabilir gövde).
+ *   Çevrim kapatan kenarlar da GERÇEK PARÇA olarak çizilir; ana gövdenin
+ *   altındaki ayrılmış "geri dönüş şeritlerinde" iki düğümü doğrudan
+ *   birleştirirler. Değişmez kural: BLOK ŞEMADAKİ HER KABLO, çizimde uçlarını
+ *   fiziksel olarak birleştiren bir parça üzerinde görünür; hiçbir kablo
+ *   gerçekte izlemediği bir yoldan geçirilmez.
  *
  *   Bu yüzden çizim:
- *     1) Bağlantı grafiğinden fiziksel demet ağacını kurar,
- *     2) her kablonun ağaç üzerindeki yolunu bulur,
- *     3) her parçanın damar sayısını bu yollardan toplar,
+ *     1) Bağlantı grafiğini kurar,
+ *     2) yerleşim için bir kapsayan ağaç seçer (kalanlar geri dönüş parçası),
+ *     3) her parçanın damar sayısını = o kenardaki kablo sayısı alır,
  *     4) parçayı damar sayısıyla orantılı KALINLIKTA bir demet olarak çizer,
  *        üzerine tanımlıysa çorap / makaron / örgü desenini işler.
  *
  *   Ana demet kalın, uç dallar ince görünür; tek damarlı dallar tek kablo
  *   olarak çizilir. Teknik çizim kuralları gereği etiketler demetin altında,
  *   referanslar üstünde, ölçüler en altta ayrı bir kuşakta toplanır.
+ *
+ * ÇİZİM BİLDİRİMLERİ (çizim denetimi ve testler bunları okur)
+ *   .as-sym   data-ref/data-kind/data-rear/data-face/data-y — konektör, terminal
+ *   .as-part  data-ref/data-kind/data-in/data-out/data-y    — düğüm, bileşen
+ *   demet yolu  data-a/data-b (parçanın birleştirdiği iki varlık),
+ *               data-stub (sap), data-ret (geri dönüş parçası)
+ *   .as-seg-text data-len (gerçek mm) / data-draw (çizilen px) / data-stub /
+ *               data-ret / data-a / data-b
  *
  * KONEKTÖRÜN İKİ UCU AYNI DEĞİLDİR
  *   Bir konektörün EŞLEŞME YÜZÜ (mating face) karşı konektöre takılır; oradan
@@ -169,20 +193,24 @@
     'spiral': hatchSpiral, 'tape': hatchTape, 'heatshrink': hatchHeatShrink
   };
 
-  /* Demet gövdesi: koyu dış hat + açık iç dolgu (eğrilerde de çalışır). */
-  function bundleBody(pathD, hw) {
+  /* Demet gövdesi: koyu dış hat + açık iç dolgu (eğrilerde de çalışır).
+   * `attrs`: parçanın hangi iki varlığı birleştirdiğini bildiren data-*
+   * özellikleri. Sınıf adı d'den hemen sonra gelmelidir (çizim denetimi ve
+   * testler yolu bu kalıpla ayrıştırır), bu yüzden ek özellikler SONA eklenir. */
+  function bundleBody(pathD, hw, attrs) {
+    const a = attrs || '';
     if (hw <= 0) {
-      return '<path d="' + pathD + '" class="as-wire" />';
+      return '<path d="' + pathD + '" class="as-wire"' + a + ' />';
     }
-    return '<path d="' + pathD + '" class="as-bundle-edge" stroke-width="' + n1(hw * 2) + '" />' +
+    return '<path d="' + pathD + '" class="as-bundle-edge" stroke-width="' + n1(hw * 2) + '"' + a + ' />' +
       '<path d="' + pathD + '" class="as-bundle-fill" stroke-width="' + n1(hw * 2 - 2.6) + '" />';
   }
 
   /* Yatay parça: gövde + çorap deseni */
-  function drawRun(x1, x2, y, hw, sleeve) {
+  function drawRun(x1, x2, y, hw, sleeve, attrs) {
     if (x2 - x1 < 3) return '';
     const d = 'M ' + n1(x1) + ' ' + n1(y) + ' L ' + n1(x2) + ' ' + n1(y);
-    let s = bundleBody(d, hw);
+    let s = bundleBody(d, hw, attrs);
     const fn = HATCH[sleeve];
     if (fn && hw > 0) s += fn(x1, x2, y, hw);
     else if (fn && hw === 0) s += fn(x1, x2, y, 3.2);
@@ -215,10 +243,28 @@
     return s;
   }
 
-  function balloon(x, y, n, leaderTo) {
+  /* Parça numarası balonu.
+   *
+   * BİLDİRİLEN HATA: "kırmızı balonlar doğru yerlerde değiller". İki nedeni
+   * vardı: (1) kılavuz çizgi balonun MERKEZİNDEN başlıyordu ve daireyi
+   * kesiyordu, (2) çizginin ucu varlığın kendisine değil, referans YAZI
+   * BLOĞUNUN kenarına gidiyordu — yerleştirici bloğu kaydırdığında balon
+   * hiçbir şeyi göstermez hale geliyordu.
+   *
+   * Şimdi: çizgi dairenin KENARINDAN başlar, gösterdiği öğenin GÖVDESİNDE
+   * biter ve ucuna ISO 128 uyarınca dolu bir nokta konur. Böylece balon her
+   * zaman ait olduğu parçayı işaret eder. */
+  const BALLOON_R = 13.5;
+  function balloon(x, y, n, target) {
     let s = '';
-    if (leaderTo) s += '<line x1="' + n1(x) + '" y1="' + n1(y) + '" x2="' + n1(leaderTo.x) + '" y2="' + n1(leaderTo.y) + '" class="as-leader" />';
-    s += '<circle cx="' + n1(x) + '" cy="' + n1(y) + '" r="13.5" class="as-balloon" />';
+    if (target) {
+      const dx = target.x - x, dy = target.y - y;
+      const L = Math.sqrt(dx * dx + dy * dy) || 1;
+      s += '<line x1="' + n1(x + dx / L * BALLOON_R) + '" y1="' + n1(y + dy / L * BALLOON_R) +
+        '" x2="' + n1(target.x) + '" y2="' + n1(target.y) + '" class="as-leader" />';
+      s += '<circle cx="' + n1(target.x) + '" cy="' + n1(target.y) + '" r="2.4" class="as-leader-dot" />';
+    }
+    s += '<circle cx="' + n1(x) + '" cy="' + n1(y) + '" r="' + BALLOON_R + '" class="as-balloon" />';
     s += '<text x="' + n1(x) + '" y="' + n1(y + 4.8) + '" text-anchor="middle" class="as-balloon-text">' + n + '</text>';
     return s;
   }
@@ -264,8 +310,9 @@
     return best;
   }
 
-  /* Fiziksel demet ağacı. Ağaca girmeyen kenarlar ayrı hat DEĞİLDİR;
-   * o kablolar ağaç üzerindeki yollarını izler (bkz. loadSegments). */
+  /* YERLEŞİM ağacı (kapsayan ağaç). Ağaca girmeyen kenarlar `extra` dizisine
+   * düşer; onlar da GERÇEK demet parçalarıdır ve geri dönüş şeridinde çizilir
+   * (bkz. drawTree → geri dönüş parçaları). */
   function buildTree(g, rootKey, visited) {
     const children = {}, parent = {}, parentEdge = {}, depth = {}, order = [];
     const extra = [];
@@ -296,7 +343,9 @@
     return { rootKey, children, parent, parentEdge, depth, order, extra };
   }
 
-  /* İki düğüm arasındaki ağaç yolundaki düğüm anahtarları (uçlar dahil). */
+  /* İki düğüm arasındaki ağaç yolundaki düğüm anahtarları (uçlar dahil).
+   * NOT: kablo yönlendirmede ARTIK KULLANILMIYOR (her kablonun kendi parçası
+   * var); yerleşim/tanı amaçlı bir yardımcı olarak durur. */
   function treePath(tree, a, b) {
     const pa = [], pb = [];
     let x = a, y = b;
@@ -311,33 +360,49 @@
     return pa.concat(pb.reverse());
   }
 
-  /* Her ağaç parçasının taşıdığı damar sayısı ve kılıfı.
-   * Bir kablo, uçları arasındaki ağaç yolundaki tüm parçalardan geçer. */
+  /* Her çizim parçasının damar sayısı, kılıfı ve boyu.
+   *
+   * MODEL: bir parçanın damar sayısı = O KENARDAKİ kablo sayısıdır. `buildGraph`
+   * her kablo için uçlarını doğrudan birleştiren bir kenar ürettiği için her
+   * kablo tam olarak BİR parçaya düşer; ağaç üzerinde "yol alma" diye bir şey
+   * yoktur. (Eski kod kabloları ağaç yolu boyunca geçiriyor, çevrim kapatan
+   * kenarları ise hiç çizmiyordu — bkz. dosya başındaki MODEL notu.)
+   *
+   * SAP (stub) istisnası: ara konektör çizimde arkasındaki dallanma noktasına
+   * kısa bir sapla asılır. O sap, konektörde SONLANAN bütün kabloları taşır;
+   * bu yüzden yükü, konektöre gelen tüm kenarların toplamıdır.
+   *
+   * Anahtar kümeleri çakışmaz (kenar kimliği '|' içerir, düğüm anahtarı içermez):
+   *   ağaç parçası        -> çocuk düğüm anahtarı
+   *   geri dönüş parçası  -> kenar kimliği (tree.extra üyesi)
+   */
   function loadSegments(state, g, tree) {
-    const load = {};   // childKey -> { count, sleeve, lengthMm, wires:[] }
+    const load = {};
+    const entryOf = (edge) => ({
+      count: edge.wires.length, sleeve: edge.sleeve,
+      lengthMm: edge.lengthMm, wires: edge.wires.slice(), edge
+    });
+
+    /* Konektörde sonlanan tüm kablolar sapı doldurur. */
+    const stubEntry = (key) => {
+      let wires = [], sleeve = 'none';
+      (g.adj[key] || []).forEach((eid) => {
+        const e = g.edges[eid];
+        wires = wires.concat(e.wires);
+        if (e.sleeve && e.sleeve !== 'none' && sleeve === 'none') sleeve = e.sleeve;
+      });
+      return { count: wires.length, sleeve, lengthMm: 0, wires, edge: null };
+    };
+
     tree.order.forEach((k) => {
       (tree.children[k] || []).forEach((c) => {
-        load[c.key] = { count: 0, sleeve: c.edge.sleeve, lengthMm: c.edge.lengthMm, wires: [] };
+        load[c.key] = c.edge.stub ? stubEntry(c.key) : entryOf(c.edge);
       });
     });
 
-    state.wires.forEach((w) => {
-      if (!w.endA || !w.endB) return;
-      const ka = keyOf(w.endA), kb = keyOf(w.endB);
-      if (ka === kb) return;
-      if (tree.depth[ka] === undefined || tree.depth[kb] === undefined) return;
-      const path = treePath(tree, ka, kb);
-      for (let i = 0; i < path.length - 1; i++) {
-        /* Yol üzerindeki her adımda çocuk tarafındaki parça yüklenir. */
-        const u = path[i], v = path[i + 1];
-        const childKey = tree.parent[v] === u ? v : (tree.parent[u] === v ? u : null);
-        if (!childKey || !load[childKey]) continue;
-        load[childKey].count++;
-        load[childKey].wires.push(w);
-        if (w.sleeveType && w.sleeveType !== 'none' && load[childKey].sleeve === 'none') {
-          load[childKey].sleeve = w.sleeveType;
-        }
-      }
+    (tree.extra || []).forEach((eid) => {
+      const e = g.edges[eid];
+      if (e) load[eid] = entryOf(e);
     });
     return load;
   }
@@ -383,9 +448,10 @@
     return k === 'connector' || k === 'terminal';
   }
 
-  function stubTree(state, tree) {
+  function stubTree(state, g, tree) {
     const children = {}, parent = {}, parentEdge = {}, depth = {}, order = [];
     const virtual = {};
+    const stubOf = {};           /* konektör anahtarı -> arkasındaki dallanma noktası */
     let vi = 0;
 
     const add = (p, k, edge) => {
@@ -394,9 +460,21 @@
     };
     children[tree.rootKey] = [];
 
+    /* Çevrim kapatan kenarlar da o konektörden çıkan gerçek dallardır; sap
+     * kararına girmezlerse geri dönüş hattı doğrudan eşleşme yüzünün olduğu
+     * gövdeye bağlanmış gibi görünürdü. */
+    const extraDeg = {};
+    (tree.extra || []).forEach((eid) => {
+      const e = g.edges[eid];
+      if (!e) return;
+      extraDeg[e.a] = (extraDeg[e.a] || 0) + 1;
+      extraDeg[e.b] = (extraDeg[e.b] || 0) + 1;
+    });
+
     /* Kök zaten doğru yönde çizilir (eşleşme yüzü dışa, kablolar arkadan). */
     const needsStub = (k) =>
-      k !== tree.rootKey && isEndpointKind(k) && (tree.children[k] || []).length > 0;
+      k !== tree.rootKey && isEndpointKind(k) &&
+      ((tree.children[k] || []).length + (extraDeg[k] || 0)) > 0;
 
     (function walk(orig, drawParent) {
       (tree.children[orig] || []).forEach((c) => {
@@ -407,6 +485,7 @@
         }
         const vk = VIRT + (vi++);
         virtual[vk] = true;
+        stubOf[c.key] = vk;
         add(drawParent, vk, c.edge);      /* demet dallanma noktasına kadar gider */
         walk(c.key, vk);                  /* konektörün diğer dalları da oradan ayrılır */
         add(vk, c.key, {                  /* konektörün kendisi en sona: sapta yaprak */
@@ -431,7 +510,7 @@
     }
     return {
       rootKey: tree.rootKey, children, parent, parentEdge, depth, order,
-      extra: tree.extra, virtual
+      extra: tree.extra, virtual, stubOf
     };
   }
 
@@ -463,23 +542,41 @@
       cur = kids.length ? kids[0].key : null;
     }
 
+    /* Her dal, kendisine ayrılan h yüksekliğindeki ŞERİT YUVASINA ortalanır.
+     *
+     * DÜZELTİLEN HATA: eski kod dalın KÖKÜNÜ yuvanın üst kenarına göre
+     * hesaplıyordu (`target = baseY + down - h + (h - span) / 2`). Tek yapraklı
+     * dallarda bu doğru sonuç veriyordu, ama ÇOK yapraklı bir dalda kök,
+     * bandın ortasında olduğu için tüm band (h - LANE) / 2 kadar yukarı
+     * kayıyordu; ilk alt dalın en üst yaprağı tam ana hattın (baseY) üzerine
+     * düşüyor ve demet, o hattaki konektörün EŞLEŞME YÜZÜNDEN geçiyormuş gibi
+     * çiziliyordu. Artık bandın gerçek alt/üst sınırı ölçülüp yuvaya ortalanır.
+     * (Zincirli dallarda kök bandın tam ortasında olmayabilir; bu yüzden
+     * yaprak sayısı değil, ölçülen band kullanılır.) */
     mainPath.forEach((m) => {
       (tree.children[m] || []).slice(1).forEach((branch) => {
         const h = leafCount(tree, branch.key, memo) * LANE;
         const cursor = { v: 0 };
         tidy(branch.key, cursor);
-        const span = Math.max(cursor.v - LANE, 0);
-        let target;
-        if (flip) { up += h; target = baseY - up + (h - span) / 2; }
-        else { down += h; target = baseY + down - h + (h - span) / 2; }
-        flip = !flip;
-        const delta = target - y[branch.key];
+
+        const subKeys = [];
         const stack = [branch.key];
         while (stack.length) {
           const k = stack.pop();
-          y[k] += delta;
+          subKeys.push(k);
           (tree.children[k] || []).forEach((c) => stack.push(c.key));
         }
+        let lo = Infinity, hi = -Infinity;
+        subKeys.forEach((k) => { lo = Math.min(lo, y[k]); hi = Math.max(hi, y[k]); });
+        const span = Math.max(hi - lo, 0);
+
+        let slotTop;
+        if (flip) { up += h; slotTop = baseY - up; }
+        else { down += h; slotTop = baseY + down - h; }
+        flip = !flip;
+
+        const delta = (slotTop + (h - span) / 2) - lo;
+        subKeys.forEach((k) => { y[k] += delta; });
       });
     });
 
@@ -629,9 +726,18 @@
    *   data-rear  kablonun bağlandığı ARKA taraf (tek geçerli bağlantı noktası)
    *   data-face  eşleşme yüzü — buradan asla demet çıkmaz
    * Çizim denetimi (ve testler) bu iki değeri okuyarak kuralı doğrulayabilir. */
-  function symGroup(refDes, rear, face, y, svg) {
-    return '<g class="as-sym" data-ref="' + esc(refDes) + '" data-rear="' + n1(rear) +
-      '" data-face="' + n1(face) + '" data-y="' + n1(y) + '">' + svg + '</g>';
+  function symGroup(refDes, kind, rear, face, y, svg) {
+    return '<g class="as-sym" data-ref="' + esc(refDes) + '" data-kind="' + esc(kind) +
+      '" data-rear="' + n1(rear) + '" data-face="' + n1(face) + '" data-y="' + n1(y) + '">' + svg + '</g>';
+  }
+
+  /* Düğüm (dallanma / ek / topraklama) ve hat üstü eleman: eşleşme yüzü yoktur,
+   * gerçekten çok uçlu geçiş elemanıdır. Yine de konumunu bildirir; çapraz
+   * denetim "blok şemadaki her varlık çizimde var mı", "derecesi kadar dal
+   * çıkıyor mu" sorularını bu bildirimle yanıtlar. */
+  function partGroup(refDes, kind, inX, outX, y, svg) {
+    return '<g class="as-part" data-ref="' + esc(refDes) + '" data-kind="' + esc(kind) +
+      '" data-in="' + n1(inX) + '" data-out="' + n1(outX) + '" data-y="' + n1(y) + '">' + svg + '</g>';
   }
 
   function drawEntity(state, key, x, y, role) {
@@ -652,7 +758,7 @@
         const boot = HSymbols.renderBoot(bootT, x + back.len, y, SYM, false);
         const rear = x + back.len + boot.len, face = x - body.len;
         return {
-          svg: symGroup(e.refDes, rear, face, y, body.svg + back.svg + boot.svg),
+          svg: symGroup(e.refDes, 'connector', rear, face, y, body.svg + back.svg + boot.svg),
           entryX: face, exitX: rear, faceX: face,
           desc, refDes: e.refDes, h: body.h
         };
@@ -664,7 +770,7 @@
       const body = HSymbols.renderConnector(sym, x, y, SYM, true);
       const rear = x - boot.len - back.len, face = x + body.len;
       return {
-        svg: symGroup(e.refDes, rear, face, y, boot.svg + back.svg + body.svg),
+        svg: symGroup(e.refDes, 'connector', rear, face, y, boot.svg + back.svg + body.svg),
         entryX: rear, exitX: rear, faceX: face,
         desc, refDes: e.refDes, h: body.h
       };
@@ -677,7 +783,7 @@
       const body = HSymbols.renderConnector(symId, x, y, SYM, flip);
       const face = flip ? x + body.len : x - body.len;
       return {
-        svg: symGroup(e.refDes, x, face, y, body.svg),
+        svg: symGroup(e.refDes, 'terminal', x, face, y, body.svg),
         entryX: flip ? x : face, exitX: x, faceX: face,
         desc: e.signal || HSchema.labelOf(HSchema.TERMINAL_TYPES, e.type), refDes: e.refDes, h: body.h
       };
@@ -687,7 +793,8 @@
       const m = HSymbols.renderNode(e.type, x, y, SYM);
       const half = m.w / 2;
       return {
-        svg: m.svg, entryX: x - half, exitX: x + half, faceX: x + half,
+        svg: partGroup(e.refDes, 'node', x - half, x + half, y, m.svg),
+        entryX: x - half, exitX: x + half, faceX: x + half,
         desc: HSchema.labelOf(HSchema.NODE_TYPES, e.type), refDes: e.refDes, h: m.h
       };
     }
@@ -696,7 +803,8 @@
       const m = HSymbols.renderComponent(e.type, x, y, SYM);
       const half = m.w / 2;
       return {
-        svg: m.svg, entryX: x - half, exitX: x + half, faceX: x + half,
+        svg: partGroup(e.refDes, 'component', x - half, x + half, y, m.svg),
+        entryX: x - half, exitX: x + half, faceX: x + half,
         desc: (e.value || '') + ' ' + HSchema.labelOf(HSchema.COMPONENT_TYPES, e.type),
         refDes: e.refDes, h: m.h
       };
@@ -724,6 +832,17 @@
         }
         boxes.push(b);
         return b;
+      },
+      /* place ile aynı arama, ama sonucu AYIRMAZ. İki yönü deneyip yakın olanı
+       * seçmek için kullanılır (balon, gösterdiği parçadan uzaklaşmasın). */
+      probe(b, dir, step, maxTries) {
+        const t0 = { x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2 };
+        let t = 0;
+        const s = step || 15;
+        while (this.hits(t0) && t < (maxTries || 14)) {
+          t0.y1 += dir * s; t0.y2 += dir * s; t++;
+        }
+        return { box: t0, tries: t, free: !this.hits(t0) };
       },
       bottom() { return boxes.reduce((m, o) => Math.max(m, o.y2), -Infinity); },
       top() { return boxes.reduce((m, o) => Math.min(m, o.y1), Infinity); }
@@ -764,7 +883,14 @@
 
   function drawTree(state, g, baseTree, baseY, ctx, lenScale) {
     /* Eşleşme yüzünden demet çıkmasın diye ara konektörler sapa alınır. */
-    const tree = stubTree(state, baseTree);
+    const tree = stubTree(state, g, baseTree);
+    /* Parçanın hangi iki varlığı birleştirdiğini çizime yazarız; çapraz denetim
+     * (blok şema ↔ montaj) bu bildirim üzerinden yapılır. */
+    const refOfKey = (k) => {
+      const e = entityOf(state, k);
+      return e ? e.refDes : String(k);
+    };
+    const segAttrs = (a, b, flag) => ' data-a="' + esc(a) + '" data-b="' + esc(b) + '"' + (flag || '');
     const lay = layoutTree(tree, baseY);
     /* Sembol payları önce ölçülür (x'ten bağımsızdırlar: sıfır noktasında
      * çizilip uçları okunur). layoutX bu payları çizim mesafesine ekler ki
@@ -809,21 +935,29 @@
         const hw = halfWidth(ld.count);
         const stub = !!c.edge.stub;
         const tw = stub ? null : twistInfo(state, ld.wires);
+        /* Sap, konektörü kendi dallanma noktasına bağlar: iki ucu da o
+         * konektörün kendisidir. Diğer parçalar graf kenarını gerçekler. */
+        const refA = stub ? refOfKey(c.key) : refOfKey(c.edge.a);
+        const refB = stub ? refOfKey(c.key) : refOfKey(c.edge.b);
+        const at = segAttrs(refA, refB, stub ? ' data-stub="1"' : '');
 
         if (Math.abs(py - qy) < 0.5) {
-          out += drawRun(x1, x2, py, hw, ld.sleeve);
+          out += drawRun(x1, x2, py, hw, ld.sleeve, at);
           if (tw && tw.any) out += twistMark(x1, x2, py, hw);
           segInfo.push({ x: (x1 + x2) / 2, x1, x2, y: py, hw, ld, len: c.edge.lengthMm, stub, tw,
-            span: x2 - x1 });
+            refA, refB, span: x2 - x1 });
         } else {
-          /* Dal: demet gövdesinden ayrılan S eğrisi + düz uç kısmı */
+          /* Dal: demet gövdesinden ayrılan S eğrisi + düz uç kısmı.
+           * Düz uç 6 px'in altına düşüyorsa hiç çizilmez; bu durumda eğri
+           * çocuğun ARKA noktasında bitmelidir, yoksa demet varlığa birkaç
+           * piksel kala kesilir (fiziksel bağ kopmuş görünür). */
           const flat = Math.min(78, Math.max(0, (x2 - x1) * 0.34));
-          const cx = x2 - flat;
+          const cx = flat > 6 ? x2 - flat : x2;
           const dx = Math.max(36, (cx - x1) * 0.5);
           const d = 'M ' + n1(x1) + ' ' + n1(py) + ' C ' + n1(x1 + dx) + ' ' + n1(py) + ', ' +
             n1(cx - dx) + ' ' + n1(qy) + ', ' + n1(cx) + ' ' + n1(qy);
-          out += bundleBody(d, hw);
-          if (flat > 6) out += drawRun(cx, x2, qy, hw, ld.sleeve);
+          out += bundleBody(d, hw, at);
+          if (flat > 6) out += drawRun(cx, x2, qy, hw, ld.sleeve, at);
           if (tw && tw.any) out += twistMark(cx, x2, qy, hw);
           /* Dallanma noktası işareti ana gövde üzerinde */
           out += '<circle cx="' + n1(x1) + '" cy="' + n1(py) + '" r="' + n1(Math.max(3.6, hw * 0.5)) + '" class="as-breakout" />';
@@ -831,9 +965,85 @@
            * parçanın görünen boyu ise eğri dahil tüm yatay açıklıktır. Sıra
            * denetimi bu yüzden x1/x2 değil `span` üzerinden yapılır. */
           segInfo.push({ x: (cx + x2) / 2, x1: cx, x2, y: qy, hw, ld, len: c.edge.lengthMm, stub, tw,
-            span: x2 - x1,
+            refA, refB, span: x2 - x1,
             curve: curveBoxes(x1, py, x1 + dx, py, cx - dx, qy, cx, qy, hw) });
         }
+      });
+    });
+
+    /* --- Çevrim kapatan (geri dönüş) parçaları ------------------------------
+     * Bunlar ağaç yerleşimine sığmayan ama FİZİKSEL OLARAK VAR OLAN demet
+     * parçalarıdır (örnek projede D1—J3 150 mm, J2—BP1 210 mm, SP1—GND1 280 mm).
+     * KARAR: ağaç yerleşimi bozulmadan korunur, bu kenarlar gövdenin altındaki
+     * ayrılmış şeritlerde iki düğümü DOĞRUDAN birleştirir. Gerekçe: (a) soldan
+     * sağa okunan gövde, teknik çizimin ana avantajıdır ve çevrim yüzünden
+     * feda edilemez; (b) geri dönüş hattı ayrı şeritte olduğu için hangi iki
+     * düğümü birleştirdiği tek bakışta görülür; (c) böylece hiçbir kablo,
+     * gerçekte izlemediği bir yoldan geçirilmiş olmaz.
+     *
+     * Bağlanma noktası fiziksel kurala uyar: konektör/terminalde sap sayesinde
+     * ARKADAKİ dallanma noktasına (eşleşme yüzüne asla), düğüm ve hat üstü
+     * elemanda serbest olan öteki uca bağlanır — diyodun ikinci ucu böylece
+     * gerçekten bir yere gider. */
+    const attachOf = (key) => {
+      const k2 = tree.stubOf[key] || key;
+      const gm = geom[k2];
+      const y = lay.y[k2];
+      if (gm.virtual) return { x: gm.entryX, y };
+      if (k2 === tree.rootKey) return { x: gm.exitX, y };      /* kökün arkası sağdadır */
+      if (isEndpointKind(k2)) return { x: gm.entryX, y };      /* arka taraf (rear) */
+      return { x: gm.exitX, y };                               /* düğüm / bileşen: öteki uç */
+    };
+
+    let laneBase = baseY;
+    tree.order.forEach((k) => { laneBase = Math.max(laneBase, lay.y[k]); });
+    laneBase += 78;
+
+    (tree.extra || []).forEach((eid, i) => {
+      const e = g.edges[eid];
+      if (!e || tree.depth[e.a] === undefined || tree.depth[e.b] === undefined) return;
+      const a = attachOf(e.a), b = attachOf(e.b);
+      const laneY = laneBase + i * 48;
+      const ld = load[eid] || { count: e.wires.length, sleeve: e.sleeve, wires: e.wires };
+      const hw = halfWidth(ld.count);
+      const tw = twistInfo(state, ld.wires);
+      const at = segAttrs(refOfKey(e.a), refOfKey(e.b), ' data-ret="1"');
+
+      /* İki dikey bacak + şerit koşusu. Uçlar üst üste gelirse bacaklar
+       * ayrılır ki hat kendi üstüne kapanmasın. */
+      const near = Math.abs(b.x - a.x) < 26;
+      const ax = a.x + (near ? -20 : 0), bx = b.x + (near ? 20 : 0);
+      const dir = bx >= ax ? 1 : -1;
+      const r = Math.min(13, Math.abs(bx - ax) / 2);
+      const d = 'M ' + n1(a.x) + ' ' + n1(a.y) +
+        ' L ' + n1(ax) + ' ' + n1(a.y + 16) +
+        ' L ' + n1(ax) + ' ' + n1(laneY - r) +
+        ' Q ' + n1(ax) + ' ' + n1(laneY) + ' ' + n1(ax + dir * r) + ' ' + n1(laneY) +
+        ' L ' + n1(bx - dir * r) + ' ' + n1(laneY) +
+        ' Q ' + n1(bx) + ' ' + n1(laneY) + ' ' + n1(bx) + ' ' + n1(laneY - r) +
+        ' L ' + n1(bx) + ' ' + n1(b.y + 16) +
+        ' L ' + n1(b.x) + ' ' + n1(b.y);
+      out += bundleBody(d, hw, at);
+
+      const lx1 = Math.min(ax, bx) + r, lx2 = Math.max(ax, bx) - r;
+      const fn = HATCH[ld.sleeve];
+      if (fn && lx2 - lx1 > 6) out += fn(lx1, lx2, laneY, hw > 0 ? hw : 3.2);
+      if (tw.any && lx2 - lx1 > 6) out += twistMark(lx1, lx2, laneY, hw);
+      /* Her iki uçta dallanma işareti: demet gerçekten orada ayrılıyor. */
+      [a, b].forEach((p) => {
+        out += '<circle cx="' + n1(p.x) + '" cy="' + n1(p.y) + '" r="' +
+          n1(Math.max(3.6, hw * 0.5)) + '" class="as-breakout" />';
+      });
+
+      segInfo.push({
+        x: (lx1 + lx2) / 2, x1: lx1, x2: lx2, y: laneY, hw, ld,
+        len: e.lengthMm, stub: false, ret: true, tw,
+        refA: refOfKey(e.a), refB: refOfKey(e.b),
+        span: Math.abs(bx - ax),
+        curve: [
+          { x1: Math.min(ax, a.x) - hw - 3, y1: a.y, x2: Math.max(ax, a.x) + hw + 3, y2: laneY },
+          { x1: Math.min(bx, b.x) - hw - 3, y1: b.y, x2: Math.max(bx, b.x) + hw + 3, y2: laneY }
+        ]
       });
     });
 
@@ -879,11 +1089,15 @@
        * koordinatından geri hesaplanamaz; çizim denetimi ve testler boy
        * sırasını (uzun parça daima daha uzun çizilir) buradan doğrular —
        * `.as-sym` üzerindeki data-rear / data-face ile aynı kalıp.
-       * Saplar (stub) sabit boyludur ve bu sıra garantisinin dışındadır. */
+       * Saplar (stub) ve GERİ DÖNÜŞ parçaları (data-ret) sabit / kırık
+       * güzergâhlıdır; yatay açıklıkları gerçek boyla orantılı değildir,
+       * bu yüzden sıra garantisinin dışındadır. */
       segAnno += '<text x="' + n1((b.x1 + b.x2) / 2) + '" y="' + n1(ty) +
         '" text-anchor="middle" class="as-seg-text" data-len="' + n1(si.len || 0) +
         '" data-draw="' + n1(si.span != null ? si.span : (si.x2 - si.x1)) +
         '" data-stub="' + (si.stub ? '1' : '0') +
+        '" data-ret="' + (si.ret ? '1' : '0') +
+        '" data-a="' + esc(si.refA || '') + '" data-b="' + esc(si.refB || '') +
         '">' + esc(info) + '</text>';
       annoMaxX = Math.max(annoMaxX, b.x2);
     });
@@ -909,7 +1123,57 @@
       return { svg: s, box };
     }
 
-    /* --- Varlıklar + referanslar + balonlar --- */
+    /* --- Varlıklar + referanslar + balonlar ---
+     *
+     * BALON KURALI (bildirilen hata: "kırmızı balonlar doğru yerlerde değiller")
+     *   1) Balon, ait olduğu varlığın TAM ÜSTÜNDE / ALTINDA, sembolün yatay
+     *      ortasında durur; kılavuz çizgi bu yüzden hep dik ve kısadır.
+     *   2) Çizginin ucu varlığın GÖVDESİNDEDİR (yazı bloğunun kenarında değil).
+     *   3) Yerleştirici balonu yalnız dik eksende kaydırır; kaydırsa bile
+     *      çizgi aynı noktayı göstermeye devam eder.
+     *   4) Balon dairesinin kutusu ve kılavuz çizgisinin koridoru ayrılır;
+     *      böylece ne balonlar birbirine, ne de yazılar çizgiye biner. */
+    function drawBalloon(gm, yy, hh, dir, no, blockBox) {
+      const lo = Math.min(gm.entryX, gm.exitX, gm.faceX);
+      const hi = Math.max(gm.entryX, gm.exitX, gm.faceX);
+      const cx = (lo + hi) / 2;
+      const start = (d, dx) => {
+        const y = d < 0
+          ? Math.min(yy - hh, blockBox ? blockBox.y1 : Infinity) - 8 - 2 * BALLOON_R
+          : Math.max(yy + hh, blockBox ? blockBox.y2 : -Infinity) + 8;
+        return { x1: cx + dx - BALLOON_R, y1: y, x2: cx + dx + BALLOON_R, y2: y + 2 * BALLOON_R };
+      };
+      /* Boş yer araması: önce tercih edilen yön ve dik eksen, sonra ters yön ve
+       * küçük yanal kaçışlar. Amaç, balonu gösterdiği parçaya EN YAKIN boş
+       * konuma koymak; uzun kılavuz çizgileri çizimin yarısını kat eder ve
+       * kullanıcının "balonlar doğru yerde değil" izlenimini doğururdu. */
+      let win = null, best = Infinity;
+      [dir, -dir].forEach((d) => {
+        [0, -30, 30, -60, 60, -92, 92, -124, 124].forEach((dx) => {
+          const p = place.probe(start(d, dx), d, 14, 18);
+          const dy = Math.abs((p.box.y1 + p.box.y2) / 2 - yy);
+          const score = dy + Math.abs(dx) * 0.75 + (p.free ? 0 : 1e6) + (d === dir ? 0 : 6);
+          if (score < best) { best = score; win = { box: p.box, d }; }
+        });
+      });
+      const bb = win.box;
+      place.reserve(bb.x1, bb.y1, bb.x2, bb.y2);
+      /* Kılavuz ucu: sembolün içinde, balona bakan yarıda (ISO 128: bir
+       * görünüşün içinde biten kılavuz çizgisi noktayla sonlanır). */
+      const tgt = { x: cx, y: yy + win.d * Math.min(Math.max(hh * 0.5, 5), 12) };
+      const bx = (bb.x1 + bb.x2) / 2, by = (bb.y1 + bb.y2) / 2;
+      /* Kılavuz çizgisinin koridoru da ayrılır: hiçbir yazı çizginin üstüne
+       * binmesin. Eğik çizgi örneklenerek kaplanır (bkz. curveBoxes gerekçesi). */
+      for (let i = 0; i < 5; i++) {
+        const t1 = i / 5, t2 = (i + 1) / 5;
+        const p1x = bx + (tgt.x - bx) * t1, p1y = by + (tgt.y - by) * t1;
+        const p2x = bx + (tgt.x - bx) * t2, p2y = by + (tgt.y - by) * t2;
+        place.reserve(Math.min(p1x, p2x) - 2.5, Math.min(p1y, p2y) - 2.5,
+          Math.max(p1x, p2x) + 2.5, Math.max(p1y, p2y) + 2.5);
+      }
+      return balloon(bx, by, no, tgt);
+    }
+
     const leaves = [];
     tree.order.forEach((k) => {
       const gm = geom[k];
@@ -932,15 +1196,10 @@
       });
 
       if (isLeaf && !isRoot) {
-        /* Uç: referans + açıklama konektörün sağında. Balon, varlığın demetten
-         * UZAK tarafına konur; aksi halde alt daldaki bir balon yukarı tırmanıp
-         * kılavuz çizgisi başka sembollerin üstünden geçer. */
+        /* Uç: referans + açıklama konektörün sağında; balon üstünde/altında. */
         const blk = placeBlock(gm.faceX + 14, yy - 13, gm.refDes, gm.desc, 'start', dir, 15);
         anno += blk.svg;
-        const by = dir < 0 ? yy - hh - 40 : yy + hh + 13;
-        const bb = place.place({ x1: gm.faceX + 4, y1: by, x2: gm.faceX + 31, y2: by + 27 }, dir, 17, 8);
-        anno += balloon((bb.x1 + bb.x2) / 2, (bb.y1 + bb.y2) / 2, no,
-          { x: gm.faceX + 2, y: yy + (dir < 0 ? -hh + 2 : hh - 2) });
+        anno += drawBalloon(gm, yy, hh, dir, no, null);
         leaves.push({ key: k, faceX: gm.faceX, y: yy, refDes: gm.refDes, cum: xs.cum[k] || 0 });
         return;
       }
@@ -953,12 +1212,7 @@
       const blk = placeBlock(rx, topY, gm.refDes, isRoot ? gm.desc : '', anchor, dir, fs);
       anno += blk.svg;
 
-      const bLeadY = dir < 0 ? blk.box.y1 : blk.box.y2;
-      const bb = place.place({
-        x1: rx - 14, y1: dir < 0 ? blk.box.y1 - 32 : blk.box.y2 + 5,
-        x2: rx + 14, y2: dir < 0 ? blk.box.y1 - 4 : blk.box.y2 + 33
-      }, dir, 17, 8);
-      anno += balloon((bb.x1 + bb.x2) / 2, (bb.y1 + bb.y2) / 2, no, { x: rx, y: bLeadY });
+      anno += drawBalloon(gm, yy, hh, dir, no, blk.box);
     });
 
     /* --- Kökten uçlara toplam uzunluk ölçüleri (ayrı kuşak) --- */
@@ -1092,8 +1346,16 @@
 
   /* ---------------- Kaplama kılavuzu ---------------- */
 
-  function buildCoveringGuide() {
-    const rows = [
+  /* Kılavuz, ÇİZİMDE GEÇEN kaplama sembollerini açıklar — sembol açıklaması
+   * olduğu için gereklidir, ama projede hiç kullanılmayan tipleri de basmak
+   * her belgeye 8 satırlık sabit bir dolgu ekliyordu. `state` verilirse liste
+   * fiilen kullanılan tiplere süzülür; verilmezse (eski çağrılar, önizleme)
+   * tam liste basılır ve davranış değişmez.
+   *
+   * "Korumasız" iki satır her hâlükârda kalır: kaplamasız parça hemen her
+   * demette bulunur ve kılavuzun okuma anahtarı odur. */
+  function buildCoveringGuide(state) {
+    const all = [
       ['none', 'TEK KABLO / KORUMASIZ', 0],
       ['none', 'KORUMASIZ DEMET', 8],
       ['heatshrink', 'ISIYLA DARALAN MAKARON', 9],
@@ -1103,6 +1365,14 @@
       ['spiral', 'SPİRAL SARIM', 8],
       ['tape', 'KABLO BANDI', 9]
     ];
+
+    let rows = all;
+    if (state && Array.isArray(state.wires)) {
+      const used = {};
+      state.wires.forEach((w) => { if (w && w.sleeveType) used[w.sleeveType] = true; });
+      (state.segments || []).forEach((s) => { if (s && s.sleeve) used[s.sleeve] = true; });
+      rows = all.filter((r) => r[0] === 'none' || used[r[0]]);
+    }
     const W = 560, rowH = 38, top = 44;
     let s = '<text x="' + (W / 2) + '" y="26" text-anchor="middle" class="as-guide-title">KABLO / DEMET KAPLAMA KILAVUZU</text>';
     rows.forEach((row, i) => {
@@ -1146,6 +1416,9 @@
     '.as-conn-ref { font-size: 15px; font-weight: 700; fill: #14202c; }',
     '.as-conn-ref-sm { font-size: 12.5px; font-weight: 700; fill: #14202c; }',
     '.as-leader { stroke: #b93a3a; stroke-width: 1; fill: none; }',
+    /* Kılavuz çizgisinin ucundaki dolu nokta (ISO 128: bir görünüşün içinde
+     * sonlanan kılavuz çizgisi noktayla biter) */
+    '.as-leader-dot { fill: #b93a3a; stroke: none; }',
     '.as-balloon { fill: #ffffff; stroke: #b93a3a; stroke-width: 1.5; }',
     '.as-balloon-text { font-size: 13px; font-weight: 700; fill: #b93a3a; }',
     '.as-dim { stroke: #14202c; stroke-width: 0.9; }',

@@ -252,15 +252,17 @@
 
   /* ================= Test planı ================= */
 
+  /* Bir kabloya ÖZGÜ testler. Her kabloda aynı metinle tekrarlanan testler
+   * buraya girmez; onlar demet geneli tek satır olarak syncTestPlan'da üretilir
+   * (bkz. 'general:' anahtarlı satırlar). */
   function testsForWire(state, w) {
     const t = [];
-    t.push({
-      testName: 'Görsel Muayene',
-      procedure: 'Konektör/kablo hasarı, doğru pin yerleşimi, kıvırma kalitesi ve etiketleme kontrolü.',
-      equipment: 'Gözle muayene / büyüteç (10x)',
-      expectedResult: 'Hasar yok, etiketler doğru, kıvırma IPC/WHMA-A-620 Sınıf 3 kriterlerine uygun.'
-    });
-    /* Süreklilik/bağlantı ölçümü artık MIL-STD-202G Metod 303 standart paketinden
+    /* Görsel muayene demet geneli TEK satırdır (bkz. syncTestPlan): metni
+     * kabloya göre değişmiyordu, her kablo için ayrı satır basılınca test
+     * planı aynı cümleyi kablo sayısı kadar tekrarlıyordu (örnek projede
+     * 11, gerçek projede 161 kez) ve çizelge tek başına yapraklar dolduruyordu.
+     *
+     * Süreklilik/bağlantı ölçümü MIL-STD-202G Metod 303 standart paketinden
      * gelir (bkz. data/teststd.js); burada tekrarlanmaz. */
 
     if (w.cableType === 'coax') {
@@ -344,7 +346,14 @@
       });
     });
 
-    /* Genel testler */
+    /* Genel testler — demetin tamamı için bir kez uygulanır. */
+    out.push({
+      autoKey: 'general:visual', wireId: null, netLabel: 'GENEL / TÜM DEMET',
+      testName: 'Görsel Muayene',
+      procedure: 'Konektör/kablo hasarı, doğru pin yerleşimi, kıvırma kalitesi ve etiketleme kontrolü (tüm uçlar).',
+      equipment: 'Gözle muayene / büyüteç (10x)',
+      expectedResult: 'Hasar yok, etiketler doğru, kıvırma IPC/WHMA-A-620 Sınıf 3 kriterlerine uygun.'
+    });
     out.push({
       autoKey: 'general:pinout', wireId: null, netLabel: 'GENEL / TÜM DEMET',
       testName: 'Pin-out Doğrulama',
