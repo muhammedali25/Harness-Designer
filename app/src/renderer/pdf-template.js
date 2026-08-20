@@ -162,15 +162,25 @@
   }
 
   /* ---- Tablolar ---- */
+  /* Bağlantı listesi — belgedeki TEK tam kablo listesi.
+   *
+   * Eskiden aynı yaprakta bir de "ETİKET DETAYLARI" yan tablosu vardı ve o da
+   * her kablonun adını basıyordu; liste tek yaprakta iki kez duruyordu. Yan
+   * tablo kaldırıldı, kullanıcının elle yazdığı etiket metni (marker) bilgi
+   * kaybı olmasın diye "Bağlantı Adı" hücresinin altına alındı — yalnızca
+   * hesaplanan addan farklıysa basılır, aksi halde aynı metin tekrarlanırdı. */
   function buildConnectionsTable(state) {
     let rows = '';
     state.wires.forEach((w, i) => {
       const a = HSchema.endpointInfo(state, w.endA);
       const b = HSchema.endpointInfo(state, w.endB);
       const color = HSchema.wireColor(state, w);
+      const label = HSchema.computeWireLabel(state, w);
+      const marker = String(w.markerText || '').trim();
       rows += '<tr>' +
         '<td class="c">' + (i + 1) + '</td>' +
-        '<td class="b">' + esc(HSchema.computeWireLabel(state, w)) + '</td>' +
+        '<td class="b">' + esc(label) +
+        (marker && marker !== label ? '<span class="mk">Etiket: ' + esc(marker) + '</span>' : '') + '</td>' +
         '<td>' + esc(a.label) + '</td><td>' + esc(a.signal) + '</td>' +
         '<td>' + esc(b.label) + '</td><td>' + esc(b.signal) + '</td>' +
         '<td>' + esc(HSchema.labelOf(HSchema.CABLE_TYPES, w.cableType)) + '</td>' +
@@ -188,6 +198,14 @@
       '</tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
+  /* Konektör listesi — ÇİZİM listesidir, tedarik listesi değil.
+   *
+   * "Parça No" ve "EHSİM Stok No" sütunları kaldırıldı: aynı bilgi Malzeme
+   * Listesi (BOM) yaprağında konektör satırlarında (parça no + stok no + adet
+   * + üretici) zaten var; iki listeyi yan yana tutmak malzeme listesinin
+   * ikinci kez basılması demekti. Burada çizimi okumak için gerekenler kalır:
+   * ref des, ad, cinsiyet, pin sayısı, gövde, keying, aksesuar. Tablo başına
+   * konan atıf satırı tedarik bilgisinin hangi yaprakta olduğunu söyler. */
   function buildConnectorTable(state) {
     let rows = '';
     state.connectors.forEach((c) => {
@@ -202,8 +220,6 @@
       rows += '<tr>' +
         '<td class="b">' + esc(c.refDes) + '</td>' +
         '<td>' + esc(c.name) + '</td>' +
-        '<td>' + esc(c.partNumber) + '</td>' +
-        '<td>' + (esc(c.ehsimStockNo) || '—') + '</td>' +
         '<td>' + esc(HSchema.labelOf(HSchema.GENDERS, c.gender)) + '</td>' +
         '<td class="c">' + HSchema.signalPins(c).length + '</td>' +
         '<td class="c">' + (c.shell.present ? (c.shell.size ? 'Var (' + esc(c.shell.size) + ')' : 'Var') : '—') + '</td>' +
@@ -211,22 +227,17 @@
         '<td>' + esc(accs.join(', ') || '—') + '</td>' +
         '</tr>';
     });
-    if (!rows) rows = '<tr><td colspan="9" class="empty">Konektör tanımlanmadı.</td></tr>';
+    if (!rows) rows = '<tr><td colspan="7" class="empty">Konektör tanımlanmadı.</td></tr>';
     return '<table class="pdf-table small"><thead><tr>' +
-      '<th>Ref Des</th><th>Adı</th><th>Parça No</th><th>EHSİM Stok No</th><th>Cinsiyet</th><th>Pin</th><th>Gövde</th><th>Keying</th><th>Aksesuarlar</th>' +
+      '<th>Ref Des</th><th>Adı</th><th>Cinsiyet</th><th>Pin</th><th>Gövde</th><th>Keying</th><th>Aksesuarlar</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
-  function buildLabelLegend(state) {
-    let rows = '';
-    state.wires.forEach((w, idx) => {
-      const label = HSchema.computeWireLabel(state, w);
-      rows += '<tr><td class="num">' + (idx + 1) + '</td><td>' + esc(w.markerText || label) + '</td></tr>';
-    });
-    if (!rows) rows = '<tr><td colspan="2" class="empty">—</td></tr>';
-    return '<table class="pdf-side-table"><thead>' +
-      '<tr><th colspan="2">ETİKET DETAYLARI</th></tr><tr><th>NO</th><th>AÇIKLAMA</th></tr>' +
-      '</thead><tbody>' + rows + '</tbody></table>';
+  /* Bir listenin tamamının hangi yaprakta olduğunu söyleyen tek satırlık atıf.
+   * Özetin yanına konur; okuyucu eksik bilgiyi nerede bulacağını bilir, liste
+   * ikinci kez basılmaz. */
+  function refLine(text) {
+    return '<div class="pdf-ref-line">' + esc(text) + '</div>';
   }
 
   function buildMfgNotes(state) {
@@ -259,8 +270,13 @@
     let warn = '';
     (res.warnings || []).forEach((w) => { warn += '<div class="pdf-warn">⚠ ' + esc(w) + '</div>'; });
 
-    const guide = window.HAssembly ? window.HAssembly.buildCoveringGuide() : '';
+    const guide = window.HAssembly ? window.HAssembly.buildCoveringGuide(state) : '';
 
+    /* "ETİKET DETAYLARI" belgede YALNIZCA burada basılır: bu tablo, montaj
+     * çizimindeki balon numaralarının karşılığıdır (no → parça) ve çizim
+     * olmadan okunamaz. Blok şema yaprağındaki aynı başlıklı ikinci tablo
+     * (kablo etiketleri) kaldırıldı — orada Bağlantı Listesi zaten aynı
+     * adları basıyordu. */
     return sheet(state, SHEET.assembly, n, total,
       '<div class="pdf-asm-row" data-split-inner="1">' +
       '  <div class="pdf-asm-wrap">' + res.svg + '</div>' +
@@ -276,13 +292,18 @@
       buildMfgNotes(state));
   }
 
+  /* Blok şema yaprağı: çizim + konektör listesi + bağlantı listesi.
+   * Çizimin yanındaki "ETİKET DETAYLARI" yan tablosu kaldırıldığı için şema
+   * artık yaprağın tam genişliğini kullanır (68 mm daha geniş). */
   function pageBlock(state, svgEl, n, total) {
     return sheet(state, SHEET.block, n, total,
-      '<div class="pdf-diagram-row" data-split-inner="1">' +
+      '<div class="pdf-diagram-row">' +
       '  <div class="pdf-diagram-wrap">' + cloneSvgMarkup(svgEl) + '</div>' +
-      '  <div class="pdf-side-col">' + buildLabelLegend(state) + '</div>' +
       '</div>' +
-      '<div class="pdf-section-title">Konektör Listesi</div>' + buildConnectorTable(state) +
+      '<div class="pdf-section-title">Konektör Listesi</div>' +
+      refLine('Parça numarası, EHSİM stok numarası, miktar ve üretici bilgisi ' + SHEET.bom +
+        ' yaprağındadır; kavite / kontak ayrıntısı için ' + SHEET.faces + ' yaprağına bakınız.') +
+      buildConnectorTable(state) +
       '<div class="pdf-section-title">Bağlantı Listesi</div>' + buildConnectionsTable(state));
   }
 
@@ -366,32 +387,32 @@
     });
     if (!tools) tools = '<tr><td colspan="4" class="empty">Alet bilgisi girilmedi.</td></tr>';
 
-    let contacts = '';
-    HCrimp.contactSummary(rows).forEach((c) => {
-      contacts += '<tr><td class="b">' + esc(c.pn || '—') + '</td><td class="c">' + esc(c.size || '—') +
-        '</td><td>' + esc(c.type) + '</td><td class="c">' + c.count + '</td><td>' + esc(c.refs.join(', ')) + '</td></tr>';
-    });
-    if (!contacts) contacts = '<tr><td colspan="5" class="empty">—</td></tr>';
-
+    /* "Kontak Sipariş Özeti" tablosu KALDIRILDI: kontak parça numarası, boyutu,
+     * tipi, adedi ve hangi konektörlere gittiği Malzeme Listesi'nde "Kontak
+     * (Crimp)" satırları olarak birebir aynı biçimde duruyordu — sipariş
+     * listesi belgede iki kez basılıyordu. Yerine BOM yaprağına atıf konuldu.
+     * Alet listesi kalır; alet / pozisyoner dökümü başka hiçbir yaprakta
+     * toplu olarak yok ve tezgâh hazırlığını doğrudan değiştirir. */
     return sheet(state, SHEET.crimp, n, total,
       '<table class="pdf-table small"><thead><tr>' +
       '<th>#</th><th>Ref Des</th><th>Kavite</th><th>Sinyal</th><th>Kontak</th><th>Boyut</th><th>Kontak P/N</th>' +
       '<th>AWG</th><th>Renk</th><th>Soyma Boyu</th><th>Kıvırma Aleti</th><th>Pozisyoner</th><th>Asgari Çekme</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table>' +
-      '<div class="pdf-crimp-row">' +
-      '  <div><div class="pdf-section-title">Hazırlanacak Alet Listesi</div>' +
-      '    <table class="pdf-table small"><thead><tr><th>Kıvırma Aleti</th><th>Pozisyoner</th><th>Kontak Boyutu</th><th>Uç Adedi</th></tr></thead>' +
-      '    <tbody>' + tools + '</tbody></table></div>' +
-      '  <div><div class="pdf-section-title">Kontak Sipariş Özeti</div>' +
-      '    <table class="pdf-table small"><thead><tr><th>Kontak P/N</th><th>Boyut</th><th>Tip</th><th>Adet</th><th>Konektörler</th></tr></thead>' +
-      '    <tbody>' + contacts + '</tbody></table></div>' +
-      '</div>' +
+      '<div class="pdf-section-title">Hazırlanacak Alet Listesi</div>' +
+      '<table class="pdf-table small"><thead><tr><th>Kıvırma Aleti</th><th>Pozisyoner</th><th>Kontak Boyutu</th><th>Uç Adedi</th></tr></thead>' +
+      '<tbody>' + tools + '</tbody></table>' +
+      refLine('Kontak parça numaraları, adetleri ve hangi konektöre kaç adet gittiği ' +
+        SHEET.bom + ' yaprağındaki "Kontak (Crimp)" satırlarındadır.') +
+      /* KABUL KRİTERLERİ iki maddeye indirildi: kalan iki madde çizelgedeki
+       * gerçek değerlere (asgari çekme kuvveti, kıvırma yüksekliği) atıf yapar,
+       * yani operatörün işini değiştirir. Çıkarılanlar her projede aynıydı:
+       * IPC/WHMA-A-620 Sınıf 3 telcik/yalıtım kriteri (standardın kendisi ve
+       * imalat notları zaten söylüyor) ve alet kalibrasyonu / ilk parça onayı
+       * (kalite sisteminin genel kuralı, bu çizime özgü değil). */
       '<div class="pdf-notes-box"><div class="pdf-notes-title">KABUL KRİTERLERİ:</div>' +
       '<ol class="pdf-notes-list">' +
-      '<li>Tel telciklerinin tamamı kıvırma namlusunda olmalı; yalıtım kıvırma bölgesinde yalıtım kavranmış, iletken kıvırmasında dışarıda telcik kalmamış olmalıdır (IPC/WHMA-A-620 Sınıf 3).</li>' +
       '<li>Her kıvırma, çizelgede belirtilen asgari çekme kuvvetinde kopmadan dayanmalıdır.</li>' +
       '<li>' + esc(window.HCrimpSpec ? HCrimpSpec.CRIMP_HEIGHT_METHOD : '') + '</li>' +
-      '<li>Kıvırma aletleri kalibrasyon geçerlilik süresi içinde olmalı; her vardiya başında ilk parça onayı yapılmalıdır.</li>' +
       '</ol></div>');
   }
 
@@ -400,18 +421,33 @@
     state.assemblySteps.forEach((s) => { steps += '<li>' + esc(s.text) + '</li>'; });
     if (!steps) steps = '<li class="empty">Genel montaj adımı tanımlanmadı.</li>';
 
-    let rows = '';
+    /* Bağlantı bazlı özel notlar: YALNIZCA notu girilmiş kablolar listelenir.
+     *
+     * Eskiden her kablo için bir satır basılıyordu; satırların çoğu boş ("—")
+     * ve satırın diğer sütunları (uçlar, kablo tipi, ekran) Bağlantı
+     * Listesi'nin birebir kopyasıydı — 161 kablolu bir projede bağlantı
+     * listesi belgede ikinci kez basılmış oluyordu. Artık tablo yalnızca
+     * gerçekten okunacak notları taşır; kablo tipi / ekran sütunları
+     * kaldırıldı, tam liste için atıf verilir. */
+    let notedRows = '';
     state.wires.forEach((w) => {
+      const note = String(w.notes || '').trim();
+      if (!note) return;
       const a = HSchema.endpointInfo(state, w.endA);
       const b = HSchema.endpointInfo(state, w.endB);
-      rows += '<tr>' +
+      notedRows += '<tr>' +
         '<td class="b">' + esc(HSchema.computeWireLabel(state, w)) + '</td>' +
-        '<td>' + esc(a.label) + '</td><td>' + esc(b.label) + '</td>' +
-        '<td>' + esc(HSchema.labelOf(HSchema.CABLE_TYPES, w.cableType)) + '</td>' +
-        '<td class="c">' + (w.shielded ? 'Evet' : 'Hayır') + '</td>' +
-        '<td>' + (esc(w.notes) || '<span class="empty">—</span>') + '</td></tr>';
+        '<td>' + esc(a.label) + ' ↔ ' + esc(b.label) + '</td>' +
+        '<td>' + esc(note) + '</td></tr>';
     });
-    if (!rows) rows = '<tr><td colspan="6" class="empty">Bağlantı tanımlanmadı.</td></tr>';
+    const notesSection = notedRows
+      ? '<div class="pdf-section-title">Bağlantı Bazlı Özel Notlar</div>' +
+      refLine('Yalnızca özel notu olan bağlantılar listelenir; kabloların tam dökümü ' +
+        SHEET.block + ' yaprağındaki Bağlantı Listesi\'ndedir.') +
+      '<table class="pdf-table small"><thead><tr><th>Bağlantı Adı</th><th>Uçlar</th><th>Montaj / Özel Notu</th></tr></thead>' +
+      '<tbody>' + notedRows + '</tbody></table>'
+      : refLine('Bağlantı bazlı özel not girilmemiştir; kabloların tam dökümü ' +
+        SHEET.block + ' yaprağındaki Bağlantı Listesi\'ndedir.');
 
     let nodeRows = '';
     state.nodes.forEach((nd) => {
@@ -430,9 +466,7 @@
         '<table class="pdf-table small"><thead><tr><th>Ref Des</th><th>Tip</th><th>Yöntem</th><th>Parça No</th><th>Not</th></tr></thead>' +
         '<tbody>' + nodeRows + '</tbody></table>'
         : '') +
-      '<div class="pdf-section-title">Bağlantı Bazlı Özel Notlar</div>' +
-      '<table class="pdf-table small"><thead><tr><th>Bağlantı Adı</th><th>Uç A</th><th>Uç B</th><th>Kablo Tipi</th><th>Ekran</th><th>Montaj / Özel Notu</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody></table>');
+      notesSection);
   }
 
   /* Malzeme listesi 10 sütunludur: üretici parça numarasının yanında EHSİM'in
@@ -551,6 +585,11 @@
       '.pdf-warn { border: 1px solid #c9820b; background: #fdf6e8; color: #8a5a06; font-size: 7pt; padding: 1.2mm 2mm; margin-bottom: 2mm; }',
 
       '.pdf-section-title { font-size: 9.5pt; font-weight: 700; color: #14202c; margin: 3mm 0 1.6mm; border-bottom: 1px solid #ccc; padding-bottom: 1mm; }',
+      /* Atıf satırı: tam listenin hangi yaprakta olduğunu söyleyen tek satır.
+       * Bölüm başlığının hemen altına oturur (başlığın alt boşluğunu yer). */
+      '.pdf-ref-line { font-size: 6.4pt; color: #555; font-style: italic; margin: -0.8mm 0 1.6mm; }',
+      /* Bağlantı adının altındaki elle yazılmış etiket (marker) metni */
+      '.pdf-table td .mk { display: block; font-size: 5.8pt; font-weight: 400; color: #555; }',
       '.pdf-steps { margin: 0 0 4mm; padding-left: 5mm; font-size: 8.5pt; line-height: 1.5; }',
       '.pdf-steps li { margin-bottom: 1.5mm; }',
 
@@ -659,8 +698,6 @@
       '.pdf-face-table th { padding: 0.7mm 1mm; }',
       '.pdf-face-table td { padding: 0.5mm 1mm; }',
       '.pdf-face-table tr.shell td { background: #eaf4ec; font-weight: 700; }',
-      '.pdf-crimp-row { display: flex; gap: 4mm; margin-top: 2mm; }',
-      '.pdf-crimp-row > div { flex: 1; min-width: 0; }',
       '.pdf-table tr.mm td { background: #fdf3e0; }',
       (window.HFace ? window.HFace.CSS : '')
     ].join('\n');

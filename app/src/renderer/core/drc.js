@@ -83,7 +83,8 @@
     { id: 'shield', tr: 'Ekran / Topraklama' },
     { id: 'connector', tr: 'Konektör' },
     { id: 'topology', tr: 'Topoloji' },
-    { id: 'length', tr: 'Uzunluk' }
+    { id: 'length', tr: 'Uzunluk' },
+    { id: 'testability', tr: 'Test Edilebilirlik' }
   ];
 
   const RULES = [
@@ -157,7 +158,22 @@
     { id: 'length-missing', severity: 'warning', category: 'length',
       tr: 'Uzunluğu sıfır veya tanımsız kablo' },
     { id: 'length-inconsistent', severity: 'warning', category: 'length',
-      tr: 'Aynı iki nokta arasındaki kabloların uzunlukları farklı' }
+      tr: 'Aynı iki nokta arasındaki kabloların uzunlukları farklı' },
+
+    /* --- Test edilebilirlik (Cirris vb. otomatik test cihazı) ---
+     * Bu kurallar "tasarım elektriksel olarak doğru mu" değil, "üretilen demet
+     * bir süreklilik test cihazına BAĞLANIP sınanabilir mi" sorusunu sorar.
+     * Tanımlar için bkz. aşağıdaki TEST EDİLEBİLİRLİK bölümünün başlığı. */
+    { id: 'net-no-access-point', severity: 'error', category: 'testability',
+      tr: 'Ağın hiçbir ucu erişilebilir değil — sınanamaz' },
+    { id: 'net-single-access-point', severity: 'warning', category: 'testability',
+      tr: 'Ağın tek erişim noktası var — süreklilik ölçülemez' },
+    { id: 'net-behind-component', severity: 'info', category: 'testability',
+      tr: 'Ağın karşı ucu bir hat üstü elemanın arkasında' },
+    { id: 'shield-no-test-access', severity: 'warning', category: 'testability',
+      tr: 'Ekran sonlandırılmış ama sonlandırma ağında erişim noktası yok' },
+    { id: 'test-point-unnamed', severity: 'warning', category: 'testability',
+      tr: 'Erişim noktasının Ref Des veya pin numarası boş — test listesinde adreslenemez' }
   ];
 
   const RULE_BY_ID = {};
@@ -799,11 +815,17 @@
       const root = find(netEndKey(l, l.a, true));
       let n = byRoot.get(root);
       if (!n) { n = { id: root, links: [], ends: [], seen: new Set() }; byRoot.set(root, n); }
+      /* Ağ düğüm anahtarları kablonun üstünde de saklanır: ağı bir ÇİZGE olarak
+       * yeniden kuran tüketiciler (core/cirris.js yol direnci hesabı) uç
+       * anahtarlarını yeniden türetmek zorunda kalmasın. */
+      l.netKeyA = netEndKey(l, l.a, true);
+      l.netKeyB = netEndKey(l, l.b, false);
       n.links.push(l);
       [[l.a, true], [l.b, false]].forEach((pr) => {
         const k = netEndKey(l, pr[0], pr[1]);
         if (n.seen.has(k)) return;
         n.seen.add(k);
+        pr[0].netKey = k;
         n.ends.push(pr[0]);
       });
     });
@@ -1016,6 +1038,190 @@
         target.refDes,
         'Çok noktalı topraklama şase üzerinden dolaşan akıma (toprak döngüsü) yol açar; ' +
         'tek nokta topraklama isteniyorsa fazla bağı ayırın.');
+    });
+  };
+
+  /* ================= TEST EDİLEBİLİRLİK =================
+   *
+   * Soru: üretilen demet bir otomatik süreklilik test cihazına (Cirris vb.)
+   * bağlandığında bu ağ GERÇEKTEN ölçülebilir mi? Cihaz ölçümü ancak iki
+   * ERİŞİM NOKTASI arasında yapabilir; ağın kendi içindeki gömülü birleşmeleri
+   * göremez.
+   *
+   * UÇ SINIFLARI (accessKind) — bu sınıflandırma modülün dışına da açılır
+   * (HDrc.accessKind) ve core/cirris.js aynı tanımı kullanır:
+   *   'connector' erişilebilir — konektör kavitesi; test adaptörü takılır.
+   *   'terminal'  erişilebilir — serbest uç terminali; prob / kroko takılır.
+   *   'ground'    erişilebilir ama ADAPTÖRLE DEĞİL: topraklama saplaması,
+   *               test kablosu elle klipslenir (probe = 'manuel').
+   *   'breakout'  DEVAM noktası. Erişim noktası DEĞİLDİR, gömülü ek de
+   *               değildir: demet burada yalnızca mekanik olarak dallanır,
+   *               hat karşı taraftaki kabloyla fiziksel olarak sürer.
+   *               (Ağ kurulumunda dallanma noktası bilerek birleştirilmez;
+   *               bkz. yukarıdaki NET KURULUMU notu.)
+   *   'component' hat üstü eleman bacağı — demetin içinde kalır, prob değmez.
+   *   'buried'    ek noktası (splice), birleşme noktası, ekran bağlantı
+   *               noktası: demetin içinde kalan, kapatılmış birleşmeler.
+   *
+   * YANLIŞ ALARM ÖNLEMLERİ (bilinçli kararlar)
+   *   - İçinde DEVAM noktası (breakout) bulunan ağ, erişim sayımından muaf
+   *     tutulur: hat orada bitmiyor, sürüyor. Muafiyet olmasaydı bir dallanma
+   *     noktasından geçen her hat "tek uçlu ağ" sanılırdı.
+   *   - Karşı ucu bir ELEMAN bacağı olan ağ da erişim sayımından muaf tutulur;
+   *     onun yerine 'net-behind-component' bilgi bulgusu verilir. Bu ağ
+   *     ölçülebilir, ama düz süreklilik olarak değil (diyot / direnç / sigorta
+   *     karakteristiği devrededir) ve cihazda ayrı bir eleman testi gerekir.
+   */
+
+  const ACCESS_KIND_TR = {
+    connector: 'konektör kavitesi',
+    terminal: 'serbest uç terminali',
+    ground: 'topraklama saplaması',
+    breakout: 'dallanma noktası (devam)',
+    component: 'hat üstü eleman bacağı',
+    buried: 'gömülü birleşme'
+  };
+
+  /* Uç sınıfı — yukarıdaki tabloya bakınız. Geçersiz uç 'invalid' döner. */
+  function accessKind(end) {
+    if (!end || !end.valid) return 'invalid';
+    if (end.kind === 'connector') return 'connector';
+    if (end.kind === 'terminal') return 'terminal';
+    if (end.kind === 'component') return 'component';
+    if (end.kind === 'node') {
+      const t = end.entity && end.entity.type;
+      if (t === 'breakout') return 'breakout';
+      if (t === 'ground') return 'ground';
+      return 'buried';               /* splice, junction, shieldTie */
+    }
+    return 'buried';
+  }
+
+  function isAccessPoint(end) {
+    const k = accessKind(end);
+    return k === 'connector' || k === 'terminal' || k === 'ground';
+  }
+
+  /* Ağın test edilebilirlik dökümü — hem kurallar hem HDrc.nets() kullanır. */
+  function netAccess(net) {
+    const acc = [], comp = [], buried = [], brk = [];
+    (net.ends || []).forEach((e) => {
+      const k = accessKind(e);
+      if (k === 'connector' || k === 'terminal' || k === 'ground') acc.push(e);
+      else if (k === 'component') comp.push(e);
+      else if (k === 'breakout') brk.push(e);
+      else if (k === 'buried') buried.push(e);
+    });
+    return { access: acc, component: comp, buried: buried, breakout: brk };
+  }
+
+  RUNNERS['net-no-access-point'] = function (ctx, add) {
+    netsOf(ctx).forEach((net) => {
+      const a = netAccess(net);
+      if (a.access.length) return;
+      if (a.breakout.length) return;      /* hat dallanma noktasında sürüyor */
+      if (a.component.length) return;     /* ayrı bilgi bulgusu verilir */
+      const target = net.ends[0] || null;
+      add('net-no-access-point',
+        'Bu ağın hiçbir ucu erişilebilir değil (' +
+        joinShort(net.ends.map((e) => e.label + ' — ' + ACCESS_KIND_TR[accessKind(e)]), 4) +
+        '): ' + net.links.length + ' kablo tamamen demetin içinde kalıyor (' + net.label + ')',
+        entityRefOf(target),
+        target ? target.refDes : '',
+        'Bu ağ üretimde ölçülemez: uçlarından en az ikisini bir konektör kavitesine ' +
+        'veya serbest uç terminaline çıkarın; gerekiyorsa geçici bir test ucu ekleyin.');
+    });
+  };
+
+  RUNNERS['net-single-access-point'] = function (ctx, add) {
+    netsOf(ctx).forEach((net) => {
+      const a = netAccess(net);
+      if (a.access.length !== 1) return;
+      if (a.breakout.length) return;      /* hat dallanma noktasında sürüyor */
+      if (a.component.length) return;     /* eleman arkası: ayrı bilgi bulgusu */
+      const target = a.access[0];
+      add('net-single-access-point',
+        target.label + ': ağın tek erişim noktası bu; diğer uçlar demetin içinde (' +
+        joinShort(a.buried.map((e) => e.label + ' — ' + ACCESS_KIND_TR[accessKind(e)]), 4) +
+        ')',
+        entityRefOf(target),
+        target.refDes,
+        'Süreklilik ölçümü iki nokta ister. Ağın karşı ucunu da bir konektör kavitesine ' +
+        'veya terminale çıkarın; çıkaramıyorsanız bu ağı test planında "ölçülemez" olarak işaretleyin.');
+    });
+  };
+
+  RUNNERS['net-behind-component'] = function (ctx, add) {
+    netsOf(ctx).forEach((net) => {
+      const a = netAccess(net);
+      if (!a.component.length) return;
+      if (a.access.length >= 2) return;   /* iki erişim noktası var: düz ölçüm mümkün */
+      const target = a.access[0] || a.component[0];
+      add('net-behind-component',
+        'Bu ağın karşı ucu ' + joinShort(a.component.map((e) => e.label), 3) +
+        ' eleman bacağında; erişim noktası sayısı ' + a.access.length +
+        ' (' + net.label + ')',
+        entityRefOf(target),
+        target ? target.refDes : '',
+        'Ölçüm elemanın kendi karakteristiğinden (diyot yön/ileri gerilim, direnç değeri, ' +
+        'sigorta) geçer. Test cihazında düz süreklilik yerine eleman testi tanımlayın; ' +
+        'beklenen değer eleman veri sayfasından alınmalıdır.');
+    });
+  };
+
+  /* Ekran sonlandırılmış AMA sonlandırma ağı ölçülemiyor.
+   *
+   * ÇAKIŞMA KONTROLÜ: 'shield-not-terminated' kuralı ekranın HİÇ
+   * sonlandırılmadığı kabloları raporlar. Bu kural onun tam TERSİ kümeye
+   * bakar (sonlandırma VAR) — aynı kablo iki kuralda birden çıkamaz. */
+  RUNNERS['shield-no-test-access'] = function (ctx, add) {
+    const netByKey = new Map();
+    netsOf(ctx).forEach((net) => {
+      (net.ends || []).forEach((e) => { if (e.netKey) netByKey.set(e.netKey, net); });
+    });
+    const reported = new Set();
+    ctx.links.forEach((l) => {
+      if (!isShielded(ctx, l.wire)) return;
+      const terms = [l.a, l.b].filter(isShieldTermination);
+      if (!terms.length) return;                       /* 'shield-not-terminated' işi */
+      const ok = terms.some((e) => {
+        const net = e.netKey ? netByKey.get(e.netKey) : null;
+        return net ? netAccess(net).access.length > 0 : false;
+      });
+      if (ok) return;
+      if (reported.has(l.wire.id)) return;
+      reported.add(l.wire.id);
+      add('shield-no-test-access',
+        l.label + ': ekran sonlandırması (' + joinShort(terms.map((e) => e.label), 2) +
+        ') tamamen demetin içinde kalan bir ağa gidiyor; ekran sürekliliği test cihazından ölçülemez',
+        { kind: 'wire', refId: l.wire.id },
+        l.label,
+        'Ekran sonlandırma ağına erişilebilir bir uç ekleyin (konektör gövde pini, ' +
+        'topraklama saplaması ya da serbest uç terminali) ki ekran sürekliliği sınanabilsin.');
+    });
+  };
+
+  /* Cirris nokta listesi "J1-5" gibi ADRESLERLE çalışır; adı olmayan bir
+   * erişim noktası cihaz programına yazılamaz. */
+  RUNNERS['test-point-unnamed'] = function (ctx, add) {
+    const seen = new Set();
+    netsOf(ctx).forEach((net) => {
+      netAccess(net).access.forEach((e) => {
+        const noRefDes = !(e.entity && e.entity.refDes && String(e.entity.refDes).trim());
+        const noPinNum = e.kind === 'connector' &&
+          !(e.pin && e.pin.num !== undefined && e.pin.num !== null && String(e.pin.num).trim());
+        if (!noRefDes && !noPinNum) return;
+        const k = e.netKey || (e.kind + ':' + e.refId);
+        if (seen.has(k)) return;
+        seen.add(k);
+        add('test-point-unnamed',
+          (noRefDes ? 'Ref Des boş' : 'Pin numarası boş') + ': ' + e.label +
+          ' erişim noktası test cihazı nokta listesinde adreslenemez',
+          entityRefOf(e),
+          e.refDes,
+          'Varlığa bir Ref Des (ör. J1) ve konektör pinlerine numara verin; ' +
+          'otomatik test programı noktaları bu adreslerle tanır.');
+      });
     });
   };
 
@@ -1379,8 +1585,22 @@
     return c ? c.tr : (id || '');
   }
 
+  /* Elektriksel ağların listesi — DIŞARIYA AÇILIR (core/cirris.js kullanır).
+   *
+   * Dönen ağ nesneleri proje durumuna CANLI referans tutar (end.entity,
+   * link.wire); yalnızca OKUMAK içindir, değiştirilmemelidir. Ağ kurulumunun
+   * kuralları için yukarıdaki "NET KURULUMU" notuna bakınız — özellikle
+   * dallanma noktasının birleştirilmediğine dikkat edin.
+   *
+   * Her uçta `netKey`, her kabloda `netKeyA` / `netKeyB` alanı bulunur; ağı
+   * çizge olarak yeniden kurmak için bunlar yeterlidir. */
+  function nets(state, opts) {
+    return netsOf(buildContext(state, opts || {}));
+  }
+
   window.HDrc = {
-    RULES, CATEGORIES, AMPACITY,
-    check, checkRule, ruleById, categoryLabel, ampacity, harnessGroups
+    RULES, CATEGORIES, AMPACITY, ACCESS_KIND_TR,
+    check, checkRule, ruleById, categoryLabel, ampacity, harnessGroups,
+    nets, accessKind, isAccessPoint, netAccess
   };
 })();

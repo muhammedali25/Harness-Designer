@@ -34,7 +34,11 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
   'core/numbering.js', 'render/symbols.js', 'render/face.js', 'data/library.js', 'data/inserts.js',
   'data/wirespec.js', 'data/cables.js', 'data/teststd.js', 'core/migrate.js', 'core/derive.js',
-  'core/demo.js', 'render/assembly.js', 'render/wiredrawing.js', 'pdf-template.js'].forEach(load);
+  'core/demo.js', 'render/assembly.js', 'render/wiredrawing.js',
+  /* ui/crimp.js yüklenmezse HCrimp bulunmadığı için kıvırma yaprağı hiç
+   * üretilmiyor ve o yapraktaki tekrarlar test dışında kalıyordu. Dosya
+   * modül düzeyinde DOM'a dokunmaz, sahte pencerede sorunsuz yüklenir. */
+  'ui/crimp.js', 'pdf-template.js'].forEach(load);
 
 const { HSchema, HDemo, HDerive, HPdf } = sandbox;
 
@@ -143,6 +147,114 @@ t('antet ve üst bant akışın dışında (sayfalayıcı taşımasın)', () => 
 
 t('çizim + yan sütun satırları içten bölünebilir işaretli', () => {
   ok(count(html, 'data-split-inner') >= 2, 'işaretli satır sayısı: ' + count(html, 'data-split-inner'));
+});
+
+/* ---- Tekrar denetimi (v2.10.1) ----
+ *
+ * Bildirilen sorun: "etiket detayları iki kez verilmiş", "malzeme listesi
+ * birkaç defa verilmiş… çok fazla kendini tekrar eden liste var".
+ * Her büyük liste belgede TEK yaprakta, tek kez basılmalıdır; bir yaprakta
+ * özet gerekiyorsa özet kısa kalır ve tam listenin yaprağına atıf verir.
+ *
+ * Her liste, yalnızca kendisine ait olan bir sütun başlığıyla aranır. */
+console.log('\n=== Liste tekrarı yok ===');
+
+const TEK = {
+  'etiket detayları (montaj çizimi balon açıklaması)': 'ETİKET DETAYLARI',
+  'bağlantı listesi': '<th>Uzunluk (mm)</th>',
+  'konektör listesi': '<th>Keying</th>',
+  'malzeme listesi (BOM)': 'class="pdf-table bom"',
+  'kıvırma çizelgesi': '<th>Soyma Boyu</th>',
+  'hazırlanacak alet listesi': 'Hazırlanacak Alet Listesi'
+};
+Object.keys(TEK).forEach((ad) => {
+  t(ad + ' belgede tam olarak bir kez', () => {
+    eq(count(html, TEK[ad]), 1, ad + ':');
+  });
+});
+
+/* Kaldırılan kopyalar: içerikleri belgede başka bir yerde TAM olarak duruyor.
+ *  - "Kontak Sipariş Özeti" → BOM'daki "Kontak (Crimp)" satırları
+ *  - konektör listesindeki Parça No / EHSİM Stok No → BOM konektör satırları */
+t('kontak sipariş özeti kaldırıldı (BOM ile birebir aynıydı)', () => {
+  eq(count(html, 'Kontak Sipariş Özeti'), 0, 'kopya geri gelmiş:');
+  ok(demo.bom.some((r) => r.item === 'Kontak (Crimp)'), 'BOM kontak satırı yok');
+});
+
+t('konektör tedarik bilgisi yalnız BOM\'da, atıf var', () => {
+  eq(count(html, '<th>EHSİM Stok No</th>'), 0, 'konektör listesi stok no sütununu geri almış:');
+  ok(html.indexOf('pdf-ref-line') > 0, 'atıf satırı yok');
+  /* Bilgi kaybı denetimi: her konektörün parça numarası belgede duruyor */
+  demo.connectors.forEach((c) => {
+    if (c.partNumber) ok(html.indexOf(c.partNumber) > 0, 'konektör parça no eksik: ' + c.partNumber);
+  });
+});
+
+t('kablo etiketi (marker) bilgi kaybı olmadan bağlantı listesinde', () => {
+  const s = HDemo.build();
+  s.wires[0].markerText = 'MRK-TEST-1';
+  const h = buildDoc(s);
+  eq(count(h, 'MRK-TEST-1'), 1, 'marker metni tek kez basılmalı:');
+  ok(h.indexOf('class="mk"') > 0, 'marker satırı bağlantı listesine girmemiş');
+});
+
+/* Bağlantı bazlı özel notlar tablosu artık yalnızca notu OLAN kabloları
+ * taşır; eskiden her kablo için bir satır basılıp bağlantı listesi ikinci
+ * kez çıkıyordu. */
+t('özel not tablosunda yalnızca notu olan kablolar var', () => {
+  const s = HDemo.build();
+  s.wires.forEach((w) => { w.notes = ''; });
+  s.wires[0].notes = 'Bu kablo ısıl kalkan altından geçirilecek.';
+  const p = sections(buildDoc(s)).find((x) => x.indexOf('Bağlantı Bazlı Özel Notlar') >= 0);
+  ok(p, 'özel not bölümü yok');
+  /* Antet de tablodur; ölçüm akışın sonunda (alt bandın başında) kesilir. */
+  const tablo = p.slice(p.indexOf('Bağlantı Bazlı Özel Notlar'), p.indexOf('pdf-page-bottom'));
+  eq(count(tablo, '<tr>'), 2, 'başlık + 1 not satırı olmalı:');   /* thead + tbody */
+});
+
+t('hiç özel not yoksa tablo yerine tek satırlık atıf basılır', () => {
+  const s = HDemo.build();
+  s.wires.forEach((w) => { w.notes = ''; });
+  const h = buildDoc(s);
+  eq(count(h, 'Bağlantı Bazlı Özel Notlar'), 0, 'boş tablo basılmış:');
+  ok(h.indexOf('Bağlantı bazlı özel not girilmemiştir') > 0, 'atıf satırı yok');
+});
+
+/* Not kutuları: sayıları sınırlı ve başlıkları benzersiz olmalı.
+ * Belgede en fazla üç kutu bulunur: imalat notları (NOTLAR), kıvırma kabul
+ * kriterleri, kapsam dışı standart testler. */
+t('not kutusu sayısı sınırlı ve başlıkları benzersiz', () => {
+  const kutu = count(html, 'class="pdf-notes-box"');
+  ok(kutu <= 3, 'not kutusu sayısı: ' + kutu);
+  const bas = (html.match(/pdf-notes-title">([^<]+)</g) || []).map((s) => s);
+  eq(bas.length, new Set(bas).size, 'aynı başlıklı not kutusu iki kez basılmış: ' + bas.join(' | '));
+});
+
+t('kabul kriterleri yalnız çizelgeye atıf yapan maddeleri taşır', () => {
+  const p = pages.find((x) => x.indexOf('KABUL KRİTERLERİ') >= 0);
+  ok(p, 'kabul kriterleri kutusu yok');
+  const kutu = p.slice(p.indexOf('KABUL KRİTERLERİ'));
+  const madde = count(kutu.slice(0, kutu.indexOf('</ol>')), '<li>');
+  ok(madde <= 2, 'genel geçer maddeler geri gelmiş, madde sayısı: ' + madde);
+  ok(kutu.indexOf('kalibrasyon') < 0, 'kalibrasyon maddesi geri gelmiş');
+});
+
+/* Görsel muayene metni kabloya göre değişmiyordu; her kablo için ayrı satır
+ * basılınca test planı aynı cümleyi kablo sayısı kadar tekrarlıyordu. */
+t('görsel muayene test planında tek satır', () => {
+  const n = demo.testPlan.filter((r) => r.testName === 'Görsel Muayene').length;
+  eq(n, 1, 'görsel muayene satır sayısı:');
+  eq(demo.testPlan.filter((r) => /^wire:/.test(r.autoKey || '') && /Görsel/.test(r.autoKey)).length, 0,
+    'kablo bazlı kopyalar geri gelmiş:');
+  ok(demo.testPlan.some((r) => r.autoKey === 'general:visual'), 'demet geneli satır yok');
+});
+
+/* Belgenin toplam tablo satırı, tekrar eden listeler kaldırıldıktan sonra
+ * örnek projede 203'ten 167'ye indi. Üst sınır, kaldırılan bir listenin
+ * fark edilmeden geri gelmesini yakalar (bkz. CHANGELOG v2.10.1). */
+t('örnek projede toplam tablo satırı tekrar şişmiyor', () => {
+  const tr = count(html, '<tr');
+  ok(tr <= 185, 'toplam satır: ' + tr + ' (tekrar eden bir liste geri gelmiş olabilir)');
 });
 
 console.log('\n=== Sayfalayıcı ===');

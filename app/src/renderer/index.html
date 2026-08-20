@@ -12,7 +12,7 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.10.0</span>
+      <span class="ver" id="brandVer">v2.11.0</span>
     </div>
 
     <div class="meta-fields">
@@ -50,6 +50,7 @@
     <button class="tab-btn" data-tab="notes" data-icon="notes">Montaj Notları</button>
     <button class="tab-btn" data-tab="bom" data-icon="bom">Malzeme Listesi</button>
     <button class="tab-btn" data-tab="testplan" data-icon="testplan">Test Planı</button>
+    <button class="tab-btn" data-tab="cirris" data-icon="bolt">Cirris Test</button>
     <div id="tabIndicator"></div>
   </nav>
 
@@ -174,6 +175,7 @@
     <section id="tab-notes" class="tab-panel"><div class="panel-scroll" id="notesPanel"></div></section>
     <section id="tab-bom" class="tab-panel"><div class="panel-scroll" id="bomPanel"></div></section>
     <section id="tab-testplan" class="tab-panel"><div class="panel-scroll" id="testplanPanel"></div></section>
+    <section id="tab-cirris" class="tab-panel"><div class="panel-scroll" id="cirrisPanel"></div></section>
 
   </main>
 
@@ -275,6 +277,9 @@
 <script src="data/contacts.js"></script>
 <script src="data/crimpspec.js"></script>
 <script src="core/schema.js"></script>
+<!-- Kablo tipi kural katmanı: schema.js'ten SONRA (CABLE_TYPES'ı okur),
+     ui/inspector.js'ten ÖNCE gelmelidir. -->
+<script src="core/wirerules.js"></script>
 <script src="core/numbering.js"></script>
 <script src="render/icons.js"></script>
 <script src="render/symbols.js"></script>
@@ -286,6 +291,9 @@
 <script src="data/teststd.js"></script>
 <script src="core/derive.js"></script>
 <script src="core/drc.js"></script>
+<!-- core/cirris.js: data/wirespec.js (direnç tablosu) ve core/drc.js (ağ
+     kurulumu, uç sınıflandırması) üzerine kuruludur; ikisinden SONRA gelmeli. -->
+<script src="core/cirris.js"></script>
 <script src="core/mass.js"></script>
 <script src="core/history.js"></script>
 <script src="core/theme.js"></script>
@@ -301,6 +309,7 @@
 <script src="ui/notes.js"></script>
 <script src="ui/bom.js"></script>
 <script src="ui/testplan.js"></script>
+<script src="ui/cirris.js"></script>
 <script src="pdf-template.js"></script>
 <script src="app.js"></script>
 </body>

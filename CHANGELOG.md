@@ -5,6 +5,208 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.11.0] - 2026-08-20 — Montaj çizimi artık graf, RefDes benzersiz, kablo tipi kuralları, Cirris test sekmesi ve PDF'te liste tekrarlarının kaldırılması
+
+Bu sürüm dört paralel alt ajanla yapıldı; dosya sahipliği önceden ayrıldığı için
+çakışma yaşanmadı (assembly / inspector+schema / pdf+notlar / drc+cirris).
+
+### Montaj çizimi: demet artık ağaç değil, GRAF (`render/assembly.js`)
+
+**Bildirilen sorun:** "sp ve bp'ler gerçekten bir şeyleri dallandırmıyor",
+"dallanmış olan blok şemadakini montaj çiziminde göremiyoruz", "diyot var blok
+şemada iki ucu da bir yere bağlı ama montaj çiziminde böyle görünmüyor".
+
+**Kök neden:** demet fiziksel olarak çevrimli bir graftır, ama çizim onu kapsayan
+ağaca indirip çevrimi kapatan kenarları hiç çizmiyordu. Örnek projede graf 10
+kenar, çizim 7 parça. Çizilmeyenler: `J2—BP1` 210 mm, `SP1—GND1` 280 mm,
+`D1—J3` 150 mm.
+
+**İkinci ve daha sinsi sonuç:** `loadSegments()` çizilmeyen kenarların kablolarını
+ağaç yolu boyunca yüklüyordu. `D1—J3` kablosu 150 mm iken ağaç yolu
+`D1→BP1→J1→SP1→J3` = **980 mm**. Bu, sahte damar şişmesi üretiyordu: `J1—BP1`
+parçası 1 damar yerine 3, `J1—SP1` 1 yerine 3 damar gösteriyordu.
+
+Çözüm: parçanın damar sayısı artık **o kenardaki kablo sayısıdır**. Kapsayan ağaç
+yalnızca YERLEŞİM için korundu (soldan sağa okunan gövde teknik çizimin ana
+avantajı); çevrim kapatan kenarlar gövdenin altındaki ayrılmış geri dönüş
+şeritlerinde iki düğümü doğrudan birleştirir. Ağaç topolojilerde yeni model eski
+davranışla birebir aynı sonucu verir — fark yalnız çevrimlerde.
+
+Bağlanma fiziksel kurala uyar: geri dönüş hattı konektörün ARKASINDAKİ dallanma
+noktasına bağlanır, eşleşme yüzüne asla. Diyodun ikinci ucu böylece gerçekten bir
+yere gider.
+
+**Yol boyunca çıkan başka hatalar:**
+- **Balon kılavuz çizgisi yanlış hedefe gidiyordu:** kök ve hat üstü varlıklarda
+  çizgi varlığa değil referans YAZI BLOĞUNUN kenarına gidiyordu; yerleştirici
+  bloğu kaydırınca balon hiçbir şeyi göstermiyordu. Balon artık varlığın yatay
+  ortasında, kılavuz dairenin kenarından başlayıp varlığın gövdesinde dolu
+  noktayla bitiyor (ISO 128). Kılavuz boyları 18–199 px'ten 17–40 px'e indi,
+  çakışma sıfır.
+- **Yerleşim hatası (v2.9.0'dan beri):** çok yapraklı bir dal, ayrılan şerit
+  yuvasının ÜST kenarına göre konumlanıyor, band `(h - LANE)/2` kadar yukarı
+  kayıp ilk yaprağı ana hattın üzerine düşürüyordu. Rastgele üretilen bir projede
+  bu, bir demetin konektörün **eşleşme yüzünden** geçmesine yol açıyordu.
+- Dal eğrisi varlığa 6 px kala kesilebiliyordu (`flat <= 6` iken düz uç hiç
+  çizilmiyordu).
+- Düğüm ve bileşen sembolleri hiçbir bildirim taşımıyordu; çizim denetlenemiyordu.
+
+**Yeni bildirimler** (`data-*`, testlerin çizimi ölçebilmesi için): `.as-part`
+(düğüm/bileşen), `.as-sym`'e `data-kind`, demet yollarına ve parça etiketlerine
+`data-a`/`data-b`/`data-stub`/`data-ret`.
+
+**Kaplama kılavuzu artık süzülüyor:** projede fiilen kullanılan kaplama tiplerini
+gösterir (örnek projede 8 satır → 3). "Korumasız" satırları her hâlükârda kalır,
+kılavuzun okuma anahtarı odur.
+
+### RefDes benzersizliği (`core/schema.js`, `ui/inspector.js`)
+
+**Bildirilen sorun:** "refdesler aynı yapabiliyoruz".
+
+Kök neden: referans numarası dizi UZUNLUĞUNDAN türetiliyordu
+(`'E' + (state.terminals.length + 1)`) — bir öğe silinince bir sonraki ekleme
+kesin çakışıyordu. Tüm fabrikalar artık `uniqueRefDes()` ile ilk boş numarayı
+alır; çoğaltma, hazır kablaj ve damar grupları (TP1…) dahil.
+
+Yeni API: `refDesKey` (trim + Türkçe büyük harf), `refDesPrefixOf`,
+`isRefDesTaken`, `uniqueRefDes`, `setRefDes`, `refDesConflicts`. Tüm varlık
+türleri **tek isim uzayını** paylaşır (konektör J1 ile terminal J1 çakışır);
+"j1" ile "J1" aynı sayılır, boş değer geçersizdir.
+
+**Elle düzenlemede çakışan değer REDDEDİLİR**, sessizce benzersize çevrilmez:
+J1'i sessizce J2 yapmak, şema ile onaylı imalat evrakı arasında kullanıcının fark
+etmediği bir sapma yaratır. Doğrulama her tuş vuruşunda değil ONAYDA (Enter /
+odak kaybı) yapılır — "J10" yazarken ara durum "J1"dir ve kullanıcı hedef değeri
+hiç yazamazdı. Programatik üretimde ise sessizce ilk boş numaraya kaydırılır;
+orada soracak an yoktur.
+
+### Kablo özellikleri kural katmanı (`core/wirerules.js` — yeni)
+
+**Bildirilen sorun:** "herhangi bir kabloyu seçip twisted pair diyebiliyorum…
+kablo özellikleri sayfasını mantıklı hale getir, hepsi mantıklı olsun".
+
+15 mantıksızlık bulundu. En ağırı: **kablo tipi seçimi `wire.twisted` alanını
+doğrudan yazıyordu** ve bükümün kablolar arası grup ilişkisinden türetilmesi
+kuralını (v2.7.0) sessizce bozuyordu. Diğerleri arasında: katalogdan gelen kabloda
+AWG/renk/tip/parça no elle ezilebiliyor, ekransız kabloya elle "ekranlı"
+denebiliyor, bükümsüz kabloda büküm adımı dolu kalıyor, `cableId` var ama
+`conductorId` yokken renk/AWG belirsiz kalıyor, toplu düzenleme katalog
+damarlarını da eziyor, ortak ekranlı grup kurulunca üyelerin `shielded` alanı
+güncellenmiyordu.
+
+`TYPE_RULES`: 10 kablo tipi için iletken sayısı, ekran, büküm, tek damara elle
+verilebilirlik, rengin anlamı ve ekran eş tipi. Alan modları `edit` /
+`derived` (kilitli) / `hidden` (bu birleşimde anlamsız). `checkAgainstSchema()`
+tablonun `HSchema.CABLE_TYPES` ile senkron kalmasını testle güvenceye alır.
+
+Büküm **yalnız** `wireGroups` üyeliğinden türetilir; tek kabloya elle "bükümlü"
+dedirtmek yerine gerekçe metni doğrudan "iki kabloyu seçip Bükümlü Çift Yap"
+yolunu gösterir.
+
+**Geriye dönük uyum:** proje açılırken hiçbir veri değiştirilmez. Sessiz veri
+değişimi onaylı imalat evrakını kullanıcı fark etmeden değiştirir ve açılıştaki
+düzeltme geri alma yığınının dışında kalır — geri alınamaz. Bunun yerine
+denetçide çip olarak bildirilir ve "Bu Damarı Kurallara Göre Düzelt" düğmesiyle,
+ne değiştiği tek tek söylenerek düzeltilir. `migrate.js`'e dokunulmadı.
+
+### Cirris test hazırlığı (`core/cirris.js`, `ui/cirris.js` — yeni; `core/drc.js`)
+
+Kablaj Cirris cihazında sınanacak. Bu turda direnç limitleri ve test
+edilebilirlik denetimi geldi.
+
+**Direnç:** ölçüme esas değer tek kablonun direnci değil, iki erişim noktası
+arasındaki YOLUN direncidir — Dijkstra ile hesaplanır ve **en kötü çift**
+raporlanır (limit hepsini kapsamalı).
+
+```
+R20   = ohmKm(AWG) × lengthMm / 1.000.000        (data/wirespec.js, 20 °C)
+Rbakır = yolDirenci × strandFactor × sıcaklıkDüzeltmesi
+limit  = (Rbakır + kontakSayısı × contactMilliOhm/1000) × (1 + tolerancePct/100)
+```
+
+Dört parametrenin de kaynağı açıkça yazılı: `strandFactor` 1,08 (wirespec'in
+kendi kaynak notu: kaplı örgü iletkende direnç %3–8 yüksek), `tolerancePct` %10
+(kaynak yok — açıkça mühendislik seçimi), `tempC` boş (tablo 20 °C; girilirse
+α = 0,00393 1/°C, IEC 60028).
+
+`contactMilliOhm` **varsayılansız (null) bırakıldı** — MIL-DTL-39029 kontak
+direncini ohm değil mV düşümü olarak şartlar. Uydurulmadı. Pay boşken
+`limitOhm = null` ve gerekçe notlanır; 450 mm AWG 24 ≈ 0,038 Ω olduğundan kontak
+payı olmadan üretilecek limit sahada toplu yanlış red üretirdi. İletken direnci
+her hâlükârda gösterilir.
+
+**5 yeni DRC kuralı** (kategori `testability`): `net-no-access-point` (hata),
+`net-single-access-point`, `net-behind-component` (bilgi), `shield-no-test-access`,
+`test-point-unnamed`. Sonuncusu Cirris nokta listesinin "J1-5" adresleriyle
+çalışmasından gelir; Ref Des'i boş bir nokta cihazda adreslenemez. Dallanma
+noktasında biten ağ muaftır (hat orada bitmez, sürer). Örnek projede hata/uyarı
+üretmezler.
+
+**"Cirris Test" sekmesi:** parametreler, test edilebilirlik özeti, ağ tablosu
+(erişim noktaları, damar, uzunluk, AWG, yol direnci, kontak sayısı, önerilen
+limit, üzerinde bileşen var mı), CSV. Parametreler localStorage'da tutulur —
+tesis/cihaz tercihidir, proje verisi değil; aynı proje başka tesiste başka
+değerlerle sınanır ve değişmeleri projeyi "kaydedilmemiş" yapmamalıdır.
+
+**Cihaza dosya dışa aktarımı YOK.** Hangi Cirris cihazı ve yazılım sürümünün
+kullanılacağı bildirilmedi; import biçimini varsaymak projenin "uydurma veri yok"
+kuralına aykırı olurdu. Sekmede bunu belirten kalıcı bir not var.
+
+### PDF: kendini tekrar eden listeler kaldırıldı (`pdf-template.js`, `core/derive.js`)
+
+**Bildirilen sorun:** "etiket detayları iki kez verilmiş", "malzeme listesi birkaç
+defa verilmiş… çok fazla kendini tekrar eden liste var".
+
+| Liste | Önce | Sonra |
+|---|---|---|
+| ETİKET DETAYLARI | 2 kez — blok şemadaki kopya, aynı yaprakta duran Bağlantı Listesi'nin ikiziydi | 1 kez (montaj çizimi, balon açıklaması) |
+| Kontak Sipariş Özeti | Kıvırma yaprağında, BOM'daki `Kontak (Crimp)` satırlarının birebir aynısı | Kaldırıldı, yerine atıf |
+| Konektör listesi P/N + EHSİM Stok No | Hem konektör listesinde hem BOM'da | Yalnız BOM |
+| Bağlantı bazlı özel notlar | Her kablo için satır; 6 sütunun 5'i Bağlantı Listesi'nin kopyası | Yalnız notu dolu kablolar, 3 sütun |
+| "Görsel Muayene" test satırı | Her kablo için ayrı satır, metin birebir aynı | Tek satır, demet geneli |
+
+Aynı proje üzerinde gerçek yerleşimle ölçüldü (30 konektör / 174 kablo):
+**57 → 40 yaprak**, tablo satırı **1305 → 957**.
+
+**Sadeleştirilen otomatik notlar** — ölçüt "tezgâhta ne yapılacağını değiştiriyor
+mu": IPC/WHMA-A-620 telcik maddesi (standardın kendisi söylüyor, ayrıca imalat
+notlarında ve Görsel Muayene beklenen sonucunda zaten yazılı), kıvırma aleti
+kalibrasyon maddesi (her projede aynı kalite-sistemi kuralı; kalan madde zaten
+"her vardiya başında ve alet değişiminde tekrarlanır" diyor), ve varsayılan
+imalat notlarından "Kullanılan tüm malzemeler RoHS standardına uygun olmalıdır"
+(tedarik şartnamesinin konusu, operatörün işini değiştirmez).
+
+IPC/WHMA-A-620 **çağrısı korundu**: kabul kriterlerinin dayandığı işçilik
+standardıdır, kaldırılırsa muayene neyi esas alacağını kaybeder. Kullanıcının
+elle yazdığı hiçbir nota dokunulmadı.
+
+**Yan bulgu:** `ui/crimp.js` test ortamına hiç yüklenmiyordu — kıvırma yaprağı
+üretilmiyor ve testlerin tamamen dışında kalıyordu. Düzeltildi.
+
+### Testler
+19 paket / 730 test → **22 paket / 894 test.**
+
+- `tests/blockasm-test.js` (yeni, 23): blok şema ↔ montaj çizimi çapraz denetimi.
+  9 değişmez ailesi: varlık kapsamı (iki yönlü), her graf kenarının bir parçaya
+  karşılık gelmesi + boy + damar sayısı, parça uçlarının **geometrik olarak**
+  varlıklara oturması, düğüm derecesi = çizimdeki dal sayısı, eşleşme yüzü
+  ihlali, balon/etiket sayısı ve çakışması, kılavuz ucunun varlık üzerinde
+  olması. **Bildirim tek başına kanıt sayılmaz** — bir parça "J1—J2'yim" diyorsa
+  uçlarının gerçekten J1 ve J2 üzerinde olduğu ayrıca ölçülür. Pakette 24
+  rastgele proje; ayrıca yerel olarak 400 normal + 250 yoğun projede koşuldu.
+- `tests/wirerules-test.js` (yeni, 48), `tests/cirris-test.js` (yeni, 60).
+- `tests/model-test.js` 56 → 74 (RefDes), `tests/pdf-test.js` 19 → 34 (tekrar
+  denetimi), `tests/stockno-test.js` yeni tasarıma göre güncellendi.
+
+`tests/assembly-test.js` 62 testi geçmeye devam ediyor; ikisi güncellendi:
+"çizilen parça sayısı" ölçütü artık **grafın kenar sayısı** (eski hali çevrim
+kenarlarının çizilmemesini doğru kabul ederek hatayı sabitliyordu) ve boy
+monotonluğu testinden geri dönüş parçaları (`data-ret="1"`) saplarla aynı
+gerekçeyle hariç tutuldu. v2.10.0 boy monotonluğu ve `data-len`/`data-draw`
+bildirimleri aynen korundu.
+
+---
+
 ## [2.10.0] - 2026-08-20 — PDF sayfa düzeni: tek çerçeve, tek revizyon çizelgesi, notların yeri ve dul satır denetimi
 
 Bildirilen sorun: "PDF çıktısı dağınık; çerçeveler, notlar, antetler her sayfada

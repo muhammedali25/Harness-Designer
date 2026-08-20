@@ -130,7 +130,7 @@
       '<div class="print-surface drawing-wrap">' + res.svg + '</div>' +
       '<div class="drawing-side">' +
       '  <div class="drawing-col"><table class="data-table"><thead><tr><th style="width:38px">NO</th><th>ETİKET AÇIKLAMASI</th></tr></thead><tbody>' + labelRows + '</tbody></table></div>' +
-      '  <div class="drawing-col narrow print-surface drawing-wrap">' + HAssembly.buildCoveringGuide() + '</div>' +
+      '  <div class="drawing-col narrow print-surface drawing-wrap">' + HAssembly.buildCoveringGuide(currentState) + '</div>' +
       '</div>';
   }
 
@@ -185,6 +185,7 @@
     else if (activeTab === 'notes') HNotes.render();
     else if (activeTab === 'bom') HBom.render();
     else if (activeTab === 'testplan') HTestPlan.render();
+    else if (activeTab === 'cirris') HCirrisUi.render();
   }
 
   function renderAll() {
@@ -198,6 +199,7 @@
     HNotes.render();
     HBom.render();
     HTestPlan.render();
+    HCirrisUi.render();
     refreshStats();
   }
 
@@ -1183,6 +1185,9 @@
     HNotes.init({ container: document.getElementById('notesPanel'), getState, onChange, onEdit });
     HBom.init({ container: document.getElementById('bomPanel'), getState, onChange, onEdit });
     HTestPlan.init({ container: document.getElementById('testplanPanel'), getState, onChange, onEdit });
+    /* Cirris sayfası projeyi yalnızca OKUR (hesap ve denetim); onChange/onEdit
+     * yine de kalıp gereği verilir. Parametreleri localStorage'da tutar. */
+    HCirrisUi.init({ container: document.getElementById('cirrisPanel'), getState, onChange, onEdit });
 
     HHistory.init({
       getState,
