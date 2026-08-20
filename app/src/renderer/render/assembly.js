@@ -779,10 +779,10 @@
     });
 
     const topY = Math.min(place.top(), baseY - lay.up) - 22;
-    /* Katman sırası: gövde → ölçü kuşağı → referans/balon → parça etiketleri.
-     * Parça etiketleri en üstte, zeminleri beyaz: altlarından geçen ölçü
-     * uzantısı ya da balon kılavuzu yazının üstüne binmez. */
-    return { svg: out + dims + anno + segAnno, top: topY, bottom: dimY, maxX, leaves };
+    /* Katman sırası: ölçü kuşağı → gövde → referans/balon → parça etiketleri.
+     * Ölçü uzantı çizgileri en altta kalır; demetin, sembollerin ve beyaz
+     * zeminli yazıların ARKASINDAN geçer, hiçbirinin üstüne binmez. */
+    return { svg: dims + out + anno + segAnno, top: topY, bottom: dimY, maxX, leaves };
   }
 
   /* ================= Ana çizim ================= */
