@@ -131,7 +131,41 @@
       '<div class="print-surface drawing-wrap">' + HWireDrawing.buildSvg(currentState) + '</div>';
   }
 
+  /* Blok şema üstündeki kopuk demet şeridi.
+   *
+   * Kural: blok şemadaki tüm kablajlar tek bir demet oluşturmalıdır. Denetimin
+   * kendisi HDrc'de (harness-split kuralı), özeti HDrcUi.splitSummary()'de.
+   * Şerit yalnızca proje kopuksa görünür ve engelleyici değildir — henüz ana
+   * demete bağlanmamış hazır kablaj takımı da bu şeridi gösterir. */
+  function refreshSplitAlert() {
+    const box = document.getElementById('diagramAlert');
+    if (!box) return;
+    const sum = (window.HDrcUi && HDrcUi.splitSummary) ? HDrcUi.splitSummary(currentState) : null;
+    if (!sum || !sum.split) { box.style.display = 'none'; box.innerHTML = ''; return; }
+
+    box.innerHTML = '';
+    const banner = document.createElement('div');
+    banner.className = 'warn-banner';
+    const icon = document.createElement('span');
+    icon.textContent = '⚠';
+    const text = document.createElement('span');
+    text.style.flex = '1';
+    text.innerHTML = '<b>' + escHtml(sum.title) + '</b><br />' + escHtml(sum.text) +
+      (sum.advice ? '<br />' + escHtml(sum.advice) : '');
+    const btn = document.createElement('button');
+    btn.className = 'tbtn';
+    btn.textContent = 'Kural Denetimi';
+    btn.title = 'Kopuk demetleri Kural Denetimi sayfasında görün';
+    btn.addEventListener('click', () => switchTab('drc'));
+    banner.appendChild(icon);
+    banner.appendChild(text);
+    banner.appendChild(btn);
+    box.appendChild(banner);
+    box.style.display = '';
+  }
+
   function renderActiveTab() {
+    refreshSplitAlert();
     if (activeTab === 'diagram') { HDiagram.render(); HDiagram.onShown(); }
     else if (activeTab === 'assembly') renderAssembly();
     else if (activeTab === 'wiring') renderWiring();
@@ -144,6 +178,7 @@
   }
 
   function renderAll() {
+    refreshSplitAlert();
     HDiagram.render();
     renderAssembly();
     renderWiring();
@@ -169,6 +204,7 @@
     date: ['metaDate', 'metaDate2'],
     description: ['metaDescription'],
     partNumber: ['metaPartNumber'],
+    ehsimPartNumber: ['metaEhsimPartNumber'],
     platform: ['metaPlatform'],
     sheetSize: ['metaSheetSize'],
     scale: ['metaScale'],
@@ -314,11 +350,9 @@
       .filter((k) => HSymbols.SYMBOLS[k].group === 'Konektör')
       .map((k) => ({ id: k, tr: HSymbols.SYMBOLS[k].label })));
     fillSelect('libGender', HSchema.GENDERS);
-    fillSelect('libFace', [
-      { id: 'circular', tr: 'Dairesel' }, { id: 'dsub', tr: 'D-Sub (2 sıra)' },
-      { id: 'dsub3', tr: 'D-Sub HD (3 sıra)' }, { id: 'microd', tr: 'Micro-D' },
-      { id: 'grid', tr: 'Dikdörtgen Izgara' }, { id: 'coax', tr: 'Koaksiyel (tek kontak)' }
-    ]);
+    /* Yerleşim listesi HFace'ten gelir; burada sabit tutulursa yeni eklenen
+       yerleşimler (RJ, USB, header, halka…) kütüphane formunda seçilemiyordu. */
+    fillSelect('libFace', (window.HFace && HFace.LAYOUTS) ? HFace.LAYOUTS : [{ id: 'grid', tr: 'Dikdörtgen Izgara' }]);
     fillSelect('libBoot', HSchema.BOOT_TYPES);
     fillSelect('libBackshell', HSchema.BACKSHELL_TYPES);
 
@@ -396,40 +430,59 @@
       });
     });
 
-    buildDropdown('ddTerminalMenu',
-      [{ head: 'Terminal Tipleri' }].concat(HSchema.TERMINAL_TYPES.map((t) => ({ id: t.id, tr: t.tr, symbol: t.symbol }))),
-      (id) => { HDiagram.addTerminal(id); toast('Terminal eklendi.'); });
+    buildAddMenu();
+  }
 
-    buildDropdown('ddNodeMenu',
-      [{ head: 'Demet Üzerindeki Noktalar' }].concat(HSchema.NODE_TYPES.map((t) => ({ id: t.id, tr: t.tr }))),
-      (id) => { HDiagram.addNode(id); toast('Demet noktası eklendi.'); });
+  /* Tek "Ekle" menüsü: eskiden araç çubuğunda beş ayrı açılır düğme vardı
+   * (Konektör / Terminal / Demet Noktası / Eleman / Hazır Kablo). Hepsi burada
+   * başlıklara ayrılmış tek listede toplandı; aynı komutlar kanvasa sağ
+   * tıklayınca da çıkıyor. Kimlikler önekli, çünkü farklı listelerdeki
+   * kimlikler çakışabilir. */
+  function buildAddMenu() {
+    const items = [{ head: 'Konektör' }, { id: 'conn', tr: 'Konektör Ekle' }];
 
-    buildDropdown('ddComponentMenu',
-      [{ head: 'Hat Üstü Elemanlar' }].concat(HSchema.COMPONENT_TYPES.map((t) => ({ id: t.id, tr: t.tr }))),
-      (id) => { HDiagram.addComponent(id); toast('Eleman eklendi.'); });
+    items.push({ head: 'Terminal Tipleri' });
+    HSchema.TERMINAL_TYPES.forEach((t) => items.push({ id: 'term:' + t.id, tr: t.tr, symbol: t.symbol }));
+
+    items.push({ head: 'Demet Üzerindeki Noktalar' });
+    HSchema.NODE_TYPES.forEach((t) => items.push({ id: 'node:' + t.id, tr: t.tr }));
+
+    items.push({ head: 'Hat Üstü Elemanlar' });
+    HSchema.COMPONENT_TYPES.forEach((t) => items.push({ id: 'comp:' + t.id, tr: t.tr }));
 
     /* Hazır kablo kataloğu: seçilen kayıttan damarları hazır bir kablo üretir.
-     * Kablo kanvasa yerleşmez; damarları kablo denetçisinden atanır. */
+     * Kablo kanvasa yerleşmez; damarları kablo denetçisinden atanır. (İki ucu
+     * konektörlü hazır KABLAJ takımı için kanvasa sağ tıklayın.) */
     if (window.HCables) {
-      const items = [];
       HCables.categories().forEach((cat) => {
-        items.push({ head: HCables.categoryLabel ? HCables.categoryLabel(cat) : cat });
+        items.push({ head: 'Hazır Kablo · ' + (HCables.categoryLabel ? HCables.categoryLabel(cat) : cat) });
         HCables.byCategory(cat).forEach((e) => {
           items.push({
-            id: e.id,
+            id: 'cable:' + e.id,
             tr: e.name + (e.conductorCount ? '  ·  ' + e.conductorCount + ' damar' : '')
           });
         });
       });
-      buildDropdown('ddCableMenu', items, (id) => {
-        const entry = HCables.findById(id);
+    }
+
+    buildDropdown('ddAddMenu', items, (id) => {
+      const sep = id.indexOf(':');
+      const kind = sep < 0 ? id : id.slice(0, sep);
+      const rest = sep < 0 ? '' : id.slice(sep + 1);
+
+      if (kind === 'conn') { HDiagram.addConnector(); toast('Konektör eklendi.'); return; }
+      if (kind === 'term') { HDiagram.addTerminal(rest); toast('Terminal eklendi.'); return; }
+      if (kind === 'node') { HDiagram.addNode(rest); toast('Demet noktası eklendi.'); return; }
+      if (kind === 'comp') { HDiagram.addComponent(rest); toast('Eleman eklendi.'); return; }
+      if (kind === 'cable' && window.HCables) {
+        const entry = HCables.findById(rest);
         if (!entry) return;
-        const cab = HCables.createCable(currentState, id, {});
+        const cab = HCables.createCable(currentState, rest, {});
         onChange('kablo-katalog');
         toast(cab.refDes + ' eklendi: ' + entry.name + ' (' + cab.conductors.length + ' damar). ' +
           'Damarları bir kabloya atamak için kabloyu seçin.', null, 4200);
-      });
-    }
+      }
+    });
   }
 
   /* ================= Proje işlemleri ================= */
@@ -551,6 +604,219 @@
     toast('PDF oluşturuldu.');
   }
 
+  /* ================= Görünüm anahtarları (alt bar) =================
+   *
+   * Anahtarlar kullanıcı GÖRÜNÜM tercihidir: proje dosyasına yazılmaz,
+   * localStorage'da tutulur (durum yönetimi HDiagram tarafında).
+   *
+   * ARAYÜZ KARARI: sekiz ayrı düğme alt barı kalabalıklaştırıyordu. Hepsi TEK
+   * bir "Görünüm" düğmesinin altındaki açılır panelde, onay kutusu listesi
+   * olarak toplandı; kaç anahtarın açık olduğu düğmedeki rozette görünür.
+   * Böylece arayüze eklenen düğme sayısı sekiz değil bir olur. */
+
+  function refreshViewCount() {
+    const badge = document.getElementById('viewCount');
+    if (!badge || !window.HDiagram) return;
+    const on = HDiagram.VIEW_OPTIONS.filter((o) => HDiagram.getViewOption(o.id)).length;
+    badge.textContent = on ? String(on) : '';
+    badge.style.display = on ? '' : 'none';
+  }
+
+  function buildViewMenu() {
+    const menu = document.getElementById('ddViewMenu');
+    if (!menu || !window.HDiagram || !HDiagram.VIEW_OPTIONS) return;
+    menu.innerHTML = '';
+
+    let lastGroup = null;
+    HDiagram.VIEW_OPTIONS.forEach((o) => {
+      if (o.group && o.group !== lastGroup) {
+        lastGroup = o.group;
+        const h = document.createElement('div');
+        h.className = 'dropdown-head';
+        h.textContent = o.group;
+        menu.appendChild(h);
+      }
+
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'dropdown-item vt-row';
+      row.dataset.viewOpt = o.id;
+      row.title = o.hint || o.tr;
+
+      const box = document.createElement('span');
+      box.className = 'vt-box';
+
+      const txt = document.createElement('span');
+      txt.className = 'vt-text';
+      txt.textContent = o.tr;
+
+      row.appendChild(box);
+      row.appendChild(txt);
+
+      const paint = (on) => {
+        row.classList.toggle('on', on);
+        row.setAttribute('aria-pressed', on ? 'true' : 'false');
+        box.textContent = on ? '✓' : '';
+      };
+      paint(HDiagram.getViewOption(o.id));
+
+      /* Panel açık kalır: kullanıcı arka arkaya birkaç anahtar çevirebilsin. */
+      row.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const on = HDiagram.toggleViewOption(o.id);
+        paint(on);
+        refreshViewCount();
+        setStatus(o.tr + ': ' + (on ? 'açık' : 'kapalı'));
+      });
+
+      menu.appendChild(row);
+    });
+
+    refreshViewCount();
+  }
+
+  /* ================= Arama =================
+   *
+   * Arama MANTIĞI HDiagram.searchProject() içindedir ve DOM'a dokunmaz;
+   * buradaki kod yalnızca katmanı açıp kapatır, sonuçları listeler ve seçilen
+   * sonucu kanvasta ortalar. Ctrl+F bilinçli olarak Electron menüsüne
+   * accelerator olarak EKLENMEDİ: accelerator metin kutusundayken de tetiklenir
+   * ve odak denetimi yapılamaz (bkz. DEVAM.md "bilinen tuzaklar"). */
+
+  let searchRes = null;
+  let searchActiveIdx = -1;
+
+  function searchEls() {
+    return {
+      layer: document.getElementById('searchLayer'),
+      input: document.getElementById('searchInput'),
+      list: document.getElementById('searchResults'),
+      count: document.getElementById('searchCount')
+    };
+  }
+
+  function isSearchOpen() {
+    const l = document.getElementById('searchLayer');
+    return !!(l && l.style.display !== 'none');
+  }
+
+  function openSearch() {
+    const e = searchEls();
+    if (!e.layer) return;
+    if (activeTab !== 'diagram') switchTab('diagram');
+    e.layer.style.display = '';
+    e.input.focus();
+    e.input.select();
+    runSearch();
+  }
+
+  function closeSearch() {
+    const e = searchEls();
+    if (!e.layer) return;
+    e.layer.style.display = 'none';
+    searchRes = null;
+    searchActiveIdx = -1;
+    if (window.HDiagram && HDiagram.setSearchHighlight) HDiagram.setSearchHighlight(null);
+  }
+
+  /* Düz liste — klavye ile gezinmek için sıralı sonuç dizisi */
+  function searchFlatItems() {
+    const out = [];
+    ((searchRes && searchRes.groups) || []).forEach((g) => {
+      g.items.forEach((it) => out.push(it));
+    });
+    return out;
+  }
+
+  function runSearch() {
+    const e = searchEls();
+    if (!e.layer || !window.HDiagram || !HDiagram.searchProject) return;
+    const q = e.input.value;
+    searchRes = HDiagram.searchProject(currentState, q);
+    searchActiveIdx = -1;
+    HDiagram.setSearchHighlight(searchRes);
+
+    e.count.textContent = q.trim()
+      ? (searchRes.total + ' sonuç' + (searchRes.truncated ? '+' : ''))
+      : '';
+
+    e.list.innerHTML = '';
+    if (!q.trim()) return;
+    if (!searchRes.total) {
+      const empty = document.createElement('div');
+      empty.className = 'search-empty';
+      empty.textContent = '"' + q + '" için sonuç yok.';
+      e.list.appendChild(empty);
+      return;
+    }
+
+    let idx = 0;
+    searchRes.groups.forEach((g) => {
+      const head = document.createElement('div');
+      head.className = 'search-group-head';
+      head.textContent = g.title + ' · ' + g.items.length;
+      e.list.appendChild(head);
+      g.items.forEach((it) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'search-item';
+        b.dataset.idx = String(idx++);
+        const t = document.createElement('span');
+        t.textContent = it.label;
+        const d = document.createElement('span');
+        d.className = 'si-detail';
+        d.textContent = it.detail || '';
+        b.appendChild(t);
+        b.appendChild(d);
+        b.addEventListener('click', () => pickSearchItem(it));
+        e.list.appendChild(b);
+      });
+    });
+  }
+
+  /* Sonucu seçer ve kanvasta ortalar. Arama katmanı açık kalır ki kullanıcı
+   * sonuçlar arasında gezinebilsin. */
+  function pickSearchItem(it) {
+    if (!it) return;
+    if (!it.sel) { toast(it.label + ' — kanvasta yeri yok (kayıt listesi öğesi).', 'warn'); return; }
+    if (activeTab !== 'diagram') switchTab('diagram');
+    if (HDiagram.focusEntity(it.sel)) setStatus('Arama: ' + it.label);
+    else toast('Öğe bulunamadı; proje değişmiş olabilir.', 'warn');
+  }
+
+  function moveSearchActive(dir) {
+    const items = searchFlatItems();
+    if (!items.length) return;
+    searchActiveIdx = (searchActiveIdx + dir + items.length) % items.length;
+    const list = document.getElementById('searchResults');
+    Array.prototype.forEach.call(list.querySelectorAll('.search-item'), (b) => {
+      const on = Number(b.dataset.idx) === searchActiveIdx;
+      b.classList.toggle('active', on);
+      if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  /* Arama, arayüze düğme EKLEMEDEN iki yoldan açılır: Ctrl+F ve kanvas sağ tık
+   * menüsündeki "Ara…" girdisi (o girdi HApp.openSearch'ü çağırır). */
+  function initSearch() {
+    const e = searchEls();
+    if (!e.layer) return;
+    document.getElementById('btnSearchClose').addEventListener('click', closeSearch);
+
+    e.input.addEventListener('input', runSearch);
+    e.input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeSearch(); return; }
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); moveSearchActive(1); return; }
+      if (ev.key === 'ArrowUp') { ev.preventDefault(); moveSearchActive(-1); return; }
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        const items = searchFlatItems();
+        if (!items.length) return;
+        pickSearchItem(items[searchActiveIdx >= 0 ? searchActiveIdx : 0]);
+      }
+    });
+  }
+
   /* ================= Klavye kısayolları ================= */
 
   function isTyping(e) {
@@ -568,10 +834,20 @@
     document.addEventListener('keydown', (e) => {
       const ctrl = e.ctrlKey || e.metaKey;
 
+      /* Ctrl+F: aramayı açar. Uygulama menüsüne accelerator OLARAK EKLENMEZ —
+       * accelerator metin kutusundayken de tetiklenir ve odak denetimi
+       * yapılamaz. Burada renderer'da yakalandığı için odak bizde. */
+      if (ctrl && !e.shiftKey && (e.key === 'f' || e.key === 'F')) {
+        e.preventDefault();
+        openSearch();
+        return;
+      }
+
       if (e.key === 'Escape') {
         const openOverlay = Array.from(document.querySelectorAll('.modal-overlay'))
           .find((o) => o.style.display !== 'none');
         if (openOverlay) { openOverlay.style.display = 'none'; return; }
+        if (isSearchOpen()) { closeSearch(); return; }
         HDiagram.cancelPending();
         return;
       }
@@ -647,6 +923,7 @@
     ['Ctrl + 1…6', 'Sayfalar arasında geçiş'],
     ['Ctrl + 0', 'Çizimi ekrana sığdır'],
     ['Ctrl + Shift + D', 'Açık / koyu tema'],
+    ['Ctrl + F', 'Blok şemada / kablajda ara'],
     ['Delete', 'Seçili öğeyi sil'],
     ['Esc', 'Kablo çizimini / pencereyi iptal et'],
     ['+ / −', 'Yakınlaştır / uzaklaştır'],
@@ -734,7 +1011,6 @@
     const helpBtn = document.getElementById('btnHelp');
     if (helpBtn) helpBtn.addEventListener('click', showHelp);
 
-    document.getElementById('btnAddConnector').addEventListener('click', () => { HDiagram.addConnector(); toast('Konektör eklendi.'); });
     document.getElementById('btnUndo').addEventListener('click', doUndo);
     document.getElementById('btnRedo').addEventListener('click', doRedo);
     document.getElementById('btnCancelWire').addEventListener('click', () => HDiagram.cancelPending());
@@ -743,24 +1019,15 @@
     document.getElementById('btnZoomOut').addEventListener('click', () => HDiagram.setZoom(HDiagram.getView().zoom / 1.2));
     document.getElementById('btnZoomFit').addEventListener('click', () => HDiagram.fitToView());
 
-    const gridBtn = document.getElementById('btnGrid');
-    gridBtn.addEventListener('click', () => {
-      const on = !gridBtn.classList.contains('on');
-      gridBtn.classList.toggle('on', on);
-      HDiagram.setGrid(on);
-    });
-    const snapBtn = document.getElementById('btnSnap');
-    snapBtn.addEventListener('click', () => {
-      const on = !snapBtn.classList.contains('on');
-      snapBtn.classList.toggle('on', on);
-      HDiagram.setSnap(on);
-    });
+    /* Izgara ve yapıştırma artık alt bardaki Görünüm panelinde
+     * (HDiagram.VIEW_OPTIONS içinde showGrid / snapToGrid). */
 
     initLibModal();
     initDropdowns();
     applyIcons();
     initShortcuts();
     initMenuBridge();
+    initSearch();
 
     const antetOverlay = document.getElementById('antetModalOverlay');
     document.getElementById('btnAntet').addEventListener('click', () => {
@@ -801,6 +1068,10 @@
       onUpdate: refreshHistoryButtons
     });
 
+    /* Görünüm anahtarları HDiagram kurulduktan sonra üretilir (liste oradan
+     * gelir ve durum localStorage'dan okunur). */
+    buildViewMenu();
+
     window.addEventListener('resize', moveTabIndicator);
 
     loadState(HDemo.build(), null);
@@ -808,7 +1079,7 @@
     setStatus('Hazır — örnek proje yüklendi. Yeni bir proje için Ctrl+N.');
   }
 
-  window.HApp = { toast, getState, renderActiveTab, renderAll, switchTab };
+  window.HApp = { toast, getState, renderActiveTab, renderAll, switchTab, openSearch, closeSearch };
 
   document.addEventListener('DOMContentLoaded', init);
 })();

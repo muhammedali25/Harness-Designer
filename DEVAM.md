@@ -1,6 +1,9 @@
 # Devam Notu — Harness Designer
 
-Son durum: **v2.7.1**, etiket `v2.7.1`. Çalışma ağacı temiz, **365 test geçiyor** (10 paket).
+Son durum: **v2.8.0**, etiket `v2.8.0`. Çalışma ağacı temiz, **602 test geçiyor** (17 paket).
+
+**GitHub:** https://github.com/muhammedali25/harness-designer (public, `origin/master`).
+`gh` bu makinede taşınabilir olarak duruyor: `%LOCALAPPDATA%\gh-cli\bin\gh.exe` (PATH'te değil).
 
 ## Nerede ne var
 
@@ -11,8 +14,8 @@ Son durum: **v2.7.1**, etiket `v2.7.1`. Çalışma ağacı temiz, **365 test ge�
 | `app/src/renderer/data/` | colors, contacts, crimpspec, library, inserts, wirespec, cables, teststd |
 | `app/src/renderer/render/` | icons, symbols, face, assembly, wiredrawing |
 | `app/src/renderer/ui/` | diagram, inspector, faces, crimp, drc, notes, bom, testplan |
-| `tests/` | 10 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
-| `versions/v1.1.0 … v2.7.0` | Her sürümün tam kaynak kopyası |
+| `tests/` | 17 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
+| `versions/v1.1.0 … v2.8.0` | Her sürümün tam kaynak kopyası |
 | `app/build-v270/` | Derlenmiş portable exe (`Harness Designer 2.7.0.exe`, 68 MB). Eski sürümler `build-v260/`, `build-v250/`. Hepsi gitignore'da |
 
 **Script yükleme sırası `index.html`'de önemlidir**: `data/colors.js` ve `data/contacts.js` → `core/schema.js`; `data/wirespec.js` → `data/cables.js`; `data/teststd.js` → `core/derive.js`.
@@ -47,13 +50,28 @@ Son durum: **v2.7.1**, etiket `v2.7.1`. Çalışma ağacı temiz, **365 test ge�
   13 yaprak; 30 konektör / 161 kablo → 61 bölüm → 61 yaprak (önce 81 idi).
 - Yeni test paketi `tests/pdf-test.js` (16 test).
 
+## v2.8.0'da tamamlananlar
+
+Ayrıntı CHANGELOG'da. Başlıklar: **hazır kablaj** (sağ tıkla iki ucu konektörlü
+takım), **sağ tık modu**, **"proje tek parça olmalı" uyarısı** (DRC hatası + iki
+yerde şerit), **konektör sembolleri ve yüz diyagramları** (26 yanlış eşleşme
+düzeltildi, USB/RJ45/header/SMA/faston… eklendi), **SF1D = Hatko 04006 dişi faston**,
+**bükümlü çift örgüsü** (blok şema + wiring + montaj), **parça bazlı EHSİM Stok No**
+(+ antette doküman düzeyi EHSİM P/N), **Ctrl+F arama**, **Görünüm anahtarları**,
+**etiket çakışma önleyici** ve **arayüz sadeleştirmesi** (araç çubuğu 10 → 3 düğme).
+
+Yol boyunca çıkan gerçek hata: `migrate.js` eski projelerin meta alanlarını hiç
+doldurmuyordu (20 alan `undefined` kalıyordu) — düzeltildi.
+
 ## Sıradaki işler
 
 ### Hemen yapılacak
-1. **v2.7.1 exe'sini derlemek** (`app/` içinde `npm run dist:win`, `build-v271/`).
-   v2.7.0 exe'si `app/build-v270/` altında duruyor.
+1. **v2.8.0 exe'sini derlemek** (`app/` içinde `npm run dist:win`, `build-v280/`).
+   En son derlenen exe v2.7.0, `app/build-v270/` altında.
 2. Test planı sayfasında **Prosedür sütunundaki metin kutuları** iki satırda
    kesiliyor (ekranda; PDF'te tam metin var). Otomatik yükseklik verilebilir.
+3. Sekme sayısı 9; kullanıcı sadeleştirme turunda sekmeler için karar vermedi.
+   İstenirse "Çizimler / Belgeler" gibi iki üst gruba indirilebilir.
 
 ### Kapatılmamış boşluklar (profesyonel değerlendirmeden)
 | # | Alan | Eksik |
@@ -68,8 +86,13 @@ Son durum: **v2.7.1**, etiket `v2.7.1`. Çalışma ağacı temiz, **365 test ge�
 | 8 | Kütle | Konektör / kontak / aksesuar kütleleri veritabanında yok — şu an "bilinmeyen" olarak raporlanıyor |
 
 ### Bekleyen küçük sorular
-- **SF1D** — kullanıcı bu terminali istedi ama hangi seriye ait olduğu doğrulanamadı (Weidmüller mü, bir yüksük serisi mi). Tam ad / üretici öğrenilince `data/library.js` veya `HSchema.TERMINAL_TYPES`'a eklenecek.
-- Montaj çiziminde birkaç etiket hâlâ birbirine yakın duruyor ve sağda boşluk kalıyor; blok şemadaki kablo etiketleri de aynı çakışma önleyiciyle sıkılaştırılabilir.
+- **SF1D çözüldü (v2.8.0):** Hatko **SF1D (6.3)**, düz tip dişi faston terminal, PN **04006**
+  (https://www.hatko.com/tr/04006). Kaydı `data/library.js` → `TERMINAL_LIBRARY`,
+  tipi `HSchema.TERMINAL_TYPES` → `faston-f-sf1d`. Kesit / malzeme / akım değerleri
+  üretici sayfasında yazmadığı için `null`; **veri sayfasından doğrulanmalı**.
+- Blok şemadaki kablo etiketleri v2.8.0'da çakışma önleyiciye kavuştu; **montaj
+  çizimindeki** etiketler hâlâ birbirine yakın duruyor ve sağda boşluk kalıyor —
+  aynı yaklaşım (`HDiagram.planWireLabels` benzeri) oraya da uygulanabilir.
 
 ## Bilinen tuzaklar
 

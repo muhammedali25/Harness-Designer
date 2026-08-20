@@ -85,7 +85,11 @@
     link: P('M8.5 11.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-1 1') +
       P('M11.5 8.5a3 3 0 0 0-4.2 0L5 10.8a3 3 0 0 0 4.2 4.2l1-1'),
     trash: P('M4 5.5h12') + P('M7 5.5V3.5h6v2') + P('M5.5 5.5l1 11h7l1-11'),
-    warn: P('M10 3l7.5 13H2.5z') + P('M10 8v4') + '<circle cx="10" cy="14" r="0.8" fill="currentColor" stroke="none" />'
+    warn: P('M10 3l7.5 13H2.5z') + P('M10 8v4') + '<circle cx="10" cy="14" r="0.8" fill="currentColor" stroke="none" />',
+    // Arama: büyüteç
+    search: '<circle cx="8.8" cy="8.8" r="5.6" />' + P('M12.9 12.9l4.3 4.3'),
+    // Göz: görünüm anahtarları
+    eye: P('M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z') + '<circle cx="10" cy="10" r="2.4" />'
   };
 
   /* Simgeyi SVG dizesi olarak döndürür. */

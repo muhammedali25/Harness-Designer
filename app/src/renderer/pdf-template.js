@@ -65,7 +65,14 @@
       '<tr><td class="role">Tasarım</td><td class="name">' + (esc(m.designerName) || '&nbsp;') + '</td></tr>' +
       '<tr>' +
       '  <td class="cat" rowspan="3">Kontrol</td><td class="role">Grup Lideri</td><td class="name">' + (esc(m.groupLeader) || '&nbsp;') + '</td>' +
-      '  <td class="val wide" colspan="5"><b>Parça No :</b> ' + esc(m.partNumber) + '</td>' +
+      /* Parça No satırı ikiye bölünür: müşteri/proje parça numarası (3 sütun) +
+         EHSİM iç parça numarası (2 sütun). Satır sayısı ve antet YÜKSEKLİĞİ
+         değişmez — baskı sayfalayıcısı (paginateDocument) antet yüksekliğine
+         bağlıdır. Alan boşken hücre kaldırılmaz, yalnızca değeri boş bırakılır;
+         böylece antet ızgarası her projede aynı kalır (Çizen/Kalite gibi ad
+         hücrelerinde de aynı kalıp kullanılıyor). */
+      '  <td class="val wide" colspan="3"><b>Parça No :</b> ' + (esc(m.partNumber) || '&nbsp;') + '</td>' +
+      '  <td class="val wide" colspan="2"><b>EHSİM P/N :</b> ' + (esc(m.ehsimPartNumber) || '&nbsp;') + '</td>' +
       '</tr>' +
       '<tr>' +
       '  <td class="role">Konfigürasyon</td><td class="name">' + (esc(m.configuration) || '&nbsp;') + '</td>' +
@@ -169,6 +176,7 @@
         '<td class="b">' + esc(c.refDes) + '</td>' +
         '<td>' + esc(c.name) + '</td>' +
         '<td>' + esc(c.partNumber) + '</td>' +
+        '<td>' + (esc(c.ehsimStockNo) || '—') + '</td>' +
         '<td>' + esc(HSchema.labelOf(HSchema.GENDERS, c.gender)) + '</td>' +
         '<td class="c">' + HSchema.signalPins(c).length + '</td>' +
         '<td class="c">' + (c.shell.present ? (c.shell.size ? 'Var (' + esc(c.shell.size) + ')' : 'Var') : '—') + '</td>' +
@@ -176,9 +184,9 @@
         '<td>' + esc(accs.join(', ') || '—') + '</td>' +
         '</tr>';
     });
-    if (!rows) rows = '<tr><td colspan="8" class="empty">Konektör tanımlanmadı.</td></tr>';
+    if (!rows) rows = '<tr><td colspan="9" class="empty">Konektör tanımlanmadı.</td></tr>';
     return '<table class="pdf-table small"><thead><tr>' +
-      '<th>Ref Des</th><th>Adı</th><th>Parça No</th><th>Cinsiyet</th><th>Pin</th><th>Gövde</th><th>Keying</th><th>Aksesuarlar</th>' +
+      '<th>Ref Des</th><th>Adı</th><th>Parça No</th><th>EHSİM Stok No</th><th>Cinsiyet</th><th>Pin</th><th>Gövde</th><th>Keying</th><th>Aksesuarlar</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
@@ -393,19 +401,23 @@
       '<tbody>' + rows + '</tbody></table>');
   }
 
+  /* Malzeme listesi 10 sütunludur: üretici parça numarasının yanında EHSİM'in
+     kendi stok numarası da basılır. Yatayda taşmaması için tablo 7,4 punto
+     ("bom" sınıfı) ile basılır ve dar sütunlara sabit genişlik verilir. */
   function pageBom(state, n, total) {
     let rows = '';
     state.bom.forEach((r, idx) => {
       rows += '<tr>' +
         '<td class="c">' + (idx + 1) + '</td><td>' + esc(r.item) + '</td><td>' + esc(r.refDes) + '</td>' +
-        '<td>' + esc(r.partNumber) + '</td><td>' + esc(r.description) + '</td>' +
+        '<td>' + esc(r.partNumber) + '</td><td>' + esc(r.ehsimStockNo) + '</td><td>' + esc(r.description) + '</td>' +
         '<td class="c">' + esc(r.qty) + '</td><td class="c">' + esc(r.unit) + '</td>' +
         '<td>' + esc(r.manufacturer) + '</td><td>' + esc(r.notes) + '</td></tr>';
     });
-    if (!rows) rows = '<tr><td colspan="9" class="empty">Malzeme listesi boş.</td></tr>';
+    if (!rows) rows = '<tr><td colspan="10" class="empty">Malzeme listesi boş.</td></tr>';
     return sheet(state, SHEET.bom, n, total,
-      '<table class="pdf-table"><thead><tr>' +
-      '<th>#</th><th>Kalem</th><th>Ref Des</th><th>Parça No</th><th>Açıklama</th><th>Miktar</th><th>Birim</th><th>Üretici</th><th>Not</th>' +
+      '<table class="pdf-table bom"><thead><tr>' +
+      '<th class="w-no">#</th><th>Kalem</th><th>Ref Des</th><th class="w-pn">Parça No</th><th class="w-stok">EHSİM Stok No</th>' +
+      '<th>Açıklama</th><th class="w-qty">Miktar</th><th class="w-unit">Birim</th><th>Üretici</th><th>Not</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>');
   }
 
@@ -492,6 +504,17 @@
       '.pdf-table td.b { font-weight: 700; }',
       '.pdf-table td.c { text-align: center; }',
       '.pdf-table .empty { color: #999; font-style: italic; }',
+      /* Malzeme listesi: 10 sütun A4 yatay yaprağa sığsın diye punto küçültülür
+       * ve sayısal sütunlara dar sabit genişlik verilir. */
+      '.pdf-table.bom { font-size: 7.4pt; table-layout: auto; }',
+      '.pdf-table.bom th, .pdf-table.bom td { padding: 0.7mm 1.1mm; word-break: break-word; }',
+      '.pdf-table.bom .w-no { width: 7mm; }',
+      '.pdf-table.bom .w-qty { width: 14mm; }',
+      '.pdf-table.bom .w-unit { width: 12mm; }',
+      /* Parça ve stok numaraları satır ortasından bölünmesin diye yeterli
+       * genişlik ayrılır; kalan yeri açıklama / üretici / not paylaşır. */
+      '.pdf-table.bom .w-pn { width: 32mm; }',
+      '.pdf-table.bom .w-stok { width: 26mm; }',
       '.pdf-table tr { page-break-inside: avoid; }',
       '.pdf-swatch { display: inline-block; width: 2.4mm; height: 2.4mm; border: 0.2mm solid #888; margin-right: 1mm; vertical-align: -0.3mm; }',
 

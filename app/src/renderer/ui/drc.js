@@ -2,6 +2,24 @@
  *
  * core/drc.js'in ürettiği bulguları kategori kategori gösterir. Her bulgu,
  * kaynağı olan varlığa tıklanarak düzeltilebilir: seçim blok şemaya taşınır.
+ *
+ * Ayrıca "proje tek parça olmalı" kuralı için sayfanın en üstünde belirgin bir
+ * uyarı afişi çizer. Afişin METNİ DOM'dan bağımsız üretilir ve dışarıya açılır:
+ *
+ *   HDrcUi.splitSummary(state) ->
+ *     {
+ *       split:      true/false,   proje kopuk demetlere ayrılmış mı
+ *       groupCount: sayı,         kaç ayrı demet var (kopuk değilse 0/1)
+ *       groups:     [ { size, refDesList, entities, main, label } ],
+ *       title:      'Proje N ayrı kablaja bölünmüş',
+ *       text:       tek satır özet (bildirim şeridi / PDF öncesi uyarı için),
+ *       detail:     [ satır, satır… ] grup dökümü,
+ *       advice:     ne yapılmalı (tek cümle)
+ *     }
+ *
+ * Bu uyarı ENGELLEYİCİ DEĞİLDİR: yalnızca görünür ve açıklayıcıdır. İki ucunda
+ * kendi konektörleri olan hazır bir kablaj takımı eklendiğinde proje geçici
+ * olarak iki parçalı olur ve uyarı bilerek görünür.
  */
 (function () {
   let container, getState, onChange, onEdit;
@@ -19,6 +37,88 @@
     warning: { tr: 'Uyarı', cls: 'sev-warning' },
     info: { tr: 'Bilgi', cls: 'sev-info' }
   };
+
+  /* ================= "Proje tek parça olmalı" özeti =================
+   * Saf mantık: DOM'a dokunmaz, yalnızca durumu okur. Test edilebilir ve
+   * blok şema bildirim şeridi / PDF öncesi uyarı gibi yerlerden çağrılabilir. */
+  function splitSummary(state) {
+    let groups = [];
+    try {
+      groups = (window.HDrc && HDrc.harnessGroups) ? HDrc.harnessGroups(state) : [];
+    } catch (e) {
+      groups = [];
+    }
+    const out = {
+      split: groups.length > 1,
+      groupCount: groups.length,
+      groups: groups,
+      title: '',
+      text: '',
+      detail: [],
+      advice: ''
+    };
+    if (!out.split) {
+      out.title = 'Proje tek parça';
+      out.text = groups.length === 1
+        ? 'Tüm kablaj tek bir demet oluşturuyor.'
+        : 'Kablolarla bağlanmış bir demet henüz yok.';
+      return out;
+    }
+
+    out.title = 'Proje ' + groups.length + ' ayrı kablaja bölünmüş';
+    out.detail = groups.map((g, i) => (
+      (g.main ? 'Ana demet' : 'Kopuk grup ' + i) + ': ' + g.label
+    ));
+    out.text = 'Blok şemadaki kablajın tamamı birbirine bağlı olmalı; şu anda ' +
+      groups.length + ' ayrı parça var — ' + out.detail.join(' | ') + '.';
+    out.advice = 'Kopuk grubu bir kabloyla ana demete bağlayın ya da ayrı bir proje olarak kaydedin. ' +
+      'Henüz bağlanmamış hazır kablaj takımı eklediyseniz bu uyarı beklenen davranıştır; ' +
+      'kaydetmeyi veya PDF almayı engellemez.';
+    return out;
+  }
+
+  /* Afişi çizer; proje tek parçaysa hiçbir şey eklemez.
+   * Yalnızca DRC panelinde hâlihazırda kullanılan sınıflar kullanılır. */
+  function renderSplitBanner(parent, sum) {
+    if (!sum || !sum.split) return;
+
+    const box = h('div', 'drc-group sev-error');
+
+    const head = h('div', 'drc-group-head');
+    head.appendChild(h('span', 'drc-sev-tag sev-error', 'Hata'));
+    head.appendChild(h('span', 'drc-rule-name', sum.title));
+    head.appendChild(h('span', 'drc-count', sum.groupCount + ' parça'));
+    box.appendChild(head);
+
+    const lead = h('div', 'drc-item');
+    lead.appendChild(h('div', 'drc-msg',
+      'Blok şemadaki tüm kablajlar birbirine bağlı olmak zorundadır: proje tek bir demet olmalıdır.'));
+    box.appendChild(lead);
+
+    sum.groups.forEach((g, i) => {
+      const row = h('div', 'drc-item');
+      const msg = h('div', 'drc-msg');
+      msg.appendChild(h('span', 'drc-ref', g.main ? 'Ana demet' : 'Kopuk ' + i));
+      msg.appendChild(document.createTextNode(g.label));
+      row.appendChild(msg);
+      const target = g.entities && g.entities[0];
+      if (target && target.kind && target.refId && window.HDiagram) {
+        const go = h('button', 'mini-btn', 'Şemada göster');
+        go.addEventListener('click', () => {
+          HDiagram.setSelection({ type: target.kind, id: target.refId });
+          if (window.HApp) HApp.switchTab('diagram');
+        });
+        row.appendChild(go);
+      }
+      box.appendChild(row);
+    });
+
+    const foot = h('div', 'drc-item');
+    foot.appendChild(h('div', 'drc-hint', sum.advice));
+    box.appendChild(foot);
+
+    parent.appendChild(box);
+  }
 
   function render() {
     const state = getState();
@@ -51,6 +151,9 @@
     actions.appendChild(mk('Bilgi', 'info', res.summary.info));
     header.appendChild(actions);
     container.appendChild(header);
+
+    /* Tek parça kuralı afişi — seviye süzgecinden bağımsız, hep en üstte. */
+    renderSplitBanner(container, splitSummary(state));
 
     /* Özet şeridi */
     const sum = h('div', 'drc-summary');
@@ -129,5 +232,5 @@
     onEdit = opts.onEdit || opts.onChange;
   }
 
-  window.HDrcUi = { init, render };
+  window.HDrcUi = { init, render, splitSummary, renderSplitBanner };
 })();

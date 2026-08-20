@@ -220,6 +220,14 @@
 
   function normalizeV2(raw) {
     const base = HSchema.createEmpty();
+    /* DİKKAT: Object.assign(base, raw) sonrası base.meta / base.view artık
+       raw'ın nesnelerini gösterir; varsayılanlar bu noktadan sonra okunamaz.
+       Bu yüzden eksik alanları tamamlamakta kullanılacak varsayılan bloklar
+       birleştirmeden ÖNCE ayrı tutulur. (Aksi halde fill(s.meta, base.meta)
+       nesnenin kendisiyle karşılaştırılır ve hiçbir eksik alan dolmaz;
+       ör. eski dosyalarda meta.ehsimPartNumber tanımsız kalırdı.) */
+    const metaDefaults = base.meta;
+    const viewDefaults = base.view;
     const s = Object.assign(base, raw);
 
     /* dizilerin varlığını garanti et */
@@ -228,28 +236,28 @@
         if (!Array.isArray(s[k])) s[k] = [];
       });
 
-    fill(s.meta, base.meta);
-    fill(s.view, base.view);
+    fill(s.meta, metaDefaults);
+    fill(s.view, viewDefaults);
 
     const pinDefaults = HSchema.makePin({});
     delete pinDefaults.id;
 
     s.connectors.forEach((c) => {
       fill(c, {
-        name: '', partNumber: '', manufacturer: '', family: '', libraryId: '',
+        name: '', partNumber: '', ehsimStockNo: '', manufacturer: '', family: '', libraryId: '',
         gender: 'pin', mountType: 'plug', symbol: 'circular-plug',
         faceLayout: guessFaceLayout(c.symbol), faceView: 'mating',
         shell: { present: true, size: '', style: '', keying: 'N', material: '', finish: '', groundable: true, pinId: null },
         numbering: HSchema.defaultNumbering(),
         accessories: {
-          boot: { type: 'none', partNumber: '', lengthMm: 0 },
-          backshell: { type: 'none', partNumber: '', emiBand: false, strainRelief: false },
-          dustCover: { present: false, partNumber: '', lanyard: false },
-          lockRing: { present: false, partNumber: '', type: '' },
-          jamNut: { present: false, partNumber: '' },
-          grommet: { present: false, partNumber: '' },
-          sealingPlug: { partNumber: '', qty: 0 },
-          label: { partNumber: '', text: '' }
+          boot: { type: 'none', partNumber: '', ehsimStockNo: '', lengthMm: 0 },
+          backshell: { type: 'none', partNumber: '', ehsimStockNo: '', emiBand: false, strainRelief: false },
+          dustCover: { present: false, partNumber: '', ehsimStockNo: '', lanyard: false },
+          lockRing: { present: false, partNumber: '', ehsimStockNo: '', type: '' },
+          jamNut: { present: false, partNumber: '', ehsimStockNo: '' },
+          grommet: { present: false, partNumber: '', ehsimStockNo: '' },
+          sealingPlug: { partNumber: '', ehsimStockNo: '', qty: 0 },
+          label: { partNumber: '', ehsimStockNo: '', text: '' }
         },
         breakoutMm: 30, stripLengthMm: 6, x: 100, y: 100, pins: []
       });
@@ -258,22 +266,22 @@
     });
 
     s.terminals.forEach((t) => fill(t, {
-      type: 'loose', partNumber: '', manufacturer: '', studSize: '', awgRange: '',
+      type: 'loose', partNumber: '', ehsimStockNo: '', manufacturer: '', studSize: '', awgRange: '',
       insulation: '', crimpTool: '', signal: '', note: '', x: 300, y: 300
     }));
 
     s.nodes.forEach((n) => fill(n, {
-      type: 'breakout', method: 'crimp', partNumber: '', sleevePartNumber: '', note: '', x: 400, y: 300
+      type: 'breakout', method: 'crimp', partNumber: '', ehsimStockNo: '', sleevePartNumber: '', note: '', x: 400, y: 300
     }));
 
     s.components.forEach((c) => {
-      fill(c, { type: 'diode', value: '', partNumber: '', manufacturer: '', rating: '', note: '', x: 450, y: 380, pins: [] });
+      fill(c, { type: 'diode', value: '', partNumber: '', ehsimStockNo: '', manufacturer: '', rating: '', note: '', x: 450, y: 380, pins: [] });
       c.pins.forEach((p, i) => { fill(p, pinDefaults); if (p.index == null) p.index = i; });
     });
 
     s.cables.forEach((c) => {
       fill(c, {
-        partNumber: '', manufacturer: '', type: 'single', shielded: false, twisted: false,
+        partNumber: '', ehsimStockNo: '', manufacturer: '', type: 'single', shielded: false, twisted: false,
         twistPerMeter: '', jacketColor: { base: 'BK', stripe: '' }, odMm: 0, impedanceOhm: '', conductors: []
       });
       c.conductors.forEach((cd) => fill(cd, { awg: '22', color: { base: '', stripe: '' }, isShield: false }));
@@ -283,14 +291,15 @@
       fill(w, {
         cableId: null, conductorId: null, label: '', labelOverride: false, cableType: 'single',
         awg: '22', shielded: false, twisted: false, twistPerMeter: '',
-        lengthMode: 'manual', lengthMm: 300, route: [], partNumber: '',
+        lengthMode: 'manual', lengthMm: 300, route: [], partNumber: '', ehsimStockNo: '',
         sleeveType: 'none', markerText: '', currentA: '', voltageV: '', notes: ''
       });
       w.color = HColors.parse(w.color);
     });
 
     s.segments.forEach((sg) => fill(sg, {
-      fromRef: null, toRef: null, lengthMm: 0, sleeveType: 'none', sleevePartNumber: '', note: ''
+      fromRef: null, toRef: null, lengthMm: 0, sleeveType: 'none', sleevePartNumber: '',
+      ehsimStockNo: '', note: ''
     }));
 
     s.schemaVersion = HSchema.SCHEMA_VERSION;

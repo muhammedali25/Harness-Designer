@@ -66,6 +66,9 @@
     { id: 'ferrule', tr: 'Yüksük (Ferrule / Bootlace)', symbol: 'ferrule' },
     { id: 'faston-m', tr: 'Erkek Hızlı Bağlantı (Male Quick Connect)', symbol: 'faston-male' },
     { id: 'faston-f', tr: 'Dişi Hızlı Bağlantı (Female Quick Connect)', symbol: 'faston-female' },
+    /* Katalog kaydı: HLibrary.TERMINAL_LIBRARY -> 'hatko-sf1d-63' (Hatko 04006).
+     * Teknik değerler orada tutulur; doğrulanmayan alanlar null bırakılmıştır. */
+    { id: 'faston-f-sf1d', tr: 'Dişi Faston 6,3 mm — SF1D (Hatko 04006)', symbol: 'faston-female', catalogId: 'hatko-sf1d-63' },
     { id: 'pin-term', tr: 'Pim Uç (Pin Terminal)', symbol: 'pin-terminal' },
     { id: 'butt', tr: 'Ek Manşonu (Butt Splice)', symbol: 'butt-splice' },
     { id: 'banana', tr: 'Muz Fiş (Banana Plug)', symbol: 'banana-plug' },
@@ -197,17 +200,20 @@
     };
   }
 
+  /* Her aksesuar malzeme listesinde ayrı bir sipariş kalemidir; bu yüzden
+     üretici parça numarasının yanında kendi EHSİM stok numarasını da taşır
+     (ehsimStockNo). Varsayılan BOŞTUR — numara uydurulmaz. */
   function defaultAccessories(opts) {
     opts = opts || {};
     return {
-      boot: { type: opts.bootType || 'none', partNumber: opts.bootPartNumber || '', lengthMm: opts.bootLengthMm || 0 },
-      backshell: { type: opts.backshellType || 'none', partNumber: opts.backshellPartNumber || '', emiBand: false, strainRelief: false },
-      dustCover: { present: false, partNumber: '', lanyard: false },
-      lockRing: { present: false, partNumber: '', type: '' },
-      jamNut: { present: false, partNumber: '' },
-      grommet: { present: false, partNumber: '' },
-      sealingPlug: { partNumber: '', qty: 0 },
-      label: { partNumber: '', text: '' }
+      boot: { type: opts.bootType || 'none', partNumber: opts.bootPartNumber || '', ehsimStockNo: opts.bootEhsimStockNo || '', lengthMm: opts.bootLengthMm || 0 },
+      backshell: { type: opts.backshellType || 'none', partNumber: opts.backshellPartNumber || '', ehsimStockNo: opts.backshellEhsimStockNo || '', emiBand: false, strainRelief: false },
+      dustCover: { present: false, partNumber: '', ehsimStockNo: '', lanyard: false },
+      lockRing: { present: false, partNumber: '', ehsimStockNo: '', type: '' },
+      jamNut: { present: false, partNumber: '', ehsimStockNo: '' },
+      grommet: { present: false, partNumber: '', ehsimStockNo: '' },
+      sealingPlug: { partNumber: '', ehsimStockNo: '', qty: 0 },
+      label: { partNumber: '', ehsimStockNo: '', text: '' }
     };
   }
 
@@ -219,6 +225,9 @@
       refDes: opts.refDes || ('J' + (state.connectors.length + 1)),
       name: opts.name || '',
       partNumber: opts.partNumber || '',
+      /* EHSİM'in kendi iç stok numarası. Üreticinin parça numarasından
+         (partNumber) bağımsızdır; ikisi birlikte tutulur. Varsayılanı BOŞTUR. */
+      ehsimStockNo: opts.ehsimStockNo || '',
       manufacturer: opts.manufacturer || '',
       family: opts.family || '',
       libraryId: opts.libraryId || '',
@@ -296,6 +305,7 @@
       refDes: opts.refDes || ('E' + (state.terminals.length + 1)),
       type: opts.type || 'loose',
       partNumber: opts.partNumber || '',
+      ehsimStockNo: opts.ehsimStockNo || '',
       manufacturer: opts.manufacturer || '',
       studSize: opts.studSize || '',
       awgRange: opts.awgRange || '',
@@ -320,6 +330,7 @@
       type: type,
       method: opts.method || 'crimp',
       partNumber: opts.partNumber || '',
+      ehsimStockNo: opts.ehsimStockNo || '',
       sleevePartNumber: opts.sleevePartNumber || '',
       note: opts.note || '',
       x: opts.x != null ? opts.x : 400,
@@ -340,6 +351,7 @@
       type: typeDef.id,
       value: opts.value || '',
       partNumber: opts.partNumber || '',
+      ehsimStockNo: opts.ehsimStockNo || '',
       manufacturer: opts.manufacturer || '',
       rating: opts.rating || '',
       note: opts.note || '',
@@ -359,6 +371,7 @@
       id: nextId('cable'),
       refDes: opts.refDes || ('W' + (state.cables.length + 1)),
       partNumber: opts.partNumber || '',
+      ehsimStockNo: opts.ehsimStockNo || '',
       manufacturer: opts.manufacturer || '',
       type: def.id,
       shielded: opts.shielded != null ? opts.shielded : def.shielded,
@@ -406,6 +419,7 @@
       lengthMm: opts.lengthMm != null ? opts.lengthMm : 300,
       route: opts.route || [],
       partNumber: opts.partNumber || '',
+      ehsimStockNo: opts.ehsimStockNo || '',
       sleeveType: opts.sleeveType || 'none',
       markerText: opts.markerText || '',
       currentA: opts.currentA || '',
@@ -426,6 +440,9 @@
       lengthMm: opts.lengthMm != null ? opts.lengthMm : 0,
       sleeveType: opts.sleeveType || 'none',
       sleevePartNumber: opts.sleevePartNumber || '',
+      /* Demet parçasının tek sipariş kalemi kılıfıdır; buradaki stok numarası
+         o kılıfa aittir. */
+      ehsimStockNo: opts.ehsimStockNo || '',
       note: opts.note || ''
     };
     state.segments.push(s);
@@ -677,6 +694,33 @@
     return wireGroupList(state);
   }
 
+  /* ================= Referans tanımlayıcı (Ref Des) üretimi =================
+   *
+   * addConnector / addCable gibi fabrikalar varsayılan olarak "J" + (dizi
+   * uzunluğu + 1) üretir. Bu, araya silme girdiğinde ÇAKIŞABİLİR (3 konektörden
+   * ortadaki silinince yeni konektör yine J3 olur). Toplu üretim yapan işlemler
+   * (ör. hazır kablaj takımı) bu yüzden numarayı elle uydurmaz, buradan ister:
+   * projedeki TÜM referans tanımlayıcılar taranır ve ilk boş numara verilir.
+   */
+  function allRefDes(state) {
+    const out = [];
+    ['connectors', 'terminals', 'nodes', 'components', 'cables', 'segments'].forEach((k) => {
+      const list = (state && Array.isArray(state[k])) ? state[k] : [];
+      list.forEach((o) => { if (o && o.refDes) out.push(String(o.refDes)); });
+    });
+    wireGroupList(state).forEach((g) => { if (g && g.refDes) out.push(String(g.refDes)); });
+    return out;
+  }
+
+  function nextRefDes(state, prefix) {
+    const p = String(prefix == null || prefix === '' ? 'X' : prefix);
+    const used = {};
+    allRefDes(state).forEach((r) => { used[r] = true; });
+    let n = 1;
+    while (used[p + n]) n++;
+    return p + n;
+  }
+
   /* ================= Sorgular ================= */
 
   const COLLECTIONS = {
@@ -845,6 +889,10 @@
         projectName: 'Yeni Harness Projesi',
         description: '',
         partNumber: '999-99-9999-99',
+        /* EHSİM'in kendi iç parça numarası. Müşteri/proje parça numarasından
+           (partNumber) bağımsızdır. Varsayılanı BOŞTUR: gerçek numara
+           bilinmediği için yer tutucu uydurulmaz. */
+        ehsimPartNumber: '',
         drawingNumber: '999-99-9999-99WW',
         revision: '-',
         date: today,
@@ -902,7 +950,7 @@
     addConnector, resizeConnectorPins, addTerminal, addNode, addComponent, addCable, addWire, addSegment,
     findEntity, findConnector, findTerminal, findNode, findComponent, findCable, findWire, findPin,
     endpointInfo, computeWireLabel, removeEntity, removeWire, wiresAtPin, wiresAtEntity,
-    placedEntities, wireColor, wireAwg,
+    placedEntities, wireColor, wireAwg, allRefDes, nextRefDes,
     wireGroupType, isTwistedGroupType, wireGroupList, addWireGroup, removeWireGroup,
     findWireGroup, groupsOfWire, validateWireGroup, wireGroupLabel,
     addWireToGroup, removeWireFromGroup, detachWiresFromGroups,

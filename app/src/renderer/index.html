@@ -12,7 +12,7 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.7.1</span>
+      <span class="ver" id="brandVer">v2.8.0</span>
     </div>
 
     <div class="meta-fields">
@@ -29,11 +29,13 @@
           <div class="dropdown-sep"></div>
           <button class="dropdown-item" id="btnSave" data-icon="save">Kaydet<span class="dd-key">Ctrl+S</span></button>
           <button class="dropdown-item" id="btnSaveAs" data-icon="saveAs">Farklı Kaydet…<span class="dd-key">Ctrl+Shift+S</span></button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" id="btnConnLib" data-icon="library">Konektör Kütüphanesi…</button>
+          <button class="dropdown-item" id="btnHelp" data-icon="help">Klavye Kısayolları<span class="dd-key">F1</span></button>
         </div>
       </div>
       <button id="btnAntet" class="btn" data-icon="header" title="Antet / başlık bloğu bilgileri">Antet</button>
       <button id="btnExportPdf" class="btn primary" data-icon="pdf" title="PDF dışa aktar (Ctrl+E)">PDF Dışa Aktar</button>
-      <button id="btnHelp" class="btn icon" data-icon="help" title="Klavye kısayolları (F1)"></button>
       <button id="btnTheme" class="btn icon" data-icon="moon" title="Açık / koyu tema (Ctrl+Shift+D)"></button>
     </div>
   </header>
@@ -55,50 +57,50 @@
 
     <!-- ================= Blok şema ================= -->
     <section id="tab-diagram" class="tab-panel active">
+      <!-- Sade araç çubuğu: eklenebilecek her şey tek "Ekle" menüsünde toplandı
+           (eskiden 5 ayrı düğme), ızgara ve yapıştırma alt bardaki Görünüm
+           paneline taşındı, kütüphane ve yardım Dosya menüsüne girdi. Aynı
+           komutlar kanvasa sağ tıklayarak da açılır. -->
       <div class="toolbar">
-        <button id="btnAddConnector" class="tbtn" data-icon="connector">Konektör</button>
-
-        <div class="dropdown" id="ddTerminal">
-          <button class="tbtn" data-dd-toggle data-icon="terminal">Terminal</button>
-          <div class="dropdown-menu" id="ddTerminalMenu"></div>
+        <div class="dropdown" id="ddAdd">
+          <button class="tbtn" data-dd-toggle data-icon="connector">Ekle</button>
+          <div class="dropdown-menu scroll" id="ddAddMenu"></div>
         </div>
-
-        <div class="dropdown" id="ddNode">
-          <button class="tbtn" data-dd-toggle data-icon="node">Demet Noktası</button>
-          <div class="dropdown-menu" id="ddNodeMenu"></div>
-        </div>
-
-        <div class="dropdown" id="ddComponent">
-          <button class="tbtn" data-dd-toggle data-icon="component">Eleman</button>
-          <div class="dropdown-menu" id="ddComponentMenu"></div>
-        </div>
-
-        <div class="dropdown" id="ddCable">
-          <button class="tbtn" data-dd-toggle data-icon="wire">Hazır Kablo</button>
-          <div class="dropdown-menu" id="ddCableMenu"></div>
-        </div>
-
-        <span class="toolbar-sep"></span>
 
         <div class="tbtn-group">
           <button id="btnUndo" class="tbtn icon" title="Geri al (Ctrl+Z)" data-icon="undo"></button>
           <button id="btnRedo" class="tbtn icon" title="Yinele (Ctrl+Y)" data-icon="redo"></button>
         </div>
 
-        <span class="toolbar-sep"></span>
-
-        <button id="btnGrid" class="tbtn on" title="Izgarayı göster / gizle" data-icon="grid">Izgara</button>
-        <button id="btnSnap" class="tbtn on" title="Izgaraya yapıştır" data-icon="magnet">Yapıştır</button>
-        <button id="btnConnLib" class="tbtn" data-icon="library">Kütüphane</button>
-
         <span class="spacer"></span>
         <button id="btnCancelWire" class="tbtn warn" style="display:none">Kablo çizimini iptal et (Esc)</button>
-        <span class="hint" id="diagramHint">Kablo çizmek için bir pine, sonra hedef pine tıklayın.</span>
+        <span class="hint" id="diagramHint">Kanvasa sağ tıklayarak ekleyin ve düzenleyin · kablo için bir pine, sonra hedef pine tıklayın · arama Ctrl+F.</span>
       </div>
+
+      <!-- Proje birbirine bağlı olmayan demetlere ayrıldığında görünen şerit.
+           İçeriği app.js içindeki refreshSplitAlert() doldurur; kaynak veri
+           HDrcUi.splitSummary(). Kullanıcı Kural Denetimi sekmesine hiç
+           girmeden de kopukluğu görsün diye burada duruyor. -->
+      <div id="diagramAlert" style="display:none; padding: 0 12px;"></div>
 
       <div class="diagram-body">
         <div id="canvasWrap">
           <svg id="canvasSvg"></svg>
+
+          <!-- Arama katmanı: Ctrl+F ile veya araç çubuğundaki "Ara" düğmesiyle
+               açılır, Esc ile kapanır. İçeriği app.js doldurur; arama mantığı
+               HDiagram.searchProject() içinde (DOM'suz). -->
+          <div id="searchLayer" class="search-layer" style="display:none">
+            <div class="search-head">
+              <span class="search-icon" data-icon="search"></span>
+              <span class="search-key" title="Aramayı Ctrl+F ile açarsınız">Ctrl+F</span>
+              <input id="searchInput" type="text" placeholder="Ref Des, sinyal, net, parça no, kablo tipi…" autocomplete="off" />
+              <span id="searchCount" class="search-count"></span>
+              <button id="btnSearchClose" class="search-close" title="Aramayı kapat (Esc)" type="button">✕</button>
+            </div>
+            <div id="searchResults" class="search-results"></div>
+          </div>
+
           <div class="canvas-hud">
             <button id="btnZoomOut" title="Uzaklaştır" data-icon="zoomOut"></button>
             <span id="zoomLabel">100%</span>
@@ -160,6 +162,15 @@
     <span id="statusText">Hazır.</span>
     <span class="status-pill"><span class="status-dot" id="dirtyDot"></span><span id="dirtyText">Kaydedildi</span></span>
     <span id="statsText"></span>
+    <!-- Blok şema görünüm anahtarları TEK bir düğmenin altında toplanır: alt bar
+         kalabalıklaşmasın. Panelin içeriğini app.js, HDiagram.VIEW_OPTIONS
+         listesinden üretir; durum localStorage'da saklanır (proje verisi değil). -->
+    <div class="dropdown dropup" id="ddView">
+      <button class="vt-btn" data-dd-toggle data-icon="eye" title="Blok şema görünüm anahtarları">
+        Görünüm<span class="vt-count" id="viewCount"></span>
+      </button>
+      <div class="dropdown-menu" id="ddViewMenu"></div>
+    </div>
   </footer>
 
   <!-- ================= Kütüphane modalı ================= -->
@@ -197,9 +208,11 @@
 
       <div class="modal-section-title">Belge Bilgileri</div>
       <div class="modal-grid">
+        <!-- İki sütunlu ızgara: Parça No ile EHSİM Parça No aynı satırda yan yana dursun -->
         <label>Tanım <input id="metaDescription" type="text" /></label>
-        <label>Parça No <input id="metaPartNumber" type="text" /></label>
         <label>Dok. No <input id="metaDrawingNumber2" type="text" /></label>
+        <label>Parça No <input id="metaPartNumber" type="text" /></label>
+        <label>EHSİM Parça No <input id="metaEhsimPartNumber" type="text" placeholder="EHSİM iç parça numarası" /></label>
         <label>Rev. No <input id="metaRevision2" type="text" /></label>
         <label>Tarih <input id="metaDate2" type="date" /></label>
         <label>Platform <input id="metaPlatform" type="text" /></label>

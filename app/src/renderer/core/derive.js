@@ -23,6 +23,10 @@
           existing.refDes = c.refDes;
           if (!existing.description) existing.description = c.description;
           if (!existing.partNumber) existing.partNumber = c.partNumber;
+          /* EHSİM stok numarası da parça numarası gibi davranır: kullanıcı
+             elle bir değer yazdıysa senkronizasyon onu ezmez, boşsa varlıktan
+             gelen değerle doldurulur. */
+          if (!existing.ehsimStockNo) existing.ehsimStockNo = c.ehsimStockNo;
           Object.keys(c).forEach((k) => {
             if (['testName', 'procedure', 'equipment', 'expectedResult', 'netLabel'].indexOf(k) >= 0) existing[k] = c[k];
           });
@@ -40,11 +44,18 @@
     return map[key];
   }
 
+  /* Aynı kaleme birden çok varlık düşerse, ilk boş olmayan EHSİM stok
+     numarası gruba yazılır (ör. iki konektörden yalnız birine girilmişse). */
+  function stock(g, value) {
+    if (!g.ehsimStockNo && value) g.ehsimStockNo = value;
+    return g;
+  }
+
   function flush(map, out) {
     Object.values(map).forEach((g) => {
       out.push({
         autoKey: g.autoKey, item: g.item, refDes: g.refDesList.join(', '),
-        partNumber: g.partNumber || '', description: g.description,
+        partNumber: g.partNumber || '', ehsimStockNo: g.ehsimStockNo || '', description: g.description,
         qty: Math.round(g.qty * 100) / 100, unit: g.unit, manufacturer: g.manufacturer || '', notes: g.notes || ''
       });
     });
@@ -63,6 +74,7 @@
           + (c.shell.size ? ', Gövde ' + c.shell.size : '') + (c.name ? ' — ' + c.name : ''),
         unit: 'adet', manufacturer: c.manufacturer
       });
+      stock(g, c.ehsimStockNo);
       g.refDesList.push(c.refDes);
       g.qty += 1;
     });
@@ -124,20 +136,22 @@
     const acc = {};
     state.connectors.forEach((c) => {
       const A = c.accessories;
-      const push = (key, item, pn, desc, unit) => {
+      const push = (key, item, pn, desc, unit, ehsim) => {
         const g = group(acc, key, { item, partNumber: pn, description: desc, unit: unit || 'adet' });
+        stock(g, ehsim);
         g.refDesList.push(c.refDes);
         g.qty += 1;
       };
-      if (A.boot.type !== 'none') push('boot:' + A.boot.type + ':' + (A.boot.partNumber || 'NOPN'), 'Buşon', A.boot.partNumber, L(HSchema.BOOT_TYPES, A.boot.type));
-      if (A.backshell.type !== 'none') push('bs:' + A.backshell.type + ':' + (A.backshell.partNumber || 'NOPN'), 'Backshell', A.backshell.partNumber, L(HSchema.BACKSHELL_TYPES, A.backshell.type));
-      if (A.dustCover.present) push('dust:' + (A.dustCover.partNumber || 'NOPN'), 'Toz Kapağı', A.dustCover.partNumber, 'Toz kapağı' + (A.dustCover.lanyard ? ' (zincirli)' : ''));
-      if (A.lockRing.present) push('lock:' + (A.lockRing.partNumber || 'NOPN'), 'Kilit Halkası', A.lockRing.partNumber, A.lockRing.type || 'Kilit halkası / kaplin');
-      if (A.jamNut.present) push('jam:' + (A.jamNut.partNumber || 'NOPN'), 'Panel Somunu', A.jamNut.partNumber, 'Jam nut');
-      if (A.grommet.present) push('grom:' + (A.grommet.partNumber || 'NOPN'), 'Grommet', A.grommet.partNumber, 'Sızdırmazlık lastiği');
+      if (A.boot.type !== 'none') push('boot:' + A.boot.type + ':' + (A.boot.partNumber || 'NOPN'), 'Buşon', A.boot.partNumber, L(HSchema.BOOT_TYPES, A.boot.type), 'adet', A.boot.ehsimStockNo);
+      if (A.backshell.type !== 'none') push('bs:' + A.backshell.type + ':' + (A.backshell.partNumber || 'NOPN'), 'Backshell', A.backshell.partNumber, L(HSchema.BACKSHELL_TYPES, A.backshell.type), 'adet', A.backshell.ehsimStockNo);
+      if (A.dustCover.present) push('dust:' + (A.dustCover.partNumber || 'NOPN'), 'Toz Kapağı', A.dustCover.partNumber, 'Toz kapağı' + (A.dustCover.lanyard ? ' (zincirli)' : ''), 'adet', A.dustCover.ehsimStockNo);
+      if (A.lockRing.present) push('lock:' + (A.lockRing.partNumber || 'NOPN'), 'Kilit Halkası', A.lockRing.partNumber, A.lockRing.type || 'Kilit halkası / kaplin', 'adet', A.lockRing.ehsimStockNo);
+      if (A.jamNut.present) push('jam:' + (A.jamNut.partNumber || 'NOPN'), 'Panel Somunu', A.jamNut.partNumber, 'Jam nut', 'adet', A.jamNut.ehsimStockNo);
+      if (A.grommet.present) push('grom:' + (A.grommet.partNumber || 'NOPN'), 'Grommet', A.grommet.partNumber, 'Sızdırmazlık lastiği', 'adet', A.grommet.ehsimStockNo);
       if (A.sealingPlug.qty > 0) {
         const key = 'plug:' + (A.sealingPlug.partNumber || 'NOPN');
         const g = group(acc, key, { item: 'Kavite Tıpası', partNumber: A.sealingPlug.partNumber, description: 'Boş kavite sızdırmazlık tıpası', unit: 'adet' });
+        stock(g, A.sealingPlug.ehsimStockNo);
         g.refDesList.push(c.refDes);
         g.qty += Number(A.sealingPlug.qty) || 0;
       }
@@ -153,6 +167,7 @@
         description: L(HSchema.TERMINAL_TYPES, t.type) + (t.studSize ? ', ' + t.studSize : '') + (t.awgRange ? ', AWG ' + t.awgRange : ''),
         unit: 'adet', manufacturer: t.manufacturer
       });
+      stock(g, t.ehsimStockNo);
       g.refDesList.push(t.refDes);
       g.qty += 1;
     });
@@ -167,6 +182,7 @@
         item: 'Ek Noktası (Splice)', partNumber: n.partNumber,
         description: L(HSchema.SPLICE_METHODS, n.method), unit: 'adet'
       });
+      stock(g, n.ehsimStockNo);
       g.refDesList.push(n.refDes);
       g.qty += 1;
     });
@@ -181,6 +197,7 @@
         description: (c.value || '') + (c.rating ? ', ' + c.rating : ''),
         unit: 'adet', manufacturer: c.manufacturer
       });
+      stock(g, c.ehsimStockNo);
       g.refDesList.push(c.refDes);
       g.qty += 1;
     });
@@ -198,6 +215,10 @@
           + (color.base ? ', ' + HColors.trLabel(color) : '') + (w.shielded ? ', ekranlı' : ''),
         unit: 'mm'
       });
+      /* Damar bir kablo kaydına bağlıysa ve kendi stok numarası girilmemişse,
+         stok numarası o kablonun kaydından gelir. */
+      const cab = w.cableId ? HSchema.findCable(state, w.cableId) : null;
+      stock(g, w.ehsimStockNo || (cab ? cab.ehsimStockNo : ''));
       g.refDesList.push(HSchema.computeWireLabel(state, w));
       g.qty += Number(w.lengthMm) || 0;
     });
@@ -219,6 +240,7 @@
         item: 'Kılıf / Koruma', partNumber: s.sleevePartNumber,
         description: L(HSchema.SLEEVE_TYPES, s.sleeveType) + ' (demet parçası)', unit: 'mm'
       });
+      stock(g, s.ehsimStockNo);
       g.refDesList.push(s.refDes);
       g.qty += Number(s.lengthMm) || 0;
     });

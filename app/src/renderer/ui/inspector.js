@@ -12,6 +12,10 @@
   const openSections = {};   // bölüm başlığı -> açık mı
   let pendingTwist = '';     // toplu panelde girilen büküm adımı (yeniden çizimde korunur)
 
+  /* Her parçanın kendi EHSİM stok numarası vardır; üreticinin parça
+     numarasından bağımsızdır ve malzeme listesine ayrı sütun olarak taşınır. */
+  const EHSIM_HINT = 'Firmanın kendi iç stok numarası; üretici parça numarasından bağımsızdır.';
+
   /* ================= Form yapı taşları ================= */
 
   function h(tag, cls, text) {
@@ -227,6 +231,7 @@
       field('Adı / İşlevi', textInput(conn.name, (v) => { conn.name = v; onEdit('ad'); HDiagram.renderSvg(); }))
     ));
     idn.body.appendChild(field('Parça Numarası', textInput(conn.partNumber, (v) => { conn.partNumber = v; onEdit('pn'); HDiagram.renderSvg(); })));
+    idn.body.appendChild(field('EHSİM Stok No', textInput(conn.ehsimStockNo, (v) => { conn.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
     idn.body.appendChild(row(
       field('Üretici', textInput(conn.manufacturer, (v) => { conn.manufacturer = v; onEdit('uretici'); })),
       field('Aile / Seri', textInput(conn.family, (v) => { conn.family = v; onEdit('aile'); }))
@@ -278,6 +283,7 @@
         field('Buşon Parça No', textInput(A.boot.partNumber, (v) => { A.boot.partNumber = v; onEdit('boot-pn'); })),
         field('Buşon Boyu (mm)', numInput(A.boot.lengthMm, (v) => { A.boot.lengthMm = Number(v) || 0; onEdit('boot-len'); }))
       ));
+      acc.body.appendChild(field('Buşon EHSİM Stok No', textInput(A.boot.ehsimStockNo, (v) => { A.boot.ehsimStockNo = v; onEdit('boot-stok'); })));
     }
     acc.body.appendChild(field('Backshell Tipi', selectInput(HSchema.BACKSHELL_TYPES, A.backshell.type, (v) => {
       A.backshell.type = v;
@@ -287,7 +293,10 @@
       onChange('backshell');
     })));
     if (A.backshell.type !== 'none') {
-      acc.body.appendChild(field('Backshell Parça No', textInput(A.backshell.partNumber, (v) => { A.backshell.partNumber = v; onEdit('bs-pn'); })));
+      acc.body.appendChild(row(
+        field('Backshell Parça No', textInput(A.backshell.partNumber, (v) => { A.backshell.partNumber = v; onEdit('bs-pn'); })),
+        field('Backshell EHSİM Stok No', textInput(A.backshell.ehsimStockNo, (v) => { A.backshell.ehsimStockNo = v; onEdit('bs-stok'); }))
+      ));
       acc.body.appendChild(checkRow('EMI bandı (band-strap ile ekran sonlandırma)', A.backshell.emiBand, (v) => { A.backshell.emiBand = v; onEdit('emi'); }));
       acc.body.appendChild(checkRow('Gerilim azaltıcı (strain relief) kelepçesi', A.backshell.strainRelief, (v) => { A.backshell.strainRelief = v; onEdit('sr'); }));
     }
@@ -299,6 +308,7 @@
         field('Toz Kapağı Parça No', textInput(A.dustCover.partNumber, (v) => { A.dustCover.partNumber = v; onEdit('dust-pn'); })),
         field('', checkRow('Zincirli (lanyard)', A.dustCover.lanyard, (v) => { A.dustCover.lanyard = v; onEdit('lanyard'); }))
       ));
+      acc.body.appendChild(field('Toz Kapağı EHSİM Stok No', textInput(A.dustCover.ehsimStockNo, (v) => { A.dustCover.ehsimStockNo = v; onEdit('dust-stok'); })));
     }
     acc.body.appendChild(checkRow('Kilit halkası / kaplin (lock ring)', A.lockRing.present, (v) => { A.lockRing.present = v; onChange('lock'); }));
     if (A.lockRing.present) {
@@ -306,11 +316,22 @@
         field('Kilit Parça No', textInput(A.lockRing.partNumber, (v) => { A.lockRing.partNumber = v; onEdit('lock-pn'); })),
         field('Kilit Tipi', textInput(A.lockRing.type, (v) => { A.lockRing.type = v; onEdit('lock-type'); }, 'bayonet / vidalı'))
       ));
+      acc.body.appendChild(field('Kilit Halkası EHSİM Stok No', textInput(A.lockRing.ehsimStockNo, (v) => { A.lockRing.ehsimStockNo = v; onEdit('lock-stok'); })));
     }
     acc.body.appendChild(checkRow('Panel somunu (jam nut)', A.jamNut.present, (v) => { A.jamNut.present = v; onChange('jamnut'); }));
-    if (A.jamNut.present) acc.body.appendChild(field('Jam Nut Parça No', textInput(A.jamNut.partNumber, (v) => { A.jamNut.partNumber = v; onEdit('jn-pn'); })));
+    if (A.jamNut.present) {
+      acc.body.appendChild(row(
+        field('Jam Nut Parça No', textInput(A.jamNut.partNumber, (v) => { A.jamNut.partNumber = v; onEdit('jn-pn'); })),
+        field('Jam Nut EHSİM Stok No', textInput(A.jamNut.ehsimStockNo, (v) => { A.jamNut.ehsimStockNo = v; onEdit('jn-stok'); }))
+      ));
+    }
     acc.body.appendChild(checkRow('Sızdırmazlık lastiği (grommet)', A.grommet.present, (v) => { A.grommet.present = v; onChange('grommet'); }));
-    if (A.grommet.present) acc.body.appendChild(field('Grommet Parça No', textInput(A.grommet.partNumber, (v) => { A.grommet.partNumber = v; onEdit('gr-pn'); })));
+    if (A.grommet.present) {
+      acc.body.appendChild(row(
+        field('Grommet Parça No', textInput(A.grommet.partNumber, (v) => { A.grommet.partNumber = v; onEdit('gr-pn'); })),
+        field('Grommet EHSİM Stok No', textInput(A.grommet.ehsimStockNo, (v) => { A.grommet.ehsimStockNo = v; onEdit('gr-stok'); }))
+      ));
+    }
 
     acc.body.appendChild(h('div', 'insp-divider'));
     const emptyCav = Math.max(0, HSchema.signalPins(conn).length - usedPinCount(state, conn));
@@ -318,6 +339,7 @@
       field('Boş Kavite Tıpası (Sealing Plug) P/N', textInput(A.sealingPlug.partNumber, (v) => { A.sealingPlug.partNumber = v; onEdit('sp-pn'); })),
       field('Tıpa Adedi', numInput(A.sealingPlug.qty, (v) => { A.sealingPlug.qty = Number(v) || 0; onEdit('sp-qty'); }))
     ));
+    acc.body.appendChild(field('Kavite Tıpası EHSİM Stok No', textInput(A.sealingPlug.ehsimStockNo, (v) => { A.sealingPlug.ehsimStockNo = v; onEdit('sp-stok'); })));
     if (emptyCav > 0) {
       const b = h('button', 'mini-btn', 'Boş kavite sayısından doldur (' + emptyCav + ')');
       b.type = 'button';
@@ -722,6 +744,7 @@
       field('Parça Numarası', textInput(t.partNumber, (v) => { t.partNumber = v; onEdit('pn'); })),
       field('Üretici', textInput(t.manufacturer, (v) => { t.manufacturer = v; onEdit('mfr'); }))
     ));
+    s1.body.appendChild(field('EHSİM Stok No', textInput(t.ehsimStockNo, (v) => { t.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
     box.appendChild(s1);
 
     const s2 = section('İmalat Detayı');
@@ -761,12 +784,14 @@
         field('Splice Parça No', textInput(n.partNumber, (v) => { n.partNumber = v; onEdit('pn'); }, 'ör. D-436-36')),
         field('Manşon / Kılıf P/N', textInput(n.sleevePartNumber, (v) => { n.sleevePartNumber = v; onEdit('sleeve'); }))
       ));
+      s2.body.appendChild(field('EHSİM Stok No', textInput(n.ehsimStockNo, (v) => { n.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
       box.appendChild(s2);
     }
 
     if (n.type === 'ground') {
       const s3 = section('Topraklama Detayı');
       s3.body.appendChild(field('Topraklama Noktası P/N', textInput(n.partNumber, (v) => { n.partNumber = v; onEdit('pn'); }, 'ör. şase civatası M5')));
+      s3.body.appendChild(field('EHSİM Stok No', textInput(n.ehsimStockNo, (v) => { n.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
       s3.body.appendChild(infoChip('Topraklama noktasına çekilen kablolar varsayılan olarak yeşil/sarı renklendirilir.', 'info'));
       box.appendChild(s3);
     }
@@ -804,6 +829,7 @@
       field('Parça Numarası', textInput(c.partNumber, (v) => { c.partNumber = v; onEdit('pn'); })),
       field('Üretici', textInput(c.manufacturer, (v) => { c.manufacturer = v; onEdit('mfr'); }))
     ));
+    s1.body.appendChild(field('EHSİM Stok No', textInput(c.ehsimStockNo, (v) => { c.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
     s1.body.appendChild(field('Anma Değeri / Rating', textInput(c.rating, (v) => { c.rating = v; onEdit('rating'); }, 'ör. 1A / 1000V / 5A 250V')));
     const def = HSchema.COMPONENT_TYPES.find((t) => t.id === c.type);
     if (def && def.polar) s1.body.appendChild(infoChip('Bu eleman kutupludur — uç sırasına dikkat edin (' + def.pins.join(' → ') + ').', 'warn'));
@@ -907,6 +933,11 @@
           if (cd && cd.isShield) w.shielded = true;
           onChange('damar-ata');
         })));
+        /* Kablo kaydının kendi stok numarası: çok damarlı kabloda sipariş
+           edilen malzeme kablonun tamamıdır, tek tek damarlar değil. */
+        s1.body.appendChild(field(cab.refDes + ' Kablosunun EHSİM Stok No',
+          textInput(cab.ehsimStockNo, (v) => { cab.ehsimStockNo = v; onEdit('kablo-stok'); }),
+          'Damarın kendi stok numarası boşsa malzeme listesine bu değer yazılır.'));
         if (w.conductorId) {
           s1.body.appendChild(infoChip(
             'Renk ve kesit ' + cab.refDes + ' kablosunun damarından geliyor; aşağıdaki AWG ve renk alanları bu damar için geçersizdir.',
@@ -925,6 +956,30 @@
       field('AWG', selectInput(HSchema.AWG_OPTIONS, w.awg, (v) => { w.awg = v; onEdit('awg'); HDiagram.renderSvg(); })),
       field('Uzunluk (mm)', numInput(w.lengthMm, (v) => { w.lengthMm = Number(v) || 0; onEdit('uzunluk'); HDiagram.renderSvg(); }))
     ));
+    /* --- Takım uzunluğu ---
+     * Hazır kablaj takımında tüm damarlar aynı kablodan çıkar ve aynı boyda
+     * kesilir. Damarları tek tek girmemek için buradan hepsi birlikte
+     * değiştirilir; değer kablo kaydına da (cable.lengthMm) yazılır.
+     * numCommit kullanılır: her tuş vuruşunda değil, Enter / odak kaybında uygulanır. */
+    const asmCable = w.cableId ? HSchema.findCable(state, w.cableId) : null;
+    if (asmCable) {
+      const sibs = state.wires.filter((x) => x.cableId === asmCable.id);
+      if (sibs.length > 1) {
+        const lens = sibs.map((x) => Number(x.lengthMm) || 0);
+        const uniform = lens.every((v) => v === lens[0]);
+        s1.body.appendChild(field('Takım Uzunluğu (mm)',
+          numCommit(uniform ? lens[0] : '', (v) => {
+            const n = Number(v);
+            if (!(n > 0)) return;
+            if (window.HCables && HCables.setAssemblyLength) HCables.setAssemblyLength(state, asmCable.id, n);
+            else { sibs.forEach((x) => { x.lengthMm = Math.round(n); }); asmCable.lengthMm = Math.round(n); }
+            onChange('takim-uzunluk');
+          }, { min: 1, step: 10 }),
+          asmCable.refDes + ' kablosundaki ' + sibs.length + ' damarın tamamına ve kablo kaydına birlikte yazılır.' +
+          (uniform ? '' : ' (Şu an damarların uzunlukları farklı.)')));
+      }
+    }
+
     /* AWG'ye uygun kontak boyutu önerisi */
     const sugSize = HContacts.suggestSize(HSchema.wireAwg(state, w));
     if (sugSize) {
@@ -936,6 +991,7 @@
 
     s1.body.appendChild(field('Renk', colorPicker(w.color, () => { onEdit('renk'); HDiagram.renderSvg(); })));
     s1.body.appendChild(field('Kablo Parça Numarası', textInput(w.partNumber, (v) => { w.partNumber = v; onEdit('pn'); }, 'ör. M22759/16-22-9')));
+    s1.body.appendChild(field('EHSİM Stok No', textInput(w.ehsimStockNo, (v) => { w.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
     s1.body.appendChild(checkRow('Ekranlı (shielded)', w.shielded, (v) => { w.shielded = v; onChange('ekran'); }));
     box.appendChild(s1);
 

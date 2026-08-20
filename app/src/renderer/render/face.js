@@ -34,12 +34,20 @@
 
   const LAYOUTS = [
     { id: 'circular', tr: 'Dairesel (MIL / Circular)' },
+    { id: 'ring', tr: 'Dairesel — Tek Halka (XLR / M12 D / M8)' },
+    { id: 'ring-center', tr: 'Dairesel — Halka + Merkez Kontak (M12 A)' },
     { id: 'dsub', tr: 'D-Sub — 2 Sıra' },
     { id: 'dsub3', tr: 'D-Sub HD — 3 Sıra' },
     { id: 'microd', tr: 'Micro-D — 2 Sıra' },
-    { id: 'row', tr: 'Tek Sıra (USB / RJ / Klemens)' },
+    { id: 'row', tr: 'Tek Sıra (Klemens / Genel)' },
     { id: 'grid', tr: 'Dikdörtgen Izgara' },
-    { id: 'coax', tr: 'Koaksiyel (Tek Kontak)' }
+    { id: 'header', tr: 'Header / IDC (1. Pim Kare)' },
+    { id: 'rj', tr: 'Modüler Jak (RJ45 / RJ11)' },
+    { id: 'usb', tr: 'USB Tip A / Mini-B / Micro-B' },
+    { id: 'usbb', tr: 'USB Tip B (2×2)' },
+    { id: 'usbc', tr: 'USB Tip C (A / B sıraları)' },
+    { id: 'single', tr: 'Tek Kavite (Faston / Geçmeli)' },
+    { id: 'coax', tr: 'Koaksiyel (Merkez Kontak + Ekran)' }
   ];
 
   function esc(v) {
@@ -268,6 +276,89 @@
     return { svg: s, outerR: hw + 6, w, h: h + 9 };
   }
 
+  /* Yuvarlak endüstriyel / ses kabuğu (M12 · M8 · XLR)
+   *
+   * MIL dairesel kabuğundan (circularShell) AYRILIR: beş kama yuvası yerine
+   * tek bir kilit çentiği, kavrama tırtılı yerine vida dişi profili vardır. */
+  function roundShell(insertR) {
+    const wallR = insertR + WALL;
+    const outerR = wallR + KNURL;
+    let s = '<circle cx="0" cy="0" r="' + n1(outerR) + '" class="fc-shell-outer" />';
+    const teeth = Math.max(22, Math.round(outerR / 5));
+    for (let i = 0; i < teeth; i++) {
+      const a = (i / teeth) * Math.PI * 2;
+      const c = Math.cos(a), sn = Math.sin(a);
+      s += '<line x1="' + n1(c * wallR) + '" y1="' + n1(sn * wallR) +
+        '" x2="' + n1(c * outerR) + '" y2="' + n1(sn * outerR) + '" class="fc-knurl" />';
+    }
+    s += '<circle cx="0" cy="0" r="' + n1(wallR) + '" class="fc-shell-wall" />';
+    s += '<circle cx="0" cy="0" r="' + n1(insertR) + '" class="fc-insert" />';
+    /* tek kilit / kodlama çentiği — saat 12 yönünde */
+    const half = 8 * Math.PI / 180, a0 = -Math.PI / 2;
+    const p = (ang, r) => n1(Math.cos(ang) * r) + ' ' + n1(Math.sin(ang) * r);
+    s += '<path d="M ' + p(a0 - half, insertR + 1.5) + ' L ' + p(a0 - half, wallR + 1) +
+      ' L ' + p(a0 + half, wallR + 1) + ' L ' + p(a0 + half, insertR + 1.5) +
+      ' Z" class="fc-keyway master" />';
+    return { svg: s, outerR, wallR, insertR };
+  }
+
+  /* Modüler jak (RJ45 / RJ11): kilit dili AŞAĞIDA */
+  function modularShell(w, h) {
+    const hw = w / 2, hh = h / 2;
+    let s = '<rect x="' + n1(-hw) + '" y="' + n1(-hh) + '" width="' + n1(w) + '" height="' + n1(h) +
+      '" rx="5" class="fc-shell-outer" />';
+    s += '<rect x="' + n1(-hw + 6) + '" y="' + n1(-hh + 6) + '" width="' + n1(w - 12) + '" height="' + n1(h - 12) +
+      '" rx="3" class="fc-insert" />';
+    const lw = Math.min(w * 0.24, 40);
+    s += '<path d="M ' + n1(-lw / 2) + ' ' + n1(hh) + ' L ' + n1(-lw / 2 + 4) + ' ' + n1(hh + 14) +
+      ' L ' + n1(lw / 2 - 4) + ' ' + n1(hh + 14) + ' L ' + n1(lw / 2) + ' ' + n1(hh) + ' Z" class="fc-latch" />';
+    return { svg: s, outerR: hw + 6, w, h: h + 14 };
+  }
+
+  /* USB Tip A / Mini-B / Micro-B: metal kabuk + yalıtkan dil */
+  function usbShell(w, h) {
+    const hw = w / 2, hh = h / 2;
+    let s = '<rect x="' + n1(-hw) + '" y="' + n1(-hh) + '" width="' + n1(w) + '" height="' + n1(h) +
+      '" rx="3" class="fc-shell-outer" />';
+    s += '<rect x="' + n1(-hw + 7) + '" y="' + n1(-hh + 7) + '" width="' + n1(w - 14) + '" height="' + n1(h - 14) +
+      '" rx="2" class="fc-insert" />';
+    return { svg: s, outerR: hw + 5, w, h };
+  }
+
+  /* USB Tip B: üst köşeleri pahlı kare kabuk */
+  function usbBShell(w, h) {
+    const hw = w / 2, hh = h / 2, c = Math.min(14, w * 0.24);
+    const P = (x, y) => n1(x) + ' ' + n1(y);
+    let s = '<path d="M ' + P(-hw, -hh + c) + ' L ' + P(-hw + c, -hh) + ' L ' + P(hw - c, -hh) +
+      ' L ' + P(hw, -hh + c) + ' L ' + P(hw, hh) + ' L ' + P(-hw, hh) + ' Z" class="fc-shell-outer" />';
+    const iw = hw - 7, ih = hh - 7, ic = c * 0.7;
+    s += '<path d="M ' + P(-iw, -ih + ic) + ' L ' + P(-iw + ic, -ih) + ' L ' + P(iw - ic, -ih) +
+      ' L ' + P(iw, -ih + ic) + ' L ' + P(iw, ih) + ' L ' + P(-iw, ih) + ' Z" class="fc-insert" />';
+    return { svg: s, outerR: hw + 5, w, h };
+  }
+
+  /* USB Tip C: hap (stadyum) biçimli oval kabuk */
+  function usbCShell(w, h) {
+    const hw = w / 2, hh = h / 2;
+    let s = '<rect x="' + n1(-hw) + '" y="' + n1(-hh) + '" width="' + n1(w) + '" height="' + n1(h) +
+      '" rx="' + n1(hh) + '" class="fc-shell-outer" />';
+    s += '<rect x="' + n1(-hw + 7) + '" y="' + n1(-hh + 7) + '" width="' + n1(w - 14) + '" height="' + n1(h - 14) +
+      '" rx="' + n1(hh - 7) + '" class="fc-insert" />';
+    return { svg: s, outerR: hw + 5, w, h };
+  }
+
+  /* Header / IDC: koruyucu çerçeve + üst kenarda kutuplama çentiği */
+  function headerShell(w, h) {
+    const hw = w / 2, hh = h / 2;
+    let s = '<rect x="' + n1(-hw) + '" y="' + n1(-hh) + '" width="' + n1(w) + '" height="' + n1(h) +
+      '" rx="4" class="fc-shell-outer" />';
+    s += '<rect x="' + n1(-hw + 7) + '" y="' + n1(-hh + 7) + '" width="' + n1(w - 14) + '" height="' + n1(h - 14) +
+      '" rx="2" class="fc-insert" />';
+    const nw = Math.min(w * 0.26, 48);
+    s += '<rect x="' + n1(-nw / 2) + '" y="' + n1(-hh - 1) + '" width="' + n1(nw) + '" height="9" rx="2" class="fc-keyway master" />';
+    return { svg: s, outerR: hw + 6, w, h };
+  }
+
   /* Koaksiyel: dış iletken + dielektrik + merkez kontak */
   function coaxShell(insertR) {
     const wallR = insertR + WALL;
@@ -293,14 +384,145 @@
     const order = (conn.numbering && conn.numbering.order) || 'row';
     const mount = conn.mountType;
 
-    if (layout === 'coax' || n === 1) {
+    /* Koaksiyel gövde: açıkça istendiğinde ya da YUVARLAK bir ailede tek
+     * kontak kaldığında. Dikdörtgen aileler (usb, rj, header, ızgara…) tek
+     * kontakta da kendi kabuğunu korur. */
+    const ROUND = ['circular', 'ring', 'ring-center'];
+    if (layout === 'coax' || (n === 1 && ROUND.indexOf(layout) >= 0)) {
       const cr = CR * 1.15;
       const insertR = cr + INSERT_PAD + 4;
       const shell = coaxShell(insertR);
       return {
         items: [{ pin: pins[0], x: 0, y: 0 }], cr,
         shellSvg: shell.svg, outerR: shell.outerR,
+        insertR: shell.insertR, wallR: shell.wallR,
+        w: shell.outerR * 2 + 24, h: shell.outerR * 2 + 24, kind: 'coax'
+      };
+    }
+
+    /* Tek halka düzeni (XLR · M12 · M8)
+     *
+     * Kaviteler tek bir çember üzerinde eşit aralıkla dizilir; 1 numara saat
+     * 12 yönündedir, sıra numbering.order ile saat yönü / ters yöndedir.
+     * M12 A-kodlu 5 kontaklı düzende 5. kontak MERKEZDEDİR; 'ring-center'
+     * bunu YALNIZCA n === 5 için uygular (3, 4 ve 8 kontakta hepsi halkada). */
+    if (layout === 'ring' || layout === 'ring-center') {
+      const center = layout === 'ring-center' && n === 5;
+      const ringN = center ? n - 1 : n;
+      /* Halka yarıçapı: komşu kaviteler çakışmayacak kadar büyük olmalı.
+       * Merkezde kontak varsa yarıçap ayrıca merkez kaviteyi de temizler. */
+      let R = Math.max(PITCH * 0.65, (CR * 2.9 * ringN) / (Math.PI * 2));
+      if (center) R = Math.max(R, CR * 2.35);
+      const dir = order === 'ring-ccw' ? -1 : 1;
+      const items = [];
+      for (let i = 0; i < ringN; i++) {
+        const a = -Math.PI / 2 + dir * (i / ringN) * Math.PI * 2;
+        items.push({ pin: pins[i], x: Math.cos(a) * R, y: Math.sin(a) * R });
+      }
+      if (center) items.push({ pin: pins[n - 1], x: 0, y: 0 });
+      const insertR = R + CR + INSERT_PAD;
+      const shell = roundShell(insertR);
+      return {
+        items, cr: CR, shellSvg: shell.svg, outerR: shell.outerR, insertR,
         w: shell.outerR * 2 + 24, h: shell.outerR * 2 + 24, kind: 'circular'
+      };
+    }
+
+    /* Modüler jak: tek sıra, 1 → n soldan sağa, kilit dili aşağıda */
+    if (layout === 'rj') {
+      const res = gridPositions(n, n, PITCH);
+      const w = (n - 1) * PITCH + CR * 2 + 26;
+      const hh = CR * 2 + 26;
+      const shell = modularShell(w, hh);
+      return {
+        items: res.pts.map((p, i) => ({ pin: pins[i], x: p.x, y: p.y })),
+        cr: CR, shellSvg: shell.svg, outerR: shell.outerR, shellW: w, shellH: hh,
+        w: w + 24, h: shell.h + 26, kind: 'grid'
+      };
+    }
+
+    /* USB Tip A / Mini-B / Micro-B: tek sıra, metal kabuk içinde */
+    if (layout === 'usb') {
+      const res = gridPositions(n, n, PITCH);
+      const w = (n - 1) * PITCH + CR * 2 + 28;
+      const hh = CR * 2 + 26;
+      const shell = usbShell(w, hh);
+      return {
+        items: res.pts.map((p, i) => ({ pin: pins[i], x: p.x, y: p.y })),
+        cr: CR, shellSvg: shell.svg, outerR: shell.outerR, shellW: w, shellH: hh,
+        w: w + 24, h: hh + 26, kind: 'grid'
+      };
+    }
+
+    /* USB Tip B: 4 kontak 2×2.
+     * 1 ve 2 ALT sırada (soldan sağa), 3 ve 4 ÜST sırada (sağdan sola);
+     * yani numaralar kabuk içinde saat yönünün tersine ilerler. */
+    if (layout === 'usbb') {
+      const pitch = PITCH, half = pitch / 2;
+      const slots = [
+        { x: -half, y: half }, { x: half, y: half },
+        { x: half, y: -half }, { x: -half, y: -half }
+      ];
+      const res = n === 4 ? { pts: slots, cols: 2, rows: 2 } : gridPositions(n, 2, pitch);
+      const w = pitch + CR * 2 + 30;
+      const hh = pitch + CR * 2 + 26;
+      const shell = usbBShell(w, hh);
+      return {
+        items: res.pts.map((p, i) => ({ pin: pins[i], x: p.x, y: p.y })),
+        cr: CR, shellSvg: shell.svg, outerR: shell.outerR, shellW: w, shellH: hh,
+        w: w + 24, h: hh + 26, kind: 'grid'
+      };
+    }
+
+    /* USB Tip C: A sırası soldan sağa (A1…A12), B sırası SAĞDAN SOLA
+     * (B1 sağda). Konektör 180° döndürülünce A ve B sıraları eşleşir. */
+    if (layout === 'usbc') {
+      const cr = 9.5, pitch = 23, rowGap = 30;
+      const topN = Math.ceil(n / 2), botN = n - topN;
+      const items = [];
+      for (let i = 0; i < n; i++) {
+        const top = i < topN;
+        const idx = top ? i : (n - 1 - i);
+        const cols = top ? topN : botN;
+        items.push({
+          pin: pins[i],
+          x: (idx - (cols - 1) / 2) * pitch,
+          y: top ? -rowGap / 2 : rowGap / 2
+        });
+      }
+      const w = (Math.max(topN, botN) - 1) * pitch + cr * 2 + 30;
+      const hh = rowGap + cr * 2 + 24;
+      const shell = usbCShell(w, hh);
+      return {
+        items, cr, shellSvg: shell.svg, outerR: shell.outerR, shellW: w, shellH: hh,
+        w: w + 24, h: hh + 26, kind: 'grid'
+      };
+    }
+
+    /* Header / IDC: satır-sütun ızgarası, 1 numaralı pim KARE pad */
+    if (layout === 'header') {
+      const rows = n > 3 ? 2 : 1;
+      const res = gridPositions(n, Math.ceil(n / rows), PITCH);
+      let items = res.pts.map((p, i) => ({ pin: pins[i], x: p.x, y: p.y }));
+      if (order === 'zigzag') items = applyZigzagGrid(items, res.cols);
+      const w = (res.cols - 1) * PITCH + CR * 2 + 26;
+      const h = (res.rows - 1) * PITCH + CR * 2 + 26;
+      const shell = headerShell(w, h);
+      return {
+        items, cr: CR, shellSvg: shell.svg, outerR: shell.outerR, shellW: w, shellH: h,
+        w: w + 24, h: h + 26, kind: 'grid', pin1Square: true
+      };
+    }
+
+    /* Tek kavite (faston / geçmeli terminal gövdesi) */
+    if (layout === 'single' && n <= 1) {
+      const cr = CR * 1.1;
+      const w = cr * 2 + 34, h = cr * 2 + 26;
+      const shell = rectShell(w, h);
+      return {
+        items: [{ pin: pins[0], x: 0, y: 0 }], cr,
+        shellSvg: shell.svg, outerR: shell.outerR, shellW: w, shellH: h,
+        w: w + 24, h: shell.h + 26, kind: 'grid'
       };
     }
 
@@ -328,8 +550,8 @@
       };
     }
 
-    if (layout === 'row') {
-      /* Tek sıra: tüm kaviteler yan yana (USB-A, RJ45, klemens, M12 …) */
+    if (layout === 'row' || layout === 'single') {
+      /* Tek sıra: tüm kaviteler yan yana (klemens, güç dağıtımı, genel) */
       const res = gridPositions(n, n, PITCH);
       const w = (n - 1) * PITCH + CR * 2 + 24;
       const hh = CR * 2 + 24;
@@ -404,13 +626,25 @@
   }
 
   /* Kavite: numarası içine yazılan daire.
-   * Numaranın üstünü kapatacak hiçbir işaret çizilmez. */
-  function drawCavity(x, y, cr, label, state, isSocket) {
-    let s = '<circle cx="' + n1(x) + '" cy="' + n1(y) + '" r="' + n1(cr) +
-      '" class="fc-contact fc-' + state + (isSocket ? ' fc-socket' : ' fc-pin') + '" />';
-    /* Soket: yuva ağzını gösteren ince iç çember (numaranın dışında kalır) */
-    if (isSocket) {
-      s += '<circle cx="' + n1(x) + '" cy="' + n1(y) + '" r="' + n1(cr - 3.2) + '" class="fc-bore" />';
+   * Numaranın üstünü kapatacak hiçbir işaret çizilmez.
+   * square=true ise KARE pad çizilir; header / IDC düzenlerinde 1 numaralı
+   * pimi göstermenin yerleşik yoludur. */
+  function drawCavity(x, y, cr, label, state, isSocket, square) {
+    const cls = 'fc-contact fc-' + state + (isSocket ? ' fc-socket' : ' fc-pin');
+    let s;
+    if (square) {
+      s = '<rect x="' + n1(x - cr) + '" y="' + n1(y - cr) + '" width="' + n1(cr * 2) +
+        '" height="' + n1(cr * 2) + '" rx="2" class="' + cls + '" />';
+      if (isSocket) {
+        s += '<rect x="' + n1(x - cr + 3.2) + '" y="' + n1(y - cr + 3.2) + '" width="' + n1((cr - 3.2) * 2) +
+          '" height="' + n1((cr - 3.2) * 2) + '" rx="1.5" class="fc-bore" />';
+      }
+    } else {
+      s = '<circle cx="' + n1(x) + '" cy="' + n1(y) + '" r="' + n1(cr) + '" class="' + cls + '" />';
+      /* Soket: yuva ağzını gösteren ince iç çember (numaranın dışında kalır) */
+      if (isSocket) {
+        s += '<circle cx="' + n1(x) + '" cy="' + n1(y) + '" r="' + n1(cr - 3.2) + '" class="fc-bore" />';
+      }
     }
     const len = String(label).length;
     const fs = len <= 1 ? cr * 0.98 : (len === 2 ? cr * 0.78 : cr * 0.6);
@@ -442,14 +676,32 @@
     /* Kabuk — aynalamadan etkilenir (kama yuvası konumu yön bilgisidir) */
     s += '<g transform="scale(' + mirror + ',1)">' + L.shellSvg + '</g>';
 
+    /* Koaksiyelde gövde / ekran (SH) kabuğun KENDİSİDİR: rozet yerine
+     * cidar halkası kavite gibi işaretlenir. Halka kavitelerden ÖNCE çizilir,
+     * yoksa dielektrik dairesi merkez kontağın üstünü kapatır. */
+    let coaxShield = false;
+    if (L.kind === 'coax' && conn.shell.present) {
+      const shPin = HSchema.shellPin(conn);
+      const shUsed = shPin && opts.state
+        ? HSchema.wiresAtPin(opts.state, 'connector', conn.id, shPin.id).length > 0 : false;
+      coaxShield = true;
+      s += '<g class="fc-cav" data-pin="' + (shPin ? esc(shPin.id) : '') + '">';
+      s += '<circle cx="0" cy="0" r="' + n1(L.wallR) + '" class="fc-shield-ring' + (shUsed ? ' used' : '') + '" />';
+      s += '<circle cx="0" cy="0" r="' + n1(L.insertR) + '" class="fc-insert" />';
+      s += '<text x="0" y="' + n1((L.insertR + L.wallR) / 2 + 3.4) + '" text-anchor="middle" class="fc-shell-tag-text">SH</text>';
+      s += '<title>' + esc('Gövde / ekran bağlantısı' + (shUsed ? ' (bağlı)' : ' (boş)')) + '</title>';
+      s += '</g>';
+    }
+
     /* Kaviteler */
     L.items.forEach((it) => {
       if (!it.pin) return;
       const x = it.x * mirror;
       const st = contactState(opts.state, conn, it.pin);
       const isSocket = it.pin.contactType === 'socket' || conn.gender === 'socket';
+      const square = !!L.pin1Square && String(it.pin.num) === '1';
       s += '<g class="fc-cav" data-pin="' + esc(it.pin.id) + '">';
-      s += drawCavity(x, it.y, cr, it.pin.num, st, isSocket);
+      s += drawCavity(x, it.y, cr, it.pin.num, st, isSocket, square);
       s += '<title>' + esc('Kavite ' + it.pin.num + (it.pin.signal ? ' — ' + it.pin.signal : '') +
         (it.pin.contactSize ? '  ·  kontak ' + it.pin.contactSize : '') +
         (st === 'used' ? '  ·  bağlı' : '  ·  boş')) + '</title>';
@@ -465,7 +717,7 @@
      * başlık satırının da altında kalır. */
     let tagX = 0;
     let hasTag = false;
-    if (conn.shell.present) {
+    if (conn.shell.present && !coaxShield) {
       const shellPin = HSchema.shellPin(conn);
       const used = shellPin && opts.state
         ? HSchema.wiresAtPin(opts.state, 'connector', conn.id, shellPin.id).length > 0 : false;
@@ -550,6 +802,9 @@
     '.fc-used + .fc-bore, .fc-contact.fc-used ~ .fc-bore { stroke: #1e7a3a; }',
     '.fc-label { fill: #14202c; font-weight: 700; letter-spacing: -0.2px; }',
     /* Gövde etiketi */
+    /* Koaksiyel ekran halkası (SH) */
+    '.fc-shield-ring { fill: #f2f5f7; stroke: #1e7a3a; stroke-width: 1.7; }',
+    '.fc-shield-ring.used { fill: #d5ead9; }',
     '.fc-shell-tag { fill: #ffffff; stroke: #1e7a3a; stroke-width: 1.7; }',
     '.fc-shell-tag.used { fill: #d5ead9; }',
     '.fc-shell-tag-text { font-size: 9px; font-weight: 700; fill: #1e7a3a; }',

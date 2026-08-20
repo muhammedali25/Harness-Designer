@@ -9,7 +9,10 @@
   const LS_KEY = 'harness_connector_library_v2';
   const LS_KEY_V1 = 'harness_connector_library_v1';
 
-  /* faceLayout: circular | dsub | microd | grid | coax
+  /* faceLayout (tamamı için bkz. HFace.LAYOUTS):
+   *   circular | ring | ring-center | dsub | dsub3 | microd | row | grid
+   *   header | rj | usb | usbb | usbc | single | coax
+   * symbol (tamamı için bkz. HSymbols.SYMBOLS)
    * numbering.scheme: numeric | alphaMil | alphaFull | rowAlpha | custom  */
   const BUILTIN = [
     {
@@ -206,7 +209,7 @@
     {
       id: 'header-2x5', name: 'IDC / Pin Header (2 Sıra)', family: 'Header',
       manufacturer: 'Genel', partPattern: '2.54mm __x__',
-      symbol: 'header', faceLayout: 'grid', gender: 'pin', mountType: 'header',
+      symbol: 'header', faceLayout: 'header', gender: 'pin', mountType: 'header',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'zigzag' },
       defaultBoot: 'none', defaultBackshell: 'none',
@@ -215,7 +218,7 @@
     {
       id: 'bnc', name: 'BNC Koaksiyel', family: 'Koaksiyel',
       manufacturer: 'Amphenol / Radiall', partPattern: '31-___',
-      symbol: 'coax', faceLayout: 'coax', gender: 'pin', mountType: 'plug',
+      symbol: 'bnc', faceLayout: 'coax', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'BNC gövde', material: 'Pirinç', finish: 'Nikel', keying: 'bayonet', groundable: true },
       numbering: { scheme: 'custom', customLabels: ['C'] },
       defaultBoot: 'heatshrink', defaultBackshell: 'none',
@@ -224,7 +227,7 @@
     {
       id: 'tnc', name: 'TNC Koaksiyel', family: 'Koaksiyel',
       manufacturer: 'Amphenol / Huber+Suhner', partPattern: '__-TNC-__',
-      symbol: 'coax', faceLayout: 'coax', gender: 'pin', mountType: 'plug',
+      symbol: 'sma', faceLayout: 'coax', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'TNC gövde', material: 'Pirinç', finish: 'Nikel', keying: 'vidalı', groundable: true },
       numbering: { scheme: 'custom', customLabels: ['C'] },
       defaultBoot: 'heatshrink', defaultBackshell: 'none',
@@ -233,7 +236,7 @@
     {
       id: 'sma', name: 'SMA Koaksiyel', family: 'Koaksiyel',
       manufacturer: 'Radiall / Huber+Suhner', partPattern: 'R125___',
-      symbol: 'coax', faceLayout: 'coax', gender: 'pin', mountType: 'plug',
+      symbol: 'sma', faceLayout: 'coax', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'SMA gövde', material: 'Paslanmaz', finish: 'Pasivasyon', keying: 'vidalı', groundable: true },
       numbering: { scheme: 'custom', customLabels: ['C'] },
       defaultBoot: 'heatshrink', defaultBackshell: 'none',
@@ -248,7 +251,7 @@
     {
       id: 'usb-a', name: 'USB Tip A', family: 'USB',
       manufacturer: 'Genel (Amphenol / Molex / TE)', partPattern: 'USB-A',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'pin', mountType: 'plug',
+      symbol: 'usb-a', faceLayout: 'usb', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'USB metal kabuk', material: 'Çelik', finish: 'Nikel', keying: 'yönlü', groundable: true },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -258,7 +261,7 @@
     {
       id: 'usb-b', name: 'USB Tip B', family: 'USB',
       manufacturer: 'Genel (Amphenol / Molex / TE)', partPattern: 'USB-B',
-      symbol: 'rect-housing', faceLayout: 'grid', gender: 'pin', mountType: 'plug',
+      symbol: 'usb-b', faceLayout: 'usbb', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'USB metal kabuk', material: 'Çelik', finish: 'Nikel', keying: 'yönlü', groundable: true },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -268,7 +271,7 @@
     {
       id: 'usb-micro-b', name: 'USB Micro-B', family: 'USB',
       manufacturer: 'Genel', partPattern: 'USB-MicroB',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'pin', mountType: 'plug',
+      symbol: 'usb-micro', faceLayout: 'usb', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'Micro-USB kabuk', material: 'Çelik', finish: 'Nikel', keying: 'yönlü', groundable: true },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -278,7 +281,7 @@
     {
       id: 'usb-mini-b', name: 'USB Mini-B', family: 'USB',
       manufacturer: 'Genel', partPattern: 'USB-MiniB',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'pin', mountType: 'plug',
+      symbol: 'usb-mini', faceLayout: 'usb', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'Mini-USB kabuk', material: 'Çelik', finish: 'Nikel', keying: 'yönlü', groundable: true },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -287,7 +290,7 @@
     {
       id: 'usb-c', name: 'USB Tip C', family: 'USB',
       manufacturer: 'Genel (Amphenol / JAE / Molex)', partPattern: 'USB-C',
-      symbol: 'rect-housing', faceLayout: 'grid', gender: 'herm', mountType: 'plug',
+      symbol: 'usb-c', faceLayout: 'usbc', gender: 'herm', mountType: 'plug',
       shell: { present: true, style: 'USB-C kabuk', material: 'Paslanmaz', finish: '—', keying: 'çift yönlü', groundable: true },
       numbering: { scheme: 'custom', customLabels: ['A1','A2','A3','A4','A5','A6','A7','A8','A9','A10','A11','A12','B1','B2','B3','B4','B5','B6','B7','B8','B9','B10','B11','B12'] },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -299,7 +302,7 @@
     {
       id: 'rj45', name: 'RJ45 (8P8C)', family: 'Modüler Jak',
       manufacturer: 'Genel (Panduit / TE / Hirose)', partPattern: '8P8C',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'pin', mountType: 'plug',
+      symbol: 'rj45', faceLayout: 'rj', gender: 'pin', mountType: 'plug',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -309,7 +312,7 @@
     {
       id: 'rj45-stp', name: 'RJ45 Ekranlı (STP)', family: 'Modüler Jak',
       manufacturer: 'Genel', partPattern: '8P8C-STP',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'pin', mountType: 'plug',
+      symbol: 'rj45', faceLayout: 'rj', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'Metal kaplı jak', material: 'Çinko alaşım', finish: 'Nikel', keying: 'kilit dili', groundable: true },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -318,7 +321,7 @@
     {
       id: 'rj11', name: 'RJ11 / RJ12 (6P4C-6P6C)', family: 'Modüler Jak',
       manufacturer: 'Genel', partPattern: '6P_C',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'pin', mountType: 'plug',
+      symbol: 'rj11', faceLayout: 'rj', gender: 'pin', mountType: 'plug',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -329,7 +332,7 @@
     {
       id: 'klemens-vidali', name: 'DIN Ray Vidalı Klemens', family: 'Klemens',
       manufacturer: 'Phoenix Contact / Weidmüller / WAGO', partPattern: 'UT __ / SAK __',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'herm', mountType: 'receptacle',
+      symbol: 'terminal-block', faceLayout: 'row', gender: 'herm', mountType: 'receptacle',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
@@ -339,7 +342,7 @@
     {
       id: 'klemens-yayli', name: 'Yaylı / Geçmeli (Push-in) Klemens', family: 'Klemens',
       manufacturer: 'Phoenix Contact / WAGO / Weidmüller', partPattern: 'PT __ / 221-__',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'herm', mountType: 'receptacle',
+      symbol: 'terminal-block-spring', faceLayout: 'row', gender: 'herm', mountType: 'receptacle',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
@@ -349,7 +352,7 @@
     {
       id: 'klemens-topraklama', name: 'Topraklama Klemensi (DIN Ray)', family: 'Klemens',
       manufacturer: 'Phoenix Contact / Weidmüller', partPattern: 'USLKG __',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'herm', mountType: 'receptacle',
+      symbol: 'terminal-block', faceLayout: 'row', gender: 'herm', mountType: 'receptacle',
       shell: { present: true, style: 'Ray üzerinden topraklama', material: 'Çelik', finish: '—', keying: '—', groundable: true },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
@@ -358,7 +361,7 @@
     {
       id: 'klemens-pcb', name: 'PCB Vidalı Klemens (5.08 mm)', family: 'Klemens',
       manufacturer: 'Phoenix Contact / Degson', partPattern: 'MKDS __ / 5.08',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'herm', mountType: 'header',
+      symbol: 'terminal-block', faceLayout: 'row', gender: 'herm', mountType: 'header',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
@@ -367,7 +370,7 @@
     {
       id: 'klemens-fisli', name: 'Fişli Klemens (Pluggable / Combicon)', family: 'Klemens',
       manufacturer: 'Phoenix Contact / Weidmüller', partPattern: 'MC 1,5/__-ST-3,5',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'socket', mountType: 'plug',
+      symbol: 'terminal-block-plug', faceLayout: 'row', gender: 'socket', mountType: 'plug',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
@@ -377,7 +380,7 @@
     {
       id: 'klemens-baryer', name: 'Baryer Tipi Klemens (Barrier Strip)', family: 'Klemens',
       manufacturer: 'Genel', partPattern: 'Barrier __P',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'herm', mountType: 'receptacle',
+      symbol: 'barrier-strip', faceLayout: 'row', gender: 'herm', mountType: 'receptacle',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
@@ -389,7 +392,7 @@
     {
       id: 'm12-a', name: 'M12 A-Kodlu Sensör Konektörü', family: 'M12',
       manufacturer: 'Phoenix Contact / Turck / Binder', partPattern: 'M12-A-__P',
-      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      symbol: 'm12', faceLayout: 'ring-center', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'M12 vidalı kabuk', material: 'Pirinç', finish: 'Nikel', keying: 'A', groundable: true },
       numbering: { scheme: 'numeric', order: 'ring-cw' },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -398,7 +401,7 @@
     {
       id: 'm12-d', name: 'M12 D-Kodlu (Endüstriyel Ethernet)', family: 'M12',
       manufacturer: 'Phoenix Contact / Turck', partPattern: 'M12-D-4P',
-      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      symbol: 'm12', faceLayout: 'ring', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'M12 vidalı kabuk', material: 'Pirinç', finish: 'Nikel', keying: 'D', groundable: true },
       numbering: { scheme: 'numeric', order: 'ring-cw' },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -407,7 +410,7 @@
     {
       id: 'm8', name: 'M8 Sensör Konektörü', family: 'M8',
       manufacturer: 'Binder / Phoenix Contact', partPattern: 'M8-__P',
-      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      symbol: 'm12', faceLayout: 'ring-center', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'M8 vidalı kabuk', material: 'Pirinç', finish: 'Nikel', keying: 'A', groundable: true },
       numbering: { scheme: 'numeric', order: 'ring-cw' },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -416,7 +419,7 @@
     {
       id: 'harting-han', name: 'Harting Han Modüler (Ağır Hizmet)', family: 'Han',
       manufacturer: 'Harting', partPattern: 'Han __E',
-      symbol: 'rect-housing', faceLayout: 'grid', gender: 'pin', mountType: 'plug',
+      symbol: 'heavy-duty', faceLayout: 'grid', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'Han metal muhafaza', material: 'Alüminyum döküm', finish: 'Toz boya', keying: 'muhafaza kilidi', groundable: true },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'strain-relief',
@@ -427,7 +430,7 @@
     {
       id: 'iec-c13', name: 'IEC 60320 C13 / C14 Şebeke', family: 'IEC Güç',
       manufacturer: 'Schurter / Bulgin', partPattern: 'C13 / C14',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'socket', mountType: 'plug',
+      symbol: 'iec-power', faceLayout: 'row', gender: 'socket', mountType: 'plug',
       shell: { present: true, style: 'Topraklı gövde', material: 'Termoplastik', finish: '—', keying: 'yönlü', groundable: true },
       numbering: { scheme: 'custom', customLabels: ['L', 'N', 'PE'] },
       defaultBoot: 'molded', defaultBackshell: 'none',
@@ -436,7 +439,7 @@
     {
       id: 'xlr3', name: 'XLR 3 Pin', family: 'XLR',
       manufacturer: 'Neutrik / Amphenol', partPattern: 'NC3M__ / NC3F__',
-      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      symbol: 'xlr', faceLayout: 'ring', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'XLR metal kabuk', material: 'Çinko alaşım', finish: 'Nikel', keying: 'kilit mandalı', groundable: true },
       numbering: { scheme: 'numeric', order: 'ring-cw' },
       defaultBoot: 'molded', defaultBackshell: 'strain-relief',
@@ -445,7 +448,7 @@
     {
       id: 'xlr-multi', name: 'XLR 4 / 5 Pin', family: 'XLR',
       manufacturer: 'Neutrik / Amphenol', partPattern: 'NC__M__',
-      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      symbol: 'xlr', faceLayout: 'ring', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'XLR metal kabuk', material: 'Çinko alaşım', finish: 'Nikel', keying: 'kilit mandalı', groundable: true },
       numbering: { scheme: 'numeric', order: 'ring-cw' },
       defaultBoot: 'molded', defaultBackshell: 'strain-relief',
@@ -454,7 +457,7 @@
     {
       id: 'jack-trs', name: 'Jak 6.35 mm / 3.5 mm (TRS)', family: 'Jak',
       manufacturer: 'Neutrik / Switchcraft', partPattern: 'NP__ / TRS',
-      symbol: 'banana-plug', faceLayout: 'row', gender: 'pin', mountType: 'plug',
+      symbol: 'jack-trs', faceLayout: 'row', gender: 'pin', mountType: 'plug',
       shell: { present: true, style: 'Metal gövde', material: 'Pirinç', finish: 'Nikel', keying: '—', groundable: true },
       numbering: { scheme: 'custom', customLabels: ['T', 'R', 'S'] },
       defaultBoot: 'molded', defaultBackshell: 'strain-relief',
@@ -465,7 +468,7 @@
     {
       id: 'anderson-pp', name: 'Anderson Powerpole', family: 'Powerpole',
       manufacturer: 'Anderson Power Products', partPattern: 'PP15 / PP30 / PP45',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'herm', mountType: 'inline',
+      symbol: 'powerpole', faceLayout: 'row', gender: 'herm', mountType: 'inline',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'custom', customLabels: ['+', '−'] },
       defaultBoot: 'none', defaultBackshell: 'none',
@@ -475,7 +478,7 @@
     {
       id: 'blade-fuse-holder', name: 'Bıçak Sigorta Yuvası (ATO / ATC)', family: 'Sigorta',
       manufacturer: 'Littelfuse / Bussmann', partPattern: 'ATO / ATC',
-      symbol: 'rect-housing', faceLayout: 'row', gender: 'socket', mountType: 'inline',
+      symbol: 'fuse-holder', faceLayout: 'row', gender: 'socket', mountType: 'inline',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
@@ -483,6 +486,62 @@
     }
   ];
 
+
+  /* ================= TERMİNAL KATALOĞU =================
+   *
+   * Buradaki kayıtlar KONEKTÖR değil, kablo ucuna kıvrılan / geçirilen
+   * TERMİNAL parçalarıdır. Terminalin ÇİZİM TİPİ `HSchema.TERMINAL_TYPES`
+   * içinde tanımlıdır (sembol + ad); üretici parça numarası ve teknik
+   * değerler ise parça kataloğu katmanı olan bu dosyada tutulur.
+   * `terminalType` alanı ikisini birbirine bağlar.
+   *
+   * UYDURMA DEĞER YOK — üreticinin ürün sayfasında yazmayan her alan `null`
+   * bırakılır; kaydın notunda doğrulanması gerektiği belirtilir. */
+  const TERMINAL_LIBRARY = [
+    {
+      id: 'hatko-sf1d-63',
+      terminalType: 'faston-f-sf1d',
+      name: 'SF1D (6.3) — Düz Tip Dişi Faston (Geçmeli) Terminal',
+      family: 'Faston / Geçmeli Terminal',
+      manufacturer: 'Hatko',
+      partNumber: '04006',
+      symbol: 'faston-female',
+      bladeSize: '6,3 mm',
+      /* Üretici ürün sayfasında VERİLMEYEN alanlar — doğrulanana kadar null */
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: null, ratedCurrentA: null, ratedVoltageV: null,
+      standard: null, crimpTool: null,
+      source: 'https://www.hatko.com/tr/04006',
+      note: '6,3 mm bıçak için düz tip dişi (geçmeli) faston terminal. Kablo kesiti (mm²/AWG), ' +
+        'malzeme, kaplama, yalıtım durumu, akım/gerilim değerleri ve standart referansı üretici ' +
+        'ürün sayfasında verilmemiştir; değerler üretici veri sayfasından doğrulanmalıdır.'
+    }
+  ];
+
+  function findTerminal(id) {
+    return TERMINAL_LIBRARY.find((e) => e.id === id) || null;
+  }
+
+  /* Bir terminal tipine bağlı katalog kayıtları */
+  function terminalsForType(type) {
+    return TERMINAL_LIBRARY.filter((e) => e.terminalType === type);
+  }
+
+  /* Katalog kaydını bir TERMİNAL nesnesine uygular.
+   * Yalnızca DOĞRULANMIŞ (null olmayan) alanlar yazılır; null alanlar
+   * kullanıcının elle doldurması için boş bırakılır. */
+  function applyToTerminal(term, entry) {
+    if (!term || !entry) return term;
+    term.catalogId = entry.id;
+    if (entry.terminalType) term.type = entry.terminalType;
+    if (entry.partNumber) term.partNumber = entry.partNumber;
+    if (entry.manufacturer) term.manufacturer = entry.manufacturer;
+    if (entry.awgRange) term.awgRange = entry.awgRange;
+    if (entry.insulation) term.insulation = entry.insulation;
+    if (entry.crimpTool) term.crimpTool = entry.crimpTool;
+    if (entry.note && !term.note) term.note = entry.note;
+    return term;
+  }
 
   /* ================= Karşılık (mating) konektör eşleşmeleri =================
    * Tedarik aşamasında bir konektörün karşılığının da sipariş edilmesi gerekir.
@@ -667,7 +726,9 @@
   }
 
   window.HLibrary = {
-    BUILTIN, MATING_PAIRS, all, findById, families, getCustom, addCustom, removeCustom, saveCustom,
-    applyToConnector, matingFor, matingForConnector
+    BUILTIN, MATING_PAIRS, TERMINAL_LIBRARY,
+    all, findById, families, getCustom, addCustom, removeCustom, saveCustom,
+    applyToConnector, matingFor, matingForConnector,
+    findTerminal, terminalsForType, applyToTerminal
   };
 })();
