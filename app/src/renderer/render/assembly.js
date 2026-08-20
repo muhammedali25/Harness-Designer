@@ -486,25 +486,136 @@
     return { y, mainPath, up, down };
   }
 
-  function layoutX(tree, rootX) {
-    let maxCum = 0;
-    const cum = {};
-    cum[tree.rootKey] = 0;
+  /* ================= Boy ölçeği (gerçek mm → çizim px) =================
+   *
+   * SORUN (kullanıcı bildirimi): 450 mm'lik bir kablaj, çizimde 290 mm'likten
+   * daha KISA görünüyordu. İki nedeni vardı:
+   *   1) Her parça tek tek [MIN_SEG, MAX_SEG] arasına KIRPILIYORDU. Kırpma,
+   *      farklı gerçek boyları aynı çizim boyuna indiriyordu (üstteki örnekte
+   *      ikisi de 330 px).
+   *   2) Bir parçanın GÖRÜNEN boyu, çizim mesafesinden uçlardaki sembol
+   *      paylarının (buşon + backshell + gövde) düşülmesiyle kalan kısımdır.
+   *      İki parça aynı mesafeye kırpılınca, ucunda kalın backshell olan
+   *      (uzun) parça, ucu çıplak olan (kısa) parçadan kısa görünüyordu.
+   *
+   * ÇÖZÜM: kırpma yerine SIKIŞTIRICI ama KESİN ARTAN bir eşleme + sembol
+   * paylarının çizim mesafesine geri EKLENMESİ (bkz. layoutX).
+   *
+   * Eşleme:
+   *   1) Gerçek boylar tekilleştirilip küçükten büyüğe sıralanır,
+   *   2) üssü 1'den küçük bir kuvvet eğrisiyle [lo, hi] bandına yayılır —
+   *      böylece kısa parçalar payından fazla yer alıp okunabilir kalır,
+   *      uzun parçalar ise bandı (dolayısıyla sayfayı) taşırmaz,
+   *   3) birbirine çok yakın iki farklı boy arasına en az `minStep` piksel
+   *      fark konur; taşma olursa bant yeniden sıkıştırılır (sıra korunur).
+   *
+   * GARANTİ: La > Lb ise çizim(A) > çizim(B) (kesin eşitsizlik).
+   * Bu fonksiyon DOM'suzdur ve test edilebilmesi için dışa açılmıştır.
+   */
+  function segmentDrawLengths(lengths, opts) {
+    const o = opts || {};
+    const lo = o.lo != null && isFinite(o.lo) ? Number(o.lo) : MIN_SEG;
+    let hi = o.hi != null && isFinite(o.hi) ? Number(o.hi) : MAX_SEG;
+    if (hi < lo + 1) hi = lo + 1;                       /* bant hep pozitif genişlikte */
+    const power = o.power > 0 ? Number(o.power) : 0.55;
+    /* Boy girilmemiş (null / 0 / geçersiz) parça 0 sayılır: en kısa gruba düşer. */
+    const list = (lengths || []).map((v) => {
+      const n = Number(v);
+      return isFinite(n) && n > 0 ? n : 0;
+    });
+    if (!list.length) return [];
+
+    const uniq = list.slice().sort((a, b) => a - b).filter((v, i, arr) => i === 0 || v !== arr[i - 1]);
+    const k = uniq.length;
+    /* Tek parça ya da tüm boylar eşit: sıralanacak bir şey yok, bandın ortası. */
+    if (k === 1) return list.map(() => (lo + hi) / 2);
+
+    const f = (v) => Math.pow(v, power);
+    const f0 = f(uniq[0]), f1 = f(uniq[k - 1]);
+    const span = f1 - f0 || 1;
+    /* Ardışık iki farklı boy arasındaki en az fark; çok sayıda farklı boy
+     * varsa banda sığsın diye küçültülür (yine de kesin artan kalır). */
+    const step = Math.min(o.minStep > 0 ? Number(o.minStep) : 8, (hi - lo) / (k - 1));
+
+    const val = {};
+    let prev = -Infinity;
+    uniq.forEach((v, i) => {
+      let d = lo + (hi - lo) * ((f(v) - f0) / span);
+      if (i > 0 && d < prev + step) d = prev + step;
+      prev = d;
+      val[v] = d;
+    });
+    /* En az fark kuralı bandı aştıysa hepsini geri sıkıştır — sıra bozulmaz. */
+    const last = val[uniq[k - 1]];
+    if (last > hi) {
+      const kf = (hi - lo) / (last - lo);
+      uniq.forEach((v) => { val[v] = lo + (val[v] - lo) * kf; });
+    }
+    return list.map((v) => val[v]);
+  }
+
+  /* Gerçek mm → çizim px arama tablosu. Aynı sayfadaki TÜM demetler bunu
+   * paylaşır; böylece ayrı demetlerdeki eşit boylar eşit çizilir. */
+  function lengthScaleOf(lengths, hi) {
+    const uniq = [];
+    const seen = {};
+    (lengths || []).forEach((v) => {
+      const n = Number(v);
+      const q = isFinite(n) && n > 0 ? n : 0;
+      if (!seen[q]) { seen[q] = true; uniq.push(q); }
+    });
+    const px = segmentDrawLengths(uniq, { lo: MIN_SEG, hi });
+    const map = {};
+    uniq.forEach((v, i) => { map[v] = px[i]; });
+    return function (mm) {
+      const n = Number(mm);
+      const q = isFinite(n) && n > 0 ? n : 0;
+      return map[q] != null ? map[q] : (MIN_SEG + (hi || MAX_SEG)) / 2;
+    };
+  }
+
+  /* offsets: key -> { entry, exit } — sembolün çapa noktasına göre soldaki
+   * (giriş) ve sağdaki (çıkış/arka) payı. Verilirse çizim mesafesine eklenir,
+   * böylece GÖRÜNEN demet boyu sembol boyutlarından etkilenmez.
+   * lenScale: ortak mm→px eşlemesi; verilmezse yalnız bu ağaca göre kurulur. */
+  function layoutX(tree, rootX, offsets, lenScale) {
+    const off = offsets || {};
+    const pay = (k) => off[k] || { entry: 0, exit: 0 };
+
+    /* Kökten en uzak yaprağa kaç GERÇEK parça var? Bandın üst sınırı buna
+     * göre daraltılır: uzun zincirler TARGET_RUN'ı gereksiz yere aşmasın. */
+    let maxSegs = 1;
+    const segsTo = {};
+    segsTo[tree.rootKey] = 0;
     tree.order.forEach((k) => {
       (tree.children[k] || []).forEach((c) => {
-        cum[c.key] = (cum[k] || 0) + (c.edge.lengthMm || 0);
-        maxCum = Math.max(maxCum, cum[c.key]);
+        segsTo[c.key] = (segsTo[k] || 0) + (c.edge.drawLen != null ? 0 : 1);
+        maxSegs = Math.max(maxSegs, segsTo[c.key]);
       });
     });
-    const scale = maxCum > 0 ? TARGET_RUN / maxCum : 1;
+    const hi = Math.max(MIN_SEG + 60, Math.min(MAX_SEG, TARGET_RUN / maxSegs));
+
+    /* Saplar (stub) sabit boyludur: gerçek demet parçası olmadıkları için
+     * ölçeğe hiç girmezler ve monotonluk garantisinin DIŞINDADIR. */
+    const segs = [];
+    tree.order.forEach((k) => {
+      (tree.children[k] || []).forEach((c) => { if (c.edge.drawLen == null) segs.push(c); });
+    });
+    const scale = lenScale || lengthScaleOf(segs.map((c) => c.edge.lengthMm), hi);
+    const drawnOf = {};
+    segs.forEach((c) => { drawnOf[c.key] = scale(c.edge.lengthMm); });
+
+    const cum = {};
+    cum[tree.rootKey] = 0;
     const x = {}, segLen = {};
     x[tree.rootKey] = rootX;
     tree.order.forEach((k) => {
       (tree.children[k] || []).forEach((c) => {
-        /* Sap (stub) gerçek bir demet parçası değildir: boyu sabittir. */
+        /* Ölçü YAZILARI daima gerçek mm'dir; sıkıştırma yalnızca çizimdedir. */
+        cum[c.key] = (cum[k] || 0) + (c.edge.lengthMm || 0);
         const drawn = c.edge.drawLen != null
-          ? c.edge.drawLen
-          : Math.max(MIN_SEG, Math.min(MAX_SEG, (c.edge.lengthMm || 0) * scale || MIN_SEG));
+          ? c.edge.drawLen                       /* sap: sabit boy */
+          : drawnOf[c.key] + pay(k).exit + pay(c.key).entry;
         segLen[c.key] = drawn;
         x[c.key] = x[k] + drawn;
       });
@@ -651,11 +762,22 @@
 
   /* ================= Bir demetin çizimi ================= */
 
-  function drawTree(state, g, baseTree, baseY, ctx) {
+  function drawTree(state, g, baseTree, baseY, ctx, lenScale) {
     /* Eşleşme yüzünden demet çıkmasın diye ara konektörler sapa alınır. */
     const tree = stubTree(state, baseTree);
     const lay = layoutTree(tree, baseY);
-    const xs = layoutX(tree, ROOT_X);
+    /* Sembol payları önce ölçülür (x'ten bağımsızdırlar: sıfır noktasında
+     * çizilip uçları okunur). layoutX bu payları çizim mesafesine ekler ki
+     * kalın backshell'li bir konektör, parçayı görsel olarak kısaltmasın. */
+    const roleOf = (k) => (k === tree.rootKey
+      ? 'root' : ((tree.children[k] || []).length ? 'inline' : 'leaf'));
+    const offs = {};
+    tree.order.forEach((k) => {
+      if (tree.virtual[k]) { offs[k] = { entry: 0, exit: 0 }; return; }
+      const m = drawEntity(state, k, 0, 0, roleOf(k));
+      offs[k] = { entry: Math.max(0, -m.entryX), exit: Math.max(0, m.exitX) };
+    });
+    const xs = layoutX(tree, ROOT_X, offs, lenScale);
     const load = loadSegments(state, g, tree);
     /* Katmanlar: gövde en altta, ölçü kuşağı ortada, yazılar en üstte —
      * böylece ölçü uzantı çizgileri yazıların üzerinden geçmez. */
@@ -691,7 +813,8 @@
         if (Math.abs(py - qy) < 0.5) {
           out += drawRun(x1, x2, py, hw, ld.sleeve);
           if (tw && tw.any) out += twistMark(x1, x2, py, hw);
-          segInfo.push({ x: (x1 + x2) / 2, x1, x2, y: py, hw, ld, len: c.edge.lengthMm, stub, tw });
+          segInfo.push({ x: (x1 + x2) / 2, x1, x2, y: py, hw, ld, len: c.edge.lengthMm, stub, tw,
+            span: x2 - x1 });
         } else {
           /* Dal: demet gövdesinden ayrılan S eğrisi + düz uç kısmı */
           const flat = Math.min(78, Math.max(0, (x2 - x1) * 0.34));
@@ -704,7 +827,11 @@
           if (tw && tw.any) out += twistMark(cx, x2, qy, hw);
           /* Dallanma noktası işareti ana gövde üzerinde */
           out += '<circle cx="' + n1(x1) + '" cy="' + n1(py) + '" r="' + n1(Math.max(3.6, hw * 0.5)) + '" class="as-breakout" />';
+          /* x1 burada EĞRİ SONRASINA kaydırılır (etiket düz uçta dursun diye);
+           * parçanın görünen boyu ise eğri dahil tüm yatay açıklıktır. Sıra
+           * denetimi bu yüzden x1/x2 değil `span` üzerinden yapılır. */
           segInfo.push({ x: (cx + x2) / 2, x1: cx, x2, y: qy, hw, ld, len: c.edge.lengthMm, stub, tw,
+            span: x2 - x1,
             curve: curveBoxes(x1, py, x1 + dx, py, cx - dx, qy, cx, qy, hw) });
         }
       });
@@ -747,7 +874,17 @@
       }
       segAnno += '<rect x="' + n1(b.x1) + '" y="' + n1(b.y1) + '" width="' + n1(b.x2 - b.x1) +
         '" height="' + n1(b.y2 - b.y1) + '" class="as-dim-bg" />';
-      segAnno += '<text x="' + n1((b.x1 + b.x2) / 2) + '" y="' + n1(ty) + '" text-anchor="middle" class="as-seg-text">' + esc(info) + '</text>';
+      /* data-len / data-draw: gerçek boy (mm) ile o parçanın ÇİZİLDİĞİ genişlik
+       * (px). Etiket metni yerleştirici tarafından kaydırılabildiği için
+       * koordinatından geri hesaplanamaz; çizim denetimi ve testler boy
+       * sırasını (uzun parça daima daha uzun çizilir) buradan doğrular —
+       * `.as-sym` üzerindeki data-rear / data-face ile aynı kalıp.
+       * Saplar (stub) sabit boyludur ve bu sıra garantisinin dışındadır. */
+      segAnno += '<text x="' + n1((b.x1 + b.x2) / 2) + '" y="' + n1(ty) +
+        '" text-anchor="middle" class="as-seg-text" data-len="' + n1(si.len || 0) +
+        '" data-draw="' + n1(si.span != null ? si.span : (si.x2 - si.x1)) +
+        '" data-stub="' + (si.stub ? '1' : '0') +
+        '">' + esc(info) + '</text>';
       annoMaxX = Math.max(annoMaxX, b.x2);
     });
 
@@ -875,24 +1012,39 @@
     let minTop = Infinity, maxBottom = -Infinity, maxRight = 0;
     let treeIndex = 0;
 
+    /* Önce tüm demet ağaçları kurulur: çizim ölçeği (mm → px) sayfadaki TÜM
+     * demetler için ORTAK olmalı, yoksa ayrı demetlerdeki eşit boylar farklı
+     * çizilir ve yine boy mantığı bozulur. */
+    const trees = [];
     while (g.nodes.some((k) => !visited[k])) {
       const pool = g.nodes.filter((k) => !visited[k]);
-      const rootKey = pickRoot(state, g, pool);
-      const tree = buildTree(g, rootKey, visited);
+      trees.push(buildTree(g, pickRoot(state, g, pool), visited));
+    }
+    /* En derin dal kaç parçadan geçiyorsa bandın üst sınırı ona göre daralır;
+     * uzun zincirler sayfayı (TARGET_RUN) gereksiz yere taşırmasın. */
+    let deepest = 1;
+    const allLens = [];
+    trees.forEach((tr) => {
+      Object.keys(tr.depth).forEach((k) => { deepest = Math.max(deepest, tr.depth[k]); });
+      tr.order.forEach((k) => (tr.children[k] || []).forEach((c) => allLens.push(c.edge.lengthMm)));
+    });
+    const bandHi = Math.max(MIN_SEG + 60, Math.min(MAX_SEG, TARGET_RUN / deepest));
+    const lenScale = lengthScaleOf(allLens, bandHi);
 
+    trees.forEach((tree) => {
       if (treeIndex > 0) {
         out += '<text x="' + n1(ROOT_X - 40) + '" y="' + n1(cursorY - 96) + '" class="as-section">' +
           'AYRI DEMET ' + (treeIndex + 1) + '</text>';
       }
 
-      const res = drawTree(state, g, tree, cursorY, ctx);
+      const res = drawTree(state, g, tree, cursorY, ctx, lenScale);
       out += res.svg;
       minTop = Math.min(minTop, res.top);
       maxBottom = Math.max(maxBottom, res.bottom);
       maxRight = Math.max(maxRight, res.maxX || 0);
       cursorY = res.bottom + TREE_GAP;
       treeIndex++;
-    }
+    });
 
     if (treeIndex > 1) {
       warnings.push('Proje birbirine bağlı olmayan ' + treeIndex + ' ayrı demet içeriyor; ' +
@@ -911,6 +1063,8 @@
     }
     noteLines.push('Demet kalınlığı, o parçadan geçen damar sayısıyla orantılı çizilmiştir. Ölçüler mm cinsindendir' +
       (state.meta && state.meta.lengthTolerance ? ', tolerans ' + state.meta.lengthTolerance + ' mm' : '') + '.');
+    noteLines.push('ÖLÇEKLİ DEĞİLDİR — parça boyları sayfaya sığması için sıkıştırılmıştır; ancak uzun parça ' +
+      'çizimde daima daha uzun gösterilir. Geçerli olan, etiketlerde yazan gerçek mm değerleridir.');
 
     noteLines.forEach((txt, i) => {
       if (i === 0 && state.wires.some((w) => w.shielded)) {
@@ -1012,6 +1166,6 @@
 
   window.HAssembly = {
     build, buildCoveringGuide, CSS, drawRun, halfWidth, twistMark, twistInfo, twistLabel,
-    buildGraph, buildTree, treePath, loadSegments, layoutTree, layoutX, pickRoot
+    buildGraph, buildTree, treePath, loadSegments, layoutTree, layoutX, segmentDrawLengths, pickRoot
   };
 })();

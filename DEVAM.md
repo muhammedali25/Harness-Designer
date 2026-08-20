@@ -1,9 +1,10 @@
 # Devam Notu — Harness Designer
 
-Son durum: **v2.8.0**, etiket `v2.8.0`. Çalışma ağacı temiz, **602 test geçiyor** (17 paket).
+Son durum: **v2.9.0**, etiket `v2.9.0`. Çalışma ağacı temiz, **727 test geçiyor** (19 paket).
 
 **GitHub:** https://github.com/muhammedali25/harness-designer (public, `origin/master`).
-`gh` bu makinede taşınabilir olarak duruyor: `%LOCALAPPDATA%\gh-cli\bin\gh.exe` (PATH'te değil).
+`gh` bu makinede **yok** (eski nottaki `%LOCALAPPDATA%\gh-cli\bin\gh.exe` artık duruyor değil).
+Push düz `git` ile yapılıyor; kimlik doğrulama Git Credential Manager üzerinden (`credential.helper=manager`).
 
 ## Nerede ne var
 
@@ -16,7 +17,7 @@ Son durum: **v2.8.0**, etiket `v2.8.0`. Çalışma ağacı temiz, **602 test ge�
 | `app/src/renderer/ui/` | diagram, inspector, faces, crimp, drc, notes, bom, testplan |
 | `tests/` | 17 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
 | `versions/v1.1.0 … v2.8.0` | Her sürümün tam kaynak kopyası |
-| `app/build-v270/` | Derlenmiş portable exe (`Harness Designer 2.7.0.exe`, 68 MB). Eski sürümler `build-v260/`, `build-v250/`. Hepsi gitignore'da |
+| `app/build-v290/` | Derlenmiş exe'ler: portable (`Harness Designer 2.9.0.exe`) + NSIS kurulum, ~69 MB. Eski sürümler `build-v280/`, `build-v270/`, `build-v260/`, `build-v250/`. Hepsi gitignore'da |
 
 **Script yükleme sırası `index.html`'de önemlidir**: `data/colors.js` ve `data/contacts.js` → `core/schema.js`; `data/wirespec.js` → `data/cables.js`; `data/teststd.js` → `core/derive.js`.
 
@@ -63,12 +64,32 @@ düzeltildi, USB/RJ45/header/SMA/faston… eklendi), **SF1D = Hatko 04006 dişi 
 Yol boyunca çıkan gerçek hata: `migrate.js` eski projelerin meta alanlarını hiç
 doldurmuyordu (20 alan `undefined` kalıyordu) — düzeltildi.
 
+## v2.9.0'da tamamlananlar
+
+Ayrıntı CHANGELOG'da. Başlıklar: **kanvas görünüm çubuğu** (sağ altta 9 ikon düğmesi,
+tuş rozetli ipuçları, tek harfli kısayollar), **Hedefleri Göster** anahtarı (pin
+yanında karşı uç: `→ J2-5`), **7 yeni elektriksel DRC kuralı** (besleme↔toprak kısa
+devresi, gerilim çakışması, besleme→şase, yalıtım gerilimi aşımı, kesit farkı,
+ek noktası akım dengesi, toprak döngüsü), **sol/üst kenar duvarının kaldırılması**
+(negatif koordinat), **Otomatik Yerleşim** (Ctrl+L, katmanlı deterministik yerleşim)
+ve **montaj çizimi boy ölçeğinin monotonlaştırılması**.
+
+Yol boyunca çıkan gerçek hatalar:
+- Montaj çizimindeki boy tersliğinin asıl nedeni kırpma değil, **uçtaki sembol
+  paylarının çizim mesafesinden düşülmesiydi** — kalın backshell'li 450 mm'lik dal,
+  çıplak 290 mm'lik daldan kısa görünüyordu. Ayrıca her demet ağacı kendi ölçeğini
+  kuruyordu; artık sayfadaki tüm demetler tek ölçeği paylaşıyor.
+- `drcSignature()` elektriksel alanları içermiyordu ve `invalidateWarnings()` hiç
+  çağrılmıyordu → sinyal adı / gerilim değişince **kanvas uyarı rozetleri bayat
+  kalıyordu**. Yeni kurallarla bu görünür bir hataya dönüşecekti.
+
+**İş bölümü notu:** bu sürüm 4 paralel alt ajanla yapıldı; dosya sahipliği önceden
+ayrıldığı için çakışma yaşanmadı (drc / assembly / görünüm çubuğu / kanvas yerleşimi).
+
 ## Sıradaki işler
 
 ### Hemen yapılacak
-1. **v2.8.0 exe'sini derlemek** (`app/` içinde `npm run dist:win`, `build-v280/`).
-   En son derlenen exe v2.7.0, `app/build-v270/` altında.
-2. Test planı sayfasında **Prosedür sütunundaki metin kutuları** iki satırda
+1. Test planı sayfasında **Prosedür sütunundaki metin kutuları** iki satırda
    kesiliyor (ekranda; PDF'te tam metin var). Otomatik yükseklik verilebilir.
 
 **Kapalı karar:** 9 sekmeli gezinme **böyle kalacak** (kullanıcı 2026-08-20'de

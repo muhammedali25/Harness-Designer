@@ -228,6 +228,67 @@ button { font-family: inherit; }
 .canvas-hud button:hover { background: var(--bg-hover); color: var(--fg); }
 #zoomLabel { min-width: 42px; text-align: center; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
 
+/* ================= Görünüm anahtarları çubuğu (kanvas sağ alt) =================
+ *
+ * Yakınlaştırma HUD'unun hemen ÜSTÜNDE durur; ikisi de sağ alt köşededir ve
+ * aynı görsel dili paylaşır (panel zemini, ince kenarlık, yumuşak gölge).
+ * AÇIK anahtarın düğmesi dolu vurgu zeminine geçer, kapalı olan sönük durur —
+ * durum tek bakışta okunur. */
+
+.view-bar {
+  position: absolute; right: 12px; bottom: 52px; display: flex; align-items: center; gap: 1px;
+  background: var(--bg-panel); border: 1px solid var(--border);
+  border-radius: 9px; padding: 3px 4px; box-shadow: var(--shadow-md);
+}
+.vb-sep { width: 1px; height: 17px; background: var(--border); margin: 0 3px; flex: none; }
+
+.vb-btn {
+  position: relative; flex: none;
+  width: 29px; height: 29px; display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; border-radius: 6px; padding: 0;
+  color: var(--fg-faint); cursor: pointer;
+  transition: background var(--speed) var(--ease), color var(--speed) var(--ease);
+}
+.vb-btn .icn { width: 18px; height: 18px; }
+.vb-btn:hover { background: var(--bg-hover); color: var(--fg); }
+.vb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vb-btn.on { background: var(--accent); color: var(--fg-invert); }
+.vb-btn.on:hover { background: var(--accent-hover); color: var(--fg-invert); }
+
+/* Baloncuk ipucu: düğmenin ÜSTÜNDE, koyu zeminli, sağında kısayol rozeti.
+ * Koyu zemin her iki temada da --bg-topbar'dan gelir; böylece açık temada da
+ * kanvasın beyazı üzerinde okunur kalır. */
+.vb-tip {
+  position: absolute; bottom: calc(100% + 9px); left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  display: flex; align-items: center; gap: 7px; white-space: nowrap;
+  background: var(--bg-topbar); color: var(--fg-topbar);
+  border-radius: 6px; padding: 5px 8px; font-size: 11px; line-height: 1.35;
+  box-shadow: var(--shadow-md); opacity: 0; pointer-events: none; z-index: 6;
+  transition: opacity var(--speed) var(--ease), transform var(--speed) var(--ease);
+}
+.vb-tip::after {
+  content: ''; position: absolute; top: 100%; left: 50%; margin-left: -4px;
+  border: 4px solid transparent; border-top-color: var(--bg-topbar);
+}
+.vb-tip kbd {
+  font: inherit; font-weight: 700; letter-spacing: 0.3px;
+  border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 4px;
+  padding: 1px 5px; color: var(--fg-topbar);
+}
+.vb-btn:hover .vb-tip,
+.vb-btn:focus-visible .vb-tip { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* Çubuğun sağ ucundaki iki düğmenin baloncuğu kanvasın dışına taşmasın. */
+.view-bar > .vb-btn:last-child .vb-tip,
+.view-bar > .vb-btn:nth-last-child(2) .vb-tip { left: auto; right: -3px; transform: translateY(4px); }
+.view-bar > .vb-btn:last-child .vb-tip::after,
+.view-bar > .vb-btn:nth-last-child(2) .vb-tip::after { left: auto; right: 12px; margin-left: 0; }
+.view-bar > .vb-btn:last-child:hover .vb-tip,
+.view-bar > .vb-btn:last-child:focus-visible .vb-tip,
+.view-bar > .vb-btn:nth-last-child(2):hover .vb-tip,
+.view-bar > .vb-btn:nth-last-child(2):focus-visible .vb-tip { transform: translateY(0); }
+
 /* --- SVG kanvas öğeleri --- */
 
 .conn-box {
@@ -259,6 +320,9 @@ button { font-family: inherit; }
 .pin-label { font-size: 9.5px; fill: var(--fg); font-weight: 600; }
 .pin-label.shell { fill: var(--shell-color); }
 .pin-signal { font-size: 8.5px; fill: var(--fg-faint); }
+/* Hedef (karşı uç) etiketi — pin numarasından ayrışsın diye vurgu renginde ve
+ * bir tık küçük; "Hedefleri Göster" anahtarı kapalıyken hiç çizilmez. */
+.pin-dest { font-size: 8.5px; fill: var(--accent); font-weight: 600; }
 
 .term-box {
   fill: var(--node-fill); stroke: var(--warn); stroke-width: 1.5; cursor: grab;

@@ -5,6 +5,144 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.9.0] - 2026-08-20 — Kanvas görünüm çubuğu, hedef gösterimi, elektriksel DRC kuralları, otomatik yerleşim ve montaj çizimi boy ölçeği
+
+### Kanvas görünüm çubuğu (`index.html`, `app.js`, `styles/app.css`, `render/icons.js`, `ui/diagram.js`)
+Blok şema görünüm anahtarları tek bir açılır panelde saklıydı; artık kanvasın sağ alt
+köşesinde yüzen bir ikon çubuğunda. Dokuz düğme: **Ekrana Sığdır**, Netleri Vurgula
+(**N**), Tanımsız Güzergâhları Kesikli Göster (**U**), Parça Numaralarını Göster (**P**),
+Kaplamaları Göster (**C**), Hedefleri Göster (**D**), Eleman ID'lerini Göster (**I**),
+Uyarıları Göster (**W**) ve çubuğa girmeyen anahtarlar için taşma düğmesi.
+
+- Tuş rozetli ipucu baloncuğu; sağ uçtaki düğmelerin baloncuğu kanvas dışına taşmaz.
+- Tek harfli kısayollar yalnızca blok şema görünürken, metin kutusuna yazılmıyorken
+  ve modal kapalıyken çalışır. Çakışma taraması yapıldı: uygulama menüsündeki
+  accelerator'ların tamamı Ctrl'lü ya da işlev tuşu; renderer'daki değiştiricisiz
+  tuşlar yalnızca `Delete`, `Esc`, `+`, `−`.
+- Çubuk, panel ve klavye tek yoldan geçer: `setViewOption` artık `harness:viewopt`
+  olayı yayınlıyor, `app.js` bunu dinleyip her iki yüzeyi de aynı anda boyuyor.
+- `#btnZoomFit` kopyalanmadı, **taşındı** — yakınlaştırma HUD'unda −/%/+ kaldı.
+
+### Yeni görünüm anahtarı: Hedefleri Göster (`ui/diagram.js`)
+Açıkken her pin satırının yanında o pine bağlı kablonun karşı ucu yazılır (`→ J2-5`) —
+kablaj çizimlerindeki klasik hedef gösterimi. Varsayılanı kapalı.
+
+- Etiket metni uydurulmaz: `HSchema.endpointInfo(...).short` kullanılır, yani wiring
+  diagram / BOM / kıvırma çizelgesiyle **aynı** ad.
+- Konektörde satırın boş orta şeridine yazılır (pin numarası ve sinyal dış kenarlarda
+  kaldığı için çakışma yok) ve **pin numarası anahtarından bağımsızdır**.
+- Elemanda kutunun dışına, terminalde ayrı satıra, demet noktasında alt satıra yazılır.
+- İkiden çok bağlantıda `→ 4 uç` özetine düşülür; boşta pinde ve bozuk uç
+  referansında hiçbir şey yazılmaz.
+
+### Elektriksel kural denetimi (`core/drc.js`) — 7 yeni kural, RULES 22 → 29
+Kablaj tasarımında kısa devreye ve yanlış besleme dağıtımına yol açan durumlar artık
+Kural Denetimi sekmesinde ve kanvas rozetlerinde görünüyor.
+
+| Kural | Şiddet | Ne yakalar |
+|---|---|---|
+| `net-power-ground-short` | hata | Besleme ve toprak aynı elektriksel ağda (GND'yi 28V'a bağlama) |
+| `net-voltage-conflict` | hata | Aynı ağda farklı gerilim seviyeleri (28V ile 5V) |
+| `net-power-to-ground-point` | hata | Besleme hattı konektör gövdesine / ekran bağına / topraklama noktasına bağlı |
+| `wire-voltage-over-cable` | hata | Kablonun çalışma gerilimi, kablo tipinin yalıtım gerilimini aşıyor |
+| `net-awg-mismatch` | uyarı | Aynı ağda ≥6 kademe kesit farkı — ince kablo korumasız kalır |
+| `splice-current-imbalance` | uyarı | Ek noktasında Kirchhoff dengesi tutmuyor (%5 tolerans) |
+| `net-multiple-ground-points` | uyarı | Aynı ağ ≥2 topraklama noktasına bağlı — toprak döngüsü |
+
+- **Net kurulumu** DRC'ye özgüdür: pin düzeyinde birleşme (diyot/direncin iki yakası
+  ayrı net kalır), terminal/splice/junction/ground/shieldTie elektriksel birleşme,
+  **dallanma noktası (breakout) birleştirilmez** — farklı devrelerin kabloları aynı
+  BP'de sonlanabilir. `ui/diagram.js`'in aksine sinyal adı üzerinden birleştirme yok.
+- **Sınıflandırma sezgiseldir** ve tablonun başında açıkça öyle yazar: önce `pin.netClass`
+  (doldurulmuşsa kesin bilgidir), sonra ad deseni. `PWR`, `COM`, `PE`, `VIN` çok anlamlı
+  oldukları için bilerek dışarıda; `28V_RTN` gibi dönüş hatları toprak sayılır.
+- Toprağın şaseye bağlanması **meşrudur**, hata sayılmaz.
+- Örnek projede yeni kuralların hiçbiri tetiklenmiyor — yanlış alarm üretmiyorlar.
+
+**Değerlendirilip eklenmeyenler (gerekçeleriyle):** "aynı nette çelişen sinyal adı"
+(bu projede sinyal adları konektöre yereldir — `ADC1_SIGNAL` ile `ADC2_SIGNAL` aynı nette
+meşru olarak bulunur, neredeyse her kabloda yanlış alarm verirdi); "toprak neti hiçbir
+toprak noktasına bağlı değil" (toprak, demeti konektör üzerinden meşru şekilde terk eder);
+"aynı sinyal adı iki ayrı nette" (D1 diyodunun iki yakasındaki `PWR_28V` yanlış alarm
+verirdi).
+
+### Kanvas: sol ve üst kenar duvarı kaldırıldı (`ui/diagram.js`)
+`onDragMove` içindeki `Math.max(0, …)` yüzünden öğeler kanvasın sol ve üst kenarının
+ötesine taşınamıyordu. Sınır `WORLD_MIN` / `WORLD_MAX` (±100000) bandına çevrildi.
+
+Negatif koordinatın güvenliği tek tek doğrulandı: `fitToView` sınırları min/max ile
+bulur (işaretten bağımsız), `drawGrid` **ekran uzayında** çizdiği için ızgara
+kaybolmaz, kement seçimi `normRect` kullanır, `schema.js` / `migrate.js` x/y'yi ham
+sayı olarak saklar (kaydet/aç turunda negatif korunur), montaj çizimi · wiring ·
+PDF blok şema koordinatlarını hiç okumaz.
+
+### Otomatik yerleşim (`ui/diagram.js`, `index.html`, `app.js`)
+Araç çubuğuna **Otomatik Yerleşim** düğmesi (**Ctrl+L**, ayrıca boş alana sağ tık
+menüsünde). Karman çorman olmuş bir şemayı tek tıkla düzene sokar.
+
+- Katmanlı (layered) yerleşim: bağlantısız demetler ayrı bantlara → her bantta çift
+  BFS ile en uzun eksen bulunup derinlik = sütun → sütun içi sıra, komşuların y
+  **ortancasına** göre 4 ileri-geri geçişle düzeltilir (kesişme azaltma) → gerçek kutu
+  boyutlarıyla (konektör yüksekliği pin sayısına bağlı) çakışmasız istifleme.
+- Force-directed **bilerek seçilmedi**: rastgele başlangıç gerektirir, determinizmi bozar.
+  Tüm eşitlikler varlığın proje içindeki sabit sırasıyla bozulur — aynı proje, aynı sonuç.
+- `HDiagram.autoArrangePositions(state)` saf hesaptır (DOM'a dokunmaz, state'i
+  değiştirmez); `autoArrange()` onu tek geçmiş adımı olarak uygular, Ctrl+Z geri alır.
+  Yerleşim hiçbir şeyi kilitlemez, öğeler sonrasında elle taşınmaya devam edilebilir.
+
+### Montaj çizimi: boy ölçeği artık monoton (`render/assembly.js`)
+**Bildirilen hata:** 450 mm'lik kablaj, 290 mm'likten daha kısa görünüyordu. İki nedeni vardı:
+
+1. `layoutX` her parçayı `Math.max(MIN_SEG, Math.min(MAX_SEG, len*scale))` ile ayrı ayrı
+   kırpıyordu; tipik bir projede 290 mm de 450 mm de üst sınıra çarpıp **aynı** boyda
+   çiziliyordu. Kırpma tek başına sırayı tersine çeviremez, yalnızca düzler.
+2. Asıl tersine çeviren: bir parçanın **görünen** boyu, çizilen mesafeden uçlardaki
+   sembol payları düşülerek kalandır. Kalın backshell + buşonlu bir konektör uçta
+   ~90 px yer. İki parça da 330'a kırpılınca, ucunda `emi-band` + `molded` olan 450 mm'lik
+   dal 241 px, ucu çıplak 290 mm'lik dal 330 px görünüyordu.
+
+**Çözüm:**
+- `HAssembly.segmentDrawLengths(lengths, opts)` — saf, dışa açık ölçek fonksiyonu.
+  Boylar tekilleştirilip kuvvet eğrisiyle banda yayılır, ardışık farklı boylar arasında
+  en az `minStep` px fark **zorlanır** (kesin artan), taşma olursa bant sırayı bozmadan
+  geri sıkıştırılır.
+- Sembol payları önce sıfır noktasında ölçülüp çizim mesafesine eklenir; böylece
+  **görünen** koşu tam olarak eşlenen değere eşit olur — backshell artık boy farkını yemez.
+- Bant üst sınırı zincir derinliğine göre daralır, uzun zincirler sayfayı taşırmaz.
+- **Ortak ölçek:** eskiden her demet ağacı kendi ölçeğini kuruyordu, yani "AYRI DEMET 2"
+  içindeki 600 mm birincideki 200 mm ile aynı boyda çizilebiliyordu. Artık sayfadaki
+  tüm demetler tek ölçeği paylaşır.
+- Saplar (stub) sabit boyludur ve garantinin dışındadır — kodda açıklandı.
+- Ölçü metinleri **gerçek mm** olarak kalır; çizime `ÖLÇEKLİ DEĞİLDİR` notu eklendi.
+- `.as-seg-text` artık `data-len` / `data-draw` / `data-stub` bildiriyor (`.as-sym`
+  üzerindeki `data-rear` / `data-face` ile aynı kalıp): çizilen boy sırası testlerden
+  doğrudan ölçülebiliyor. Dal parçalarında etiketin x1'i eğri sonrasına kaydığı için
+  `data-draw` düz ucu değil **tüm yatay açıklığı** yazar.
+
+### Uyarı rozeti önbelleği (`ui/diagram.js`, `app.js`)
+`drcSignature()` yalnızca sayı / uzunluk / AWG içeriyordu ve `invalidateWarnings()` hiç
+çağrılmıyordu; kullanıcı bir sinyali GND'den +28V'a çevirdiğinde kanvas rozetleri
+yapısal bir değişiklik olana kadar bayat kalabiliyordu (yeni elektriksel kurallarla
+birlikte bu görünür bir hataya dönüşürdü). İmzaya `pin.signal`, `pin.netClass`,
+`pin.contactSize`, `terminal.signal`, `node.type`, `wire.voltageV`, `wire.currentA`,
+`wire.cableType`, `wire.shielded` alanları eklendi (ucuz FNV-1a karışımı) ve
+`markDirty` / `clearDirty` artık önbelleği açıkça geçersizleştiriyor.
+
+### Testler
+17 paket / 602 test → **19 paket / 727 test.**
+
+- `tests/elecdrc-test.js` (yeni, 64): her yeni kural için tetiklenme + yanlış alarm +
+  bozuk veri; örnek projede yeni bulgu çıkmadığı; 200 konektör / 1990 kablo başarım testi.
+- `tests/layout-test.js` (yeni, 24): negatife taşıma, çoklu seçimde göreli konum,
+  `fitToView` negatifte, kaydet/aç turu; yerleşimde çakışmasızlık, determinizm, saflık,
+  grup ayrışması, boş / tek öğe, tek geçmiş adımı, sonrasında elle taşıma.
+- `tests/assembly-test.js` 41 → 62: 290 / 450 vakası, 300 turluk rastgele monotonluk
+  özellik testi, kenar durumları, çizilen genişliğin `data-draw` üzerinden ölçülmesi.
+- `tests/viewsearch-test.js` 67 → 83: hedef gösterimi, kısayol benzersizliği ve
+  rezerve tuşlarla çakışmama, çubuk sırası, simgelerin varlığı, DRC imzası.
+
+---
+
 ## [2.8.0] - 2026-08-20 — Hazır kablaj, sağ tık modu, konektör görselleri, EHSİM stok numarası ve sade arayüz
 
 ### Hazır kablaj (`data/cables.js`, `ui/diagram.js`, `ui/inspector.js`)

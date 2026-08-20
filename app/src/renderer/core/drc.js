@@ -98,6 +98,8 @@
       tr: 'Aynı iki nokta arasında yinelenen kablo' },
     { id: 'wire-self-loop', severity: 'error', category: 'electrical',
       tr: 'Kablonun iki ucu aynı noktaya bağlı' },
+    { id: 'net-power-ground-short', severity: 'error', category: 'electrical',
+      tr: 'Besleme ile toprak aynı elektriksel ağda — kısa devre' },
 
     /* --- Kontak / Crimp --- */
     { id: 'contact-awg-mismatch', severity: 'error', category: 'contact',
@@ -112,12 +114,24 @@
       tr: 'Kablonun akımı AWG taşıma kapasitesini aşıyor' },
     { id: 'current-over-contact', severity: 'error', category: 'current',
       tr: 'Kablonun akımı kontak boyutunun akım sınırını aşıyor' },
+    { id: 'net-voltage-conflict', severity: 'error', category: 'current',
+      tr: 'Aynı elektriksel ağda farklı gerilim seviyeleri' },
+    { id: 'wire-voltage-over-cable', severity: 'error', category: 'current',
+      tr: 'Kablonun gerilimi kablo tipinin yalıtım gerilimini aşıyor' },
+    { id: 'net-awg-mismatch', severity: 'warning', category: 'current',
+      tr: 'Aynı elektriksel ağda birbirinden çok farklı kesitler' },
+    { id: 'splice-current-imbalance', severity: 'warning', category: 'current',
+      tr: 'Ek noktasında giren ve çıkan akım dengelenmiyor' },
 
     /* --- Ekran / Topraklama --- */
     { id: 'shield-not-terminated', severity: 'warning', category: 'shield',
       tr: 'Ekranlı kablonun ekranı hiçbir uçta sonlandırılmamış' },
     { id: 'shell-pin-no-shell', severity: 'error', category: 'shield',
       tr: 'Gövdesi olmayan konektörde gövde (SH) pinine bağlantı' },
+    { id: 'net-power-to-ground-point', severity: 'error', category: 'shield',
+      tr: 'Besleme hattı gövdeye, ekrana veya topraklama noktasına bağlı' },
+    { id: 'net-multiple-ground-points', severity: 'warning', category: 'shield',
+      tr: 'Aynı elektriksel ağ birden fazla topraklama noktasına bağlı (toprak döngüsü)' },
 
     /* --- Konektör --- */
     { id: 'cavity-overflow', severity: 'error', category: 'connector',
@@ -594,6 +608,414 @@
           refDesOf(c),
           'Konektörün gövde tanımını açın (metal kabuk) veya SH pinindeki bağlantıyı bir topraklama noktasına taşıyın.');
       });
+    });
+  };
+
+  /* ================= ELEKTRİKSEL AĞ (NET) GÜVENLİĞİ =================
+   *
+   * Bu bölümdeki kurallar "GND'yi 28 V'a bağlamak" türü elektriksel hataları
+   * arar. Bunun için önce elektriksel ağlar (net) kurulur: kablolar üzerinden
+   * birbirine ulaşan uçlar aynı nettir.
+   *
+   * NET KURULUMU — bilinçli kararlar
+   *   - Konektör ve hat üstü eleman uçları PİN düzeyinde birleşir; bir elemanın
+   *     iki pini (ör. diyodun anodu ile katodu) birbirine BAĞLANMAZ. Böylece
+   *     diyot / direnç gibi elemanların iki yakası ayrı net kalır.
+   *   - Terminal, ek noktası (splice), birleşme noktası (junction), topraklama
+   *     noktası ve ekran bağlantı noktası ELEKTRİKSEL birleşmedir; oraya gelen
+   *     kabloların tamamı tek nettir.
+   *   - DALLANMA NOKTASI (breakout) elektriksel birleşme SAYILMAZ. Dallanma
+   *     noktası demetin mekanik olarak ayrıldığı yerdir ve farklı devrelerin
+   *     kabloları aynı noktada sonlanabilir; birleştirmek yanlış kısa devre
+   *     alarmı üretirdi. (Yanlış alarm, hiç alarm vermemekten kötüdür.)
+   *   - Sinyal ADI üzerinden birleştirme YAPILMAZ. Blok şemadaki net vurgusu
+   *     kolaylık olsun diye aynı adlı uçları birleştirir; denetim birleştirmez,
+   *     yalnızca fiziksel bağlantıya bakar.
+   *
+   * Bu bölüm saf mantıktır: DOM'a dokunmaz, durumu değiştirmez ve ağlar denetim
+   * başına yalnızca BİR KEZ kurulup (ctx._nets) tüm kurallarca paylaşılır.
+   */
+
+  /* ---- Sinyal adı sınıflandırması — SEZGİSELDİR (heuristic) ----
+   *
+   * UYARI: Aşağıdaki desenler sektörde yaygın adlandırma alışkanlıklarından
+   * çıkarılmıştır; bir standarttan alınmamıştır ve projenin kendi adlandırma
+   * kuralına bağlıdır. Bu yüzden tabloya YALNIZCA emin olunan desenler kondu.
+   * Bir ad çözülemezse sınıfı boş kalır ve o uç için hiçbir bulgu üretilmez.
+   *
+   * KESİN BİLGİ ÖNCE GELİR: pin.netClass alanı doldurulmuşsa o kullanılır;
+   * sinyal adına ancak netClass boşsa veya tanınmıyorsa bakılır.
+   *
+   * Bilerek DIŞARIDA bırakılanlar (çok anlamlı oldukları için):
+   *   PWR / POWER  — "PWR_EN" gibi kumanda uçlarında da geçer
+   *   COM / COMMON — seri port ya da röle ortak ucu olabilir
+   *   PE / RET     — bu kısaltmalar başka anlamlarda da kullanılıyor
+   *   VIN          — "video in" olabilir
+   */
+  const GROUND_TOKENS = new Set([
+    'GND', 'GROUND', 'AGND', 'DGND', 'PGND', 'SGND', 'CGND', 'RGND',
+    'GNDA', 'GNDD', 'GNDP', 'RTN', 'RETURN', 'CHASSIS', 'EARTH',
+    '0V', '0VDC', 'TOPRAK', 'ŞASE', 'SASE'
+  ]);
+
+  const POWER_TOKENS = new Set([
+    'VCC', 'VDD', 'VEE', 'VBAT', 'VBATT', 'BATT', 'BATTERY', 'VBUS', 'B+', 'BAT+'
+  ]);
+
+  /* Gerilim taşıyan ad parçaları: 28V, +28V, 28VDC, 3.3V, 3V3, P28V, N15V */
+  const RE_VOLT = /^\+?(\d+(?:\.\d+)?)V(?:DC)?$/;
+  const RE_VOLT_MID = /^(\d+)V(\d+)$/;
+  const RE_VOLT_PN = /^[PN](\d+(?:\.\d+)?)V$/;
+
+  /* netClass doldurulmuşsa KESİN bilgidir. 'other' = "besleme de toprak da
+   * değil" demektir; o uçta sinyal adına hiç bakılmaz. */
+  const NET_CLASS_MAP = {
+    'power': 'power', 'guc': 'power', 'güc': 'power', 'güç': 'power', 'guç': 'power',
+    'besleme': 'power', 'supply': 'power', 'pwr': 'power',
+    'ground': 'ground', 'gnd': 'ground', 'toprak': 'ground', 'sase': 'ground',
+    'şase': 'ground', 'chassis': 'ground', 'return': 'ground', 'rtn': 'ground',
+    'donus': 'ground', 'dönüş': 'ground', 'donuş': 'ground',
+    'signal': 'other', 'sinyal': 'other', 'data': 'other', 'veri': 'other',
+    'shield': 'other', 'ekran': 'other'
+  };
+
+  const NO_CLASS = { cls: '', volt: null };
+
+  /* Türkçe "I/İ" tuzağına düşmeden küçük harfe indirger. */
+  function trLower(v) {
+    return String(v == null ? '' : v)
+      .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
+      .toLowerCase().trim();
+  }
+
+  /* Sinyal adını parçalara ayırır. Ayraç olarak '_', '-', boşluk vb. kullanılır;
+   * '+' ve '.' korunur (ör. "B+", "3.3V"). Büyük harfe çevirirken Türkçe yerel
+   * ayarı KULLANILMAZ: 'chassis' → 'CHASSİS' olmamalıdır. */
+  function sigTokens(name) {
+    const s = String(name == null ? '' : name).toUpperCase().trim();
+    if (!s) return [];
+    return s.split(/[^A-Z0-9.+ŞĞÜÖÇİ]+/).filter(Boolean);
+  }
+
+  function voltOfToken(tok) {
+    let m = RE_VOLT.exec(tok);
+    if (m) return Number(m[1]);
+    m = RE_VOLT_MID.exec(tok);
+    if (m) return Number(m[1] + '.' + m[2]);
+    m = RE_VOLT_PN.exec(tok);
+    if (m) return Number(m[1]);
+    return null;
+  }
+
+  /* { cls: 'power'|'ground'|'', volt: sayı|null } */
+  function classifySignalName(name) {
+    const toks = sigTokens(name);
+    let ground = false, power = false, volt = null;
+    toks.forEach((t) => {
+      if (GROUND_TOKENS.has(t)) { ground = true; return; }
+      if (POWER_TOKENS.has(t)) { power = true; return; }
+      const v = voltOfToken(t);
+      if (v === null) return;
+      if (v === 0) { ground = true; return; }        // 0V = toprak
+      power = true;
+      if (volt === null) volt = v;
+    });
+    /* Dönüş hattı gerilim taşımaz: "28V_RTN" toprak sayılır, 28 V değil. */
+    if (ground) return { cls: 'ground', volt: null };
+    if (power) return { cls: 'power', volt: volt };
+    return NO_CLASS;
+  }
+
+  function endSignalName(end) {
+    if (!end || !end.valid) return '';
+    if (end.pin) return String(end.pin.signal || '').trim();
+    if (end.kind === 'terminal' && end.entity) return String(end.entity.signal || '').trim();
+    return '';
+  }
+
+  /* Bir ucun elektriksel sınıfı: önce netClass (kesin), sonra sinyal adı. */
+  function endClass(end) {
+    if (!end || !end.valid) return NO_CLASS;
+    const nc = end.pin ? trLower(end.pin.netClass) : '';
+    if (nc) {
+      const mapped = NET_CLASS_MAP[nc];
+      if (mapped === 'other') return NO_CLASS;
+      if (mapped === 'ground') return { cls: 'ground', volt: null };
+      if (mapped === 'power') {
+        const byName = classifySignalName(endSignalName(end));
+        return { cls: 'power', volt: byName.cls === 'power' ? byName.volt : null };
+      }
+      /* netClass doğrudan gerilim yazılmış olabilir (ör. "+28V") */
+      const byClass = classifySignalName(nc);
+      if (byClass.cls) return byClass;
+    }
+    return classifySignalName(endSignalName(end));
+  }
+
+  function entityRefOf(end) {
+    if (!end || !end.kind || !end.refId) return null;
+    const e = { kind: end.kind, refId: end.refId };
+    if (end.pin) e.pinId = end.pin.id;
+    return e;
+  }
+
+  function endLabels(ends) {
+    return ends.map((e) => e.label + (endSignalName(e) ? ' (' + endSignalName(e) + ')' : ''));
+  }
+
+  /* ---- Ağ kurulumu (birleşme-bulma / union-find) ---- */
+
+  function netEndKey(link, end, isA) {
+    /* Dallanma noktası elektriksel birleşme değildir: her kablo ucu ayrı kalır. */
+    if (end.kind === 'node' && end.entity && end.entity.type === 'breakout') {
+      return 'bp:' + (link.wire.id || 'w') + ':' + (isA ? 'A' : 'B') + ':' + end.refId;
+    }
+    return end.key;
+  }
+
+  function netsOf(ctx) {
+    if (ctx._nets) return ctx._nets;
+
+    const parent = new Map();
+    const find = (k) => {
+      if (!parent.has(k)) { parent.set(k, k); return k; }
+      let r = k;
+      while (parent.get(r) !== r) r = parent.get(r);
+      while (parent.get(k) !== r) { const nx = parent.get(k); parent.set(k, r); k = nx; }
+      return r;
+    };
+    const union = (x, y) => {
+      const rx = find(x), ry = find(y);
+      if (rx !== ry) parent.set(rx, ry);
+    };
+
+    /* Yalnızca iki ucu da çözülebilen kablolar ağ kurar; bozuk uçlar
+     * `wire-dangling-end` kuralında ayrıca raporlanır. */
+    const good = ctx.links.filter((l) => l.a.valid && l.b.valid);
+    good.forEach((l) => { union(netEndKey(l, l.a, true), netEndKey(l, l.b, false)); });
+
+    const byRoot = new Map();
+    good.forEach((l) => {
+      const root = find(netEndKey(l, l.a, true));
+      let n = byRoot.get(root);
+      if (!n) { n = { id: root, links: [], ends: [], seen: new Set() }; byRoot.set(root, n); }
+      n.links.push(l);
+      [[l.a, true], [l.b, false]].forEach((pr) => {
+        const k = netEndKey(l, pr[0], pr[1]);
+        if (n.seen.has(k)) return;
+        n.seen.add(k);
+        n.ends.push(pr[0]);
+      });
+    });
+
+    const out = [];
+    byRoot.forEach((n) => {
+      n.powerEnds = [];
+      n.groundEnds = [];
+      n.volts = [];        // { v, src } — yalnızca besleme sınıfı uçlardan
+      n.groundNodes = [];  // topraklama noktaları (node.type === 'ground')
+      n.bondEnds = [];     // { end, tr } gövde / ekran / topraklama bağları
+      n.ends.forEach((e) => {
+        const c = endClass(e);
+        if (c.cls === 'power') {
+          n.powerEnds.push(e);
+          if (c.volt !== null) n.volts.push({ v: c.volt, src: e.label });
+        } else if (c.cls === 'ground') {
+          n.groundEnds.push(e);
+        }
+        if (e.pin && e.pin.isShell) {
+          n.bondEnds.push({ end: e, tr: 'konektör gövdesi (SH pini)' });
+        } else if (e.kind === 'node' && e.entity && e.entity.type === 'ground') {
+          n.bondEnds.push({ end: e, tr: 'topraklama noktası' });
+          n.groundNodes.push(e);
+        } else if (e.kind === 'node' && e.entity && e.entity.type === 'shieldTie') {
+          n.bondEnds.push({ end: e, tr: 'ekran bağlantı noktası' });
+        }
+      });
+      n.label = joinShort(n.links.map((l) => l.label), 4);
+      delete n.seen;
+      out.push(n);
+    });
+
+    ctx._nets = out;
+    return out;
+  }
+
+  /* Ağdaki bir bulgunun işaret edeceği varlık: önce pinli bir uç seçilir. */
+  function netTarget(ends) {
+    const withPin = ends.find((e) => e.pin);
+    return withPin || ends[0] || null;
+  }
+
+  RUNNERS['net-power-ground-short'] = function (ctx, add) {
+    netsOf(ctx).forEach((net) => {
+      if (!net.powerEnds.length || !net.groundEnds.length) return;
+      const target = netTarget(net.powerEnds);
+      add('net-power-ground-short',
+        'Besleme ve toprak aynı elektriksel ağda: ' +
+        joinShort(endLabels(net.powerEnds), 4) + ' ile ' +
+        joinShort(endLabels(net.groundEnds), 4) + ' ' +
+        net.links.length + ' kablo üzerinden birbirine bağlı (' + net.label + ')',
+        entityRefOf(target),
+        target ? target.refDes : '',
+        'Bu bağlantı besleme hattını doğrudan toprağa kısa devre eder: kabloların birini ' +
+        'ayırın veya uçların sinyal adlarını / net sınıflarını düzeltin.');
+    });
+  };
+
+  RUNNERS['net-voltage-conflict'] = function (ctx, add) {
+    netsOf(ctx).forEach((net) => {
+      const seen = new Map();     // yuvarlanmış gerilim -> kaynak etiketi
+      const put = (v, src) => {
+        const n = Math.round(v * 10) / 10;
+        if (!seen.has(n)) seen.set(n, src);
+      };
+      net.volts.forEach((x) => put(x.v, x.src));
+      /* Kablo üzerinde elle girilmiş çalışma gerilimi de karşılaştırmaya girer. */
+      net.links.forEach((l) => {
+        const v = toNum(l.wire.voltageV);
+        if (v === null || v <= 0) return;
+        put(v, l.label);
+      });
+      if (seen.size < 2) return;
+      const rows = [];
+      seen.forEach((src, v) => rows.push({ v: v, src: src }));
+      rows.sort((a, b) => b.v - a.v);
+      const target = netTarget(net.powerEnds.length ? net.powerEnds : net.ends);
+      add('net-voltage-conflict',
+        'Aynı elektriksel ağda farklı gerilim seviyeleri: ' +
+        joinShort(rows.map((r) => r.v + ' V (' + r.src + ')'), 5),
+        entityRefOf(target),
+        target ? target.refDes : '',
+        'Farklı gerilim seviyeleri aynı hatta birleşmemelidir; hatları ayırın ya da ' +
+        'yanlış girilmiş gerilim değerini / sinyal adını düzeltin.');
+    });
+  };
+
+  RUNNERS['wire-voltage-over-cable'] = function (ctx, add) {
+    ctx.links.forEach((l) => {
+      const v = toNum(l.wire.voltageV);
+      if (v === null || v <= 0) return;
+      if (!l.wire.cableId) return;
+      const cab = ctx.cableById.get(l.wire.cableId);
+      if (!cab) return;
+      /* Yalıtım gerilimi önce kablo kaydından, yoksa katalog kaydından okunur;
+       * bilinmiyorsa (null) karar verilmez ve bulgu üretilmez. */
+      let rating = toNum(cab.voltageV);
+      if (rating === null && cab.catalogId && typeof HCables !== 'undefined' && HCables.findById) {
+        const entry = HCables.findById(cab.catalogId);
+        if (entry) rating = toNum(entry.voltageV);
+      }
+      if (rating === null || rating <= 0 || v <= rating) return;
+      add('wire-voltage-over-cable',
+        l.label + ': ' + v + ' V çalışma gerilimi, ' + refDesOf(cab) +
+        ' kablosunun ' + rating + ' V yalıtım gerilimini aşıyor',
+        { kind: 'wire', refId: l.wire.id },
+        l.label,
+        'Daha yüksek yalıtım gerilimli bir kablo tipi seçin veya kablonun çalışma gerilimini düzeltin.');
+    });
+  };
+
+  /* Ekran / gövde bağı kabloları kesit karşılaştırmasına girmez: bunlar arıza
+   * akımına değil EMI gereksinimine göre seçilir ve doğal olarak incedir. */
+  function isBondWire(ctx, l) {
+    if (isShielded(ctx, l.wire)) return true;
+    return [l.a, l.b].some((e) => e.valid && (
+      (e.pin && e.pin.isShell) ||
+      (e.kind === 'node' && e.entity && e.entity.type === 'shieldTie')));
+  }
+
+  /* AWG farkı bu değere ulaşınca uyarı verilir. 6 kademe ≈ 4 kat kesit farkı
+   * demektir (ör. AWG18 ile AWG24); ince kablo, kalın kablonun beslediği arıza
+   * akımına karşı korumasız kalır. */
+  const AWG_SPREAD_LIMIT = 6;
+
+  RUNNERS['net-awg-mismatch'] = function (ctx, add) {
+    netsOf(ctx).forEach((net) => {
+      if (net.links.length < 2) return;
+      const rows = [];
+      net.links.forEach((l) => {
+        if (isBondWire(ctx, l)) return;
+        const awg = toNum(wireAwg(ctx, l.wire));
+        if (awg === null) return;
+        rows.push({ awg: awg, label: l.label, wireId: l.wire.id });
+      });
+      if (rows.length < 2) return;
+      rows.sort((a, b) => a.awg - b.awg);
+      const thick = rows[0], thin = rows[rows.length - 1];
+      if (thin.awg - thick.awg < AWG_SPREAD_LIMIT) return;
+      add('net-awg-mismatch',
+        'Aynı elektriksel ağda AWG' + thick.awg + ' (' + thick.label + ') ile AWG' +
+        thin.awg + ' (' + thin.label + ') bir arada — ' + (thin.awg - thick.awg) +
+        ' kademe kesit farkı var',
+        { kind: 'wire', refId: thin.wireId },
+        thin.label,
+        'İnce kabloyu kalınlaştırın veya ince kolu ayrı bir sigorta/koruma ile besleyin; ' +
+        'aksi hâlde arıza akımında yalnızca ince kablo yanar.');
+    });
+  };
+
+  RUNNERS['splice-current-imbalance'] = function (ctx, add) {
+    ctx.nodes.forEach((n) => {
+      if (!n || !n.id) return;
+      if (n.type !== 'splice' && n.type !== 'junction') return;
+      const entries = ctx.endsAtEntity.get(entKey('node', n.id)) || [];
+      const seen = new Set();
+      const rows = [];
+      let missing = false;
+      entries.forEach((e) => {
+        const id = e.link.wire.id;
+        if (id && seen.has(id)) return;
+        if (id) seen.add(id);
+        const cur = toNum(e.link.wire.currentA);
+        if (cur === null || cur <= 0) { missing = true; return; }
+        rows.push({ cur: cur, label: e.link.label });
+      });
+      /* Akımı girilmemiş tek bir kablo bile varsa denge kurulamaz: karar
+       * verilmez ve bulgu üretilmez (uydurma veri yok). */
+      if (missing || rows.length < 2) return;
+      rows.sort((a, b) => b.cur - a.cur);
+      const feed = rows[0];
+      const rest = rows.slice(1).reduce((t, r) => t + r.cur, 0);
+      const diff = Math.abs(feed.cur - rest);
+      const tol = Math.max(0.1, feed.cur * 0.05);
+      if (diff <= tol) return;
+      add('splice-current-imbalance',
+        refDesOf(n) + ': en yüklü kol ' + feed.cur + ' A (' + feed.label +
+        '), diğer kolların toplamı ' + (Math.round(rest * 100) / 100) + ' A — fark ' +
+        (Math.round(diff * 100) / 100) + ' A',
+        { kind: 'node', refId: n.id },
+        refDesOf(n),
+        'Ek noktasında giren akım çıkan akımların toplamına eşit olmalıdır (Kirchhoff); ' +
+        'kabloların akım değerlerini gözden geçirin veya eksik kolu ekleyin.');
+    });
+  };
+
+  RUNNERS['net-power-to-ground-point'] = function (ctx, add) {
+    netsOf(ctx).forEach((net) => {
+      if (!net.powerEnds.length || !net.bondEnds.length) return;
+      const bond = net.bondEnds[0];
+      add('net-power-to-ground-point',
+        'Besleme hattı ' + joinShort(endLabels(net.powerEnds), 3) + ', ' +
+        bond.end.label + ' (' + bond.tr + ') ile aynı elektriksel ağda',
+        entityRefOf(bond.end),
+        bond.end.refDes,
+        'Besleme hattı gövdeye, ekrana veya şase topraklamasına bağlanamaz — bu doğrudan ' +
+        'kısa devredir. Bağlantıyı ayırın. (Toprak hattının şaseye bağlanması normaldir.)');
+    });
+  };
+
+  RUNNERS['net-multiple-ground-points'] = function (ctx, add) {
+    netsOf(ctx).forEach((net) => {
+      if (net.groundNodes.length < 2) return;
+      const target = net.groundNodes[0];
+      add('net-multiple-ground-points',
+        'Aynı elektriksel ağ ' + net.groundNodes.length + ' ayrı topraklama noktasına bağlı: ' +
+        joinShort(net.groundNodes.map((e) => e.label), 5),
+        entityRefOf(target),
+        target.refDes,
+        'Çok noktalı topraklama şase üzerinden dolaşan akıma (toprak döngüsü) yol açar; ' +
+        'tek nokta topraklama isteniyorsa fazla bağı ayırın.');
     });
   };
 
