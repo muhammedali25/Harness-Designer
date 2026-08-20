@@ -10,6 +10,7 @@
  *   components  Hat üstü elemanlar (diyot, direnç, kondansatör, sigorta, ferrit)
  *   cables      Çok damarlı kablo tanımları (damarlar bu tanımdan gelir)
  *   wires       Tek bir iletken (uç A -> uç B)
+ *   wireGroups  Birlikte sarılan / demetlenen damar grupları (bükümlü çift, üçlü, demet)
  *   segments    Demet parçası (nokta -> nokta), uzunluk burada tanımlanır
  */
 (function () {
@@ -431,6 +432,251 @@
     return s;
   }
 
+  /* ================= Damar grupları (bükümlü çift / üçlü / demet) =================
+   *
+   * BÜKÜMLÜLÜK TEK BİR KABLONUN ÖZELLİĞİ DEĞİLDİR. Bükümlü çift, iki (veya daha
+   * fazla) damarın birbirine sarılmasıyla oluşan bir İLİŞKİDİR. Bu nedenle büküm
+   * bilgisi state.wireGroups içinde ayrı bir varlık olarak tutulur.
+   *
+   * wire.twisted alanı KALDIRILMADI; artık grup üyeliğinden TÜRETİLEN bir yansıma
+   * olarak korunuyor. Böylece çizim (render/wiredrawing.js), PDF tablosu ve test
+   * planı gibi eski tüketiciler ile v1/v2 proje dosyaları hiç bozulmadan çalışır.
+   *
+   * Grup düzeyindeki 'shielded' alanı ORTAK ekranı (grubun etrafındaki tek ekran)
+   * anlatır; üye kabloların wire.shielded alanına bilerek yazılmaz — o alan
+   * kablonun kendi ekranını ifade eder ve DRC / test planı onu ayrı yorumlar.
+   */
+
+  const WIRE_GROUP_TYPES = [
+    { id: 'twisted-pair', tr: 'Bükümlü Çift (Twisted Pair)', minWires: 2, maxWires: 2, twisted: true, prefix: 'TP' },
+    { id: 'twisted-triple', tr: 'Bükümlü Üçlü (Twisted Triple)', minWires: 3, maxWires: 3, twisted: true, prefix: 'TT' },
+    { id: 'twisted-quad', tr: 'Bükümlü Dörtlü (Twisted Quad)', minWires: 4, maxWires: 4, twisted: true, prefix: 'TQ' },
+    /* maxWires === null -> üst sınır yok */
+    { id: 'bundle', tr: 'Damar Demeti (Bundle)', minWires: 2, maxWires: null, twisted: false, prefix: 'BD' },
+    { id: 'shielded-group', tr: 'Ortak Ekranlı Grup (Shielded Group)', minWires: 2, maxWires: null, twisted: false, prefix: 'SG' }
+  ];
+
+  function wireGroupType(id) {
+    return WIRE_GROUP_TYPES.find((t) => t.id === id) || null;
+  }
+
+  function isTwistedGroupType(id) {
+    const d = wireGroupType(id);
+    return !!(d && d.twisted);
+  }
+
+  /* SAVUNMACI ERİŞİM: eski projelerde (ve core/migrate.js normalizeV2 dizisinde yer
+     almadığı için) state.wireGroups tanımsız olabilir. Buradaki tüm fonksiyonlar
+     diziyi bu kapı üzerinden okur; hiçbiri eksik alanda çökmez. */
+  function wireGroupList(state) {
+    if (!state) return [];
+    if (!Array.isArray(state.wireGroups)) state.wireGroups = [];
+    return state.wireGroups;
+  }
+
+  function findWireGroup(state, id) {
+    return wireGroupList(state).find((g) => g.id === id) || null;
+  }
+
+  /* Bir kablonun üye olduğu tüm gruplar */
+  function groupsOfWire(state, wireId) {
+    if (!wireId) return [];
+    return wireGroupList(state).filter((g) => Array.isArray(g.wireIds) && g.wireIds.indexOf(wireId) >= 0);
+  }
+
+  /* Bir kablonun bükümünü grup üyeliğinden yeniden türetir.
+     Grup üyeliği hiç değişmemiş kablolara DOKUNULMAZ (eski projelerde elle
+     işaretlenmiş wire.twisted değerleri bu sayede korunur). */
+  function refreshWireTwist(state, wireId) {
+    const w = findWire(state, wireId);
+    if (!w) return;
+    const twistGroups = groupsOfWire(state, wireId).filter((g) => isTwistedGroupType(g.type));
+    w.twisted = twistGroups.length > 0;
+    const stepped = twistGroups.find((g) => g.twistPerMeter);
+    if (stepped) w.twistPerMeter = stepped.twistPerMeter;
+  }
+
+  /* Grubun tüm üyelerinin türetilmiş alanlarını tazeler */
+  function syncWireGroupMembers(state, group) {
+    if (!group || !Array.isArray(group.wireIds)) return;
+    group.wireIds.forEach((id) => refreshWireTwist(state, id));
+  }
+
+  function nextGroupRefDes(state, def) {
+    const prefix = (def && def.prefix) || 'G';
+    const n = wireGroupList(state).filter((g) => g.type === (def && def.id)).length + 1;
+    return prefix + n;
+  }
+
+  function addWireGroup(state, opts) {
+    opts = opts || {};
+    const def = wireGroupType(opts.type) || WIRE_GROUP_TYPES[0];
+    /* Yinelenen kimlikler burada temizlenir; doğrulama yine de uyarır. */
+    const ids = [];
+    (Array.isArray(opts.wireIds) ? opts.wireIds : []).forEach((id) => {
+      if (id && ids.indexOf(id) < 0) ids.push(id);
+    });
+    const g = {
+      id: nextId('wgrp'),
+      refDes: opts.refDes || nextGroupRefDes(state, def),
+      type: def.id,
+      wireIds: ids,
+      twistPerMeter: opts.twistPerMeter || '',
+      shielded: opts.shielded != null ? !!opts.shielded : (def.id === 'shielded-group'),
+      shieldTermination: opts.shieldTermination || '',
+      note: opts.note || ''
+    };
+    wireGroupList(state).push(g);
+    syncWireGroupMembers(state, g);
+    return g;
+  }
+
+  function removeWireGroup(state, id) {
+    const g = findWireGroup(state, id);
+    if (!g) return null;
+    const members = (g.wireIds || []).slice();
+    state.wireGroups = wireGroupList(state).filter((x) => x.id !== id);
+    /* Grup kalkınca üyelerin bükümü geri alınır — başka bir büküm grubunda
+       kalmadıkları sürece wire.twisted false olur. */
+    members.forEach((wid) => refreshWireTwist(state, wid));
+    return g;
+  }
+
+  /* Üye sayısı tipin altına düştüğünde ne yapılacağı — GEREKÇE:
+   *   • 0 veya 1 damar kalıyorsa grup fiziksel olarak anlamsızdır (tek damar
+   *     kendi kendine sarılamaz), grup SİLİNİR.
+   *   • 2+ damar kalıyorsa grup SİLİNMEZ, 'bundle' (demet) tipine düşürülür.
+   *     Sebep: kalan damarlar hâlâ birlikte gidiyor olabilir ve grubun notu /
+   *     ekran sonlandırma bilgisi kullanıcının girdiği veridir — sessizce
+   *     atılmamalı. Öte yandan 3 damarlı bir büküm 2 damar kalınca kendiliğinden
+   *     "bükümlü çift" sayılamaz: büküm adımı ve imalat yöntemi değişir. Bu
+   *     yüzden nötr 'bundle' tipine düşürülür ve büküm iddiası kaldırılır;
+   *     kullanıcı isterse denetçiden yeniden bükümlü çift tanımlar.
+   */
+  function reconcileGroupSize(state, group) {
+    if (!group) return 'yok';
+    const def = wireGroupType(group.type);
+    const ids = Array.isArray(group.wireIds) ? group.wireIds : (group.wireIds = []);
+    if (ids.length < 2) {
+      removeWireGroup(state, group.id);
+      return 'silindi';
+    }
+    if (def && ids.length < def.minWires && group.type !== 'bundle') {
+      group.type = 'bundle';
+      syncWireGroupMembers(state, group);
+      return 'demete-dusuruldu';
+    }
+    syncWireGroupMembers(state, group);
+    return 'korundu';
+  }
+
+  /* Kabloları gruplardan çıkarır (kablo silindiğinde veya elle çıkarıldığında) */
+  function detachWiresFromGroups(state, wireIds) {
+    const ids = Array.isArray(wireIds) ? wireIds : [wireIds];
+    if (!ids.length) return;
+    wireGroupList(state).slice().forEach((g) => {
+      if (!Array.isArray(g.wireIds)) { g.wireIds = []; return; }
+      const before = g.wireIds.length;
+      g.wireIds = g.wireIds.filter((id) => ids.indexOf(id) < 0);
+      if (g.wireIds.length !== before) reconcileGroupSize(state, g);
+    });
+    ids.forEach((id) => refreshWireTwist(state, id));
+  }
+
+  /* Tek bir kabloyu tek bir gruptan çıkarır */
+  function removeWireFromGroup(state, groupId, wireId) {
+    const g = findWireGroup(state, groupId);
+    if (!g) return 'yok';
+    g.wireIds = (g.wireIds || []).filter((id) => id !== wireId);
+    const res = reconcileGroupSize(state, g);
+    refreshWireTwist(state, wireId);
+    return res;
+  }
+
+  function addWireToGroup(state, groupId, wireId) {
+    const g = findWireGroup(state, groupId);
+    if (!g || !wireId) return null;
+    if (!Array.isArray(g.wireIds)) g.wireIds = [];
+    if (g.wireIds.indexOf(wireId) < 0) g.wireIds.push(wireId);
+    syncWireGroupMembers(state, g);
+    return g;
+  }
+
+  function wireGroupLabel(state, group) {
+    if (!group) return '';
+    const def = wireGroupType(group.type);
+    const name = def ? def.tr.split(' (')[0] : (group.type || 'Grup');
+    const n = (group.wireIds || []).length;
+    let s = name + ': ' + (group.refDes || '—') + ' — ' + n + ' damar';
+    if (group.twistPerMeter) s += ', ' + group.twistPerMeter;
+    if (group.shielded) s += ', ortak ekranlı';
+    return s;
+  }
+
+  function validateWireGroup(state, group) {
+    const errors = [];
+    if (!group || typeof group !== 'object') return { ok: false, errors: ['Damar grubu nesnesi yok.'] };
+
+    const def = wireGroupType(group.type);
+    if (!def) errors.push('Bilinmeyen damar grubu tipi: ' + group.type);
+
+    const ids = Array.isArray(group.wireIds) ? group.wireIds : [];
+    if (!ids.length) errors.push('Grupta hiç damar yok.');
+
+    /* Yinelenen üye */
+    const seen = {};
+    ids.forEach((id) => {
+      if (seen[id]) errors.push('Aynı kablo grupta birden fazla kez var: ' + id);
+      seen[id] = true;
+    });
+
+    /* Var olmayan kablo */
+    ids.forEach((id) => {
+      if (!findWire(state, id)) errors.push('Kablo bulunamadı: ' + id);
+    });
+
+    if (def) {
+      if (ids.length < def.minWires) {
+        errors.push(def.tr + ' en az ' + def.minWires + ' damar gerektirir (şu an ' + ids.length + ').');
+      }
+      if (def.maxWires != null && ids.length > def.maxWires) {
+        errors.push(def.tr + ' en fazla ' + def.maxWires + ' damar alabilir (şu an ' + ids.length + ').');
+      }
+      /* Bir damar aynı anda yalnızca TEK bir büküm grubunda olabilir; bükümlü
+         bir çift, ayrıca bir demetin (bundle) içinde yer alabilir. */
+      if (def.twisted) {
+        ids.forEach((id) => {
+          const others = groupsOfWire(state, id)
+            .filter((g) => g.id !== group.id && isTwistedGroupType(g.type));
+          if (others.length) {
+            const w = findWire(state, id);
+            const nm = w ? computeWireLabel(state, w) : id;
+            errors.push('Kablo birden fazla büküm grubunda olamaz: ' + nm +
+              ' → ' + others.map((g) => g.refDes || g.id).join(', '));
+          }
+        });
+      }
+    }
+    return { ok: errors.length === 0, errors: errors };
+  }
+
+  /* Tüm grupları tutarlı hale getirir: var olmayan üyeleri atar, yinelenenleri
+     temizler, küçülen grupları kurala göre düşürür/siler, bükümü tazeler.
+     Eski / elle düzenlenmiş dosyalar için savunma katmanıdır. */
+  function syncWireGroups(state) {
+    wireGroupList(state).slice().forEach((g) => {
+      if (!Array.isArray(g.wireIds)) g.wireIds = [];
+      const clean = [];
+      g.wireIds.forEach((id) => {
+        if (id && clean.indexOf(id) < 0 && findWire(state, id)) clean.push(id);
+      });
+      g.wireIds = clean;
+      if (!wireGroupType(g.type)) g.type = 'bundle';
+      reconcileGroupSize(state, g);
+    });
+    return wireGroupList(state);
+  }
+
   /* ================= Sorgular ================= */
 
   const COLLECTIONS = {
@@ -523,18 +769,22 @@
     const key = COLLECTIONS[kind];
     if (!key) return;
     state[key] = state[key].filter((e) => e.id !== id);
-    state.wires = state.wires.filter((w) =>
-      !(w.endA && w.endA.kind === kind && w.endA.refId === id) &&
-      !(w.endB && w.endB.kind === kind && w.endB.refId === id));
+    const dropped = state.wires.filter((w) =>
+      (w.endA && w.endA.kind === kind && w.endA.refId === id) ||
+      (w.endB && w.endB.kind === kind && w.endB.refId === id)).map((w) => w.id);
+    state.wires = state.wires.filter((w) => dropped.indexOf(w.id) < 0);
     state.wires.forEach((w) => {
       if (w.route) w.route = w.route.filter((r) => r !== id);
     });
     state.segments = state.segments.filter((s) =>
       !(s.fromRef && s.fromRef.refId === id) && !(s.toRef && s.toRef.refId === id));
+    /* Silinen kablolar damar gruplarından da düşer */
+    detachWiresFromGroups(state, dropped);
   }
 
   function removeWire(state, id) {
     state.wires = state.wires.filter((w) => w.id !== id);
+    detachWiresFromGroups(state, [id]);
   }
 
   /* Bir pine bağlı kablolar */
@@ -619,6 +869,7 @@
       components: [],
       cables: [],
       wires: [],
+      wireGroups: [],
       segments: [],
       revisionHistory: [
         { id: nextId('rev'), no: '-', date: today, bs: '-', tr: '-', description: 'İlk Yayın' }
@@ -646,12 +897,16 @@
     SCHEMA_VERSION, nextId, clone, labelOf,
     GENDERS, MOUNT_TYPES, VIEW_SIDES, CABLE_TYPES, AWG_OPTIONS,
     TERMINAL_TYPES, NODE_TYPES, SPLICE_METHODS, COMPONENT_TYPES, COMP_PREFIX,
-    BOOT_TYPES, BACKSHELL_TYPES, SLEEVE_TYPES, COLLECTIONS, KIND_LABELS,
+    BOOT_TYPES, BACKSHELL_TYPES, SLEEVE_TYPES, WIRE_GROUP_TYPES, COLLECTIONS, KIND_LABELS,
     makePin, defaultNumbering, attachShellPin, detachShellPin, signalPins, shellPin,
     addConnector, resizeConnectorPins, addTerminal, addNode, addComponent, addCable, addWire, addSegment,
     findEntity, findConnector, findTerminal, findNode, findComponent, findCable, findWire, findPin,
     endpointInfo, computeWireLabel, removeEntity, removeWire, wiresAtPin, wiresAtEntity,
     placedEntities, wireColor, wireAwg,
+    wireGroupType, isTwistedGroupType, wireGroupList, addWireGroup, removeWireGroup,
+    findWireGroup, groupsOfWire, validateWireGroup, wireGroupLabel,
+    addWireToGroup, removeWireFromGroup, detachWiresFromGroups,
+    syncWireGroupMembers, syncWireGroups, refreshWireTwist,
     createEmpty
   };
 })();

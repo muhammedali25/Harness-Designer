@@ -68,6 +68,32 @@
     });
     flush(conns, out);
 
+    /* --- Karşılık (mating) konektörler ---
+     * Tedarik aşamasında her konektörün karşılığının da sipariş edilmesi gerekir;
+     * aksi hâlde kablo takımı bağlanacağı üniteye takılamaz. Bu satırlar
+     * "tedarik kalemi" olarak ayrı gösterilir ve demetin kendi malzemesi değildir. */
+    if (window.HLibrary && HLibrary.matingForConnector) {
+      const mates = {};
+      state.connectors.forEach((c) => {
+        const m = HLibrary.matingForConnector(c);
+        if (!m) return;
+        const pn = m.partPattern || m.basePartNumber || '';
+        const key = 'mate:' + (m.libraryId || 'yok') + ':' + (pn || 'NOPN');
+        const g = group(mates, key, {
+          item: 'Karşılık Konektör (Tedarik)',
+          partNumber: pn,
+          description: m.name +
+            (m.confirmed ? '' : '  — parça numarası doğrulanmalı') +
+            '  [' + c.refDes + ' konektörünün karşılığı]',
+          unit: 'adet',
+          notes: m.note || ''
+        });
+        g.refDesList.push(c.refDes);
+        g.qty += 1;
+      });
+      flush(mates, out);
+    }
+
     /* --- Kontaklar (crimp) ---
      * Parça numarası ve kıvırma aleti girilmemişse M39029 / M22520 referans
      * tablosundan tamamlanır. */
@@ -212,12 +238,8 @@
       equipment: 'Gözle muayene / büyüteç (10x)',
       expectedResult: 'Hasar yok, etiketler doğru, kıvırma IPC/WHMA-A-620 Sınıf 3 kriterlerine uygun.'
     });
-    t.push({
-      testName: 'Süreklilik Testi (Continuity)',
-      procedure: 'Bağlantının her iki ucu arasında multimetre ile direnç/süreklilik ölçümü.',
-      equipment: 'Multimetre',
-      expectedResult: '< 1 Ω, açık devre yok.'
-    });
+    /* Süreklilik/bağlantı ölçümü artık MIL-STD-202G Metod 303 standart paketinden
+     * gelir (bkz. data/teststd.js); burada tekrarlanmaz. */
 
     if (w.cableType === 'coax') {
       t.push({
@@ -243,17 +265,20 @@
         expectedResult: (w.twistPerMeter ? w.twistPerMeter : 'Belirtilen değer') + ' ±%10'
       });
     }
-    t.push({
-      testName: 'İzolasyon Direnci Testi',
-      procedure: 'Komşu damarlar ve gövde ile aradaki izolasyon direncinin ölçülmesi.',
-      equipment: 'Megommetre (500 V DC)',
-      expectedResult: '> 100 MΩ'
-    });
+    /* İzolasyon direnci demet geneli bir ölçümdür ve MIL-STD-202G Metod 302
+     * standart paketinde yer alır; kablo başına tekrarlanmaz. */
     return t;
   }
 
   function syncTestPlan(state) {
     const out = [];
+
+    /* --- Standart kabul testleri (MIL-STD-202G) ---
+     * Şartname metinleri ve limit değerleri data/teststd.js içinde tanımlıdır;
+     * çizelgenin başında yer alırlar. */
+    if (window.HTestStd) {
+      HTestStd.buildRows(state).forEach((r) => out.push(r));
+    }
 
     state.wires.forEach((w) => {
       const label = HSchema.computeWireLabel(state, w);
@@ -305,20 +330,8 @@
       equipment: 'Kablo demeti test cihazı',
       expectedResult: 'Bağlantı listesiyle %100 uyumlu, çapraz bağlantı yok.'
     });
-    out.push({
-      autoKey: 'general:isolation', wireId: null, netLabel: 'GENEL / TÜM DEMET',
-      testName: 'İzolasyon (Kısa Devre) Testi',
-      procedure: 'Tüm devre çiftleri arasında kısa devre kontrolü.',
-      equipment: 'Kablo demeti test cihazı',
-      expectedResult: 'Devreler arası direnç > 100 MΩ.'
-    });
-    out.push({
-      autoKey: 'general:hipot', wireId: null, netLabel: 'GENEL / TÜM DEMET',
-      testName: 'Yüksek Gerilim Dayanım (Hi-Pot) Testi',
-      procedure: 'Demet genelinde komşu devreler ve gövde arasında yüksek gerilim dayanım testi.',
-      equipment: 'Hi-Pot test cihazı',
-      expectedResult: 'Atlama (breakdown) veya aşırı sızıntı akımı yok.'
-    });
+    /* İzolasyon direnci ve yüksek gerilim dayanımı, MIL-STD-202G Metod 302 ve
+     * Metod 301 olarak standart paketten gelir; burada tekrarlanmaz. */
 
     mergeAutoRows(state.testPlan, out, 'test');
     return state.testPlan;

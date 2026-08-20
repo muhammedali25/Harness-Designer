@@ -12,7 +12,7 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.6.0</span>
+      <span class="ver" id="brandVer">v2.7.0</span>
     </div>
 
     <div class="meta-fields">
@@ -71,6 +71,11 @@
         <div class="dropdown" id="ddComponent">
           <button class="tbtn" data-dd-toggle data-icon="component">Eleman</button>
           <div class="dropdown-menu" id="ddComponentMenu"></div>
+        </div>
+
+        <div class="dropdown" id="ddCable">
+          <button class="tbtn" data-dd-toggle data-icon="wire">Hazır Kablo</button>
+          <div class="dropdown-menu" id="ddCableMenu"></div>
         </div>
 
         <span class="toolbar-sep"></span>
@@ -244,7 +249,9 @@
 <script src="data/library.js"></script>
 <script src="data/wirespec.js"></script>
 <script src="data/inserts.js"></script>
+<script src="data/cables.js"></script>
 <script src="core/migrate.js"></script>
+<script src="data/teststd.js"></script>
 <script src="core/derive.js"></script>
 <script src="core/drc.js"></script>
 <script src="core/mass.js"></script>

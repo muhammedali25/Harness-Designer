@@ -2,10 +2,15 @@
  *
  * Seçili varlığın tüm mühendislik alanlarını düzenler. Bölümler katlanabilir;
  * açık/kapalı durumu oturum boyunca korunur.
+ *
+ * Çoklu seçim: kanvas (ui/diagram.js) birden fazla öğe seçilmesine izin verir.
+ * Birden çok KABLO seçiliyse denetçi toplu düzenleme ve damar grubu (bükümlü
+ * çift / üçlü / demet) oluşturma panelini gösterir.
  */
 (function () {
   let box, getState, onChange, onEdit;
   const openSections = {};   // bölüm başlığı -> açık mı
+  let pendingTwist = '';     // toplu panelde girilen büküm adımı (yeniden çizimde korunur)
 
   /* ================= Form yapı taşları ================= */
 
@@ -161,12 +166,50 @@
     return h('div', 'insp-chip ' + (cls || ''), text);
   }
 
+  function miniButton(label, onClick, opts) {
+    const b = h('button', 'mini-btn', label);
+    b.type = 'button';
+    if (opts && opts.title) b.title = opts.title;
+    if (opts && opts.disabled) {
+      b.disabled = true;
+      b.style.opacity = '0.45';
+      b.style.cursor = 'default';
+    } else {
+      b.addEventListener('click', onClick);
+    }
+    return b;
+  }
+
+  function toast(msg, kind) {
+    if (window.HApp && HApp.toast) HApp.toast(msg, kind || null);
+  }
+
+  /* ================= Seçim köprüsü =================
+   * Çoklu seçim API'si (getSelections/setSelections) kanvasta bulunmayabilir;
+   * o durumda tek öğe API'sine düşülür. */
+
+  function currentSelections() {
+    if (!window.HDiagram) return [];
+    if (HDiagram.getSelections) {
+      const list = HDiagram.getSelections();
+      return Array.isArray(list) ? list.filter(Boolean) : [];
+    }
+    const one = HDiagram.getSelection ? HDiagram.getSelection() : null;
+    return one ? [one] : [];
+  }
+
+  function clearSelection() {
+    if (!window.HDiagram) return;
+    if (HDiagram.setSelections) HDiagram.setSelections([]);
+    else if (HDiagram.setSelection) HDiagram.setSelection(null);
+  }
+
   /* ================= Konektör ================= */
 
   function renderConnector(state, conn) {
     box.appendChild(headerBar('Konektör', conn.refDes, () => {
       HSchema.removeEntity(state, 'connector', conn.id);
-      HDiagram.setSelection(null);
+      clearSelection();
       onChange('sil');
     }));
 
@@ -665,7 +708,7 @@
   function renderTerminal(state, t) {
     box.appendChild(headerBar('Terminal', t.refDes, () => {
       HSchema.removeEntity(state, 'terminal', t.id);
-      HDiagram.setSelection(null);
+      clearSelection();
       onChange('sil');
     }));
 
@@ -700,7 +743,7 @@
   function renderNode(state, n) {
     box.appendChild(headerBar('Demet Noktası', n.refDes, () => {
       HSchema.removeEntity(state, 'node', n.id);
-      HDiagram.setSelection(null);
+      clearSelection();
       onChange('sil');
     }));
 
@@ -738,7 +781,7 @@
   function renderComponent(state, c) {
     box.appendChild(headerBar('Eleman', c.refDes, () => {
       HSchema.removeEntity(state, 'component', c.id);
-      HDiagram.setSelection(null);
+      clearSelection();
       onChange('sil');
     }));
 
@@ -800,7 +843,7 @@
   function renderWire(state, w) {
     box.appendChild(headerBar('Kablo Bağlantısı', HSchema.computeWireLabel(state, w), () => {
       HSchema.removeWire(state, w.id);
-      HDiagram.setSelection(null);
+      clearSelection();
       onChange('sil');
     }));
 
@@ -835,6 +878,43 @@
 
     /* -- Elektriksel -- */
     const s1 = section('Kablo Özellikleri');
+    /* --- Hazır kabloya bağlama ---
+     * Bir damar, projedeki çok damarlı bir kablonun belirli bir damarı olabilir.
+     * Bağlandığında renk ve kesit o damardan gelir; elle girilenler devre dışı kalır. */
+    const cables = state.cables || [];
+    if (cables.length) {
+      const cabOpts = [{ id: '', tr: '— bağımsız damar —' }].concat(
+        cables.map((c) => ({ id: c.id, tr: c.refDes + ' · ' + (c.partNumber || HSchema.labelOf(HSchema.CABLE_TYPES, c.type)) })));
+      s1.body.appendChild(field('Ait Olduğu Kablo', selectInput(cabOpts, w.cableId || '', (v) => {
+        w.cableId = v || null;
+        w.conductorId = null;
+        onChange('kablo-ata');
+      })));
+
+      const cab = w.cableId ? HSchema.findCable(state, w.cableId) : null;
+      if (cab) {
+        const condOpts = [{ id: '', tr: '— damar seçin —' }].concat(
+          cab.conductors.map((cd) => ({
+            id: cd.id,
+            tr: (cd.isShield ? 'EKRAN' : 'Damar ' + cd.num) +
+              (cd.awg ? ' · AWG' + cd.awg : '') +
+              (HColors.codeLabel(cd.color) ? ' · ' + HColors.codeLabel(cd.color) : '') +
+              (cd.fn ? ' · ' + cd.fn : '')
+          })));
+        s1.body.appendChild(field('Damar', selectInput(condOpts, w.conductorId || '', (v) => {
+          w.conductorId = v || null;
+          const cd = cab.conductors.find((x) => x.id === v);
+          if (cd && cd.isShield) w.shielded = true;
+          onChange('damar-ata');
+        })));
+        if (w.conductorId) {
+          s1.body.appendChild(infoChip(
+            'Renk ve kesit ' + cab.refDes + ' kablosunun damarından geliyor; aşağıdaki AWG ve renk alanları bu damar için geçersizdir.',
+            'info'));
+        }
+      }
+    }
+
     s1.body.appendChild(field('Kablo Tipi', selectInput(HSchema.CABLE_TYPES, w.cableType, (v) => {
       w.cableType = v;
       const def = HSchema.CABLE_TYPES.find((c) => c.id === v);
@@ -857,11 +937,10 @@
     s1.body.appendChild(field('Renk', colorPicker(w.color, () => { onEdit('renk'); HDiagram.renderSvg(); })));
     s1.body.appendChild(field('Kablo Parça Numarası', textInput(w.partNumber, (v) => { w.partNumber = v; onEdit('pn'); }, 'ör. M22759/16-22-9')));
     s1.body.appendChild(checkRow('Ekranlı (shielded)', w.shielded, (v) => { w.shielded = v; onChange('ekran'); }));
-    s1.body.appendChild(checkRow('Bükümlü (twisted)', w.twisted, (v) => { w.twisted = v; onChange('bukum'); }));
-    if (w.twisted) {
-      s1.body.appendChild(field('Büküm / metre', textInput(w.twistPerMeter, (v) => { w.twistPerMeter = v; onEdit('twist'); }, 'ör. 12 tur/m')));
-    }
     box.appendChild(s1);
+
+    /* -- Damar grubu (eski "Bükümlü (twisted)" onay kutusunun yerine) -- */
+    box.appendChild(buildWireGroupSection(state, w));
 
     /* -- Koruma ve etiket -- */
     const s2 = section('Koruma ve Etiketleme', { collapsed: true });
@@ -889,6 +968,310 @@
     box.appendChild(s4);
   }
 
+  /* ================= Damar grupları (bükümlü çift / üçlü / demet) =================
+   *
+   * Bükümlülük tek bir kablonun onay kutusu DEĞİLDİR: en az iki damarın birbirine
+   * sarılmasıyla oluşan bir ilişkidir. Bu yüzden büküm burada grup üzerinden
+   * yönetilir; kullanıcı tek bir kabloyu "bükümlü" işaretlemeye zorlanmaz.
+   */
+
+  const GROUP_BTN_LABELS = {
+    'twisted-pair': 'Bükümlü Çift Yap',
+    'twisted-triple': 'Bükümlü Üçlü Yap',
+    'twisted-quad': 'Bükümlü Dörtlü Yap',
+    'bundle': 'Demet Olarak Grupla',
+    'shielded-group': 'Ortak Ekranlı Grup Yap'
+  };
+
+  function groupTypeName(type) {
+    const def = HSchema.wireGroupType(type);
+    return def ? def.tr.split(' (')[0] : (type || 'Grup');
+  }
+
+  /* Bir kablonun kısa künyesi: net adı · AWG · renk */
+  function wireBrief(state, w) {
+    const parts = [HSchema.computeWireLabel(state, w)];
+    const awg = HSchema.wireAwg(state, w);
+    if (awg) parts.push('AWG' + awg);
+    const col = HColors.trLabel(HSchema.wireColor(state, w));
+    if (col) parts.push(col);
+    return parts.join(' · ');
+  }
+
+  /* Seçili / üye kabloları listeleyen tablo */
+  function wireListTable(state, wires, highlightId) {
+    const table = document.createElement('table');
+    table.className = 'pin-table';
+    const thead = document.createElement('tr');
+    ['Bağlantı', 'AWG', 'Renk'].forEach((t) => {
+      const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
+    });
+    table.appendChild(thead);
+    wires.forEach((w) => {
+      const tr = document.createElement('tr');
+      if (highlightId && w.id === highlightId) tr.classList.add('focus-row');
+      const td1 = document.createElement('td');
+      td1.textContent = HSchema.computeWireLabel(state, w) + (highlightId && w.id === highlightId ? '  (bu kablo)' : '');
+      const td2 = document.createElement('td');
+      td2.textContent = HSchema.wireAwg(state, w) || '—';
+      const td3 = document.createElement('td');
+      td3.textContent = HColors.trLabel(HSchema.wireColor(state, w)) || '—';
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+      table.appendChild(tr);
+    });
+    return table;
+  }
+
+  /* Grup küçülünce ne olduğunu kullanıcıya bildirir */
+  function reportShrink(res, refDes) {
+    if (res === 'silindi') toast(refDes + ' grubu kaldırıldı — tek damar kalan grup fiziksel olarak anlamsızdır.', 'warn');
+    else if (res === 'demete-dusuruldu') toast(refDes + ' artık damar demeti (bundle) — üye sayısı büküm tipine uymadığı için büküm iddiası kaldırıldı.', 'warn');
+    else toast('Kablo gruptan çıkarıldı.');
+  }
+
+  /* -- Tek kablo görünümündeki grup bölümü -- */
+  function buildWireGroupSection(state, w) {
+    const groups = HSchema.groupsOfWire(state, w.id);
+    const sec = section('Damar Grubu (Büküm / Demet)', { badge: groups.length ? String(groups.length) : 'YOK' });
+
+    if (!groups.length) {
+      sec.body.appendChild(infoChip(
+        'Bu kablo bir damar grubuna bağlı değil. Bükümlülük tek bir kablonun özelliği değildir; ' +
+        'bükümlü çift için kanvasta Ctrl (veya Shift) ile 2 kabloyu birlikte seçip "Bükümlü Çift Yap" düğmesini kullanın.', 'info'));
+      if (w.twisted) {
+        /* Eski projeler: wire.twisted true ama eş damar tanımlı değil — bozmuyoruz, bilgi veriyoruz. */
+        sec.body.appendChild(infoChip(
+          'Eski projeden gelen "bükümlü" işareti korunuyor, ancak birlikte sarıldığı damar tanımlı değil. ' +
+          'İmalat için eşiyle birlikte seçip bükümlü çift tanımlamanız önerilir.', 'warn'));
+        sec.body.appendChild(field('Büküm / metre', textInput(w.twistPerMeter, (v) => {
+          w.twistPerMeter = v; onEdit('twist');
+        }, 'ör. 12 tur/m')));
+        sec.body.appendChild(miniButton('Eski Büküm İşaretini Kaldır', () => {
+          w.twisted = false;
+          onChange('bukum-temizle');
+        }, { title: 'Yalnızca bu kablodaki eski işareti siler; grup oluşturmaz.' }));
+      }
+      return sec;
+    }
+
+    groups.forEach((g) => {
+      const card = h('div', 'group-card');
+      const head = h('div', 'group-card-head');
+      head.appendChild(h('span', null, HSchema.wireGroupLabel(state, g)));
+      const del = h('button', 'row-del-btn', '✕');
+      del.type = 'button';
+      del.title = 'Grubu çöz (kablolar silinmez)';
+      del.addEventListener('click', () => {
+        HSchema.removeWireGroup(state, g.id);
+        onChange('grup-coz');
+        toast(g.refDes + ' grubu çözüldü; kablolar korundu.');
+      });
+      head.appendChild(del);
+      card.appendChild(head);
+
+      const members = (g.wireIds || []).map((id) => HSchema.findWire(state, id)).filter(Boolean);
+      card.appendChild(wireListTable(state, members, w.id));
+
+      if (HSchema.isTwistedGroupType(g.type)) {
+        card.appendChild(field('Büküm / metre (grup düzeyinde)', textInput(g.twistPerMeter, (v) => {
+          g.twistPerMeter = v;
+          HSchema.syncWireGroupMembers(state, g);
+          onEdit('grup-twist');
+        }, 'ör. 12 tur/m'), 'Değer gruptaki tüm damarlara yansıtılır.'));
+      }
+      card.appendChild(checkRow('Grubun ortak ekranı var', g.shielded, (v) => {
+        g.shielded = v; onChange('grup-ekran');
+      }));
+      if (g.shielded) {
+        card.appendChild(field('Ekran Sonlandırma', textInput(g.shieldTermination, (v) => {
+          g.shieldTermination = v; onEdit('grup-ekran-son');
+        }, 'ör. J1 gövdesine 360° backshell')));
+      }
+      card.appendChild(field('Grup Notu', textInput(g.note, (v) => { g.note = v; onEdit('grup-not'); })));
+
+      card.appendChild(miniButton('Bu Kabloyu Gruptan Çıkar', () => {
+        const ref = g.refDes;
+        const res = HSchema.removeWireFromGroup(state, g.id, w.id);
+        onChange('gruptan-cikar');
+        reportShrink(res, ref);
+      }, { title: 'Kablo silinmez, yalnızca grup üyeliği kalkar.' }));
+
+      const val = HSchema.validateWireGroup(state, g);
+      if (!val.ok) card.appendChild(infoChip('Grup uyarısı: ' + val.errors.join(' · '), 'warn'));
+
+      sec.body.appendChild(card);
+    });
+    return sec;
+  }
+
+  /* -- Çoklu kablo seçimi: grup oluşturma -- */
+  function buildGroupCreateSection(state, wires) {
+    const ids = wires.map((w) => w.id);
+    const sec = section('Damar Grubu Oluştur', { badge: String(wires.length) });
+
+    sec.body.appendChild(field('Büküm Adımı (tur/m)', textInput(pendingTwist, (v) => { pendingTwist = v; }),
+      'Bükümlü tipler için kaydedilir; ör. 12 tur/m'));
+
+    HSchema.WIRE_GROUP_TYPES.forEach((def) => {
+      const probe = { id: '__yeni__', type: def.id, wireIds: ids };
+      const val = HSchema.validateWireGroup(state, probe);
+      const label = GROUP_BTN_LABELS[def.id] || (groupTypeName(def.id) + ' Yap');
+      if (val.ok) {
+        sec.body.appendChild(miniButton(label, () => {
+          const g = HSchema.addWireGroup(state, {
+            type: def.id, wireIds: ids, twistPerMeter: pendingTwist
+          });
+          onChange('grup-olustur');
+          toast(HSchema.wireGroupLabel(state, g) + ' oluşturuldu.');
+        }, { title: def.tr }));
+      } else {
+        sec.body.appendChild(miniButton(label, null, { disabled: true, title: val.errors.join(' · ') }));
+        sec.body.appendChild(h('div', 'fld-hint', val.errors[0]));
+      }
+    });
+
+    sec.body.appendChild(infoChip(
+      'Bükümlü çift/üçlü iki veya daha fazla damarın birbirine sarılmasıdır; ' +
+      'tek kablo üzerinden işaretlenemez. Bir damar aynı anda yalnızca bir büküm grubunda olabilir, ' +
+      'ancak ayrıca bir demetin içinde yer alabilir.', 'info'));
+    return sec;
+  }
+
+  /* -- Çoklu kablo seçimi: seçimi kapsayan mevcut gruplar -- */
+  function buildExistingGroupsSection(state, wires) {
+    const seen = {};
+    const groups = [];
+    wires.forEach((w) => {
+      HSchema.groupsOfWire(state, w.id).forEach((g) => {
+        if (!seen[g.id]) { seen[g.id] = true; groups.push(g); }
+      });
+    });
+    if (!groups.length) return null;
+
+    const sec = section('Seçimdeki Mevcut Gruplar', { badge: String(groups.length) });
+    groups.forEach((g) => {
+      const card = h('div', 'group-card');
+      const head = h('div', 'group-card-head');
+      head.appendChild(h('span', null, HSchema.wireGroupLabel(state, g)));
+      head.appendChild(miniButton('Grubu Çöz', () => {
+        HSchema.removeWireGroup(state, g.id);
+        onChange('grup-coz');
+        toast(g.refDes + ' grubu çözüldü; kablolar korundu.');
+      }, { title: 'Kablolar silinmez, yalnızca grup kalkar.' }));
+      card.appendChild(head);
+      sec.body.appendChild(card);
+    });
+    return sec;
+  }
+
+  /* -- Çoklu kablo seçimi: ortak alanların toplu düzenlenmesi -- */
+  function buildBulkEditSection(state, wires) {
+    const sec = section('Toplu Düzenleme', { badge: String(wires.length) });
+    const common = (fn) => {
+      const first = fn(wires[0]);
+      return wires.every((w) => fn(w) === first) ? first : null;
+    };
+    const MIXED = '— karışık, değiştirmek için seçin —';
+
+    /* AWG */
+    const awgCommon = common((w) => w.awg);
+    const awgOpts = [{ id: '', tr: awgCommon == null ? MIXED : '— değiştirme —' }]
+      .concat(HSchema.AWG_OPTIONS.map((a) => ({ id: a, tr: 'AWG ' + a })));
+    sec.body.appendChild(field('AWG', selectInput(awgOpts, '', (v) => {
+      if (!v) return;
+      wires.forEach((w) => { w.awg = v; });
+      onChange('toplu-awg');
+      toast(wires.length + ' kablonun kesiti AWG' + v + ' yapıldı.');
+    }), awgCommon == null ? 'Seçili kablolarda farklı değerler var.' : 'Şu an hepsi: AWG' + awgCommon));
+
+    /* Uzunluk */
+    const lenCommon = common((w) => w.lengthMm);
+    sec.body.appendChild(field('Uzunluk (mm)', numInput(lenCommon == null ? '' : lenCommon, (v) => {
+      if (v === '') return;
+      const n = Number(v) || 0;
+      wires.forEach((w) => { w.lengthMm = n; });
+      onEdit('toplu-uzunluk');
+      HDiagram.renderSvg();
+    }), lenCommon == null ? 'Seçili kablolarda farklı uzunluklar var; girilen değer hepsine uygulanır.' : null));
+
+    /* Renk */
+    const colCommon = common((w) => (HSchema.wireColor(state, w).base || '') + '/' + (HSchema.wireColor(state, w).stripe || ''));
+    const bulkColor = colCommon != null ? HColors.parse(HSchema.wireColor(state, wires[0])) : HColors.parse('');
+    sec.body.appendChild(field('Renk', colorPicker(bulkColor, (c) => {
+      wires.forEach((w) => { w.color = HColors.parse({ base: c.base, stripe: c.stripe }); });
+      onEdit('toplu-renk');
+      HDiagram.renderSvg();
+    }), colCommon == null ? 'Seçili kablolarda farklı renkler var; seçim hepsine uygulanır.' : null));
+
+    /* Kılıf tipi */
+    const slCommon = common((w) => w.sleeveType);
+    const slOpts = [{ id: '', tr: slCommon == null ? MIXED : '— değiştirme —' }].concat(HSchema.SLEEVE_TYPES);
+    sec.body.appendChild(field('Kılıf / Koruma', selectInput(slOpts, '', (v) => {
+      if (!v) return;
+      wires.forEach((w) => { w.sleeveType = v; });
+      onChange('toplu-kilif');
+    }), slCommon == null ? 'Seçili kablolarda farklı kılıf tipleri var.' : 'Şu an hepsi: ' + HSchema.labelOf(HSchema.SLEEVE_TYPES, slCommon)));
+
+    /* Kablo tipi — büküm alanını grup belirler, tip yalnızca malzemeyi anlatır */
+    const ctOpts = [{ id: '', tr: '— değiştirme —' }].concat(HSchema.CABLE_TYPES);
+    sec.body.appendChild(field('Kablo Tipi', selectInput(ctOpts, '', (v) => {
+      if (!v) return;
+      const def = HSchema.CABLE_TYPES.find((c) => c.id === v);
+      wires.forEach((w) => {
+        w.cableType = v;
+        if (def && def.shielded) w.shielded = true;
+      });
+      onChange('toplu-kablo-tipi');
+    }), 'Büküm bilgisi kablo tipinden değil, damar grubundan gelir.'));
+
+    return sec;
+  }
+
+  /* -- Çoklu KABLO seçimi paneli -- */
+  function renderWireMulti(state, wires) {
+    box.appendChild(headerBar('Seçili Kablolar', wires.length + ' bağlantı', () => {
+      wires.forEach((w) => HSchema.removeWire(state, w.id));
+      clearSelection();
+      onChange('coklu-sil');
+    }));
+
+    const list = section('Seçili Kablolar (' + wires.length + ')');
+    list.body.appendChild(wireListTable(state, wires, null));
+    const total = wires.reduce((a, w) => a + (Number(w.lengthMm) || 0), 0);
+    list.body.appendChild(infoChip('Toplam kablo boyu: ' + total + ' mm', 'computed'));
+    box.appendChild(list);
+
+    box.appendChild(buildGroupCreateSection(state, wires));
+
+    const exist = buildExistingGroupsSection(state, wires);
+    if (exist) box.appendChild(exist);
+
+    box.appendChild(buildBulkEditSection(state, wires));
+  }
+
+  /* -- Karışık (kablo + varlık) çoklu seçim -- */
+  function renderMixedSelection(state, sels) {
+    box.appendChild(headerBar('Çoklu Seçim', sels.length + ' öğe', () => {
+      sels.forEach((s) => {
+        if (s.type === 'wire') HSchema.removeWire(state, s.id);
+        else HSchema.removeEntity(state, s.type, s.id);
+      });
+      clearSelection();
+      onChange('coklu-sil');
+    }));
+
+    const sec = section('Seçim Özeti', { badge: String(sels.length) });
+    const counts = {};
+    sels.forEach((s) => { counts[s.type] = (counts[s.type] || 0) + 1; });
+    Object.keys(counts).forEach((k) => {
+      sec.body.appendChild(infoChip((HSchema.KIND_LABELS[k] || k) + ': ' + counts[k] + ' adet', 'info'));
+    });
+    sec.body.appendChild(h('div', 'fld-hint',
+      'Toplu düzenleme ve damar grubu oluşturma yalnızca kablo seçiminde çalışır. ' +
+      'Yalnızca kabloları seçmek için diğer öğelere Ctrl ile tıklayıp seçimden çıkarın.'));
+    box.appendChild(sec);
+  }
+
   /* MIL-W-5088 tek kablo, serbest hava, yaklaşık değerler */
   const AMPACITY = { '32': 0.5, '30': 0.8, '28': 1.4, '26': 2.2, '24': 3.5, '22': 5, '20': 7.5, '18': 10, '16': 13, '14': 17, '12': 23, '10': 33, '8': 46 };
   function ampacity(awg) { return AMPACITY[String(awg)] || null; }
@@ -913,7 +1296,8 @@
     if (!box) return;
     box.innerHTML = '';
     const state = getState();
-    const sel = HDiagram.getSelection();
+    const sels = currentSelections();
+    const sel = sels[0] || null;
 
     if (!sel) {
       const empty = h('div', 'inspector-empty');
@@ -924,11 +1308,20 @@
         'Kablo çizmek için bir pine, sonra hedef pine tıklayın.',
         'Taşımak için başlık çubuğundan sürükleyin.',
         'Yakınlaştırma: fare tekerleği · Kaydırma: sağ tuşla sürükleme',
+        'Çoklu seçim: Ctrl (veya Shift) ile tıklayın — 2 kablo seçince bükümlü çift yapabilirsiniz.',
         'Seçili öğeyi silmek için Delete tuşuna basın.'
       ].forEach((t) => tips.appendChild(h('li', null, t)));
       empty.appendChild(tips);
       box.appendChild(empty);
       return;
+    }
+
+    /* Çoklu seçim: yalnızca kablolar -> toplu kablo paneli, karışıksa özet panel */
+    if (sels.length > 1) {
+      const wires = sels.filter((s) => s.type === 'wire')
+        .map((s) => HSchema.findWire(state, s.id)).filter(Boolean);
+      if (wires.length === sels.length && wires.length > 1) return renderWireMulti(state, wires);
+      return renderMixedSelection(state, sels);
     }
 
     if (sel.type === 'connector') {
@@ -948,7 +1341,7 @@
       if (w) return renderWire(state, w);
     }
 
-    HDiagram.setSelection(null);
+    clearSelection();
   }
 
   function init(opts) {

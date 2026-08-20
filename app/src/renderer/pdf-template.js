@@ -411,10 +411,23 @@
         '<td>' + esc(r.procedure) + '</td><td>' + esc(r.equipment) + '</td><td>' + esc(r.expectedResult) + '</td></tr>';
     });
     if (!rows) rows = '<tr><td colspan="6" class="empty">Test planı boş.</td></tr>';
+
+    /* Uygulanmayan standart testler, dokümanda gerekçesiyle birlikte belirtilir. */
+    let scope = '';
+    if (window.HTestStd) {
+      const sk = HTestStd.skipped(state);
+      if (sk.length) {
+        let items = '';
+        sk.forEach((x) => { items += '<li><b>' + esc(x.name) + '</b> — ' + esc(x.reason) + '</li>'; });
+        scope = '<div class="pdf-notes-box"><div class="pdf-notes-title">KAPSAM DIŞI STANDART TESTLER:</div>' +
+          '<ol class="pdf-notes-list">' + items + '</ol></div>';
+      }
+    }
+
     return '<section class="pdf-page">' + pageHeader(state, SHEET.test, n) +
       '<table class="pdf-table small"><thead><tr>' +
       '<th>#</th><th>Bağlantı / Ağ</th><th>Test Adı</th><th>Prosedür</th><th>Ekipman</th><th>Beklenen Sonuç</th>' +
-      '</tr></thead><tbody>' + rows + '</tbody></table>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table>' + scope +
       pageFooter(state, n, total) + '</section>';
   }
 

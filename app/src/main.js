@@ -38,7 +38,10 @@ function buildMenu() {
         { label: 'Kes', accelerator: 'CmdOrCtrl+X', role: 'cut' },
         { label: 'Kopyala', accelerator: 'CmdOrCtrl+C', role: 'copy' },
         { label: 'Yapıştır', accelerator: 'CmdOrCtrl+V', role: 'paste' },
-        { label: 'Tümünü Seç', accelerator: 'CmdOrCtrl+A', role: 'selectAll' },
+        /* selectAll rolü yalnızca metin alanlarına uygulanır ve kısayolu menüde
+           tuttuğu için kanvasa hiç ulaşmaz. Komutu renderer'a iletiyoruz; orada
+           odak metin alanındaysa metin, değilse kanvas seçimi yapılıyor. */
+        { label: 'Tümünü Seç', accelerator: 'CmdOrCtrl+A', click: () => send('menu:command', 'selectAll') },
         { type: 'separator' },
         /* Delete için accelerator tanımlanmaz: menü kısayolları metin kutularında
            da tetiklendiğinden yazarken karakter silmeyi bozardı. Renderer,
