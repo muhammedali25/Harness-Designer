@@ -1,6 +1,6 @@
 # Devam Notu — Harness Designer
 
-Son durum: **v2.7.0**, commit `23fb2b8`, etiket `v2.7.0`. Çalışma ağacı temiz, **348 test geçiyor**.
+Son durum: **v2.7.0**, commit `a586731`, etiket `v2.7.0`. Çalışma ağacı temiz, **349 test geçiyor**.
 
 ## Nerede ne var
 
@@ -32,7 +32,7 @@ Son durum: **v2.7.0**, commit `23fb2b8`, etiket `v2.7.0`. Çalışma ağacı tem
 - Kanvas: demet noktası taşıma hatası + çoklu seçim (`getSelections`/`setSelections`)
 - Damar grupları: büküm artık kablolar arası ilişki, `wire.twisted` türetiliyor
 - Wiring diagram: her kablo tam olarak bir satır, metin listesi kalmadı
-- Montaj çizimi: eşleşme yüzünden demet çıkmıyor
+- Montaj çizimi: eşleşme yüzünden demet çıkmıyor (`stubTree` — ara konektör arkasına dallanma + sap)
 - Hazır kablo kataloğu (`data/cables.js`, 21 kayıt) + araç çubuğu menüsü + damar ataması
 
 ## Sıradaki işler
