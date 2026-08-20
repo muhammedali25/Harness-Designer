@@ -1301,32 +1301,48 @@
     });
 
     if (treeIndex > 1) {
-      warnings.push('Proje birbirine bağlı olmayan ' + treeIndex + ' ayrı demet içeriyor; ' +
-        'her biri çizimde ayrı olarak gösterilmiştir.');
+      warnings.push('Proje ' + treeIndex + ' ayrı demet içeriyor. Her biri çizimde ayrı gösterildi.');
     }
 
-    /* --- Notlar --- */
+    /* --- Notlar ---
+     *
+     * Bunlar TEKNİK RESİM NOTUDUR: numaralı, kısa, tek hükümlü. Çizimin nasıl
+     * üretildiği anlatılmaz — okuyan imalatçı, yazılımın ölçek algoritmasıyla
+     * değil parçanın nasıl yapılacağıyla ilgilenir. ("Ölçeksizdir; yazılı
+     * ölçüler geçerlidir" resim tekniğinin yerleşik ifadesidir: çakışma
+     * halinde çizimin değil ölçünün esas alınacağını söyler.)
+     *
+     * Numaralar sabittir ki başka belgelerden "bkz. Not 2" diye atıf yapılabilsin;
+     * koşullu notlar (ekran, büküm) sona eklenir ki sabit notların numarası
+     * projeden projeye kaymasın. */
     let noteY = maxBottom + 34;
-    const noteLines = [];
-    if (state.wires.some((w) => w.shielded)) {
-      noteLines.push('Ekranlı kablolarda ekran, belirtilen topraklama noktasına / backshell EMI bandına sonlandırılacaktır.');
-    }
+    const tol = (state.meta && state.meta.lengthTolerance) ? state.meta.lengthTolerance : '';
+    const notes = [
+      { text: 'Ölçüler mm\'dir.' + (tol ? ' Tolerans ' + tol + ' mm.' : '') },
+      { text: 'Ölçeksizdir; yazılı ölçüler geçerlidir.' },
+      { text: 'Demet kalınlığı damar sayısına göre çizilmiştir.' }
+    ];
     if (state.wires.some((w) => w.twisted)) {
-      noteLines.push('Demet üzerindeki örgü sembolü (iki karşıt fazlı iplik) o parçanın bükümlü damar ' +
-        'içerdiğini gösterir; grup referansı ve büküm adımı parça etiketinde ve damar listesindedir.');
+      notes.push({ text: 'Örgü sembolü bükümlü damar bulunan parçaları gösterir. Grup referansı ve büküm adımı parça etiketindedir.' });
     }
-    noteLines.push('Demet kalınlığı, o parçadan geçen damar sayısıyla orantılı çizilmiştir. Ölçüler mm cinsindendir' +
-      (state.meta && state.meta.lengthTolerance ? ', tolerans ' + state.meta.lengthTolerance + ' mm' : '') + '.');
-    noteLines.push('ÖLÇEKLİ DEĞİLDİR — parça boyları sayfaya sığması için sıkıştırılmıştır; ancak uzun parça ' +
-      'çizimde daima daha uzun gösterilir. Geçerli olan, etiketlerde yazan gerçek mm değerleridir.');
+    if (state.wires.some((w) => w.shielded)) {
+      notes.push({
+        text: 'Ekranlar, belirtilen topraklama noktasına veya backshell EMI bandına sonlandırılacaktır.',
+        warn: true
+      });
+    }
 
-    noteLines.forEach((txt, i) => {
-      if (i === 0 && state.wires.some((w) => w.shielded)) {
+    notes.forEach((note, i) => {
+      if (note.warn) {
         out += '<path d="M ' + n1(ROOT_X - 40) + ' ' + n1(noteY - 9) + ' L ' + n1(ROOT_X - 29) + ' ' + n1(noteY + 3) +
           ' L ' + n1(ROOT_X - 51) + ' ' + n1(noteY + 3) + ' Z" class="as-warn" />';
         out += '<text x="' + n1(ROOT_X - 40) + '" y="' + n1(noteY + 1) + '" text-anchor="middle" class="as-warn-text">!</text>';
       }
-      out += '<text x="' + n1(ROOT_X - 18) + '" y="' + n1(noteY + 2) + '" class="as-note">' + esc(txt) + '</text>';
+      /* as-doc-note: belge notu — `as-note` sınıfı varlık açıklamalarında da
+       * kullanılıyor, notları ayırt edebilmek için ikinci sınıf verilir
+       * (biçim aynı kalır, denetim bu sınıftan yapılır). */
+      out += '<text x="' + n1(ROOT_X - 18) + '" y="' + n1(noteY + 2) + '" class="as-note as-doc-note">' +
+        esc((i + 1) + '. ' + note.text) + '</text>';
       noteY += 17;
     });
 

@@ -1037,11 +1037,15 @@
        * değiştirmez; askerî kablajda ayrıca muafiyet kapsamına girebilir.
        *
        * IPC/WHMA-A-620 çağrısı KALDI: kabul kriterlerinin dayandığı işçilik
-       * standardıdır, kaldırılırsa muayene neyi esas alacağını kaybeder. */
+       * standardıdır, kaldırılırsa muayene neyi esas alacağını kaybeder.
+       *
+       * Kaldırıldı: "Tüm kablo uzunlukları mm cinsindendir, aksi belirtilmedikçe
+       * tolerans ±10 mm." — aynı bilgi montaj çiziminin kendi not bloğunda
+       * (Not 1) yazıyor ve iki not aynı yaprakta yan yana basılıyordu. Ölçü
+       * birimi ve toleransı bildirmek resmin işidir, imalat notunun değil. */
       manufacturingNotes: [
         'Kablo demetini IPC/WHMA-A-620 standardına uygun olarak imal edin.',
-        'Tüm kablo uzunlukları mm cinsindendir, aksi belirtilmedikçe tolerans ±10 mm.',
-        'Kıvırma (crimp) işlemleri kalibreli el aletiyle yapılacak, her uç çekme testine tabi tutulacaktır.'
+        'Kıvırma işlemleri kalibreli el aletiyle yapılacak, her uç çekme testine tabi tutulacaktır.'
       ],
       assemblySteps: [
         { id: nextId('step'), order: 1, text: 'Tüm konektörleri ve kabloları bu dokümandaki referans tanımlayıcılarla (Ref Des) karşılaştırarak doğrulayın.' },

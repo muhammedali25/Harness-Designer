@@ -713,9 +713,26 @@ t('çizimdeki ölçü METNİ gerçek mm değerini gösterir', () => {
   const labels = segLabels(r.svg).map((l) => l.split(' ')[0]).sort((x, y) => x - y);
   deq(labels, ['290', '450'], 'ölçü metinleri gerçek mm olmalı');
 });
-t('çizimin ölçekli olmadığı not olarak yazar', () => {
+/* Notun VARLIĞI aranır, belirli bir cümlesi değil: metin teknik resim diline
+ * çevrildi ("Ölçeksizdir; yazılı ölçüler geçerlidir"). Aranan asgari şart,
+ * çizimin ölçeksiz olduğunun ve çakışmada yazılı ölçünün geçerli sayılacağının
+ * yazması. */
+t('çizimin ölçeksiz olduğu not olarak yazar', () => {
   const r = HAssembly.build(twoBranchProject(290, 450));
-  ok(/ÖLÇEKLİ DEĞİLDİR/.test(r.svg), 'ölçek notu yok');
+  ok(/Ölçeksizdir/i.test(r.svg), 'ölçek notu yok');
+  ok(/yazılı ölçüler geçerlidir/i.test(r.svg), 'yazılı ölçünün geçerliliği belirtilmemiş');
+});
+
+t('notlar numaralı ve kısa', () => {
+  const r = HAssembly.build(twoBranchProject(290, 450));
+  const notlar = [...r.svg.matchAll(/class="as-note as-doc-note">([^<]*)</g)].map((m) => m[1]);
+  ok(notlar.length >= 3, 'not sayısı: ' + notlar.length);
+  notlar.forEach((t2, i) => {
+    ok(t2.indexOf((i + 1) + '. ') === 0, 'not numarasız veya sırasız: ' + t2);
+    /* Teknik resim notu tek hükümdür; uzun açıklama okunmuyor. */
+    ok(t2.length <= 130, 'not fazla uzun (' + t2.length + '): ' + t2);
+    ok(t2.indexOf('—') < 0, 'notta uzun tire var: ' + t2);
+  });
 });
 
 t('zincirde çizilen koşu genişlikleri gerçek boy sırasını izler', () => {
