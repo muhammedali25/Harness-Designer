@@ -1,6 +1,6 @@
 # Devam Notu — Harness Designer
 
-Son durum: **v2.11.1**, etiket `v2.11.1`. Çalışma ağacı temiz, **895 test geçiyor** (22 paket).
+Son durum: **v2.11.2**, etiket `v2.11.2`. Çalışma ağacı temiz, **898 test geçiyor** (22 paket).
 
 **GitHub:** https://github.com/muhammedali25/harness-designer (public, `origin/master`).
 `gh` bu makinede **yok** (eski nottaki `%LOCALAPPDATA%\gh-cli\bin\gh.exe` artık duruyor değil).
@@ -16,7 +16,7 @@ Push düz `git` ile yapılıyor; kimlik doğrulama Git Credential Manager üzeri
 | `app/src/renderer/render/` | icons, symbols, face, assembly, wiredrawing |
 | `app/src/renderer/ui/` | diagram, inspector, faces, crimp, drc, notes, bom, testplan, cirris |
 | `tests/` | 22 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
-| `versions/v1.1.0 … v2.11.1` | Her sürümün tam kaynak kopyası |
+| `versions/v1.1.0 … v2.11.2` | Her sürümün tam kaynak kopyası |
 | `app/build-v2111/` | Derlenmiş exe'ler: portable (`Harness Designer 2.11.1.exe`) + NSIS kurulum, ~69 MB. Eski sürümler `build-v2110/`, `build-v2100/`, `build-v290/`, `build-v280/`, `build-v270/`, `build-v260/`, `build-v250/`. Hepsi gitignore'da |
 
 **Script yükleme sırası `index.html`'de önemlidir**: `data/colors.js` ve `data/contacts.js` → `core/schema.js`; `data/wirespec.js` → `data/cables.js`; `data/teststd.js` → `core/derive.js`.
@@ -159,6 +159,24 @@ sabit notlar 1-3 numaralarını korur, koşullu notlar (büküm, ekran) sona ekl
 Ayrıca: ölçü/tolerans notu hem çizimde hem varsayılan imalat notlarında yazıyor
 ve **aynı yaprakta yan yana** basılıyordu; imalat notundan kaldırıldı (ölçü
 birimi bildirmek resmin işidir).
+
+## v2.11.2'de tamamlananlar
+
+`shield-not-terminated` kuralı yalnız kablonun KENDİ ucuna bakıyordu; sahadaki
+iki yaygın yöntem bu koşulu sağlamadığı için doğru tasarlanmış demetlere yanlış
+alarm veriyordu: **backshell EMI bandı** (360° sıkma, pine giden tel yok) ve
+**drenaj teli** (ekranlı damar sinyal pininde biter, ekran ayrı telle gövde
+pininden toprağa gider). Kural ikisini de tanıyor; ölçüt genişletildi,
+gevşetilmedi (gövde pinindeki tel toprağa gitmiyorsa uyarı korunur).
+
+Hata, kullanıcı için hazırlanan **W-2201 test kablajında** ortaya çıktı.
+
+**Test kablajı:** `W-2201 Test Kablajı.json` — FCC / hava verisi sensörü ara
+kablosu. 3 konektör, 14 kablo, 2 splice + shield tie + ground stud, 2 ekranlı
+bükümlü çift, 7 net. **DRC 0/0/0.** Üretici betiği
+`scratchpad/make-harness.js` (repo dışında). Örnek projeden farkı: sinyal adı
+net boyunca değişmiyor, splice akım dengesi tutuyor, her bağlı pinde kontak
+boyutu + parça no + alet dolu (HContacts tablosundan), boşta terminal yok.
 
 ## Sıradaki işler
 

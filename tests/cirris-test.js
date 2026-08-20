@@ -534,6 +534,40 @@ t('shield-no-test-access ile shield-not-terminated ÇAKIŞMAZ', () => {
   eq(rule(c, 'shield-no-test-access').length, 1);
 });
 
+/* Ekranın gerçek sonlandırma yolları — v2.11.2'de düzeltilen yanlış alarm.
+ * Kural eskiden yalnız kablonun KENDİ ucuna bakıyordu; oysa sahada ekran ya
+ * backshell EMI bandıyla 360° sıkılır ya da ayrı bir drenaj teliyle gövde
+ * pininden topraklamaya gider. Her iki durumda da ekranlı damar sinyal
+ * pinlerinde biter ve eski kural doğru tasarlanmış demete uyarı veriyordu. */
+t('Backshell EMI bandı ekranı sonlandırır', () => {
+  const s = empty();
+  const j1 = conn(s, 'J1', ['A']), j2 = conn(s, 'J2', ['A']);
+  w(s, pinEnd(j1, 0), pinEnd(j2, 0), { shielded: true });
+  eq(rule(s, 'shield-not-terminated').length, 1, 'bant yokken uyarı bekleniyordu');
+  j1.accessories.backshell.emiBand = true;
+  eq(rule(s, 'shield-not-terminated').length, 0, 'EMI bandı tanınmadı');
+});
+
+t('Gövde pininden çekilen drenaj teli ekranı sonlandırır', () => {
+  const s = empty();
+  const j1 = conn(s, 'J1', ['A']), j2 = conn(s, 'J2', ['A']);
+  w(s, pinEnd(j1, 0), pinEnd(j2, 0), { shielded: true });
+  eq(rule(s, 'shield-not-terminated').length, 1);
+  const gnd = HSchema.addNode(s, { type: 'ground', refDes: 'GND1' });
+  w(s, shellEnd(j1), nodeEnd(gnd));                 /* drenaj teli */
+  eq(rule(s, 'shield-not-terminated').length, 0, 'drenaj teli tanınmadı');
+});
+
+t('Gövde pini boşta bırakılan drenaj ekranı sonlandırmaz', () => {
+  /* Gövde pinine bir tel bağlanmış ama o tel topraklamaya değil, başka bir
+   * sinyal pinine gidiyorsa ekran sonlanmış sayılmaz. */
+  const s = empty();
+  const j1 = conn(s, 'J1', ['A', 'B']), j2 = conn(s, 'J2', ['A', 'B']);
+  w(s, pinEnd(j1, 0), pinEnd(j2, 0), { shielded: true });
+  w(s, shellEnd(j1), pinEnd(j2, 1));
+  eq(rule(s, 'shield-not-terminated').length, 1, 'yanlışlıkla sonlanmış sayıldı');
+});
+
 t('Ekransız kablo ekran kuralını hiç tetiklemez', () => {
   const s = empty();
   const sp1 = HSchema.addNode(s, { type: 'splice', refDes: 'SP1' });
