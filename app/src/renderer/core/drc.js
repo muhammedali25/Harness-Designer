@@ -598,15 +598,49 @@
 
   /* ---------------- EKRAN / TOPRAKLAMA ---------------- */
 
+  /* Ekran, kablonun KENDİ ucu bir sonlandırma noktasına gitmese de sonlanmış
+   * olabilir. Sahada yaygın iki yöntem:
+   *
+   *   1) Backshell EMI bandı — ekran konektörün arkasında 360° sıkılır. Havacılık
+   *      kablajının standart yöntemidir; pin'e giden bir tel yoktur.
+   *      (accessories.backshell.emiBand alanı tam olarak bunu kaydeder.)
+   *   2) Drenaj teli — ekranlı damar sinyal pinlerinde biter, ekran ise AYRI bir
+   *      telle o konektörün gövde (SH) pininden topraklamaya / ekran bağlantı
+   *      noktasına gider.
+   *
+   * Eskiden kural yalnız kablonun kendi uçlarına bakıyordu ve doğru tasarlanmış
+   * demetlerde yanlış alarm veriyordu. */
+  function shellDrained(ctx, end) {
+    if (!end || !end.valid || end.kind !== 'connector' || !end.entity) return false;
+    const conn = end.entity;
+    const shell = (conn.pins || []).find((p) => p && p.isShell);
+    if (!shell) return false;
+    return ctx.links.some((l) => {
+      const hit = (e) => e && e.valid && e.kind === 'connector' &&
+        e.entity && e.entity.id === conn.id && e.pin && e.pin.id === shell.id;
+      if (!hit(l.a) && !hit(l.b)) return false;
+      return isShieldTermination(hit(l.a) ? l.b : l.a);
+    });
+  }
+
+  function shieldTerminatedAt(ctx, end) {
+    if (isShieldTermination(end)) return true;
+    if (end && end.valid && end.kind === 'connector' && end.entity) {
+      const bs = end.entity.accessories && end.entity.accessories.backshell;
+      if (bs && bs.emiBand) return true;
+    }
+    return shellDrained(ctx, end);
+  }
+
   RUNNERS['shield-not-terminated'] = function (ctx, add) {
     ctx.links.forEach((l) => {
       if (!isShielded(ctx, l.wire)) return;
-      if (isShieldTermination(l.a) || isShieldTermination(l.b)) return;
+      if (shieldTerminatedAt(ctx, l.a) || shieldTerminatedAt(ctx, l.b)) return;
       add('shield-not-terminated',
         l.label + ': ekranlı kablonun hiçbir ucu gövde (SH) pinine, topraklama noktasına veya ekran bağlantı noktasına gitmiyor',
         { kind: 'wire', refId: l.wire.id },
         l.label,
-        'Ekran ucunu konektörün gövde (SH) pinine, bir topraklama noktasına ya da ekran bağlantı noktasına (shield tie) bağlayın.');
+        'Ekranı sonlandırın: gövde (SH) pininden drenaj teli çekin, topraklama / ekran bağlantı noktasına bağlayın veya konektöre EMI bantlı backshell tanımlayın.');
     });
   };
 

@@ -5,6 +5,39 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.11.2] - 2026-08-21 — Ekran sonlandırma kuralı gerçek yöntemleri tanıyor
+
+`shield-not-terminated` kuralı yalnız ekranlı kablonun **kendi ucuna** bakıyordu:
+uç bir gövde (SH) pini, topraklama noktası veya ekran bağlantı noktası değilse
+uyarı veriyordu. Sahada en yaygın iki sonlandırma yöntemi bu koşulu sağlamaz ve
+kural **doğru tasarlanmış demetlerde yanlış alarm** üretiyordu:
+
+1. **Backshell EMI bandı** — ekran konektörün arkasında 360° sıkılır; pine giden
+   bir tel yoktur. Havacılık kablajının standart yöntemidir ve uygulama bunu
+   `accessories.backshell.emiBand` alanında zaten kaydediyordu.
+2. **Drenaj teli** — ekranlı damar sinyal pinlerinde biter, ekran ise AYRI bir
+   telle o konektörün gövde (SH) pininden topraklamaya gider.
+
+Kural artık her iki yolu da tanıyor. Kablonun kendi ucundaki sonlandırma
+denetimi aynen korundu; ölçüt genişletildi, gevşetilmedi:
+
+- Gövde pinine bağlı tel topraklamaya **gitmiyorsa** (başka bir sinyal pinine
+  gidiyorsa) ekran hâlâ sonlanmamış sayılır.
+- Hiçbir sonlandırma yoksa uyarı aynen çıkar.
+
+Kuralın ipucu metni de üç yolu birden söyleyecek şekilde güncellendi.
+
+Bu hata, kullanıcı için hazırlanan `W-2201` test kablajında ortaya çıktı: EMI
+bantlı backshell ve ayrı drenaj telleriyle usulüne uygun sonlandırılmış dört
+ekranlı damar uyarı üretiyordu.
+
+### Testler
+`tests/cirris-test.js` 60 → 63: EMI bandının sonlandırma sayıldığı, drenaj
+telinin sonlandırma sayıldığı ve gövde pinine bağlı telin topraklamaya
+gitmediği durumda uyarının **korunduğu**.
+
+---
+
 ## [2.11.1] - 2026-08-20 — Çizim notları teknik resim diline çevrildi
 
 **Bildirilen sorun:** montaj çizimindeki notlar yazılımın kendini anlatması gibi
