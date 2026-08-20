@@ -1,6 +1,6 @@
 # Devam Notu — Harness Designer
 
-Son durum: **v2.11.0**, etiket `v2.11.0`. Çalışma ağacı temiz, **894 test geçiyor** (22 paket).
+Son durum: **v2.11.1**, etiket `v2.11.1`. Çalışma ağacı temiz, **895 test geçiyor** (22 paket).
 
 **GitHub:** https://github.com/muhammedali25/harness-designer (public, `origin/master`).
 `gh` bu makinede **yok** (eski nottaki `%LOCALAPPDATA%\gh-cli\bin\gh.exe` artık duruyor değil).
@@ -16,8 +16,8 @@ Push düz `git` ile yapılıyor; kimlik doğrulama Git Credential Manager üzeri
 | `app/src/renderer/render/` | icons, symbols, face, assembly, wiredrawing |
 | `app/src/renderer/ui/` | diagram, inspector, faces, crimp, drc, notes, bom, testplan, cirris |
 | `tests/` | 22 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
-| `versions/v1.1.0 … v2.11.0` | Her sürümün tam kaynak kopyası |
-| `app/build-v2110/` | Derlenmiş exe'ler: portable (`Harness Designer 2.11.0.exe`) + NSIS kurulum, ~69 MB. Eski sürümler `build-v2100/`, `build-v290/`, `build-v280/`, `build-v270/`, `build-v260/`, `build-v250/`. Hepsi gitignore'da |
+| `versions/v1.1.0 … v2.11.1` | Her sürümün tam kaynak kopyası |
+| `app/build-v2111/` | Derlenmiş exe'ler: portable (`Harness Designer 2.11.1.exe`) + NSIS kurulum, ~69 MB. Eski sürümler `build-v2110/`, `build-v2100/`, `build-v290/`, `build-v280/`, `build-v270/`, `build-v260/`, `build-v250/`. Hepsi gitignore'da |
 
 **Script yükleme sırası `index.html`'de önemlidir**: `data/colors.js` ve `data/contacts.js` → `core/schema.js`; `data/wirespec.js` → `data/cables.js`; `data/teststd.js` → `core/derive.js`.
 
@@ -142,6 +142,23 @@ Yol boyunca çıkan gerçek hatalar:
 aktarılmamalı. PDF ajanı "40 → 29 yaprak" bildirdi; aynı proje v2.10.0 anlık
 kopyasıyla gerçek yerleşimde ölçülünce **57 → 40** çıktı. Yön doğru, sayılar
 değildi.
+
+## v2.11.1'de tamamlananlar
+
+Çizim notları teknik resim diline çevrildi. Bildirilen sorun: notlar yazılımın
+kendini anlatması gibi duruyordu ("çok yapay").
+
+En belirgin örnek, ölçek notunun ölçek ALGORİTMASINI açıklamasıydı. Teknik
+resimde karşılığı tek cümledir: **"Ölçeksizdir; yazılı ölçüler geçerlidir."**
+(çakışma halinde çizimin değil ölçünün esas alınacağını söyler).
+
+Uygulanan ölçüt: tek hüküm, uzun tire yok, açıklayıcı yan cümle yok, yazılımın
+davranışı anlatılmaz. Notlar artık numaralı — "bkz. Not 2" diye atıf yapılabilir;
+sabit notlar 1-3 numaralarını korur, koşullu notlar (büküm, ekran) sona eklenir.
+
+Ayrıca: ölçü/tolerans notu hem çizimde hem varsayılan imalat notlarında yazıyor
+ve **aynı yaprakta yan yana** basılıyordu; imalat notundan kaldırıldı (ölçü
+birimi bildirmek resmin işidir).
 
 ## Sıradaki işler
 

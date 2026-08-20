@@ -5,6 +5,58 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.11.1] - 2026-08-20 — Çizim notları teknik resim diline çevrildi
+
+**Bildirilen sorun:** montaj çizimindeki notlar yazılımın kendini anlatması gibi
+duruyordu, "çok yapay". Örnek:
+
+> ÖLÇEKLİ DEĞİLDİR — parça boyları sayfaya sığması için sıkıştırılmıştır; ancak
+> uzun parça çizimde daima daha uzun gösterilir. Geçerli olan, etiketlerde yazan
+> gerçek mm değerleridir.
+
+Bu, çizim notu değil ölçek algoritmasının açıklamasıydı. Okuyan imalatçı yazılımın
+nasıl çizdiğiyle değil parçanın nasıl yapılacağıyla ilgilenir. Teknik resimde bu
+notun yerleşik karşılığı tek cümledir ve çakışma halinde neyin esas alınacağını
+söyler.
+
+### Notlar (`render/assembly.js`)
+
+| Önce | Sonra |
+|---|---|
+| "ÖLÇEKLİ DEĞİLDİR — parça boyları sayfaya sığması için sıkıştırılmıştır; ancak uzun parça çizimde daima daha uzun gösterilir. Geçerli olan, etiketlerde yazan gerçek mm değerleridir." | "Ölçeksizdir; yazılı ölçüler geçerlidir." |
+| "Demet kalınlığı, o parçadan geçen damar sayısıyla orantılı çizilmiştir. Ölçüler mm cinsindendir, tolerans ±10 mm." | "Ölçüler mm'dir. Tolerans ±10 mm." + "Demet kalınlığı damar sayısına göre çizilmiştir." (iki ayrı not) |
+| "Demet üzerindeki örgü sembolü (iki karşıt fazlı iplik) o parçanın bükümlü damar içerdiğini gösterir; grup referansı ve büküm adımı parça etiketinde ve damar listesindedir." | "Örgü sembolü bükümlü damar bulunan parçaları gösterir. Grup referansı ve büküm adımı parça etiketindedir." |
+| "Ekranlı kablolarda ekran, belirtilen topraklama noktasına / backshell EMI bandına sonlandırılacaktır." | "Ekranlar, belirtilen topraklama noktasına veya backshell EMI bandına sonlandırılacaktır." |
+
+Notlar artık **numaralı** — başka belgelerden "bkz. Not 2" diye atıf yapılabilir.
+Sabit notlar (ölçü, ölçek, kalınlık) 1–3 numaralarını her projede korur; koşullu
+notlar (büküm, ekran) sona eklenir ki numaralar projeden projeye kaymasın.
+
+Uygulanan ölçüt: tek hüküm, uzun tire yok, açıklayıcı yan cümle yok, yazılımın
+davranışı anlatılmaz.
+
+### Tekrarlanan ölçü notu (`core/schema.js`)
+Varsayılan imalat notlarındaki "Tüm kablo uzunlukları mm cinsindendir, aksi
+belirtilmedikçe tolerans ±10 mm." kaldırıldı: aynı bilgi montaj çiziminin kendi
+not bloğunda (Not 1) yazıyor ve iki not **aynı yaprakta yan yana** basılıyordu.
+Ölçü birimi ve toleransı bildirmek resmin işidir, imalat notunun değil.
+
+Mevcut projelerdeki notlar kullanıcı verisidir, dokunulmadı — değişiklik yalnız
+yeni projelerin varsayılanını etkiler.
+
+### Ayrık demet uyarısı
+"Proje birbirine bağlı olmayan N ayrı demet içeriyor; her biri çizimde ayrı olarak
+gösterilmiştir." → "Proje N ayrı demet içeriyor. Her biri çizimde ayrı gösterildi."
+
+### Testler
+`tests/assembly-test.js` 62 → 63. Ölçek notu testi artık belirli bir cümleyi
+değil notun **varlığını** arıyor (ölçeksizlik + yazılı ölçünün geçerliliği).
+Yeni test notların numaralı, 130 karakterden kısa ve uzun tiresiz olduğunu
+denetliyor. Not satırları `as-doc-note` sınıfıyla işaretlendi; `as-note` sınıfı
+varlık açıklamalarında da kullanıldığı için denetim ayırt edici sınıftan yapılır.
+
+---
+
 ## [2.11.0] - 2026-08-20 — Montaj çizimi artık graf, RefDes benzersiz, kablo tipi kuralları, Cirris test sekmesi ve PDF'te liste tekrarlarının kaldırılması
 
 Bu sürüm dört paralel alt ajanla yapıldı; dosya sahipliği önceden ayrıldığı için
