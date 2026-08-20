@@ -5,6 +5,123 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.8.0] - 2026-08-20 — Hazır kablaj, sağ tık modu, konektör görselleri, EHSİM stok numarası ve sade arayüz
+
+### Hazır kablaj (`data/cables.js`, `ui/diagram.js`, `ui/inspector.js`)
+Kanvasa sağ tıklayıp **Hazır Kablaj Ekle** dendiğinde, iki ucu da konektörlü hazır
+bir kablo takımı kuruluyor: kablo katalogdan gelir, damarlar pin↔pin bağlanır,
+renk ve kesit damardan okunur, bükümlü çiftler grup olarak tanımlanır.
+
+- **Eşleştirme tablosu** (`READY_ASSEMBLIES`): `rj45 → cat6-utp`, `rj45-stp → cat6-ftp`,
+  `usb-a → usb2` (karşı uç `usb-b`), `bnc/tnc → rg58`, `sma → rg316`, `iec-c13 → mains-3core`.
+  Her satırın gerekçesi kodda yazılı.
+- **Bilerek dışarıda bırakılanlar:** `usb-c` (Tip C'de USB 2.0 damarları kavite sırasına
+  göre gitmez, düz eşleme yanlış kablaj üretirdi), `xlr-multi → dmx512`, `m12-d → cat6`.
+  Bu konektörlerde menü "tanımlı eşleşme yok, katalogdan seçin" diyerek genel yola düşer.
+- İki uç da **aynı** kütüphane kaydından gelir (patch kablo simetriktir); ekipman
+  tarafındaki dişi karşılık zaten BOM'daki "Karşılık Konektör (Tedarik)" kaleminde çıkar.
+- Takım **hiçbir yere bağlı olmadan** eklenebilir; uzunluk menüdeki alandan girilir
+  (varsayılan 1000 mm) ve denetçideki **"Takım Uzunluğu"** alanından topluca değişir.
+- Kavite sayısı damar sayısından azsa fazlalık bağlanmaz ve bildirilir; ekran damarı
+  gövde (SH) kavitesine bağlanır, yoksa damarlar `shielded` işaretlenir.
+
+### "Proje tek parça olmalı" kuralı (`core/drc.js`, `ui/drc.js`, `app.js`)
+Blok şemadaki tüm kablaj tek bir demet oluşturmalıdır. `harness-split` kuralı
+**bilgi** seviyesinden **hata** seviyesine çıkarıldı ve iki yerde görünür oldu:
+Kural Denetimi sayfasının tepesindeki kart ve blok şemanın üstündeki şerit.
+Mesaj hangi grupların koptuğunu Ref Des'leriyle söyler, "Şemada göster" ile
+öğeye gider. Uyarı **engelleyici değildir** — henüz bağlanmamış hazır kablaj
+takımı da bu uyarıyı tetikler ve bu beklenen davranıştır.
+Yeni API: `HDrc.harnessGroups(state)`, `HDrcUi.splitSummary(state)`.
+
+### Sağ tık modu (`ui/diagram.js`)
+Kanvasta bağlama duyarlı menü: boş alanda ekleme komutları ve hazır kablaj,
+konektörde kütüphane uygulama / çoğaltma / silme, kabloda uçları değiştirme ve
+**damar grubu komutları** (bükümlü çift / üçlü / dörtlü, demet, ortak ekran),
+çoklu seçimde toplu işlemler. Uygulanamayan komutlar gerekçesiyle pasif görünür.
+Esc, dışarı tıklama ve klavye okları desteklenir.
+
+### Konektör sembolleri ve yüz diyagramları (`render/symbols.js`, `render/face.js`, `data/library.js`)
+47 kütüphane kaydının **26'sı** genel bir dikdörtgen kutuya ya da yanlış sembole
+düşüyordu. Eklenen/yeniden çizilen semboller: USB A / B / Mini-B / Micro-B / Tip C,
+RJ45, RJ11, header (IDC), BNC, SMA/TNC, M12/M8, klemens (vidalı / yaylı / fişli / baryer),
+IEC C13-C14, XLR, TRS jak, Powerpole, sigorta yuvası, ağır hizmet (Han), faston.
+Yeni yüz yerleşimleri: `rj`, `usb`, `usbb`, `usbc`, `header`, `ring`, `ring-center`, `single`.
+Dairesel (MIL) konektörün çizimine dokunulmadı. Ayrıca tek kaviteli dikdörtgen
+konektörlerin koaksiyel daire olarak çizilmesi hatası giderildi.
+
+**SF1D çözüldü:** Hatko **SF1D (6.3)**, düz tip dişi faston terminal, üretici parça
+numarası **04006** (kaynak: hatko.com). Kesit, malzeme, kaplama, akım ve gerilim
+değerleri üretici sayfasında yazmadığı için **null** bırakıldı ve "üretici veri
+sayfasından doğrulanmalıdır" notu eklendi.
+
+### Bükümlü çift gösterimi (`ui/diagram.js`, `render/wiredrawing.js`, `render/assembly.js`)
+Büküm artık üç çizimde de gerçek bir örgü olarak görünüyor:
+- **Blok şema:** grubun üyeleri uçlarda kendi pinlerinden çıkıp ortak güzergâhta
+  karşıt fazla birbirine sarılır, grubun rozeti (TP1) örgünün başında durur.
+- **Wiring diagram:** düz hat yerine karşıt fazlı iki iplik; grubun satırları
+  köşeli parantez ve grup adıyla birleştirilir.
+- **Montaj çizimi:** demet parçasının üstünde örgü sembolü, etikette "bükümlü çift (TP1)".
+Grubu olmayan eski `wire.twisted` kabloları da soluk "hayalet eş" ile gösterilir.
+
+### EHSİM numaraları
+- **Parça bazlı `ehsimStockNo`** (`core/schema.js`, `ui/inspector.js`, `core/derive.js`,
+  `ui/bom.js`, `pdf-template.js`): konektör, terminal, demet noktası, eleman, kablo
+  ve 7 aksesuar (buşon, backshell, toz kapağı, kilit halkası, panel somunu, grommet,
+  kavite tıpası) için üretici parça numarasından bağımsız firma stok numarası.
+  Denetçide Parça Numarası'nın hemen altında; malzeme listesinde, CSV'de ve PDF'te sütun.
+- **Doküman düzeyinde `meta.ehsimPartNumber`**: antet modalında "Parça No"nun yanında,
+  PDF antedinde `EHSİM P/N` hücresi. Antet yüksekliği değişmedi (sayfalayıcı buna bağlı).
+
+### Arama ve görünüm anahtarları (`ui/diagram.js`, `app.js`)
+- **Ctrl+F** ile açılan arama: Ref Des, ad, sinyal, net adı, parça numarası, EHSİM stok
+  numarası, kablo tipi, AWG, marker ve notlarda; Türkçe karakter ve büyük-küçük harf
+  duyarsız ("guc" → "Güç Girişi"). Sonuca tıklayınca öğe seçilir ve kanvasta ortalanır.
+- **Görünüm paneli** (alt bar): Izgara, Izgaraya Yapıştır, Netleri Vurgula, Tanımsız
+  Güzergâhları Kesikli Göster, Kaplamaları Göster, Parça Numaralarını Göster,
+  Uzunlukları Göster, Pin Numaralarını Göster, Eleman ID'lerini Göster, Uyarıları Göster.
+  Tercihler `localStorage`'da saklanır, proje dosyasına yazılmaz.
+
+### Etiket çakışması (`ui/diagram.js`)
+Paralel giden kabloların etiketleri üst üste biniyordu (8 damarlı hazır kablajda
+tamamen okunmaz hâle geliyordu). Sabit üç kademeli kaydırma yerine gerçek
+dikdörtgen çakışma önleyici geldi: aday konumlar denenir, kalabalıkta ölçü satırı
+düşürülür (bilgi ipucunda kalır) ve kaydırılan etiket kablosuna ince kesikli
+bağlantı çizgisiyle bağlanır. 8 damarlı takımda **0 çakışan etiket**; 160 kablolu
+projede yerleşim ~60 ms.
+
+### Arayüz sadeleştirmesi
+Aynı işlevler, daha az düğme:
+
+| Alan | Önce | Sonra |
+|---|---|---|
+| Araç çubuğu | 10 düğme | **3** (Ekle ▾ · Geri · Yinele) |
+| Üst bar | 5 | **4** (Dosya ▾ · Antet · PDF · tema) |
+| Alt bar | — | **1** (Görünüm ▾) |
+
+- Konektör / Terminal / Demet Noktası / Eleman / Hazır Kablo → tek **"Ekle"** menüsü.
+- Izgara ve Yapıştır → **Görünüm** paneli (`showGrid`, `snapToGrid`).
+- Kütüphane ve Klavye Kısayolları → **Dosya** menüsü.
+- Aynı komutlar kanvasa sağ tıklayınca da açılır; araç çubuğu ipucu bunu anlatır.
+
+### Düzeltilen hatalar
+- **`core/migrate.js`:** `normalizeV2` içinde `Object.assign(base, raw)` sonrası
+  varsayılan meta bloğu `raw`'ınkini gösterdiği için eksik alanlar **hiç
+  doldurulmuyordu**; eski bir proje açıldığında meta'da yalnızca `projectName`
+  kalıyor, gizlilik derecesi / parça no / sayfa boyutu dahil 20 alan `undefined`
+  oluyordu. Varsayılan bloklar birleştirmeden önce ayrı tutulacak şekilde düzeltildi.
+- Kütüphane formundaki "Yüz Yerleşimi" listesi 6 seçeneği sabit kodluyordu; artık
+  `HFace.LAYOUTS`'tan besleniyor (15 yerleşim).
+- Toplu üretimde Ref Des çakışması (`HSchema.allRefDes` / `nextRefDes`).
+- Izgara anahtarı ayrı katman olduğu için `render()` ile yenilenmiyordu; `drawGrid()` bağlandı.
+
+### Test
+Yeni paketler: `readycable-test` (36), `split-test` (21), `twist-test` (26),
+`symbols-test` (45), `stockno-test` (25), `viewsearch-test` (67), `meta-test` (17).
+Toplam **17 paket / 602 test** geçiyor.
+
+---
+
 ## [2.7.1] - 2026-08-20 — PDF sayfalama: her yaprak kendi anteti ve doğru numarasıyla
 
 ### Sorun

@@ -6,6 +6,8 @@
  *   HDrc.RULES                  tüm kural tanımları
  *   HDrc.check(state, opts)     { findings, summary:{ error, warning, info, total } }
  *   HDrc.checkRule(state, id)   yalnızca o kuralın bulguları (dizi)
+ *   HDrc.harnessGroups(state)   kablolarla birbirine bağlı varlık grupları
+ *                               (büyükten küçüğe; 2+ ise proje tek parça değildir)
  *
  * bulgu (finding):
  *   {
@@ -132,8 +134,8 @@
     /* --- Topoloji --- */
     { id: 'entity-unconnected', severity: 'warning', category: 'topology',
       tr: 'Hiçbir kabloya bağlanmamış varlık' },
-    { id: 'harness-split', severity: 'info', category: 'topology',
-      tr: 'Proje birden fazla kopuk demete ayrılmış' },
+    { id: 'harness-split', severity: 'error', category: 'topology',
+      tr: 'Proje tek parça değil — birbirine bağlı olmayan demetler var' },
     { id: 'splice-underused', severity: 'warning', category: 'topology',
       tr: 'Ek noktasında (splice) ikiden az bağlantı' },
 
@@ -708,6 +710,9 @@
   /* ---------------- TOPOLOJİ ---------------- */
 
   RUNNERS['entity-unconnected'] = function (ctx, add) {
+    /* Tek başına duran (hiçbir kablosu olmayan) varlıklar YALNIZCA burada
+     * raporlanır; harness-split kuralı onları saymaz. İki kuralın kapsamı
+     * bilerek ayrıktır, aynı varlık iki kez bulgu üretmez. */
     const scan = (kind, arr) => arr.forEach((o) => {
       if (!o || !o.id) return;
       if (entityConnectionCount(ctx, kind, o.id) > 0) return;
@@ -723,9 +728,22 @@
     scan('component', ctx.components);
   };
 
-  RUNNERS['harness-split'] = function (ctx, add) {
-    /* Yalnızca en az bir kabloya bağlı varlıklar dikkate alınır; tamamen
-     * bağlantısız varlıklar entity-unconnected kuralında raporlanır. */
+  /* ---- Demet grupları (birleşme-bulma / union-find) ----
+   *
+   * Kablolar üzerinden birbirine ulaşabilen varlıklar tek bir gruptur.
+   * Proje kuralı: TÜM kablaj tek bir demet oluşturmalıdır, yani grup sayısı
+   * en fazla 1 olmalıdır.
+   *
+   * KAPSAM: yalnızca EN AZ BİR kabloya bağlı varlıklar gruplanır. Hiçbir
+   * kabloya bağlı olmayan tekil varlıklar bilerek dışarıda bırakılır; onlar
+   * zaten `entity-unconnected` kuralında ayrı ayrı raporlanır. Böylece iki
+   * kural birbirini tekrar etmez: "hiç bağlı değil" ayrı bir sorundur,
+   * "kendi içinde bağlı ama ana demetten kopuk" ayrı bir sorundur.
+   *
+   * Dönen dizi büyükten küçüğe sıralıdır; ilk eleman ana (en büyük) demettir.
+   *   [{ keys, entities:[{kind,refId,refDes}], refDesList, size, main, label }]
+   */
+  function harnessGroupsFromCtx(ctx) {
     const parent = new Map();
     const addNode = (k) => { if (!parent.has(k)) parent.set(k, k); };
     const find = (k) => {
@@ -747,27 +765,63 @@
       else if (vb) addNode(l.b.entityKey);
     });
 
-    const groups = new Map();
-    parent.forEach((_, k) => {
-      const r = find(k);
-      pushMap(groups, r, k);
-    });
-    if (groups.size < 2) return;
+    const buckets = new Map();
+    parent.forEach((_, k) => { pushMap(buckets, find(k), k); });
 
-    const names = [];
-    groups.forEach((keys) => {
-      if (names.length >= 5) return;                 // mesajı okunur tut
-      const first = keys.map((k) => {
+    const out = [];
+    buckets.forEach((keys) => {
+      const entities = keys.map((k) => {
         const rec = ctx.entityByKey.get(k);
-        return rec ? refDesOf(rec.obj) : k;
-      }).sort();
-      names.push(keys.length + ' varlık (' + joinShort(first, 4) + ')');
+        return {
+          kind: rec ? rec.kind : String(k).split(':')[0],
+          refId: rec ? rec.obj.id : String(k).split(':').slice(1).join(':'),
+          refDes: rec ? refDesOf(rec.obj) : String(k)
+        };
+      });
+      /* Ref Des'e göre sırala: mesajlar çalıştırmadan çalıştırmaya değişmesin. */
+      entities.sort((x, y) => (x.refDes < y.refDes ? -1 : (x.refDes > y.refDes ? 1 : 0)));
+      const refDesList = entities.map((e) => e.refDes);
+      out.push({
+        keys: keys.slice(),
+        entities: entities,
+        refDesList: refDesList,
+        size: entities.length,
+        main: false,
+        label: entities.length + ' varlık (' + joinShort(refDesList, 6) + ')'
+      });
     });
-    add('harness-split',
-      'Proje ' + groups.size + ' kopuk demete ayrılmış: ' + names.join(' | ') +
-      (groups.size > names.length ? ' …' : ''),
-      null, '',
-      'Bu ayrım isteniyorsa sorun yok; değilse grupları birbirine bağlayan kabloların eksik olup olmadığını kontrol edin.');
+
+    out.sort((a, b) => (b.size - a.size) || (a.refDesList[0] < b.refDesList[0] ? -1 : 1));
+    if (out.length) out[0].main = true;
+    return out;
+  }
+
+  /* Dışarıya açık sürüm: durumdan doğrudan demet gruplarını hesaplar. */
+  function harnessGroups(state) {
+    return harnessGroupsFromCtx(buildContext(state, {}));
+  }
+
+  RUNNERS['harness-split'] = function (ctx, add) {
+    const groups = harnessGroupsFromCtx(ctx);
+    /* 0 grup = boş / hiç kablosu olmayan proje, 1 grup = tek parça: kural yok.
+     * Yeni proje açan kullanıcı bu yüzden hata görmez. */
+    if (groups.length < 2) return;
+
+    const main = groups[0];
+    /* Her kopuk (ana demet dışındaki) grup için ayrı bulgu üretilir; böylece
+     * bulgu o gruptaki bir varlığa işaret eder ve "Şemada göster" çalışır. */
+    groups.slice(1).forEach((g) => {
+      const target = g.entities[0] || null;
+      add('harness-split',
+        'Proje tek parça değil: ' + groups.length + ' ayrı demete ayrılmış. ' +
+        'Bu kopuk grupta ' + g.size + ' varlık var (' + joinShort(g.refDesList, 6) + '). ' +
+        'En büyük demet ' + main.size + ' varlık içeriyor (' + joinShort(main.refDesList, 6) + ').',
+        target ? { kind: target.kind, refId: target.refId } : null,
+        target ? target.refDes : '',
+        'Bu grubu bir kabloyla ana demete bağlayın ya da ayrı bir proje olarak kaydedin. ' +
+        'Henüz ana demete bağlanmamış hazır kablaj takımı eklediyseniz bu uyarı beklenen davranıştır ' +
+        've çalışmanızı engellemez.');
+    });
   };
 
   RUNNERS['splice-underused'] = function (ctx, add) {
@@ -905,6 +959,6 @@
 
   window.HDrc = {
     RULES, CATEGORIES, AMPACITY,
-    check, checkRule, ruleById, categoryLabel, ampacity
+    check, checkRule, ruleById, categoryLabel, ampacity, harnessGroups
   };
 })();

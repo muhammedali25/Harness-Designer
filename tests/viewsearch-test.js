@@ -1,0 +1,934 @@
+/* Görünüm anahtarları + arama + kablo etiketi yerleşimi testleri
+ *
+ * Kapsam (hepsi ui/diagram.js içinde):
+ *   · HDiagram.searchProject / foldTr — saf arama mantığı (DOM'suz)
+ *   · HDiagram.VIEW_OPTIONS / getViewOption / setViewOption — görünüm
+ *     anahtarları, varsayılanlar ve localStorage kalıcılığı
+ *   · HDiagram.planWireLabels — paralel kablolarda etiket çakışma önleyici
+ *   · HDiagram.buildNets — net (elektriksel ağ) hesabı
+ *
+ * Çizim farkı testleri için küçük bir SAHTE DOM kullanılır: diagram.js gerçek
+ * bir SVG ağacı kurar, biz onu dizeye çevirip anahtar açık/kapalı hâlleri
+ * karşılaştırırız. Böylece "anahtar gerçekten çizimi değiştiriyor mu"
+ * sorusu tarayıcı olmadan yanıtlanabilir.
+ */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const R = path.resolve(__dirname, '..', 'app', 'src', 'renderer');
+
+const FILES = ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js',
+  'core/schema.js', 'core/numbering.js', 'render/symbols.js', 'render/face.js',
+  'data/library.js', 'data/inserts.js', 'data/wirespec.js', 'data/cables.js',
+  'core/migrate.js', 'data/teststd.js', 'core/derive.js', 'core/drc.js', 'core/demo.js',
+  'ui/diagram.js'];
+
+/* ================= Sahte DOM ================= */
+
+function makeNode(tag) {
+  const node = {
+    tagName: tag,
+    children: [],
+    attrs: {},
+    style: {},
+    textContent: '',
+    innerHTML: '',
+    parentNode: null,
+    classes: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k] == null ? null : this.attrs[k]; },
+    appendChild(c) { this.children.push(c); c.parentNode = this; return c; },
+    removeChild(c) {
+      const i = this.children.indexOf(c);
+      if (i >= 0) this.children.splice(i, 1);
+      c.parentNode = null;
+      return c;
+    },
+    addEventListener() { },
+    removeEventListener() { },
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
+    closest() { return null; },
+    focus() { },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 1200, height: 800 }; }
+  };
+  Object.defineProperty(node, 'firstChild', {
+    get() { return this.children.length ? this.children[0] : null; }
+  });
+  node.classList = {
+    add(c) { node.classes[c] = true; },
+    remove(c) { delete node.classes[c]; },
+    contains(c) { return !!node.classes[c]; },
+    toggle(c, on) {
+      const next = on == null ? !node.classes[c] : !!on;
+      if (next) node.classes[c] = true; else delete node.classes[c];
+      return next;
+    }
+  };
+  return node;
+}
+
+/* Ağacı karşılaştırılabilir bir dizeye çevirir. */
+function serialize(node) {
+  if (!node) return '';
+  const attrs = Object.keys(node.attrs).sort()
+    .map((k) => ' ' + k + '="' + node.attrs[k] + '"').join('');
+  const style = Object.keys(node.style).sort()
+    .map((k) => k + ':' + node.style[k]).join(';');
+  const kids = node.children.map(serialize).join('');
+  return '<' + node.tagName + attrs + (style ? ' style="' + style + '"' : '') + '>' +
+    String(node.textContent || '') + String(node.innerHTML || '') + kids +
+    '</' + node.tagName + '>';
+}
+
+function makeDocument() {
+  return {
+    createElementNS: (ns, tag) => makeNode(tag),
+    createElement: (tag) => makeNode(tag),
+    getElementById: () => null,
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    addEventListener: () => { },
+    removeEventListener: () => { },
+    body: makeNode('body'),
+    activeElement: null
+  };
+}
+
+/* ================= Sandbox ================= */
+
+function makeSandbox(store) {
+  const backing = store || {};
+  const sandbox = {
+    console,
+    localStorage: {
+      getItem: (k) => (k in backing ? backing[k] : null),
+      setItem: (k, v) => { backing[k] = String(v); },
+      removeItem: (k) => { delete backing[k]; }
+    },
+    document: makeDocument(),
+    addEventListener: () => { },
+    removeEventListener: () => { },
+    matchMedia: () => ({ matches: false }),
+    setTimeout, clearTimeout,
+    Date, JSON, Math, Object, Array, String, Number, Set, Map, RegExp, Boolean, Error,
+    parseInt, parseFloat, isNaN, isFinite
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  FILES.forEach((rel) => {
+    vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8'), sandbox, { filename: rel });
+  });
+  sandbox.__store = backing;
+  return sandbox;
+}
+
+/* Kanvası bağlanmış, çizim yapabilen bir ortam kurar. */
+function makeCanvas(store) {
+  const sb = makeSandbox(store);
+  const svgEl = makeNode('svg');
+  let cur = sb.HSchema.createEmpty();
+  sb.HDiagram.init({
+    svg: svgEl,
+    getState: () => cur,
+    onChange: () => { },
+    onEdit: () => { },
+    onSelectionChange: () => { }
+  });
+  return {
+    sb: sb,
+    svg: svgEl,
+    setState: (s) => { cur = s; },
+    getState: () => cur,
+    draw: () => { sb.HDiagram.render(); return serialize(svgEl); }
+  };
+}
+
+/* ================= Test çatısı ================= */
+
+let pass = 0, fail = 0;
+function t(name, fn) {
+  try { fn(); pass++; console.log('  ✓ ' + name); }
+  catch (e) { fail++; console.log('  ✗ ' + name + '\n      ' + e.message); }
+}
+function eq(a, b, m) { if (a !== b) throw new Error((m || '') + ' beklenen=' + JSON.stringify(b) + ' gelen=' + JSON.stringify(a)); }
+function ok(v, m) { if (!v) throw new Error(m || 'false'); }
+function near(a, b, tol, m) {
+  if (Math.abs(a - b) > (tol == null ? 0.5 : tol)) {
+    throw new Error((m || '') + ' beklenen≈' + b + ' gelen=' + a);
+  }
+}
+
+const base = makeSandbox();
+const { HSchema, HDiagram, HDemo, HCables, HDrc } = base;
+
+/* ================= Kurulum yardımcıları ================= */
+
+function conn(s, refDes, pinCount, extra) {
+  return HSchema.addConnector(s, Object.assign({ refDes: refDes, pinCount: pinCount || 4 }, extra || {}));
+}
+
+function wire(s, a, ai, b, bi, extra) {
+  return HSchema.addWire(s, Object.assign({
+    endA: { kind: 'connector', refId: a.id, pinId: HSchema.signalPins(a)[ai].id },
+    endB: { kind: 'connector', refId: b.id, pinId: HSchema.signalPins(b)[bi].id },
+    lengthMm: 250
+  }, extra || {}));
+}
+
+/* Aranabilir alanları dolu küçük proje */
+function demoSearchState() {
+  const s = HSchema.createEmpty();
+  const j1 = conn(s, 'J1', 4, { name: 'Güç Girişi', partNumber: 'D38999/26WB35PN', ehsimStockNo: 'EH-1001' });
+  const j2 = conn(s, 'J2', 4, { name: 'Şasi Bağlantısı', partNumber: 'MS3106A-14S-2S' });
+  HSchema.signalPins(j1)[0].signal = '28V_PWR';
+  HSchema.signalPins(j1)[1].signal = 'GND_ŞASİ';
+  HSchema.signalPins(j2)[0].signal = '28V_PWR';
+  HSchema.signalPins(j2)[1].signal = 'GND_ŞASİ';
+  const w1 = wire(s, j1, 0, j2, 0, { partNumber: 'M22759/16-20-9', awg: '20' });
+  wire(s, j1, 1, j2, 1, { lengthMm: 0 });
+  const t1 = HSchema.addTerminal(s, { refDes: 'E1', type: 'ring', signal: 'ÖRGÜ_UCU', partNumber: 'MS25036-102' });
+  const n1 = HSchema.addNode(s, { refDes: 'SP1', type: 'splice', partNumber: 'D-436-36' });
+  const c1 = HSchema.addComponent(s, { refDes: 'D1', type: 'diode', value: '1N4007', partNumber: 'JANTX1N4007' });
+  return { state: s, j1: j1, j2: j2, w1: w1, t1: t1, n1: n1, c1: c1 };
+}
+
+/* 8 damarlı hazır kablaj (paralel kablolar) */
+function cat6State(sb) {
+  const S = sb || base;
+  const s = S.HSchema.createEmpty();
+  const res = S.HCables.createAssembly(s, {
+    cableId: 'cat6-utp', lengthMm: 1000,
+    x: 200, y: 200, bx: 620, by: 200, gap: 420
+  });
+  return { state: s, res: res };
+}
+
+/* ================= 1) Arama — temel eşleşme ================= */
+
+console.log('\n--- Arama: temel eşleşme ---');
+
+t('Ref Des ile konektör bulunur', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, 'J1');
+  const g = r.groups.find((x) => x.kind === 'connector');
+  ok(g, 'konektör grubu yok');
+  ok(g.items.some((i) => i.label.indexOf('J1') === 0), 'J1 bulunamadı');
+});
+
+t('Konektör adı ile bulunur', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, 'Güç Girişi');
+  eq(r.groups.filter((g) => g.kind === 'connector').length, 1);
+});
+
+t('Sinyal adı pin grubunda bulunur', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, '28V_PWR');
+  const g = r.groups.find((x) => x.kind === 'pin');
+  ok(g, 'pin grubu yok');
+  eq(g.items.length, 2, 'iki konektörde de olmalı');
+  eq(g.items[0].sel.type, 'connector', 'sonuç konektörü seçmeli');
+  ok(g.items[0].pinId, 'pin kimliği taşımalı');
+});
+
+t('Parça numarası ile bulunur', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, 'D38999/26WB35PN');
+  const g = r.groups.find((x) => x.kind === 'connector');
+  ok(g && g.items.length === 1, 'parça numarası eşleşmedi');
+  eq(g.items[0].field, 'Parça No');
+});
+
+t('EHSİM stok numarası ile bulunur', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, 'EH-1001');
+  const g = r.groups.find((x) => x.kind === 'connector');
+  ok(g && g.items.length === 1);
+  eq(g.items[0].field, 'EHSİM Stok No');
+});
+
+t('Net (kablo) adı ile bulunur', () => {
+  const { state, w1 } = demoSearchState();
+  const label = HSchema.computeWireLabel(state, w1);
+  ok(label, 'kablo etiketi boş');
+  const r = HDiagram.searchProject(state, label);
+  const g = r.groups.find((x) => x.kind === 'wire');
+  ok(g, 'kablo grubu yok');
+  ok(g.items.some((i) => i.id === w1.id), 'kablo bulunamadı');
+});
+
+t('Kablo tipi ile bulunur', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, 'Tek Damar');
+  const g = r.groups.find((x) => x.kind === 'wire');
+  ok(g && g.items.length >= 1, 'kablo tipi eşleşmedi');
+});
+
+t('Terminal / nokta / eleman ayrı gruplarda bulunur', () => {
+  const { state } = demoSearchState();
+  eq(HDiagram.searchProject(state, 'E1').groups[0].kind, 'terminal');
+  eq(HDiagram.searchProject(state, 'SP1').groups[0].kind, 'node');
+  eq(HDiagram.searchProject(state, '1N4007').groups[0].kind, 'component');
+});
+
+t('Sonuçlar türüne göre gruplanır ve başlık taşır', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, '28V_PWR');
+  r.groups.forEach((g) => {
+    ok(g.kind, 'grup türü yok');
+    ok(g.title && g.title.length > 2, 'grup başlığı yok');
+    ok(Array.isArray(g.items) && g.items.length, 'grup boş');
+  });
+  eq(r.total, r.groups.reduce((a, g) => a + g.items.length, 0), 'toplam sayı tutmuyor');
+});
+
+/* ================= 2) Arama — Türkçe / büyük-küçük harf ================= */
+
+console.log('\n--- Arama: Türkçe karakter ve büyük-küçük harf ---');
+
+t('foldTr Türkçe harfleri ASCII karşılığına indirger', () => {
+  eq(HDiagram.foldTr('ŞASİ'), 'sasi');
+  eq(HDiagram.foldTr('Iğdır'), 'igdir');
+  eq(HDiagram.foldTr('ÇÖĞÜŞİ'), 'cogusi');
+  eq(HDiagram.foldTr('ı'), 'i');
+  eq(HDiagram.foldTr(null), '');
+});
+
+t('Türkçe karakter kullanmadan da bulunur (şasi -> ŞASİ)', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, 'sasi');
+  ok(r.total >= 2, 'şasi eşleşmeleri bulunamadı, toplam=' + r.total);
+});
+
+t('Türkçe karakterle yazınca da bulunur (ŞASİ)', () => {
+  const { state } = demoSearchState();
+  ok(HDiagram.searchProject(state, 'ŞASİ').total >= 2);
+});
+
+t('Büyük-küçük harf ayrımı yok', () => {
+  const { state } = demoSearchState();
+  const a = HDiagram.searchProject(state, 'j1').total;
+  const b = HDiagram.searchProject(state, 'J1').total;
+  eq(a, b, 'j1 / J1 farklı sonuç verdi');
+  ok(a > 0);
+});
+
+t('I / ı / İ / i birbirinin yerine geçer', () => {
+  const { state } = demoSearchState();
+  const a = HDiagram.searchProject(state, 'gırışı').total;   /* Güç Girişi */
+  const b = HDiagram.searchProject(state, 'girisi').total;
+  eq(a, b);
+  ok(b > 0, 'Girişi bulunamadı');
+});
+
+t('ÖRGÜ_UCU sinyali "orgu" ile bulunur', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, 'orgu');
+  ok(r.groups.some((g) => g.kind === 'terminal'), 'terminal bulunamadı');
+});
+
+/* ================= 3) Arama — sınır durumları ================= */
+
+console.log('\n--- Arama: sınır durumları ---');
+
+t('Boş sorguda sonuç yok', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, '');
+  eq(r.total, 0);
+  eq(r.groups.length, 0);
+});
+
+t('Yalnızca boşluktan oluşan sorguda sonuç yok', () => {
+  const { state } = demoSearchState();
+  eq(HDiagram.searchProject(state, '    ').total, 0);
+});
+
+t('null / undefined sorgu çökertmez', () => {
+  const { state } = demoSearchState();
+  eq(HDiagram.searchProject(state, null).total, 0);
+  eq(HDiagram.searchProject(state, undefined).total, 0);
+});
+
+t('Bulunamayan sorgu boş sonuç döndürür', () => {
+  const { state } = demoSearchState();
+  const r = HDiagram.searchProject(state, 'ZZZ_OLMAYAN_KAYIT_9999');
+  eq(r.total, 0);
+  eq(r.groups.length, 0);
+});
+
+t('Boş projede arama çökertmez', () => {
+  eq(HDiagram.searchProject(HSchema.createEmpty(), 'J1').total, 0);
+  eq(HDiagram.searchProject(null, 'J1').total, 0);
+});
+
+t('Örnek projede (HDemo) arama çalışır', () => {
+  const s = HDemo.build();
+  const r = HDiagram.searchProject(s, 'J');
+  ok(r.total > 0, 'örnek projede J eşleşmesi yok');
+});
+
+t('searchHighlightKeys sonuçlardan kanvas anahtarı üretir', () => {
+  const { state, j1 } = demoSearchState();
+  const keys = HDiagram.searchHighlightKeys(HDiagram.searchProject(state, 'J1'));
+  ok(keys.has('connector:' + j1.id), 'J1 anahtarı yok');
+  eq(HDiagram.searchHighlightKeys(null).size, 0);
+});
+
+/* ================= 4) Arama — başarım ================= */
+
+console.log('\n--- Arama: başarım (30 konektör / 160 kablo) ---');
+
+function bigState() {
+  const s = HSchema.createEmpty();
+  const cs = [];
+  for (let i = 0; i < 30; i++) {
+    const c = conn(s, 'J' + (i + 1), 12, {
+      name: 'Kutu ' + (i + 1), partNumber: 'PN-' + (1000 + i), ehsimStockNo: 'EH-' + (2000 + i)
+    });
+    HSchema.signalPins(c).forEach((p, k) => { p.signal = 'SIG_' + i + '_' + k; });
+    c.x = (i % 6) * 340;
+    c.y = Math.floor(i / 6) * 300;
+    cs.push(c);
+  }
+  for (let i = 0; i < 160; i++) {
+    const a = cs[i % 29];
+    const b = cs[(i % 29) + 1];
+    wire(s, a, i % 12, b, (i + 3) % 12, { lengthMm: 200 + i });
+  }
+  return s;
+}
+
+const BIG = bigState();
+
+t('Büyük proje kurulumu doğru (30 konektör / 160 kablo)', () => {
+  eq(BIG.connectors.length, 30);
+  eq(BIG.wires.length, 160);
+});
+
+t('Büyük projede 200 arama makul sürede biter (< 3 s)', () => {
+  const t0 = Date.now();
+  for (let i = 0; i < 200; i++) HDiagram.searchProject(BIG, 'SIG_' + (i % 30));
+  const ms = Date.now() - t0;
+  ok(ms < 3000, '200 arama ' + ms + ' ms sürdü');
+});
+
+t('Büyük projede sonuç sayısı grup başına sınırlanır', () => {
+  const r = HDiagram.searchProject(BIG, 'PN-');
+  ok(r.total <= 60 * 8, 'grup sınırı aşıldı');
+  ok(r.total > 0);
+});
+
+/* ================= 5) Görünüm anahtarları — tanım ve varsayılan ================= */
+
+console.log('\n--- Görünüm anahtarları: tanım ve varsayılanlar ---');
+
+const REQUIRED_OPTS = ['highlightNets', 'dashUndefinedRoutes', 'showPartNumbers',
+  'showCoverings', 'showComponentIds', 'showWarnings', 'showLengths', 'showPinNumbers'];
+
+t('İstenen anahtarların hepsi tanımlı', () => {
+  const ids = HDiagram.VIEW_OPTIONS.map((o) => o.id);
+  REQUIRED_OPTS.forEach((id) => ok(ids.indexOf(id) >= 0, id + ' anahtarı yok'));
+});
+
+t('Her anahtarın Türkçe adı, kısa adı, grubu ve varsayılanı var', () => {
+  HDiagram.VIEW_OPTIONS.forEach((o) => {
+    ok(o.id, 'id yok');
+    ok(o.tr && o.tr.length > 2, o.id + ' için Türkçe ad yok');
+    ok(o.short && o.short.length > 0, o.id + ' için kısa ad yok');
+    ok(o.group && o.group.length > 2, o.id + ' için panel grubu yok');
+    eq(typeof o.def, 'boolean', o.id + ' varsayılanı boolean değil');
+    ok(o.hint && o.hint.length > 10, o.id + ' için açıklama yok');
+  });
+});
+
+t('Aynı gruptaki anahtarlar listede bitişik durur (panel başlığı tekrarlamasın)', () => {
+  const seen = [];
+  let last = null;
+  HDiagram.VIEW_OPTIONS.forEach((o) => {
+    if (o.group === last) return;
+    ok(seen.indexOf(o.group) < 0, o.group + ' grubu listede bölünmüş');
+    seen.push(o.group);
+    last = o.group;
+  });
+  ok(seen.length >= 3, 'panel için en az üç grup beklenir');
+});
+
+t('Varsayılan durumlar getViewOptions ile okunur', () => {
+  const sb = makeSandbox();
+  const vals = sb.HDiagram.getViewOptions();
+  sb.HDiagram.VIEW_OPTIONS.forEach((o) => {
+    eq(vals[o.id], o.def, o.id + ' varsayılanı yanlış');
+  });
+});
+
+t('Bugün çizilen bilgiler açık, yeni bilgiler kapalı gelir', () => {
+  const sb = makeSandbox();
+  eq(sb.HDiagram.getViewOption('showPartNumbers'), true);
+  eq(sb.HDiagram.getViewOption('showLengths'), true);
+  eq(sb.HDiagram.getViewOption('showPinNumbers'), true);
+  eq(sb.HDiagram.getViewOption('showWarnings'), false);
+  eq(sb.HDiagram.getViewOption('showCoverings'), false);
+  eq(sb.HDiagram.getViewOption('highlightNets'), false);
+});
+
+/* ================= 6) Görünüm anahtarları — kalıcılık ================= */
+
+console.log('\n--- Görünüm anahtarları: localStorage kalıcılığı ---');
+
+t('setViewOption localStorage\'a yazar', () => {
+  const store = {};
+  const sb = makeSandbox(store);
+  sb.HDiagram.setViewOption('showWarnings', true);
+  const raw = store['harness_viewopts_v1'];
+  ok(raw, 'depoya yazılmadı');
+  eq(JSON.parse(raw).showWarnings, true);
+});
+
+t('Yeniden yüklemede değer depodan okunur', () => {
+  const store = {};
+  const a = makeSandbox(store);
+  a.HDiagram.setViewOption('showCoverings', true);
+  a.HDiagram.setViewOption('showPinNumbers', false);
+
+  const b = makeSandbox(store);            /* "uygulama yeniden açıldı" */
+  eq(b.HDiagram.getViewOption('showCoverings'), true);
+  eq(b.HDiagram.getViewOption('showPinNumbers'), false);
+  eq(b.HDiagram.getViewOption('showLengths'), true, 'dokunulmayan anahtar varsayılanında kalmalı');
+});
+
+t('toggleViewOption durumu çevirir ve yeni durumu döndürür', () => {
+  const sb = makeSandbox({});
+  eq(sb.HDiagram.toggleViewOption('showWarnings'), true);
+  eq(sb.HDiagram.toggleViewOption('showWarnings'), false);
+});
+
+t('Bozuk JSON çökertmez, varsayılanlar kullanılır', () => {
+  const sb = makeSandbox({ 'harness_viewopts_v1': '{bozuk json' });
+  eq(sb.HDiagram.getViewOption('showPartNumbers'), true);
+  eq(sb.HDiagram.getViewOption('showWarnings'), false);
+});
+
+t('Depodaki bilinmeyen anahtar yok sayılır', () => {
+  const sb = makeSandbox({ 'harness_viewopts_v1': '{"uydurmaAnahtar":true,"showWarnings":true}' });
+  eq(sb.HDiagram.getViewOption('showWarnings'), true);
+  eq(sb.HDiagram.getViewOption('uydurmaAnahtar'), false);
+  const vals = sb.HDiagram.getViewOptions();
+  eq(vals.uydurmaAnahtar, undefined, 'bilinmeyen anahtar listeye sızdı');
+});
+
+t('localStorage hiç yoksa çökmez', () => {
+  const sb = makeSandbox();
+  sb.localStorage = null;
+  /* Yeni bir okuma tetikle: değer yazmak da okumak da hata vermemeli */
+  ok(typeof sb.HDiagram.getViewOption('showLengths') === 'boolean');
+});
+
+t('Bilinmeyen anahtar adı çökertmez', () => {
+  const sb = makeSandbox({});
+  eq(sb.HDiagram.getViewOption('boyleBirSeyYok'), false);
+  eq(sb.HDiagram.setViewOption('boyleBirSeyYok', true), false);
+  eq(sb.HDiagram.toggleViewOption('boyleBirSeyYok'), false);
+  eq(sb.HDiagram.getViewOption('boyleBirSeyYok'), false);
+  /* Tanınan anahtarlar bozulmamalı */
+  eq(sb.HDiagram.getViewOption('showLengths'), true);
+});
+
+/* ================= 7) Görünüm anahtarları — çizim farkı ================= */
+
+console.log('\n--- Görünüm anahtarları: çizim gerçekten değişiyor mu ---');
+
+/* Anahtar çevrildiğinde üretilen SVG farklı olmalı. */
+function svgDiffers(optId, buildState, expectMore) {
+  const c = makeCanvas({});
+  c.setState(buildState(c.sb));
+  const before = c.draw();
+  const wasOn = c.sb.HDiagram.getViewOption(optId);
+  c.sb.HDiagram.setViewOption(optId, !wasOn);
+  const after = c.draw();
+  if (before === after) throw new Error(optId + ' anahtarı çizimi değiştirmedi');
+  if (expectMore) {
+    const onSvg = wasOn ? before : after;
+    const offSvg = wasOn ? after : before;
+    ok(onSvg.length > offSvg.length, optId + ' açıkken çizim daha zengin olmalı');
+  }
+  return { before: before, after: after };
+}
+
+function pnState() {
+  const s = HSchema.createEmpty();
+  const a = conn(s, 'J1', 3, { partNumber: 'PN-ALPHA-1', ehsimStockNo: 'EH-777' });
+  const b = conn(s, 'J2', 3, { partNumber: 'PN-BETA-2' });
+  b.x = 500;
+  wire(s, a, 0, b, 0);
+  return s;
+}
+
+t('Parça Numaralarını Göster çizimi değiştirir', () => {
+  const r = svgDiffers('showPartNumbers', () => pnState());
+  ok(r.before.indexOf('PN-ALPHA-1') >= 0, 'açıkken parça numarası çizilmeli');
+  ok(r.after.indexOf('PN-ALPHA-1') < 0, 'kapalıyken parça numarası çizilmemeli');
+  ok(r.before.indexOf('EHSİM EH-777') >= 0, 'EHSİM stok numarası çizilmeli');
+});
+
+t('Pin Numaralarını Göster çizimi değiştirir', () => {
+  svgDiffers('showPinNumbers', () => pnState());
+});
+
+t('Uzunlukları Göster çizimi değiştirir', () => {
+  const r = svgDiffers('showLengths', () => pnState());
+  ok(r.before.indexOf('wire-dim-text') >= 0, 'açıkken ölçü satırı çizilmeli');
+  ok(r.after.indexOf('wire-dim-text') < 0, 'kapalıyken ölçü satırı çizilmemeli');
+  /* Ölçü bilgisi kaybolmaz: hattın ipucunda (title) durmaya devam eder. */
+  ok(r.after.indexOf('250 mm') >= 0, 'ölçü ipucudan da silinmiş');
+});
+
+t('Eleman ID\'lerini Göster çizimi değiştirir', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  c.setState(s);
+  const before = c.draw();
+  c.sb.HDiagram.setViewOption('showComponentIds', true);
+  const after = c.draw();
+  ok(before !== after, 'ID anahtarı çizimi değiştirmedi');
+  ok(after.indexOf(s.connectors[0].id) >= 0, 'iç kimlik çizilmedi');
+  ok(before.indexOf('[' + s.connectors[0].id + ']') < 0);
+});
+
+t('Kaplamaları Göster çizimi değiştirir', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  s.wires[0].sleeveType = 'braid';
+  c.setState(s);
+  const before = c.draw();
+  c.sb.HDiagram.setViewOption('showCoverings', true);
+  const after = c.draw();
+  ok(before !== after, 'kaplama anahtarı çizimi değiştirmedi');
+  ok(after.indexOf('wire-covering') >= 0, 'kaplama hattı çizilmedi');
+  ok(before.indexOf('wire-covering') < 0);
+});
+
+t('Tanımsız Güzergâhları Kesikli Göster çizimi değiştirir', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  s.wires[0].lengthMm = 0;             /* uzunluk girilmemiş */
+  c.setState(s);
+  const before = c.draw();
+  c.sb.HDiagram.setViewOption('dashUndefinedRoutes', true);
+  const after = c.draw();
+  ok(before !== after, 'kesikli anahtarı çizimi değiştirmedi');
+  ok(after.indexOf('route-undefined') >= 0, 'kesikli sınıf eklenmedi');
+});
+
+t('Uzunluğu girilmiş kablo kesikli çizilmez', () => {
+  const c = makeCanvas({});
+  c.setState(pnState());               /* lengthMm = 250 */
+  c.sb.HDiagram.setViewOption('dashUndefinedRoutes', true);
+  ok(c.draw().indexOf('route-undefined') < 0, 'tanımlı kablo kesikli çizildi');
+});
+
+t('Uyarıları Göster çizimi değiştirir (DRC bulgusu olan projede)', () => {
+  const c = makeCanvas({});
+  const s = HDemo.build();
+  c.setState(s);
+  const withEntity = c.sb.HDrc.check(s).findings.filter((f) => f.entity && f.entity.refId);
+  ok(withEntity.length > 0, 'örnek projede öğeye bağlı DRC bulgusu yok');
+  const before = c.draw();
+  c.sb.HDiagram.setViewOption('showWarnings', true);
+  const after = c.draw();
+  ok(before !== after, 'uyarı anahtarı çizimi değiştirmedi');
+  ok(after.indexOf('warn-badge') >= 0, 'uyarı rozeti çizilmedi');
+  ok(before.indexOf('warn-badge') < 0);
+});
+
+t('Uyarı denetimi önbelleklenir (aynı proje iki kez denetlenmez)', () => {
+  const c = makeCanvas({});
+  const s = HDemo.build();
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('showWarnings', true);
+  let calls = 0;
+  const orig = c.sb.HDrc.check;
+  c.sb.HDrc.check = function (st, o) { calls++; return orig(st, o); };
+  c.sb.HDiagram.invalidateWarnings();
+  c.draw();
+  c.draw();
+  c.draw();
+  c.sb.HDrc.check = orig;
+  eq(calls, 1, 'denetim ' + calls + ' kez çalıştı, önbellek çalışmıyor');
+});
+
+t('Arama vurgusu çizime yansır', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  c.setState(s);
+  const before = c.draw();
+  c.sb.HDiagram.setSearchHighlight(c.sb.HDiagram.searchProject(s, 'J1'));
+  const after = serialize(c.svg);
+  ok(before !== after, 'arama vurgusu çizimi değiştirmedi');
+  ok(after.indexOf('search-hit') >= 0, 'vurgu sınıfı yok');
+  c.sb.HDiagram.setSearchHighlight(null);
+  ok(serialize(c.svg).indexOf('search-hit') < 0, 'vurgu temizlenmedi');
+});
+
+/* ================= 8) Etiket yerleşimi (çakışma önleyici) ================= */
+
+console.log('\n--- Kablo etiketleri: çakışma önleyici ---');
+
+function overlapPairs(plan) {
+  const rects = Object.keys(plan).map((k) => plan[k].rect);
+  let n = 0;
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i], b = rects[j];
+      const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      if (ox > 0 && oy > 0) n++;
+    }
+  }
+  return n;
+}
+
+t('8 damarlı hazır kablaj kurulur', () => {
+  const { state, res } = cat6State();
+  ok(res, 'hazır kablaj kurulamadı');
+  ok(state.wires.length >= 8, 'damar sayısı=' + state.wires.length);
+});
+
+t('8 damarlı hazır kablajda hiçbir etiket kutusu çakışmıyor', () => {
+  const { state } = cat6State();
+  const plan = HDiagram.planWireLabels(state, { showLengths: true });
+  eq(Object.keys(plan).length, state.wires.length, 'her kabloya plan üretilmedi');
+  eq(overlapPairs(plan), 0, 'çakışan etiket çifti var');
+});
+
+t('İki 8 damarlı takım yan yana olsa da etiketler çakışmıyor', () => {
+  const s = HSchema.createEmpty();
+  HCables.createAssembly(s, { cableId: 'cat6-utp', lengthMm: 1000, x: 100, y: 100, bx: 520, by: 100, gap: 420 });
+  HCables.createAssembly(s, { cableId: 'cat6-utp', lengthMm: 1500, x: 100, y: 700, bx: 520, by: 700, gap: 420 });
+  const plan = HDiagram.planWireLabels(s, { showLengths: true });
+  eq(overlapPairs(plan), 0, 'çakışan etiket çifti var');
+});
+
+t('30 konektör / 160 kablolu projede çakışma yok denecek kadar az', () => {
+  const plan = HDiagram.planWireLabels(BIG, { showLengths: true });
+  const n = overlapPairs(plan);
+  ok(n <= 2, 'çakışan çift sayısı=' + n);
+});
+
+t('Tek kablolu basit projede etiket eğrinin ortasında kalır', () => {
+  const s = HSchema.createEmpty();
+  const a = conn(s, 'J1', 2);
+  const b = conn(s, 'J2', 2);
+  a.x = 100; a.y = 100;
+  b.x = 700; b.y = 100;
+  const w = wire(s, a, 0, b, 0);
+  const plan = HDiagram.planWireLabels(s, { showLengths: true });
+  const p = plan[w.id];
+  ok(p, 'plan yok');
+  eq(p.t, 0.5, 'ilk aday (yol ortası) seçilmeliydi');
+  eq(p.dy, 0, 'dikey kaydırma olmamalıydı');
+  eq(p.withDim, true, 'ölçü satırı açık kalmalıydı');
+  eq(p.cost, 0, 'boş yere yerleşmeliydi');
+});
+
+t('Ölçü anahtarı kapalıyken plan ölçü satırı ayırmaz', () => {
+  const { state } = cat6State();
+  const plan = HDiagram.planWireLabels(state, { showLengths: false });
+  Object.keys(plan).forEach((k) => eq(plan[k].withDim, false, 'ölçü satırı kapalı olmalı'));
+  eq(overlapPairs(plan), 0);
+});
+
+t('Kalabalıkta ölçü satırı düşürülerek yer açılabilir', () => {
+  /* Aynı iki pin arasında çok sayıda kablo: tüm adaylar dolduğunda planlayıcı
+     daha kısa (ölçüsüz) kutuya geçebilmeli. */
+  const s = HSchema.createEmpty();
+  const a = conn(s, 'J1', 24);
+  const b = conn(s, 'J2', 24);
+  a.x = 0; a.y = 0; b.x = 420; b.y = 0;
+  for (let i = 0; i < 24; i++) wire(s, a, i, b, i, { lengthMm: 300 + i });
+  const plan = HDiagram.planWireLabels(s, { showLengths: true });
+  eq(Object.keys(plan).length, 24);
+  ok(overlapPairs(plan) <= 1, 'çakışma sayısı=' + overlapPairs(plan));
+});
+
+t('Etiket planı büyük projede makul sürede biter (< 1.5 s)', () => {
+  const t0 = Date.now();
+  HDiagram.planWireLabels(BIG, { showLengths: true });
+  const ms = Date.now() - t0;
+  ok(ms < 1500, 'plan ' + ms + ' ms sürdü');
+});
+
+t('Kablosuz projede plan boş döner', () => {
+  eq(Object.keys(HDiagram.planWireLabels(HSchema.createEmpty(), {})).length, 0);
+});
+
+t('Bükümlü grup üyesinin etiketi ortak güzergâh üzerinde durur', () => {
+  const s = HSchema.createEmpty();
+  const a = conn(s, 'J1', 8);
+  const b = conn(s, 'J2', 8);
+  a.x = 0; a.y = 0; b.x = 600; b.y = 0;
+  const w1 = wire(s, a, 0, b, 0);
+  const w2 = wire(s, a, 7, b, 7);
+  const planBefore = HDiagram.planWireLabels(s, { showLengths: true });
+  HSchema.addWireGroup(s, { type: 'twisted-pair', wireIds: [w1.id, w2.id] });
+  const planAfter = HDiagram.planWireLabels(s, { showLengths: true });
+  /* Grup kurulunca iki etiket birbirine YAKLAŞIR (ortak güzergâh) ama
+     yine de çakışmaz. */
+  const dBefore = Math.abs(planBefore[w1.id].y - planBefore[w2.id].y);
+  const dAfter = Math.abs(planAfter[w1.id].y - planAfter[w2.id].y);
+  ok(dAfter < dBefore, 'grup sonrası etiketler ortak güzergâha çekilmeli');
+  eq(overlapPairs(planAfter), 0, 'grup etiketleri çakışıyor');
+});
+
+/* ================= 9) Netler ================= */
+
+console.log('\n--- Netler (elektriksel ağ) ---');
+
+t('Ek noktasına bağlı kablolar tek net oluşturur', () => {
+  const s = HSchema.createEmpty();
+  const a = conn(s, 'J1', 2);
+  const b = conn(s, 'J2', 2);
+  const c = conn(s, 'J3', 2);
+  const sp = HSchema.addNode(s, { type: 'splice' });
+  const w1 = HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: a.id, pinId: HSchema.signalPins(a)[0].id },
+    endB: { kind: 'node', refId: sp.id }
+  });
+  const w2 = HSchema.addWire(s, {
+    endA: { kind: 'node', refId: sp.id },
+    endB: { kind: 'connector', refId: b.id, pinId: HSchema.signalPins(b)[0].id }
+  });
+  const w3 = wire(s, b, 1, c, 1);
+  const nets = HDiagram.buildNets(s);
+  eq(nets.byWire[w1.id], nets.byWire[w2.id], 'ek noktası kabloları aynı nette olmalı');
+  ok(nets.byWire[w3.id] !== nets.byWire[w1.id], 'ilgisiz kablo ayrı nette olmalı');
+});
+
+t('Aynı sinyal adı ayrı segmentleri tek nette birleştirir', () => {
+  const s = HSchema.createEmpty();
+  const a = conn(s, 'J1', 2);
+  const b = conn(s, 'J2', 2);
+  const c = conn(s, 'J3', 2);
+  const d = conn(s, 'J4', 2);
+  HSchema.signalPins(a)[0].signal = '28V_PWR';
+  HSchema.signalPins(c)[0].signal = '28V_PWR';
+  const w1 = wire(s, a, 0, b, 0);
+  const w2 = wire(s, c, 0, d, 0);
+  const nets = HDiagram.buildNets(s);
+  eq(nets.byWire[w1.id], nets.byWire[w2.id], 'aynı sinyal adı tek net olmalı');
+});
+
+t('Boş sinyal adı kabloları birleştirmez', () => {
+  const s = HSchema.createEmpty();
+  const a = conn(s, 'J1', 2);
+  const b = conn(s, 'J2', 2);
+  const c = conn(s, 'J3', 2);
+  const d = conn(s, 'J4', 2);
+  const w1 = wire(s, a, 0, b, 0);
+  const w2 = wire(s, c, 0, d, 0);
+  const nets = HDiagram.buildNets(s);
+  ok(nets.byWire[w1.id] !== nets.byWire[w2.id], 'sinyalsiz kablolar birleşmemeli');
+});
+
+t('Kablosuz projede net hesabı çökertmez', () => {
+  const nets = HDiagram.buildNets(HSchema.createEmpty());
+  eq(Object.keys(nets.byWire).length, 0);
+});
+
+/* ================= 10) Çoğaltma ================= */
+
+console.log('\n--- Sağ tık: çoğaltma ---');
+
+t('Konektör çoğaltıldığında yeni Ref Des ve yeni kavite kimlikleri alır', () => {
+  const c = makeCanvas({});
+  const s = HSchema.createEmpty();
+  const j1 = c.sb.HSchema.addConnector(s, { refDes: 'J1', pinCount: 4, partNumber: 'PN-1' });
+  c.setState(s);
+  eq(c.sb.HDiagram.duplicateEntities([{ type: 'connector', id: j1.id }]), 1);
+  eq(s.connectors.length, 2);
+  const copy = s.connectors[1];
+  ok(copy.refDes !== j1.refDes, 'Ref Des yinelendi: ' + copy.refDes);
+  eq(copy.partNumber, 'PN-1', 'parça numarası kopyalanmalı');
+  ok(copy.id !== j1.id, 'kimlik yinelendi');
+  copy.pins.forEach((p) => {
+    ok(!j1.pins.some((q) => q.id === p.id), 'kavite kimliği paylaşılıyor');
+  });
+  ok(copy.x !== j1.x || copy.y !== j1.y, 'kopya üst üste bindi');
+});
+
+t('Kablolar çoğaltılmaz', () => {
+  const c = makeCanvas({});
+  const s = HSchema.createEmpty();
+  const a = c.sb.HSchema.addConnector(s, { refDes: 'J1', pinCount: 2 });
+  const b = c.sb.HSchema.addConnector(s, { refDes: 'J2', pinCount: 2 });
+  const w = c.sb.HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: a.id, pinId: a.pins[0].id },
+    endB: { kind: 'connector', refId: b.id, pinId: b.pins[0].id }
+  });
+  c.setState(s);
+  eq(c.sb.HDiagram.duplicateEntities([{ type: 'wire', id: w.id }]), 0);
+  eq(s.wires.length, 1);
+});
+
+t('Olmayan öğe çoğaltılmaya çalışılınca çökmez', () => {
+  const c = makeCanvas({});
+  c.setState(HSchema.createEmpty());
+  eq(c.sb.HDiagram.duplicateEntities([{ type: 'connector', id: 'yok_boyle_bir_id' }]), 0);
+  eq(c.sb.HDiagram.duplicateEntities(null), 0);
+});
+
+/* ================= Kanvas anahtarları (ızgara / yapıştırma) =================
+ *
+ * Arayüz sadeleştirmesinde araç çubuğundaki "Izgara" ve "Yapıştır" düğmeleri
+ * kaldırılıp Görünüm paneline taşındı; artık VIEW_OPTIONS üzerinden yönetilip
+ * localStorage'da saklanıyorlar. Bu paket, taşımanın davranışı bozmadığını
+ * doğrular (eski düğmeler HDiagram.setGrid/setSnap çağırıyordu).
+ */
+console.log('\n--- Kanvas anahtarları: ızgara ve yapıştırma ---');
+
+t('showGrid ve snapToGrid anahtarları tanımlı ve varsayılanı açık', () => {
+  const byId = {};
+  HDiagram.VIEW_OPTIONS.forEach((o) => { byId[o.id] = o; });
+  ok(byId.showGrid, 'showGrid anahtarı yok');
+  ok(byId.snapToGrid, 'snapToGrid anahtarı yok');
+  eq(byId.showGrid.def, true, 'ızgara varsayılanı');
+  eq(byId.snapToGrid.def, true, 'yapıştırma varsayılanı');
+  eq(byId.showGrid.group, 'Kanvas');
+  eq(byId.snapToGrid.group, 'Kanvas');
+});
+
+t('Anahtar görünüm durumuna işleniyor (view.grid / view.snap)', () => {
+  const c = makeCanvas({});
+  c.setState(HSchema.createEmpty());
+  eq(c.sb.HDiagram.getView().grid, true, 'açılışta ızgara');
+  eq(c.sb.HDiagram.getView().snap, true, 'açılışta yapıştırma');
+
+  c.sb.HDiagram.setViewOption('showGrid', false);
+  eq(c.sb.HDiagram.getView().grid, false, 'ızgara kapatıldıktan sonra');
+  c.sb.HDiagram.setViewOption('snapToGrid', false);
+  eq(c.sb.HDiagram.getView().snap, false, 'yapıştırma kapatıldıktan sonra');
+
+  c.sb.HDiagram.setViewOption('showGrid', true);
+  eq(c.sb.HDiagram.getView().grid, true, 'ızgara yeniden açıldıktan sonra');
+});
+
+t('Kayıtlı tercih açılışta uygulanır', () => {
+  const store = {};
+  const first = makeCanvas(store);
+  first.setState(HSchema.createEmpty());
+  first.sb.HDiagram.setViewOption('showGrid', false);
+
+  /* Aynı depoyla yeni bir oturum: ızgara kapalı gelmeli. */
+  const second = makeCanvas(store);
+  second.setState(HSchema.createEmpty());
+  eq(second.sb.HDiagram.getViewOption('showGrid'), false, 'kayıtlı anahtar');
+  eq(second.sb.HDiagram.getView().grid, false, 'kayıtlı tercih görünüme işlenmemiş');
+});
+
+/* ================= Sonuç ================= */
+
+console.log('\n' + (fail
+  ? '❌ ' + fail + ' test başarısız, ' + pass + ' test geçti'
+  : '✅ ' + pass + ' testin tamamı geçti'));
+process.exit(fail ? 1 : 0);

@@ -140,6 +140,37 @@
   }
   function cmpPin(a, b) { return pinRankVal(a) - pinRankVal(b); }
 
+  /* ================= Büküm gösterimi =================
+   *
+   * Eski çizim, hattın ÜSTÜNE tek taraflı küçük Q yayları diziyordu; bu
+   * "kabarcık dizisi" gibi okunuyor, büküme benzemiyordu. Bükümlü çift
+   * teknik çizimde İKİ karşıt fazlı iplik olarak gösterilir: iplikler
+   * yarım sarımda bir kesişir, kesişme noktaları hattın ekseninde toplanır.
+   * Burada hat zaten tek bir kabloyu (satırı) temsil ettiği için iki iplik
+   * de kablonun KENDİ renginde çizilir — okuyucu "bu damar bükümlüdür"
+   * bilgisini alır; hangi damarla büküldüğü ise satırları birleştiren
+   * köşeli parantez ve grup etiketiyle (TP1 …) verilir.
+   */
+  /* Sarım, genliğin ~7 katı uzunlukta seçilir: daha kısası "kabarcık dizisi"
+     gibi yuvarlanır, daha uzunu büküm olduğu anlaşılmayacak kadar yayılır. */
+  const TW_AMP = 3;             /* iplik genliği */
+  const TW_PERIOD = 21;         /* bir tam sarımın yatay uzunluğu */
+
+  function twistStrand(x1, x2, y, phase) {
+    const len = x2 - x1;
+    if (!(len > 8)) return '';
+    const turns = Math.max(2, Math.round(len / TW_PERIOD));
+    const steps = turns * 12;
+    let d = '';
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const px = x1 + len * t;
+      const py = y + TW_AMP * Math.sin(2 * Math.PI * turns * t + phase);
+      d += (i ? ' L ' : 'M ') + px.toFixed(2) + ' ' + py.toFixed(2);
+    }
+    return d;
+  }
+
   /* Açık renkli kablolar beyaz zeminde kaybolmasın diye altına gölge hat çizilir. */
   function isPale(hex) {
     const h = String(hex || '').replace('#', '');
@@ -341,7 +372,9 @@
     out += '<text x="' + (totalW / 2) + '" y="46" text-anchor="middle" class="wd-subtitle">' +
       esc('Projedeki tüm bağlantılar — ' + wires.length + ' kablo, ' + groups.length + ' arayüz') + '</text>';
 
-    blocks.forEach((b) => { out += drawBlock(state, b); });
+    const rowGeom = {};
+    blocks.forEach((b) => { out += drawBlock(state, b, rowGeom); });
+    out += drawGroupMarks(state, rowGeom);
 
     /* --- 5) Alt notlar --- */
     let bottom = TITLE_H + best.packed.maxH;
@@ -361,8 +394,10 @@
         ' L ' + (noteX - 3) + ' ' + (bottom + 2) + ' Z" class="wd-warn" />';
       out += '<text x="' + (noteX + 8) + '" y="' + bottom + '" text-anchor="middle" class="wd-warn-text">!</text>';
       out += '<text x="' + (noteX + 28) + '" y="' + (bottom + 1) + '" class="wd-note">' +
-        esc('Kesikli çift çizgi ekranlı kabloyu, dalgalı çizgi bükümlü çifti gösterir. ' +
-          'Ekran, belirtilen topraklama noktasına sonlandırılacaktır.') + '</text>';
+        esc('Kesikli çift çizgi ekranlı kabloyu; iki karşıt fazlı iplikten oluşan örgü hat ' +
+          'bükümlü damarı gösterir. Balonların sağındaki köşeli parantez ve etiket (TP1 …) ' +
+          'aynı bükümlü grubun damarlarını birleştirir. Ekran, belirtilen topraklama noktasına ' +
+          'sonlandırılacaktır.') + '</text>';
     }
     bottom += 18;
 
@@ -370,8 +405,44 @@
       '" class="wd-svg" preserveAspectRatio="xMidYMid meet">' + out + '</svg>';
   }
 
+  /* ================= Bükümlü grup işareti (satırlar arası ilişki) =================
+   * Bir satır bir kabloyu gösterir; bükümlü çift ise İKİ satırdır. İkisinin
+   * aynı fiziksel çifti oluşturduğu, balonların sağındaki köşeli parantez ve
+   * grup etiketiyle (TP1 …) bildirilir. Üyeler farklı bloklara düşmüşse
+   * parantez çizilemez; o zaman her satır kendi yanında grup etiketini alır.
+   */
+  function drawGroupMarks(state, rowGeom) {
+    if (typeof HSchema === 'undefined' || !HSchema.wireGroupList) return '';
+    const groups = HSchema.wireGroupList(state).filter((g) => HSchema.isTwistedGroupType(g.type));
+    let out = '';
+    groups.forEach((g) => {
+      const byCol = {};
+      (g.wireIds || []).forEach((id) => {
+        const r = rowGeom[id];
+        if (!r) return;
+        (byCol[r.colX] = byCol[r.colX] || []).push(r);
+      });
+      Object.keys(byCol).forEach((k) => {
+        const rows = byCol[k].slice().sort((p, q) => p.y - q.y);
+        const bx = rows[0].balloonX + BALLOON_R + 6;
+        const lab = g.refDes || 'TP';
+        if (rows.length >= 2) {
+          const y1 = rows[0].y, y2 = rows[rows.length - 1].y;
+          out += '<path d="M ' + (bx + 5) + ' ' + y1 + ' L ' + bx + ' ' + y1 +
+            ' L ' + bx + ' ' + y2 + ' L ' + (bx + 5) + ' ' + y2 + '" class="wd-group-brace" />';
+          out += '<text x="' + (bx + 8) + '" y="' + ((y1 + y2) / 2 + 3) + '" class="wd-group-label">' +
+            esc(lab) + '</text>';
+        } else {
+          out += '<text x="' + (bx + 3) + '" y="' + (rows[0].y + 3) + '" class="wd-group-label">' +
+            esc(lab) + '</text>';
+        }
+      });
+    });
+    return out;
+  }
+
   /* Bir arayüz bloğu: başlık + pin kolonları + kablo satırları */
-  function drawBlock(state, b) {
+  function drawBlock(state, b, rowGeom) {
     const x0 = b.x0;
     const cellX = x0 + SYM_W;
     const x1 = cellX + CELL_W;
@@ -404,6 +475,7 @@
       const idx = (state.wires || []).indexOf(w) + 1;
 
       out += '<g class="wd-row" data-wire="' + esc(w.id || ('w' + idx)) + '">';
+      if (rowGeom && w.id) rowGeom[w.id] = { y: y, colX: x0, balloonX: balloonX };
 
       /* --- sol uç --- */
       if (hasCell(r.left)) {
@@ -417,24 +489,34 @@
       }
 
       /* --- yatay hat: gerçek kablo renginde --- */
-      if (isPale(hex)) {
-        out += '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" class="wd-line-casing" />';
-      }
-      out += '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" class="wd-line-color" stroke="' + hex + '" />';
-      if (stripe) {
-        out += '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y +
-          '" class="wd-line-stripe" stroke="' + stripe + '" />';
+      if (w.twisted) {
+        /* Bükümlü: iki karşıt fazlı iplik (örgü) */
+        const dA = twistStrand(x1, x2, y, 0);
+        const dB = twistStrand(x1, x2, y, Math.PI);
+        if (isPale(hex)) {
+          out += '<path d="' + dA + '" class="wd-line-casing" />';
+          out += '<path d="' + dB + '" class="wd-line-casing" />';
+        }
+        out += '<path d="' + dA + '" class="wd-twist" stroke="' + hex + '" />';
+        out += '<path d="' + dB + '" class="wd-twist" stroke="' + hex + '" />';
+        if (stripe) {
+          out += '<path d="' + dA + '" class="wd-line-stripe" stroke="' + stripe + '" />';
+        }
+      } else {
+        if (isPale(hex)) {
+          out += '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" class="wd-line-casing" />';
+        }
+        out += '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y + '" class="wd-line-color" stroke="' + hex + '" />';
+        if (stripe) {
+          out += '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y +
+            '" class="wd-line-stripe" stroke="' + stripe + '" />';
+        }
       }
       if (w.shielded) {
-        out += '<line x1="' + x1 + '" y1="' + (y - 3.2) + '" x2="' + x2 + '" y2="' + (y - 3.2) + '" class="wd-shield" />';
-        out += '<line x1="' + x1 + '" y1="' + (y + 3.2) + '" x2="' + x2 + '" y2="' + (y + 3.2) + '" class="wd-shield" />';
-      }
-      if (w.twisted) {
-        let d = '';
-        for (let x = x1 + 6; x < x2 - 10; x += 14) {
-          d += 'M ' + x + ' ' + (y + 3.4) + ' Q ' + (x + 3.5) + ' ' + (y - 4.6) + ' ' + (x + 7) + ' ' + (y + 3.4) + ' ';
-        }
-        out += '<path d="' + d + '" class="wd-twist" />';
+        /* Örgü ±TW_AMP kadar salındığından ekran çizgileri dışarı alınır. */
+        const sh = w.twisted ? TW_AMP + 2.2 : 3.2;
+        out += '<line x1="' + x1 + '" y1="' + (y - sh) + '" x2="' + x2 + '" y2="' + (y - sh) + '" class="wd-shield" />';
+        out += '<line x1="' + x1 + '" y1="' + (y + sh) + '" x2="' + x2 + '" y2="' + (y + sh) + '" class="wd-shield" />';
       }
 
       /* --- AWG + renk kodu (hattın üstünde, zemini beyaz) --- */
@@ -492,7 +574,10 @@
     '.wd-line-color { stroke-width: 2.2; fill: none; }',
     '.wd-line-stripe { stroke-width: 2.2; fill: none; stroke-dasharray: 4 7; }',
     '.wd-shield { stroke: #6a7480; stroke-width: 0.7; stroke-dasharray: 5 3; }',
-    '.wd-twist { stroke: #14202c; stroke-width: 0.8; fill: none; opacity: 0.55; }',
+    /* Büküm iplikleri: renk her elemanda stroke özniteliğiyle verilir. */
+    '.wd-twist { stroke-width: 1.9; fill: none; stroke-linecap: round; }',
+    '.wd-group-brace { stroke: #14202c; stroke-width: 1.1; fill: none; }',
+    '.wd-group-label { font-size: 8px; fill: #14202c; font-weight: 700; letter-spacing: 0.3px; }',
     '.wd-spec-bg { fill: #fff; }',
     '.wd-spec { font-size: 9px; fill: #14202c; font-weight: 700; }',
     '.wd-net { font-size: 7.5px; fill: #6a7480; }',

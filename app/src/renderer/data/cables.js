@@ -861,10 +861,337 @@
     return cable;
   }
 
+  /* ================= 8) HAZIR KABLAJ TAKIMLARI (ready-made assemblies) =========
+   *
+   * NE İŞE YARAR
+   *   Kullanıcı kanvasa bir konektör (ör. RJ45) ekleyip sağ tıktan "Hazır Kablaj
+   *   Ekle" dediğinde, o konektöre gerçekten takılan katalog kablosu ve kablonun
+   *   diğer ucundaki karşı konektör TEK ADIMDA üretilir; damarlar pin↔pin
+   *   bağlanır. Takım, projenin geri kalanına bağlanmak ZORUNDA DEĞİLDİR:
+   *   kullanıcı yalnızca uzunluğunu girip bırakabilir.
+   *
+   * CİNSİYET / DİŞİ-ERKEK KONUSU (bilinçli tasarım kararı)
+   *   Hazır kablaj bir "patch / hazır kablo takımı"dır ve iki ucu da AYNI
+   *   kütüphane kaydından konektör alır: RJ45 fişi her iki uçta da fiştir,
+   *   burada cinsiyet çevirme YAPILMAZ. Ekipman tarafındaki DİŞİ karşılık bu
+   *   takımın parçası değildir; o kalem zaten BOM'daki "Karşılık Konektör
+   *   (Tedarik)" satırından çıkar (bkz. HLibrary.matingForConnector). Böylece
+   *   aynı karşılık iki kez sipariş edilmiş olmaz. Kablonun kendisi asimetrikse
+   *   (USB) karşı uç mateConnectorId ile ayrıca verilir.
+   *
+   * TABLOYA NE KONDU
+   *   Yalnızca damar sayısı ve kavite dizilimi GERÇEKTEN düz (straight-through)
+   *   örtüşen çiftler. Her satırda gerekçe vardır. Şüpheli eşleşmeler bilerek
+   *   DIŞARIDA bırakılmıştır — o konektörlerde de sağ tık menüsü çalışır,
+   *   kullanıcı kabloyu katalogdan kendisi seçer.
+   *
+   * DIŞARIDA BIRAKILANLAR (uydurma eşleşme yapılmadı)
+   *   · usb-c → usb2 : USB Tip C 24 kavitelidir (A1…B12) ve USB 2.0 damarları
+   *       kavite sırasına GÖRE GİTMEZ (D+ = A6, D− = A7, VBUS = A4/A9,
+   *       GND = A1/A12, ayrıca CC damarı gerekir). Düz pin↔pin eşleme yanlış
+   *       bir kablaj üretirdi.
+   *   · xlr-multi → dmx512 : DMX'te XLR-5'in 1. kavitesi ekrandır, veri
+   *       çiftleri 2-3 ve 4-5'tir; katalog damar numaraları bu kavitelere düz
+   *       gitmez. Ayrıca kaydın kavite sayısı sabit değildir (4 veya 5).
+   *   · m12-d → cat6-* : D kodlu M12 4 kavitelidir, Cat6 8 damarlıdır; yalnızca
+   *       iki çift kullanılır ve hangi çiftin hangi kaviteye gittiği kodlama
+   *       tablosuna bağlıdır — doğrulanamadığı için tabloya konmadı.
+   *   · rj11, klemensler, Deutsch/Molex/JST aileleri : kavite sayısı siparişte
+   *       belirlenir, sabit bir hazır kablo karşılığı yoktur.
+   */
+  const READY_ASSEMBLIES = [
+    {
+      connectorId: 'rj45', cableId: 'cat6-utp', mateConnectorId: 'rj45',
+      note: 'Ethernet yama (patch) kablosu: 8P8C fiş — Cat6 U/UTP — 8P8C fiş. ' +
+        'T568B her iki uçta AYNI sırayla sonlandırılır (düz / straight-through) ve ' +
+        'katalogdaki damar numarası doğrudan RJ45 kavite numarasıdır.'
+    },
+    {
+      connectorId: 'rj45-stp', cableId: 'cat6-ftp', mateConnectorId: 'rj45-stp',
+      note: 'Ekranlı Ethernet yama kablosu: F/UTP folyo ekran + drenaj teli. Damar ' +
+        'dizilimi cat6-utp ile aynıdır (T568B); ekran her iki uçta metal kaplı jak ' +
+        'gövdesine 360° sonlandırılır, bu yüzden ekran damarı gövde (SH) kavitesine bağlanır.'
+    },
+    {
+      connectorId: 'usb-a', cableId: 'usb2', mateConnectorId: 'usb-b',
+      note: 'USB 2.0 kablosu SİMETRİK DEĞİLDİR: bir uç Tip A (ana makine), diğer uç ' +
+        'Tip B (cihaz) olmalıdır — bu yüzden karşı uç farklı bir kütüphane kaydıdır. ' +
+        'Her iki gövdede de 1:VBUS, 2:D−, 3:D+, 4:GND sırası geçerli olduğundan ' +
+        'damarlar düz (kavite↔kavite) gider.'
+    },
+    {
+      connectorId: 'bnc', cableId: 'rg58', mateConnectorId: 'bnc',
+      note: '50 Ω BNC — RG-58 C/U — BNC. Tek iç iletken merkez kontağa (C kavitesi), ' +
+        'örgü ekran konektör gövdesine (SH) bağlanır. RG-58 BNC gövdesi için ' +
+        'standart kablodur.'
+    },
+    {
+      connectorId: 'tnc', cableId: 'rg58', mateConnectorId: 'tnc',
+      note: '50 Ω TNC — RG-58 C/U — TNC. TNC, BNC\'nin vidalı kilitli türevidir; ' +
+        'empedansı ve kabul ettiği kablo yapısı aynıdır, yalnızca kilit biçimi farklıdır.'
+    },
+    {
+      connectorId: 'sma', cableId: 'rg316', mateConnectorId: 'sma',
+      note: '50 Ω SMA — RG-316 — SMA. RG-316 minyatür PTFE koaksiyeli SMA gövde çapına ' +
+        'uyar ve havacılıkta yaygın RF yama kablosudur. (RG-58 SMA için fiziksel ' +
+        'olarak kalın kaldığından bu eşleşmede kullanılmadı.)'
+    },
+    {
+      connectorId: 'iec-c13', cableId: 'mains-3core', mateConnectorId: 'iec-c13',
+      note: 'Şebeke güç kordonu. Kavite etiketleri (L, N, PE) ile katalog damar sırası ' +
+        '(1 kahverengi = L, 2 mavi = N, 3 yeşil-sarı = PE) birebir örtüşür. Kütüphanedeki ' +
+        'kayıt C13 ile C14\'ü birlikte tarif eder; gerçek kordonda bir uç C13 (dişi), ' +
+        'diğer uç C14 (erkek) sipariş edilir — bu ayrım BOM\'daki karşılık konektör ' +
+        'kaleminden çıkar, burada cinsiyet çevirmesi yapılmaz.'
+    }
+  ];
+
+  function readyAssemblies() {
+    return READY_ASSEMBLIES.map((r) => Object.assign({}, r));
+  }
+
+  /* Bir KÜTÜPHANE kaydı için tanımlı takım (yoksa null). */
+  function readyAssemblyFor(libraryId) {
+    if (!libraryId) return null;
+    const r = READY_ASSEMBLIES.find((x) => x.connectorId === String(libraryId));
+    return r ? Object.assign({}, r) : null;
+  }
+
+  /* Bir KATALOG kablosunu kullanan takım tanımları. Boşluğa sağ tıklayıp
+   * katalogdan kablo seçildiğinde uçların hangi konektör olacağı buradan gelir. */
+  function assembliesForCable(cableId) {
+    if (!cableId) return [];
+    return READY_ASSEMBLIES.filter((x) => x.cableId === String(cableId))
+      .map((r) => Object.assign({}, r));
+  }
+
+  function firstAssemblyForCable(cableId) {
+    const list = assembliesForCable(cableId);
+    return list.length ? list[0] : null;
+  }
+
+  /* "BI_DA+ (10/100: TX+)" -> "BI_DA+" : kavite sinyal alanı için kısa ad.
+   * Uzun açıklama kavite etiketinin altına sığmaz, kablo adını da şişirir. */
+  function shortFn(fn) {
+    const s = String(fn == null ? '' : fn).trim();
+    if (!s) return '';
+    const i = s.indexOf(' (');
+    return (i > 0 ? s.slice(0, i) : s).trim();
+  }
+
+  /* Takımın bir ucundaki konektörü üretir. Kütüphane kaydı varsa tüm
+   * özellikler (kavite sayısı, numaralandırma şeması, gövde, aksesuar)
+   * HLibrary üzerinden uygulanır; yoksa damar sayısı kadar kaviteli genel bir
+   * konektör kurulur ve parça numarası BOŞ bırakılır (uydurma yok). */
+  function makeAssemblyConnector(state, libraryId, entry, opts) {
+    opts = opts || {};
+    const lib = (libraryId && window.HLibrary) ? HLibrary.findById(libraryId) : null;
+    const pinCount = (lib && lib.fixedPinCount)
+      ? lib.fixedPinCount
+      : Math.max(1, opts.pinCount || entry.conductorCount);
+
+    const conn = HSchema.addConnector(state, {
+      refDes: HSchema.nextRefDes(state, 'J'),
+      pinCount: pinCount,
+      x: opts.x, y: opts.y,
+      name: lib ? lib.name : 'Hazır Kablaj Ucu'
+    });
+    if (lib) HLibrary.applyToConnector(conn, lib);
+    return conn;
+  }
+
+  /* Damar grubu tipi: 2 damar -> bükümlü çift, 3 -> üçlü, 4 -> dörtlü. */
+  function groupTypeForCount(n) {
+    if (n === 2) return 'twisted-pair';
+    if (n === 3) return 'twisted-triple';
+    if (n === 4) return 'twisted-quad';
+    return 'bundle';
+  }
+
+  /* ---- Takımı kur ----
+   *
+   * opts:
+   *   cableId            (zorunlu) katalog kaydı kimliği
+   *   sourceConnectorId  senaryo A: A ucu olarak kullanılacak MEVCUT konektör
+   *   connectorLibraryId senaryo B: A ucu kütüphane kaydı (yoksa tablodan gelir)
+   *   mateLibraryId      B ucu kütüphane kaydı (yoksa tablodan / A ucundan gelir)
+   *   lengthMm           takımdaki tüm damarların uzunluğu (varsayılan 1000)
+   *   x, y / bx, by      A ve B uçlarının kanvas konumu
+   *
+   * Dönen: { cable, connectorA, connectorB, wires, groups, notes, createdConnectors }
+   *   notes: kullanıcıya toast olarak gösterilecek Türkçe uyarılar.
+   * TÜM state değişiklikleri HSchema API'si üzerinden yapılır; çağıran taraf
+   * tek bir onChange çağırarak işlemi tek geri alma adımına indirir.
+   */
+  function createAssembly(state, opts) {
+    if (!state || !window.HSchema) return null;
+    opts = opts || {};
+    const entry = resolve(opts.cableId);
+    if (!entry) return null;
+
+    const notes = [];
+    const lengthMm = Number(opts.lengthMm) > 0 ? Math.round(Number(opts.lengthMm)) : 1000;
+
+    /* --- Uçların kütüphane kayıtları --- */
+    const source = opts.sourceConnectorId ? HSchema.findConnector(state, opts.sourceConnectorId) : null;
+    let aLib = null;
+    let bLib = null;
+    if (source) {
+      aLib = source.libraryId || null;
+      const rec = readyAssemblyFor(aLib);
+      bLib = opts.mateLibraryId
+        || (rec && rec.cableId === entry.id ? rec.mateConnectorId : null)
+        || aLib;
+    } else {
+      const rec = opts.connectorLibraryId ? readyAssemblyFor(opts.connectorLibraryId) : firstAssemblyForCable(entry.id);
+      aLib = opts.connectorLibraryId || (rec ? rec.connectorId : null);
+      bLib = opts.mateLibraryId
+        || (rec && rec.connectorId === aLib ? rec.mateConnectorId : null)
+        || aLib;
+    }
+
+    /* --- Kablo --- */
+    const cable = createCable(state, entry.id, {
+      refDes: HSchema.nextRefDes(state, 'W'),
+      awg: opts.awg
+    });
+    if (!cable) return null;
+    /* Hazır kablajda uzunluk kablonun kendi künyesine de yazılır; damar
+     * uzunlukları buradan türetilmez, ikisi birlikte güncellenir (denetçi). */
+    cable.lengthMm = lengthMm;
+    cable.readyAssembly = true;
+
+    /* --- Konektörler --- */
+    const createdConnectors = [];
+    const gap = opts.gap != null ? opts.gap : 420;
+    const connectorA = source || makeAssemblyConnector(state, aLib, entry, {
+      x: opts.x != null ? opts.x : 100,
+      y: opts.y != null ? opts.y : 100
+    });
+    if (!source) createdConnectors.push(connectorA);
+
+    const connectorB = makeAssemblyConnector(state, bLib, entry, {
+      x: opts.bx != null ? opts.bx : ((opts.x != null ? opts.x : 100) + gap),
+      y: opts.by != null ? opts.by : (opts.y != null ? opts.y : 100),
+      pinCount: source ? HSchema.signalPins(source).length : 0
+    });
+    createdConnectors.push(connectorB);
+
+    /* --- Damarlar: A ucundaki kavite N ↔ B ucundaki kavite N (düz kablo) --- */
+    const pinsA = HSchema.signalPins(connectorA);
+    const pinsB = HSchema.signalPins(connectorB);
+    const signalConductors = cable.conductors.filter((c) => !c.isShield);
+    const usable = Math.min(signalConductors.length, pinsA.length, pinsB.length);
+
+    let busyPins = 0;
+    const wires = [];
+    const wireByConductorNum = {};
+    for (let i = 0; i < usable; i++) {
+      const cond = signalConductors[i];
+      const pa = pinsA[i];
+      const pb = pinsB[i];
+      if (HSchema.wiresAtPin(state, 'connector', connectorA.id, pa.id).length) busyPins++;
+
+      const w = HSchema.addWire(state, {
+        endA: { kind: 'connector', refId: connectorA.id, pinId: pa.id },
+        endB: { kind: 'connector', refId: connectorB.id, pinId: pb.id },
+        cableId: cable.id,
+        conductorId: cond.id,
+        cableType: cable.type,
+        awg: cond.awg,
+        shielded: false,
+        lengthMm: lengthMm
+      });
+      /* Renk damardan gelir (HSchema.wireColor); yine de kablo kaydına yazılır
+       * ki damar bağlantısı kaldırılsa bile renk kaybolmasın. */
+      w.color = { base: cond.color.base, stripe: cond.color.stripe };
+      if (!pa.signal) pa.signal = shortFn(cond.fn);
+      if (!pb.signal) pb.signal = shortFn(cond.fn);
+      wires.push(w);
+      wireByConductorNum[cond.num] = w;
+    }
+
+    if (signalConductors.length > usable) {
+      notes.push('Kabloda ' + signalConductors.length + ' damar var ama uçlarda ' + usable +
+        ' kavite kullanılabildi; ' + (signalConductors.length - usable) + ' damar bağlanmadan bırakıldı.');
+    }
+    if (busyPins) {
+      notes.push(connectorA.refDes + ' üzerinde ' + busyPins +
+        ' kavitede zaten bağlantı vardı; aynı kaviteye ikinci damar çekildi, Kural Denetimi bunu bildirecektir.');
+    }
+
+    /* --- Ekran damarı --- */
+    const shieldCond = cable.conductors.find((c) => c.isShield);
+    if (shieldCond) {
+      const shA = HSchema.shellPin(connectorA);
+      const shB = HSchema.shellPin(connectorB);
+      if (shA && shB) {
+        const sw = HSchema.addWire(state, {
+          endA: { kind: 'connector', refId: connectorA.id, pinId: shA.id },
+          endB: { kind: 'connector', refId: connectorB.id, pinId: shB.id },
+          cableId: cable.id,
+          conductorId: shieldCond.id,
+          cableType: 'shielded-single',
+          awg: shieldCond.awg || '',
+          shielded: true,
+          lengthMm: lengthMm
+        });
+        sw.color = { base: shieldCond.color.base, stripe: shieldCond.color.stripe };
+        wires.push(sw);
+      } else {
+        /* Gövde kavitesi olmayan konektörde ekran sonlandırılamaz: damarlar
+         * "ekranlı" işaretlenir ve durum kullanıcıya bildirilir. */
+        wires.forEach((w) => { w.shielded = true; });
+        notes.push('Kablo ekranlı ama uçlarda gövde (SH) kavitesi yok; ekran bağlantısı ' +
+          'kurulamadı, damarlar ekranlı olarak işaretlendi. Ekran sonlandırmasını elle tanımlayın.');
+      }
+    }
+
+    /* --- Bükümlü çiftler (katalogdaki pairs bilgisinden) --- */
+    const groups = [];
+    (entry.pairs || []).forEach((p) => {
+      const members = p.conductors.map((n) => wireByConductorNum[String(n)]).filter(Boolean);
+      if (members.length < 2) return;                 /* eksik çift grup yapılmaz */
+      const g = HSchema.addWireGroup(state, {
+        type: groupTypeForCount(members.length),
+        wireIds: members.map((w) => w.id),
+        note: (p.tr || '') + (p.fn ? ' — ' + p.fn : '')
+      });
+      groups.push(g);
+    });
+
+    return {
+      cable: cable,
+      connectorA: connectorA,
+      connectorB: connectorB,
+      createdConnectors: createdConnectors,
+      wires: wires,
+      groups: groups,
+      lengthMm: lengthMm,
+      entry: entry,
+      notes: notes
+    };
+  }
+
+  /* Takımdaki tüm damarların ve kablo kaydının uzunluğunu birlikte değiştirir.
+   * Denetçideki "Takım Uzunluğu" alanı bunu kullanır. */
+  function setAssemblyLength(state, cableId, lengthMm) {
+    if (!state || !cableId) return 0;
+    const len = Number(lengthMm) > 0 ? Math.round(Number(lengthMm)) : 0;
+    const cab = HSchema.findCable(state, cableId);
+    if (cab) cab.lengthMm = len;
+    let n = 0;
+    (state.wires || []).forEach((w) => {
+      if (w.cableId === cableId) { w.lengthMm = len; n++; }
+    });
+    return n;
+  }
+
   window.HCables = {
-    DISCLAIMER, CATALOG, CATEGORIES, SHIELD_TYPES,
+    DISCLAIMER, CATALOG, CATEGORIES, SHIELD_TYPES, READY_ASSEMBLIES,
     categories, categoryLabel, shieldTypeLabel, byCategory, findById, search,
     conductorFunctions, pairConductors, odFor,
-    applyToCable, createCable
+    applyToCable, createCable,
+    readyAssemblies, readyAssemblyFor, assembliesForCable, createAssembly, setAssemblyLength
   };
 })();

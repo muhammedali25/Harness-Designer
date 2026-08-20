@@ -20,11 +20,11 @@
   }
 
   function toCsv(state) {
-    const head = ['#', 'Kalem', 'Ref Des', 'Parça No', 'Açıklama', 'Miktar', 'Birim', 'Üretici', 'Not'];
+    const head = ['#', 'Kalem', 'Ref Des', 'Parça No', 'EHSİM Stok No', 'Açıklama', 'Miktar', 'Birim', 'Üretici', 'Not'];
     const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const lines = [head.map(esc).join(';')];
     state.bom.forEach((r, i) => {
-      lines.push([i + 1, r.item, r.refDes, r.partNumber, r.description, r.qty, r.unit, r.manufacturer, r.notes].map(esc).join(';'));
+      lines.push([i + 1, r.item, r.refDes, r.partNumber, r.ehsimStockNo, r.description, r.qty, r.unit, r.manufacturer, r.notes].map(esc).join(';'));
     });
     return '﻿' + lines.join('\r\n');
   }
@@ -47,7 +47,7 @@
     addBtn.addEventListener('click', () => {
       state.bom.push({
         id: HSchema.nextId('bom'), auto: false, locked: true, item: '', refDes: '',
-        partNumber: '', description: '', qty: 1, unit: 'adet', manufacturer: '', notes: ''
+        partNumber: '', ehsimStockNo: '', description: '', qty: 1, unit: 'adet', manufacturer: '', notes: ''
       });
       onChange('bom-ekle');
     });
@@ -72,7 +72,7 @@
     const table = document.createElement('table');
     table.className = 'data-table';
     const thead = document.createElement('tr');
-    ['#', 'Kalem', 'Ref Des', 'Parça No', 'Açıklama', 'Miktar', 'Birim', 'Üretici', 'Not', 'Durum', ''].forEach((t) => {
+    ['#', 'Kalem', 'Ref Des', 'Parça No', 'EHSİM Stok No', 'Açıklama', 'Miktar', 'Birim', 'Üretici', 'Not', 'Durum', ''].forEach((t) => {
       const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
     });
     table.appendChild(thead);
@@ -84,6 +84,8 @@
       tr.appendChild(cell(r.item, (v) => { r.item = v; onEdit('bom'); }));
       tr.appendChild(cell(r.refDes, (v) => { r.refDes = v; onEdit('bom'); }));
       tr.appendChild(cell(r.partNumber, (v) => { r.partNumber = v; onEdit('bom'); }));
+      /* EHSİM stok numarası: manuel satırlarda da elle girilebilir. */
+      tr.appendChild(cell(r.ehsimStockNo, (v) => { r.ehsimStockNo = v; onEdit('bom'); }));
       tr.appendChild(cell(r.description, (v) => { r.description = v; onEdit('bom'); }));
       tr.appendChild(cell(r.qty, (v) => { r.qty = v; onEdit('bom'); }, 'number'));
       tr.appendChild(cell(r.unit, (v) => { r.unit = v; onEdit('bom'); }));

@@ -106,6 +106,64 @@
       '" class="as-cover-line" />';
   }
 
+  /* ================= Büküm gösterimi =================
+   *
+   * Montaj çiziminde büküm, o demet parçasının İÇİNDEKİ iki (veya daha çok)
+   * damarın birbirine sarıldığını anlatır. Demet zaten tek bir gövde olarak
+   * çizildiği için damarların tamamı ayrı ayrı gösterilemez; standart çözüm,
+   * parçanın üstünde kısa bir ÖRGÜ SEMBOLÜ (iki karşıt fazlı iplik) çizip
+   * ayrıntıyı parça etiketine yazmaktır ("… · bükümlü çift (TP1)").
+   */
+  function twistMark(x1, x2, y, hw) {
+    const w = Math.min(96, (x2 - x1) * 0.6);
+    if (!(w >= 30)) return '';
+    const cx = (x1 + x2) / 2;
+    const x0 = cx - w / 2;
+    const amp = Math.max(3, Math.min(hw * 0.66, 6.5));
+    /* Sarım boyu genliğin ~7 katı: yuvarlak "zincir" değil, yatık örgü. */
+    const turns = Math.max(2, Math.round(w / (amp * 7)));
+    const steps = turns * 12;
+    const strand = (phase) => {
+      let d = '';
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        d += (i ? ' L ' : 'M ') + n1(x0 + w * t) + ' ' + n1(y + amp * Math.sin(2 * Math.PI * turns * t + phase));
+      }
+      return d;
+    };
+    return '<path d="' + strand(0) + '" class="as-twist" />' +
+      '<path d="' + strand(Math.PI) + '" class="as-twist" />';
+  }
+
+  /* Parçadan geçen bükümlü gruplar + grubu olmayan (eski) bükümlü damarlar */
+  function twistInfo(state, wires) {
+    const seen = {}, groups = [];
+    let loose = 0;
+    (wires || []).forEach((w) => {
+      if (!w) return;
+      const gs = (typeof HSchema !== 'undefined' && HSchema.groupsOfWire)
+        ? HSchema.groupsOfWire(state, w.id).filter((g) => HSchema.isTwistedGroupType(g.type)) : [];
+      if (!gs.length) { if (w.twisted) loose++; return; }
+      gs.forEach((g) => { if (!seen[g.id]) { seen[g.id] = true; groups.push(g); } });
+    });
+    return { groups: groups, loose: loose, any: groups.length > 0 || loose > 0 };
+  }
+
+  /* "bükümlü çift (TP1, TP2)" biçiminde etiket parçası */
+  function twistLabel(tw) {
+    if (!tw || !tw.any) return '';
+    if (tw.groups.length) {
+      const byType = {};
+      tw.groups.forEach((g) => {
+        const def = (typeof HSchema !== 'undefined' && HSchema.wireGroupType) ? HSchema.wireGroupType(g.type) : null;
+        const name = def ? def.tr.split(' (')[0].toLocaleLowerCase('tr') : 'bükümlü grup';
+        (byType[name] = byType[name] || []).push(g.refDes || '—');
+      });
+      return Object.keys(byType).map((k) => k + ' (' + byType[k].join(', ') + ')').join(' · ');
+    }
+    return tw.loose + ' bükümlü damar';
+  }
+
   const HATCH = {
     'braid': hatchBraid, 'emi-braid': hatchBraid, 'convoluted': hatchConvoluted,
     'spiral': hatchSpiral, 'tape': hatchTape, 'heatshrink': hatchHeatShrink
@@ -625,13 +683,15 @@
         const p = geom[k], q = geom[c.key];
         const py = lay.y[k], qy = lay.y[c.key];
         const x1 = p.exitX, x2 = q.entryX;
-        const ld = load[c.key] || { count: c.edge.wires.length, sleeve: c.edge.sleeve };
+        const ld = load[c.key] || { count: c.edge.wires.length, sleeve: c.edge.sleeve, wires: c.edge.wires };
         const hw = halfWidth(ld.count);
         const stub = !!c.edge.stub;
+        const tw = stub ? null : twistInfo(state, ld.wires);
 
         if (Math.abs(py - qy) < 0.5) {
           out += drawRun(x1, x2, py, hw, ld.sleeve);
-          segInfo.push({ x: (x1 + x2) / 2, x1, x2, y: py, hw, ld, len: c.edge.lengthMm, stub });
+          if (tw && tw.any) out += twistMark(x1, x2, py, hw);
+          segInfo.push({ x: (x1 + x2) / 2, x1, x2, y: py, hw, ld, len: c.edge.lengthMm, stub, tw });
         } else {
           /* Dal: demet gövdesinden ayrılan S eğrisi + düz uç kısmı */
           const flat = Math.min(78, Math.max(0, (x2 - x1) * 0.34));
@@ -641,9 +701,10 @@
             n1(cx - dx) + ' ' + n1(qy) + ', ' + n1(cx) + ' ' + n1(qy);
           out += bundleBody(d, hw);
           if (flat > 6) out += drawRun(cx, x2, qy, hw, ld.sleeve);
+          if (tw && tw.any) out += twistMark(cx, x2, qy, hw);
           /* Dallanma noktası işareti ana gövde üzerinde */
           out += '<circle cx="' + n1(x1) + '" cy="' + n1(py) + '" r="' + n1(Math.max(3.6, hw * 0.5)) + '" class="as-breakout" />';
-          segInfo.push({ x: (cx + x2) / 2, x1: cx, x2, y: qy, hw, ld, len: c.edge.lengthMm, stub,
+          segInfo.push({ x: (cx + x2) / 2, x1: cx, x2, y: qy, hw, ld, len: c.edge.lengthMm, stub, tw,
             curve: curveBoxes(x1, py, x1 + dx, py, cx - dx, qy, cx, qy, hw) });
         }
       });
@@ -669,11 +730,14 @@
      * Etiket yer bulmak için uzaklaştıysa ait olduğu parçaya kılavuz
      * çizgisiyle bağlanır — teknik resimde etiket sahipsiz kalmaz. --- */
     let segAnno = '';
+    let annoMaxX = 0;
     segInfo.forEach((si) => {
       if (si.stub) return;
+      const twTxt = twistLabel(si.tw);
       const info = si.len + ' mm · ' + si.ld.count + ' damar' +
         (si.ld.sleeve && si.ld.sleeve !== 'none'
-          ? ' · ' + HSchema.labelOf(HSchema.SLEEVE_TYPES, si.ld.sleeve).split(' (')[0] : '');
+          ? ' · ' + HSchema.labelOf(HSchema.SLEEVE_TYPES, si.ld.sleeve).split(' (')[0] : '') +
+        (twTxt ? ' · ' + twTxt : '');
       const homeY = si.y + si.hw + 16;
       const b = place.place(textBox(si.x, homeY, info, 9.5, 'middle'), 1, 14, 10);
       const ty = b.y2 - 2;
@@ -684,6 +748,7 @@
       segAnno += '<rect x="' + n1(b.x1) + '" y="' + n1(b.y1) + '" width="' + n1(b.x2 - b.x1) +
         '" height="' + n1(b.y2 - b.y1) + '" class="as-dim-bg" />';
       segAnno += '<text x="' + n1((b.x1 + b.x2) / 2) + '" y="' + n1(ty) + '" text-anchor="middle" class="as-seg-text">' + esc(info) + '</text>';
+      annoMaxX = Math.max(annoMaxX, b.x2);
     });
 
     /* İki satırlık etiket bloğu (referans + açıklama) tek parça yerleştirilir;
@@ -769,7 +834,9 @@
       dimY += 34;
     });
 
-    let maxX = 0;
+    /* Parça etiketleri büküm bilgisiyle uzayabilir; tuvale sığmaları için
+       genişlik hesabına katılır. */
+    let maxX = annoMaxX + 14;
     tree.order.forEach((k) => {
       const gm = geom[k];
       if (gm.virtual) return;
@@ -837,6 +904,10 @@
     const noteLines = [];
     if (state.wires.some((w) => w.shielded)) {
       noteLines.push('Ekranlı kablolarda ekran, belirtilen topraklama noktasına / backshell EMI bandına sonlandırılacaktır.');
+    }
+    if (state.wires.some((w) => w.twisted)) {
+      noteLines.push('Demet üzerindeki örgü sembolü (iki karşıt fazlı iplik) o parçanın bükümlü damar ' +
+        'içerdiğini gösterir; grup referansı ve büküm adımı parça etiketinde ve damar listesindedir.');
     }
     noteLines.push('Demet kalınlığı, o parçadan geçen damar sayısıyla orantılı çizilmiştir. Ölçüler mm cinsindendir' +
       (state.meta && state.meta.lengthTolerance ? ', tolerans ' + state.meta.lengthTolerance + ' mm' : '') + '.');
@@ -915,6 +986,8 @@
     '.as-cover-rib { stroke: #58697a; stroke-width: 0.85; }',
     '.as-cover-braid { stroke: #58697a; stroke-width: 0.8; fill: none; }',
     '.as-breakout { fill: #14202c; stroke: none; }',
+    /* Büküm sembolü: demetin açık iç dolgusu üzerinde koyu iki iplik */
+    '.as-twist { stroke: #14202c; stroke-width: 1.3; fill: none; stroke-linecap: round; }',
     /* Yazılar */
     '.as-conn-ref { font-size: 15px; font-weight: 700; fill: #14202c; }',
     '.as-conn-ref-sm { font-size: 12.5px; font-weight: 700; fill: #14202c; }',
@@ -938,7 +1011,7 @@
   ].join('\n');
 
   window.HAssembly = {
-    build, buildCoveringGuide, CSS, drawRun, halfWidth,
+    build, buildCoveringGuide, CSS, drawRun, halfWidth, twistMark, twistInfo, twistLabel,
     buildGraph, buildTree, treePath, loadSegments, layoutTree, layoutX, pickRoot
   };
 })();
