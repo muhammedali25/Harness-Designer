@@ -926,6 +926,218 @@ t('Kayıtlı tercih açılışta uygulanır', () => {
   eq(second.sb.HDiagram.getView().grid, false, 'kayıtlı tercih görünüme işlenmemiş');
 });
 
+/* ================= Hedefleri Göster (destination) =================
+ *
+ * Kablaj çizimlerinin klasik "from-to" bilgisi: bir ucun yanında karşı ucun
+ * kısa adı yazılır. Anahtar KAPALI gelir; kalabalık projelerde kutuların
+ * içini doldurduğu için varsayılan görünüm değişmemeli.
+ */
+console.log('\n--- Hedefleri Göster ---');
+
+/* Çizimdeki hedef etiketi sayısı (her etiket bir <text class="pin-dest">). */
+function destCount(svg) { return (svg.match(/pin-dest/g) || []).length; }
+
+t('showDestinations anahtarı tanımlı ve varsayılanı kapalı', () => {
+  const byId = {};
+  HDiagram.VIEW_OPTIONS.forEach((o) => { byId[o.id] = o; });
+  ok(byId.showDestinations, 'showDestinations anahtarı yok');
+  eq(byId.showDestinations.def, false, 'varsayılan kapalı olmalı');
+  eq(byId.showDestinations.group, 'Etiketler');
+  ok(byId.showDestinations.hint.length > 10, 'açıklama yok');
+  eq(makeSandbox().HDiagram.getViewOption('showDestinations'), false);
+});
+
+t('Hedefleri Göster çizimi değiştirir ve karşı ucu yazar', () => {
+  const c = makeCanvas({});
+  const s = pnState();                      /* J1 pin1 <-> J2 pin1 */
+  c.setState(s);
+  const before = c.draw();
+  ok(destCount(before) === 0, 'kapalıyken hedef metni çizilmemeli');
+
+  c.sb.HDiagram.setViewOption('showDestinations', true);
+  const after = c.draw();
+  ok(before !== after, 'hedef anahtarı çizimi değiştirmedi');
+  ok(destCount(after) === 2, 'iki uçta da hedef bekleniyor, gelen=' + destCount(after));
+
+  /* Metin HSchema.endpointInfo'nun kısa gösterimini kullanır: "→ J2-1" */
+  const j2short = HSchema.endpointInfo(s, s.wires[0].endB).short;
+  ok(after.indexOf('→ ' + j2short) >= 0, 'karşı uç etiketi yok: → ' + j2short);
+  const j1short = HSchema.endpointInfo(s, s.wires[0].endA).short;
+  ok(after.indexOf('→ ' + j1short) >= 0, 'karşı yönde etiket yok: → ' + j1short);
+});
+
+t('Boşta pinde hedef metni yazılmaz', () => {
+  const c = makeCanvas({});
+  const s = pnState();                      /* her konektörde 3 sinyal pini, 1 tanesi bağlı */
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('showDestinations', true);
+  const svg = c.draw();
+  /* Yalnızca bağlı iki pin etiket almalı; kalan boş pinler değil. */
+  eq(destCount(svg), 2, 'boşta pinlere de hedef yazılmış');
+});
+
+t('Pin numaraları kapalıyken de hedef görünür (anahtarlar bağımsız)', () => {
+  const c = makeCanvas({});
+  c.setState(pnState());
+  c.sb.HDiagram.setViewOption('showPinNumbers', false);
+  c.sb.HDiagram.setViewOption('showDestinations', true);
+  eq(destCount(c.draw()), 2, 'pin numarası kapalıyken hedef kayboldu');
+});
+
+t('Bozuk / eksik uç referansı çökertmez', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  s.wires[0].endB = { kind: 'connector', refId: 'yok_boyle_bir_konektor', pinId: 'yok' };
+  const extra = c.sb.HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: s.connectors[1].id, pinId: c.sb.HSchema.signalPins(s.connectors[1])[1].id },
+    endB: null
+  });
+  ok(extra, 'ikinci kablo eklenemedi');
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('showDestinations', true);
+  const svg = c.draw();                     /* atmamalı */
+  ok(svg.length > 0, 'çizim üretilemedi');
+  /* Okunamayan uçlar için etiket yazılmaz: "→ ?" görünmemeli. */
+  ok(svg.indexOf('→ ?') < 0, 'bozuk uç "?" olarak yazılmış');
+});
+
+t('Terminalde hedef yazılır', () => {
+  const c = makeCanvas({});
+  const s = HSchema.createEmpty();
+  const j1 = c.sb.HSchema.addConnector(s, { refDes: 'J1', pinCount: 2 });
+  const e1 = c.sb.HSchema.addTerminal(s, { refDes: 'E1', type: 'ring' });
+  c.sb.HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: j1.id, pinId: c.sb.HSchema.signalPins(j1)[0].id },
+    endB: { kind: 'terminal', refId: e1.id }
+  });
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('showDestinations', true);
+  const svg = c.draw();
+  ok(svg.indexOf('→ E1') >= 0, 'konektörde terminal hedefi yok');
+  ok(svg.indexOf('→ J1-') >= 0, 'terminalde konektör hedefi yok');
+});
+
+t('Demet noktasında ikiden çok kablo "→ N uç" olarak özetlenir', () => {
+  const c = makeCanvas({});
+  const s = HSchema.createEmpty();
+  const sp = c.sb.HSchema.addNode(s, { refDes: 'SP1', type: 'splice' });
+  for (let i = 0; i < 4; i++) {
+    const j = c.sb.HSchema.addConnector(s, { refDes: 'J' + (i + 1), pinCount: 2 });
+    c.sb.HSchema.addWire(s, {
+      endA: { kind: 'connector', refId: j.id, pinId: c.sb.HSchema.signalPins(j)[0].id },
+      endB: { kind: 'node', refId: sp.id }
+    });
+  }
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('showDestinations', true);
+  const svg = c.draw();
+  ok(svg.indexOf('→ 4 uç') >= 0, 'demet noktası özeti yok');
+  ok(svg.indexOf('→ SP1') >= 0, 'konektör tarafında demet noktası hedefi yok');
+});
+
+t('Hedef anahtarı proje verisine yazılmaz (yalnızca localStorage)', () => {
+  const store = {};
+  const c = makeCanvas(store);
+  const s = pnState();
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('showDestinations', true);
+  c.draw();
+  eq(JSON.stringify(s).indexOf('showDestinations'), -1, 'anahtar proje durumuna sızmış');
+  eq(JSON.parse(store['harness_viewopts_v1']).showDestinations, true);
+});
+
+/* ================= Görünüm çubuğu ve kısayollar ================= */
+
+console.log('\n--- Görünüm çubuğu: sıra, simge ve kısayol harfleri ---');
+
+t('Kısayol harfleri benzersiz ve tek karakter', () => {
+  const seen = {};
+  HDiagram.VIEW_OPTIONS.forEach((o) => {
+    if (!o.key) return;
+    eq(o.key.length, 1, o.id + ' kısayolu tek harf değil');
+    eq(o.key, o.key.toUpperCase(), o.id + ' kısayolu büyük harf olmalı');
+    ok(!seen[o.key], o.key + ' harfi iki anahtara verilmiş: ' + seen[o.key] + ' / ' + o.id);
+    seen[o.key] = o.id;
+  });
+  ok(Object.keys(seen).length >= 7, 'en az yedi kısayol bekleniyor');
+});
+
+t('Kısayol harfleri mevcut çıplak tuşlarla çakışmaz', () => {
+  /* Renderer'da değiştiricisiz çalışan tuşlar: Delete, Esc, F1, + ve −.
+   * Uygulama menüsündeki accelerator'ların tamamı Ctrl'lü ya da işlev tuşu. */
+  const RESERVED = ['+', '-', '=', '_', 'DELETE', 'ESCAPE', 'F1'];
+  HDiagram.VIEW_OPTIONS.forEach((o) => {
+    if (!o.key) return;
+    ok(RESERVED.indexOf(o.key) < 0, o.key + ' zaten kullanımda');
+    ok(/^[A-Z]$/.test(o.key), o.key + ' harf değil');
+  });
+});
+
+t('VIEW_BAR istenen sırayı ve düğme takımını verir', () => {
+  const ids = HDiagram.VIEW_BAR.map((o) => o.id);
+  eq(ids.join(','), ['highlightNets', 'dashUndefinedRoutes', 'showPartNumbers',
+    'showCoverings', 'showDestinations', 'showComponentIds', 'showWarnings'].join(','));
+});
+
+t('Çubuktaki her anahtarın simgesi ve kısayolu var, simge sette tanımlı', () => {
+  const icons = fs.readFileSync(path.join(R, 'render', 'icons.js'), 'utf8');
+  HDiagram.VIEW_BAR.forEach((o) => {
+    ok(o.icon, o.id + ' için simge adı yok');
+    ok(o.key, o.id + ' için kısayol yok');
+    ok(new RegExp('(^|[\\s{,])' + o.icon + ':').test(icons), o.icon + ' simgesi icons.js\'te yok');
+  });
+});
+
+t('Çubuğa girmeyen anahtarlar panelden erişilebilir kalır', () => {
+  const barIds = HDiagram.VIEW_BAR.map((o) => o.id);
+  ['showGrid', 'snapToGrid', 'showLengths', 'showPinNumbers'].forEach((id) => {
+    ok(barIds.indexOf(id) < 0, id + ' çubukta olmamalı');
+    ok(HDiagram.VIEW_OPTIONS.some((o) => o.id === id), id + ' panelde de yok');
+  });
+});
+
+t('DRC imzası elektriksel alan değişince değişir (rozet önbelleği bayatlamaz)', () => {
+  const s = HDemo.build();
+  const conn = s.connectors[0];
+  const pin = conn.pins.find((p) => !p.isShell);
+  const wire = s.wires[0];
+
+  const base = HDiagram.drcSignature(s);
+
+  pin.signal = 'GND';
+  const afterSignal = HDiagram.drcSignature(s);
+  ok(afterSignal !== base, 'sinyal adı değişti ama imza aynı kaldı');
+
+  pin.netClass = 'guc';
+  const afterClass = HDiagram.drcSignature(s);
+  ok(afterClass !== afterSignal, 'net sınıfı değişti ama imza aynı kaldı');
+
+  wire.voltageV = '270';
+  const afterVolt = HDiagram.drcSignature(s);
+  ok(afterVolt !== afterClass, 'gerilim değişti ama imza aynı kaldı');
+
+  wire.currentA = '12';
+  const afterCur = HDiagram.drcSignature(s);
+  ok(afterCur !== afterVolt, 'akım değişti ama imza aynı kaldı');
+});
+
+t('DRC imzası yalnızca taşımada sabit kalır', () => {
+  const s = HDemo.build();
+  const before = HDiagram.drcSignature(s);
+  s.connectors[0].x -= 500;
+  s.connectors[0].y -= 400;
+  eq(HDiagram.drcSignature(s), before);
+});
+
+t('DRC imzası boş ve bozuk projede çökmez', () => {
+  ok(typeof HDiagram.drcSignature(HSchema.createEmpty()) === 'string');
+  eq(HDiagram.drcSignature(null), 'yok');
+  const s = HSchema.createEmpty();
+  s.connectors = [{ pins: null }];
+  s.wires = [{ voltageV: null, currentA: undefined }];
+  ok(typeof HDiagram.drcSignature(s) === 'string');
+});
+
 /* ================= Sonuç ================= */
 
 console.log('\n' + (fail

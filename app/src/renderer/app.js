@@ -48,13 +48,23 @@
     if (txt) txt.textContent = dirty ? 'Kaydedilmemiş değişiklik' : (currentFilePath ? 'Kaydedildi' : 'Kaydedilmedi');
   }
 
+  /* Kanvas uyarı rozetleri DRC sonucunu önbelleğe alır. Önbellek kendi ucuz
+   * imzasıyla da korunuyor; burada her durum değişikliğinde açıkça
+   * geçersizleştirilmesi ikinci güvence — imzanın gözden kaçırdığı bir alan
+   * düzenlense bile rozetler bayat kalmaz. */
+  function invalidateDrcBadges() {
+    if (window.HDiagram && HDiagram.invalidateWarnings) HDiagram.invalidateWarnings();
+  }
+
   function markDirty() {
+    invalidateDrcBadges();
     dirty = true;
     if (isElectron) window.harnessAPI.setDirty(true);
     refreshDirtyIndicator();
   }
 
   function clearDirty() {
+    invalidateDrcBadges();
     dirty = false;
     if (isElectron) window.harnessAPI.setDirty(false);
     refreshDirtyIndicator();
@@ -604,15 +614,18 @@
     toast('PDF oluşturuldu.');
   }
 
-  /* ================= Görünüm anahtarları (alt bar) =================
+  /* ================= Görünüm anahtarları (alt bar paneli + kanvas çubuğu) ====
    *
    * Anahtarlar kullanıcı GÖRÜNÜM tercihidir: proje dosyasına yazılmaz,
    * localStorage'da tutulur (durum yönetimi HDiagram tarafında).
    *
-   * ARAYÜZ KARARI: sekiz ayrı düğme alt barı kalabalıklaştırıyordu. Hepsi TEK
-   * bir "Görünüm" düğmesinin altındaki açılır panelde, onay kutusu listesi
-   * olarak toplandı; kaç anahtarın açık olduğu düğmedeki rozette görünür.
-   * Böylece arayüze eklenen düğme sayısı sekiz değil bir olur. */
+   * ARAYÜZ KARARI: anahtarların TAMAMI alt bardaki tek "Görünüm" panelinde
+   * durur — orası kanonik listedir. Ama en sık çevrilenler için panel açmak
+   * üç tıklık bir yol; bu yüzden kanvasın sağ alt köşesinde ikon düğmelerinden
+   * oluşan bir hızlı erişim çubuğu var (HDiagram.VIEW_BAR). Çubuk ve panel
+   * AYNI durumu gösterir: hangi yüzden çevrilirse çevrilsin HDiagram
+   * 'harness:viewopt' olayını yayınlar, syncViewUi() iki yüzü de tazeler.
+   * Klavye kısayolları da (ui/diagram.js onKeyDown) aynı yoldan geçer. */
 
   function refreshViewCount() {
     const badge = document.getElementById('viewCount');
@@ -653,26 +666,118 @@
       row.appendChild(box);
       row.appendChild(txt);
 
-      const paint = (on) => {
-        row.classList.toggle('on', on);
-        row.setAttribute('aria-pressed', on ? 'true' : 'false');
-        box.textContent = on ? '✓' : '';
-      };
-      paint(HDiagram.getViewOption(o.id));
+      /* Kısayolu olan anahtarlarda harfi panelde de göster: kullanıcı
+       * çubuktaki baloncuğu görmeden de kısayolu öğrenebilsin. */
+      if (o.key) {
+        const k = document.createElement('span');
+        k.className = 'dd-key';
+        k.textContent = o.key;
+        row.appendChild(k);
+      }
 
-      /* Panel açık kalır: kullanıcı arka arkaya birkaç anahtar çevirebilsin. */
+      /* Panel açık kalır: kullanıcı arka arkaya birkaç anahtar çevirebilsin.
+       * Durumun boyanması ve durum metni 'harness:viewopt' olayından gelir —
+       * anahtarın çubuktan mı, panelden mi, klavyeden mi çevrildiği fark
+       * etmesin diye tek bir yol var. */
       row.addEventListener('click', (e) => {
         e.stopPropagation();
-        const on = HDiagram.toggleViewOption(o.id);
-        paint(on);
-        refreshViewCount();
-        setStatus(o.tr + ': ' + (on ? 'açık' : 'kapalı'));
+        HDiagram.toggleViewOption(o.id);
       });
 
       menu.appendChild(row);
     });
 
+    syncViewUi();
+  }
+
+  /* Kanvasın sağ alt köşesindeki hızlı erişim çubuğu. Düğme sırası, simgesi ve
+   * kısayol harfi HDiagram.VIEW_BAR'dan gelir; burada yalnızca DOM kurulur. */
+  function buildViewBar() {
+    const bar = document.getElementById('viewBar');
+    if (!bar || !window.HDiagram || !HDiagram.VIEW_BAR) return;
+
+    /* Yeniden kurulumda yalnızca üretilen düğmeler temizlenir; statik
+     * "Ekrana Sığdır" düğmesi ve ayracı yerinde kalır (app.js onu açılışta
+     * bağlıyor, yeniden üretilirse bağ kopar). */
+    Array.from(bar.querySelectorAll('[data-generated]')).forEach((n) => n.remove());
+
+    const tip = (btn, text, key) => {
+      const t = document.createElement('span');
+      t.className = 'vb-tip';
+      t.textContent = text;
+      if (key) {
+        const k = document.createElement('kbd');
+        k.textContent = key;
+        t.appendChild(k);
+      }
+      btn.appendChild(t);
+    };
+
+    HDiagram.VIEW_BAR.forEach((o) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vb-btn';
+      btn.dataset.viewOpt = o.id;
+      btn.dataset.generated = '1';
+      btn.setAttribute('aria-label', o.tr);
+      if (window.HIcons) HIcons.prepend(btn, o.icon);
+      tip(btn, o.tr, o.key);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        HDiagram.toggleViewOption(o.id);
+      });
+      bar.appendChild(btn);
+    });
+
+    /* Taşma düğmesi: çubuğa girmeyen anahtarlar (Izgara, Yapıştır, Ölçüler,
+     * Pin Numaraları) alt bardaki panelde durur; bu düğme onu açar. */
+    const sep = document.createElement('span');
+    sep.className = 'vb-sep';
+    sep.dataset.generated = '1';
+    bar.appendChild(sep);
+
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'vb-btn';
+    more.dataset.generated = '1';
+    more.setAttribute('aria-label', 'Tüm görünüm anahtarları');
+    if (window.HIcons) HIcons.prepend(more, 'eye');
+    tip(more, 'Tüm Görünüm Anahtarları');
+    more.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const dd = document.getElementById('ddView');
+      if (!dd) return;
+      const wasOpen = dd.classList.contains('open');
+      document.querySelectorAll('.dropdown.open').forEach((d) => d.classList.remove('open'));
+      dd.classList.toggle('open', !wasOpen);
+    });
+    bar.appendChild(more);
+
+    syncViewUi();
+  }
+
+  /* Anahtar durumunu arayüzün TÜM yüzlerine yazar. Panel satırları ve çubuk
+   * düğmeleri aynı 'data-view-opt' işaretini taşıdığı için tek geçiş yeter. */
+  function syncViewUi() {
+    if (!window.HDiagram) return;
+    document.querySelectorAll('[data-view-opt]').forEach((node) => {
+      const on = HDiagram.getViewOption(node.dataset.viewOpt);
+      node.classList.toggle('on', on);
+      node.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const box = node.querySelector('.vt-box');
+      if (box) box.textContent = on ? '✓' : '';
+    });
     refreshViewCount();
+  }
+
+  /* Anahtar nereden çevrilirse çevrilsin tek noktadan yankılanır. */
+  function initViewOptionSync() {
+    document.addEventListener('harness:viewopt', (e) => {
+      syncViewUi();
+      const d = (e && e.detail) || {};
+      const opt = window.HDiagram && HDiagram.VIEW_OPTIONS.find((o) => o.id === d.id);
+      if (opt) setStatus(opt.tr + ': ' + (d.on ? 'açık' : 'kapalı'));
+    });
   }
 
   /* ================= Arama =================
@@ -937,6 +1042,19 @@
     SHORTCUTS.forEach(([k, d]) => {
       rows += '<tr><td style="white-space:nowrap;font-weight:600">' + escHtml(k) + '</td><td>' + escHtml(d) + '</td></tr>';
     });
+
+    /* Görünüm anahtarı kısayolları listeden ÜRETİLİR; yeni bir anahtar
+     * eklendiğinde yardım ekranı kendiliğinden güncellenir. Bu tuşlar
+     * yalnızca Blok Şema etkinken ve metin kutusuna yazılmıyorken çalışır. */
+    const viewKeys = ((window.HDiagram && HDiagram.VIEW_OPTIONS) || []).filter((o) => o.key);
+    if (viewKeys.length) {
+      rows += '<tr><td colspan="2" style="padding-top:12px;font-weight:700;color:var(--fg-muted)">' +
+        'Görünüm anahtarları — yalnızca Blok Şema sayfasında</td></tr>';
+      viewKeys.forEach((o) => {
+        rows += '<tr><td style="white-space:nowrap;font-weight:600">' + escHtml(o.key) +
+          '</td><td>' + escHtml(o.tr) + '</td></tr>';
+      });
+    }
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.innerHTML = '<div class="modal-box" style="width:520px">' +
@@ -1013,6 +1131,10 @@
 
     document.getElementById('btnUndo').addEventListener('click', doUndo);
     document.getElementById('btnRedo').addEventListener('click', doRedo);
+    /* Otomatik yerleşim: durum metnini ve geri alma adımını HDiagram.autoArrange
+     * kendisi yönetir; burada yalnızca düğme bağlanır. */
+    const autoBtn = document.getElementById('btnAutoLayout');
+    if (autoBtn) autoBtn.addEventListener('click', () => HDiagram.autoArrange());
     document.getElementById('btnCancelWire').addEventListener('click', () => HDiagram.cancelPending());
 
     document.getElementById('btnZoomIn').addEventListener('click', () => HDiagram.setZoom(HDiagram.getView().zoom * 1.2));
@@ -1069,8 +1191,11 @@
     });
 
     /* Görünüm anahtarları HDiagram kurulduktan sonra üretilir (liste oradan
-     * gelir ve durum localStorage'dan okunur). */
+     * gelir ve durum localStorage'dan okunur). Önce olay dinleyicisi kurulur:
+     * panel ve çubuk kendi durumlarını ondan alıyor. */
+    initViewOptionSync();
     buildViewMenu();
+    buildViewBar();
 
     window.addEventListener('resize', moveTabIndicator);
 

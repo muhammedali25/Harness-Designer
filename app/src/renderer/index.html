@@ -12,7 +12,7 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.8.0</span>
+      <span class="ver" id="brandVer">v2.9.0</span>
     </div>
 
     <div class="meta-fields">
@@ -67,6 +67,12 @@
           <div class="dropdown-menu scroll" id="ddAddMenu"></div>
         </div>
 
+        <!-- Otomatik yerleşim: dağılmış kutuları katmanlı bir düzene sokar.
+             Sonuç kilitli değildir; tek Ctrl+Z ile geri alınır ve öğeler
+             sonrasında yine elle taşınabilir. Aynı komut sağ tık menüsünde. -->
+        <button id="btnAutoLayout" class="tbtn" data-icon="grid"
+          title="Otomatik yerleşim (Ctrl+L) — konektör, terminal, demet noktası ve elemanları düzene sokar. Ctrl+Z ile geri alınır.">Otomatik Yerleşim</button>
+
         <div class="tbtn-group">
           <button id="btnUndo" class="tbtn icon" title="Geri al (Ctrl+Z)" data-icon="undo"></button>
           <button id="btnRedo" class="tbtn icon" title="Yinele (Ctrl+Y)" data-icon="redo"></button>
@@ -101,11 +107,24 @@
             <div id="searchResults" class="search-results"></div>
           </div>
 
+          <!-- Görünüm anahtarları çubuğu: en sık çevrilen anahtarlar kanvasın
+               sağ alt köşesinde, tek tıkla erişilebilen ikon düğmeleridir.
+               Anahtar düğmelerini app.js buildViewBar() HDiagram.VIEW_BAR
+               listesinden üretir; çubuğa sığmayanlar (Izgara, Yapıştır,
+               Ölçüler, Pin Numaraları) sondaki taşma düğmesiyle açılan alt
+               bardaki "Görünüm" panelinde kalır. "Ekrana Sığdır" statiktir,
+               çünkü app.js açılışta #btnZoomFit'i doğrudan bağlıyor. -->
+          <div class="view-bar" id="viewBar" role="toolbar" aria-label="Blok şema görünüm anahtarları">
+            <button id="btnZoomFit" class="vb-btn" type="button" data-icon="fit" aria-label="Ekrana Sığdır">
+              <span class="vb-tip">Ekrana Sığdır<kbd>Ctrl+0</kbd></span>
+            </button>
+            <span class="vb-sep"></span>
+          </div>
+
           <div class="canvas-hud">
             <button id="btnZoomOut" title="Uzaklaştır" data-icon="zoomOut"></button>
             <span id="zoomLabel">100%</span>
             <button id="btnZoomIn" title="Yakınlaştır" data-icon="zoomIn"></button>
-            <button id="btnZoomFit" title="Ekrana sığdır (Ctrl+0)" data-icon="fit"></button>
           </div>
         </div>
         <aside id="inspector"></aside>

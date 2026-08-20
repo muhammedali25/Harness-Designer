@@ -38,6 +38,36 @@
   const MIN_ZOOM = 0.15;
   const MAX_ZOOM = 4;
 
+  /* ================= Dünya sınırları =================
+   *
+   * Kanvasın sol ve üst kenarı eskiden SERT BİR DUVARDI: taşıma sırasında
+   * koordinatlar `Math.max(0, …)` ile kırpıldığı için öğeler sıfırın soluna
+   * ve üstüne hiç götürülemiyordu. Kullanıcı, ekranı kaydırıp boş alana
+   * baktığında bile kutuyu oraya taşıyamıyordu.
+   *
+   * Blok şema dünyası artık NEGATİF koordinat kabul eder. Sınır yalnızca
+   * kazara sonsuza sürükleme ve sayısal taşma içindir; pratikte duvara
+   * çarpılmaz (±100 000 birim ≈ 200 000 piksellik bir tuval).
+   *
+   * Negatifin her yerde güvenli olduğu doğrulandı:
+   *   · fitToView() sınırları Infinity/-Infinity'den başlayan min/max ile
+   *     bulur, işaretten bağımsız çalışır.
+   *   · drawGrid() EKRAN uzayında çizer (ızgara katmanı viewport'un dışında),
+   *     dünya koordinatının işaretini hiç görmez.
+   *   · Kement seçimi normRect() ile normalleştirilir.
+   *   · Proje dosyası koordinatı ham sayı olarak saklar; core/schema.js ve
+   *     core/migrate.js x/y üzerinde hiçbir kırpma yapmaz — negatif değerler
+   *     kaydet/aç turunda birebir korunur.
+   *   · Montaj çizimi, wiring diagram ve PDF blok şema koordinatını hiç
+   *     okumaz; kendi yerleşimlerini baştan kurar.
+   */
+  const WORLD_MIN = -100000;
+  const WORLD_MAX = 100000;
+
+  function clampWorld(v) {
+    return Math.min(WORLD_MAX, Math.max(WORLD_MIN, v));
+  }
+
   let svg, viewport, defsEl, gridEl, wiresEl, entsEl, overlayEl;
   let getState, onChange, onEdit, onSelectionChange;
 
@@ -65,7 +95,18 @@
   const VIEW_OPT_KEY = 'harness_viewopts_v1';
 
   /* Liste SIRASI panel düzenidir: aynı 'group' değerini taşıyanlar tek başlık
-   * altında görünür (bkz. app.js buildViewMenu). */
+   * altında görünür (bkz. app.js buildViewMenu).
+   *
+   * Kanvasın sağ altındaki hızlı erişim çubuğu (app.js buildViewBar) aynı
+   * listeden üretilir; ORADA yer alacak anahtarlar 'bar' sırası, 'icon' simge
+   * adı ve 'key' tek harflik kısayol taşır. Çubuğa girmeyenler (Izgara,
+   * Yapıştır, Ölçüler, Pin Numaraları) yalnızca panelden erişilir — çubuk
+   * dokuz düğmeyi geçerse kanvası kapatmaya başlıyor.
+   *
+   * KISAYOL HARFLERİ: tümü tek harf ve BENZERSİZ; mevcut kısayollarla
+   * çakışmazlar (uygulama menüsündeki accelerator'ların hepsi Ctrl'lü ya da
+   * işlev tuşu, renderer'daki çıplak tuşlar ise yalnızca Delete, Esc, F1,
+   * + ve −). */
   const VIEW_OPTIONS = [
     /* Izgara ve yapıştırma eskiden araç çubuğunda ayrı iki düğmeydi; arayüzü
      * sadeleştirmek için buraya alındılar. Diğer anahtarlardan farkları,
@@ -80,19 +121,22 @@
     },
     {
       id: 'highlightNets', tr: 'Netleri Vurgula', short: 'Net', group: 'Vurgulama',
+      bar: 1, icon: 'net', key: 'N',
       def: false, hint: 'Fare bir kablonun veya pinin üstüne gelince aynı nete bağlı tüm kablolar vurgulanır.'
     },
     {
       id: 'dashUndefinedRoutes', tr: 'Tanımsız Güzergâhları Kesikli Göster', short: 'Tanımsız',
-      group: 'Kablo Gösterimi',
+      group: 'Kablo Gösterimi', bar: 2, icon: 'dashed', key: 'U',
       def: false, hint: 'Uzunluğu girilmemiş veya güzergâhı tanımlanmamış kablolar kesikli çizilir.'
     },
     {
       id: 'showCoverings', tr: 'Kaplamaları Göster', short: 'Kaplama', group: 'Kablo Gösterimi',
+      bar: 4, icon: 'covering', key: 'C',
       def: false, hint: 'Kablo kılıfı / örgü / makaron ve ortak ekran kaplamaları kanvasta çizilir.'
     },
     {
       id: 'showPartNumbers', tr: 'Parça Numaralarını Göster', short: 'P/N', group: 'Etiketler',
+      bar: 3, icon: 'partNo', key: 'P',
       def: true, hint: 'Konektör, terminal, nokta ve elemanlarda üretici parça numarası ile EHSİM stok numarası görünür.'
     },
     {
@@ -103,18 +147,39 @@
       id: 'showPinNumbers', tr: 'Pin Numaralarını Göster', short: 'Pin', group: 'Etiketler',
       def: true, hint: 'Konektör ve eleman uçlarındaki pin numarası ile sinyal adı gösterilir.'
     },
+    /* Hedef gösterimi kablaj çizimlerinin klasik "from-to" bilgisidir: pinin
+     * yanında karşı ucun kısa adı yazılır. Varsayılanı KAPALI, çünkü kalabalık
+     * projelerde kutuların içini doldurur. */
+    {
+      id: 'showDestinations', tr: 'Hedefleri Göster', short: 'Hedef', group: 'Etiketler',
+      bar: 5, icon: 'destination', key: 'D',
+      def: false, hint: 'Her uca bağlı kablonun karşı ucu, pinin yanında kısa biçimde yazılır (ör. → J2-5).'
+    },
     {
       id: 'showComponentIds', tr: 'Eleman ID\'lerini Göster', short: 'ID', group: 'Etiketler',
+      bar: 6, icon: 'hash', key: 'I',
       def: false, hint: 'Ref Des yanında öğenin iç kimliği (id) görünür — hata ayıklama ve dış veri eşleştirmesi için.'
     },
     {
       id: 'showWarnings', tr: 'Uyarıları Göster', short: 'Uyarı', group: 'Uyarılar',
+      bar: 7, icon: 'warnCircle', key: 'W',
       def: false, hint: 'Kural denetiminde (DRC) bulgusu olan öğeler kanvasta uyarı rozetiyle işaretlenir.'
     }
   ];
 
   const VIEW_OPT_BY_ID = {};
   VIEW_OPTIONS.forEach((o) => { VIEW_OPT_BY_ID[o.id] = o; });
+
+  /* Kanvas çubuğunun düğme sırası — 'bar' alanına göre. Sıralama burada
+   * yapılır ki arayüz tarafı listeyi olduğu gibi kullanabilsin. */
+  const VIEW_BAR = VIEW_OPTIONS.filter((o) => o.bar).sort((a, b) => a.bar - b.bar);
+
+  /* Kısayol harfi -> anahtar kimliği. Aynı harf iki anahtara verilirse İLK
+   * tanım kazanır; testte benzersizlik ayrıca doğrulanıyor. */
+  const VIEW_KEY_BY_LETTER = {};
+  VIEW_OPTIONS.forEach((o) => {
+    if (o.key && !VIEW_KEY_BY_LETTER[o.key]) VIEW_KEY_BY_LETTER[o.key] = o.id;
+  });
 
   const viewOpts = {};
   VIEW_OPTIONS.forEach((o) => { viewOpts[o.id] = !!o.def; });
@@ -166,7 +231,19 @@
     if (id === 'highlightNets' && !next) clearNetHighlight();
     applyCanvasViewOptions();
     render();
+    notifyViewOption(id, next);
     return true;
+  }
+
+  /* Anahtar nereden çevrilirse çevrilsin (alt bardaki panel, kanvas çubuğu ya
+   * da klavye kısayolu) arayüzün TÜM yüzleri aynı durumu göstermeli. Bunun
+   * için tek bir olay yayınlanır; app.js dinleyip hem paneli hem çubuğu
+   * tazeler. Sahte DOM'lu testlerde CustomEvent bulunmaz — sessizce atlanır. */
+  function notifyViewOption(id, on) {
+    try {
+      if (typeof CustomEvent !== 'function' || !document || !document.dispatchEvent) return;
+      document.dispatchEvent(new CustomEvent('harness:viewopt', { detail: { id: id, on: !!on } }));
+    } catch (e) { /* yoksay */ }
   }
 
   /* Kanvas davranışı anahtarlarını görünüm durumuna uygular. Hem anahtar
@@ -568,17 +645,24 @@
     }
     const state = getState();
     const pt = toWorld(evt);
-    const nx = snapVal(Math.max(0, pt.x - drag.dx));
-    const ny = snapVal(Math.max(0, pt.y - drag.dy));
+    const nx = snapVal(clampWorld(pt.x - drag.dx));
+    const ny = snapVal(clampWorld(pt.y - drag.dy));
 
     /* Birincil öğenin ötelemesi tüm seçime aynen uygulanır; böylece gruptaki
-     * göreli konumlar korunur. Kanvas dışına taşmayı grup olarak sınırla. */
+     * göreli konumlar korunur. Grup, dünya sınırına dayandığında TOPLUCA
+     * durur — sol/üst artık 0 değil WORLD_MIN'dir, yani sola ve yukarı
+     * taşıma serbesttir. */
     let ddx = nx - drag.ox;
     let ddy = ny - drag.oy;
-    let minX = Infinity, minY = Infinity;
-    drag.movers.forEach((m) => { minX = Math.min(minX, m.ox); minY = Math.min(minY, m.oy); });
-    if (minX + ddx < 0) ddx = -minX;
-    if (minY + ddy < 0) ddy = -minY;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    drag.movers.forEach((m) => {
+      minX = Math.min(minX, m.ox); minY = Math.min(minY, m.oy);
+      maxX = Math.max(maxX, m.ox); maxY = Math.max(maxY, m.oy);
+    });
+    if (minX + ddx < WORLD_MIN) ddx = WORLD_MIN - minX;
+    if (minY + ddy < WORLD_MIN) ddy = WORLD_MIN - minY;
+    if (maxX + ddx > WORLD_MAX) ddx = WORLD_MAX - maxX;
+    if (maxY + ddy > WORLD_MAX) ddy = WORLD_MAX - maxY;
 
     let changed = false;
     drag.movers.forEach((m) => {
@@ -813,6 +897,63 @@
     return (obj && getViewOption('showComponentIds')) ? ('  [' + obj.id + ']') : '';
   }
 
+  /* ================= Hedef (destination) etiketleri =================
+   *
+   * Kablaj çizimlerinin klasik "from-to" gösterimi: bir ucun yanında, oraya
+   * bağlı kablonun KARŞI UCU kısaca yazılır (ör. "→ J2-5"). Boşta uçlarda
+   * hiçbir şey yazılmaz — boş satır bilgi taşımaz, yalnızca kutuyu doldurur.
+   *
+   * Etiket metni BURADA ÜRETİLMEZ: HSchema.endpointInfo() zaten her uç için
+   * kısa gösterim (refDes-pin) veriyor ve wiring diagram, BOM, kıvırma
+   * çizelgesi de onu kullanıyor. İkinci bir etiket mantığı yazmak, aynı ucun
+   * iki sayfada farklı adla görünmesi demek olurdu.
+   *
+   * ÇOKLU BAĞLANTI KARARI: bir uçta birden çok kablo olabilir (özellikle ek
+   * noktaları ve şase terminalleri). En fazla İKİ hedef yazılır; üç ve
+   * üzerinde satır kutudan taşıp okunmaz hale geldiği için "→ N uç"
+   * özetine düşülür. Sayı, kaç kablonun orada birleştiğini yine de söyler;
+   * ayrıntı zaten denetçide ve wiring diagram'da duruyor.
+   */
+  const DEST_MAX = 12;          /* tek bir hedef adının azami karakteri */
+
+  function destShorten(v) {
+    const s = String(v == null ? '' : v);
+    return s.length > DEST_MAX ? (s.slice(0, DEST_MAX - 1) + '…') : s;
+  }
+
+  /* Kablonun "benim olmayan" ucu. Uç kimliği eksikse undefined döner. */
+  function otherEndOf(w, kind, refId, pinId) {
+    if (!w) return null;
+    const mineIsA = !!(w.endA && w.endA.kind === kind && w.endA.refId === refId &&
+      (pinId === undefined || w.endA.pinId === pinId));
+    return mineIsA ? w.endB : w.endA;
+  }
+
+  /* Bozuk / eksik uç referansı çökertmez: okunamayan uç sessizce atlanır. */
+  function destinationText(state, kind, refId, pinId) {
+    if (!getViewOption('showDestinations')) return '';
+    let list = null;
+    try {
+      list = (pinId === undefined)
+        ? HSchema.wiresAtEntity(state, kind, refId)
+        : HSchema.wiresAtPin(state, kind, refId, pinId);
+    } catch (e) { list = null; }
+    if (!list || !list.length) return '';
+
+    const parts = [];
+    for (let i = 0; i < list.length && parts.length < 2; i++) {
+      const other = otherEndOf(list[i], kind, refId, pinId);
+      if (!other || !other.kind) continue;
+      let info = null;
+      try { info = HSchema.endpointInfo(state, other); } catch (e) { info = null; }
+      const s = info && (info.short || info.label);
+      if (s && s !== '?') parts.push(destShorten(s));
+    }
+    if (!parts.length) return '';
+    if (list.length > 2) return '→ ' + list.length + ' uç';
+    return '→ ' + parts.join(', ');
+  }
+
   function drawConnector(state, conn) {
     const L = computeLayout(state, conn);
     const g = el('g', {
@@ -883,6 +1024,24 @@
         ? 'Gövde / Ekran bağlantısı (shell)'
         : ('Pin ' + p.num + (p.signal ? ' — ' + p.signal : ''));
 
+      /* Hedef etiketi pin numarasından BAĞIMSIZDIR: pin numaraları kapalıyken
+       * de görünür. Yeri, satırın kutu içindeki boş orta bölgesidir — sol
+       * kenardaki pinlerin yazısı sola, sağdakilerin sağa yaslı olduğu için
+       * orta şerit boştur; hedef oraya yaslanınca pin numarası ve sinyal
+       * metniyle çakışmaz. Üst/alt kenardaki pinlerde satır kutunun dışında
+       * olduğundan etiket, sinyal satırının bir kademe ötesine yazılır. */
+      const dest = destinationText(state, 'connector', conn.id, p.id);
+      if (dest) {
+        let dx, dy, danchor;
+        if (pos.side === 'left') { dx = conn.x + L.width / 2 - 3; dy = pos.y - 2; danchor = 'end'; }
+        else if (pos.side === 'right') { dx = conn.x + L.width / 2 + 3; dy = pos.y - 2; danchor = 'start'; }
+        else if (pos.side === 'top') { dx = pos.x; dy = pos.y - 24; danchor = 'middle'; }
+        else { dx = pos.x; dy = pos.y + 32; danchor = 'middle'; }
+        const dt = el('text', { x: dx, y: dy, class: 'pin-dest', 'text-anchor': danchor }, g);
+        dt.textContent = dest;
+        dt.style.pointerEvents = 'none';
+      }
+
       if (!showPins) return;
 
       let tx, ty1, ty2, anchor;
@@ -952,6 +1111,15 @@
     sub.textContent = subBits.join(' | ');
     sub.style.pointerEvents = 'none';
 
+    /* Terminalin tek bağlantı noktası vardır; hedef, tip/parça satırının
+     * altına ayrı bir satır olarak yazılır (kutu 44 px, yan yana sığmaz). */
+    const tDest = destinationText(state, 'terminal', t.id, undefined);
+    if (tDest) {
+      const d = el('text', { x: t.x + TERM_W / 2, y: t.y + TERM_H + 22, class: 'pin-dest', 'text-anchor': 'middle' }, g);
+      d.textContent = tDest;
+      d.style.pointerEvents = 'none';
+    }
+
     const connected = HSchema.wiresAtEntity(state, 'terminal', t.id).length > 0;
     const dot = el('circle', {
       cx: t.x, cy: t.y + TERM_H / 2, r: 5,
@@ -999,9 +1167,13 @@
     lab.textContent = n.refDes + idSuffix(n);
     lab.style.pointerEvents = 'none';
 
-    /* Parça / stok numarası ve kaplama (ek noktasındaki makaron) */
+    /* Parça / stok numarası, kaplama (ek noktasındaki makaron) ve hedef.
+     * Demet noktasında genelde ikiden çok kablo birleşir; destinationText()
+     * o durumda "→ N uç" özetine düşer, satır kısa kalır. */
     const nBits = partBits(n);
     if (getViewOption('showCoverings') && n.sleevePartNumber) nBits.push('⌇ ' + n.sleevePartNumber);
+    const nDest = destinationText(state, 'node', n.id, undefined);
+    if (nDest) nBits.push(nDest);
     if (nBits.length) {
       const nsub = el('text', { x: n.x, y: n.y + NODE_R + 14, class: 'node-sub', 'text-anchor': 'middle' }, g);
       nsub.textContent = nBits.join(' | ');
@@ -1076,6 +1248,18 @@
       dot.addEventListener('mouseenter', () => setHoverNetByEnd({ kind: 'component', refId: c.id, pinId: p.id }));
       dot.addEventListener('mouseleave', () => clearNetHighlight());
       el('title', {}, dot).textContent = c.refDes + '-' + p.num;
+
+      /* Eleman kutusu 76 px; pin numarası içeride, hedef ise DIŞARIDA yazılır.
+       * Böylece ikisi aynı satırda olsa bile üst üste binmez. */
+      const cDest = destinationText(state, 'component', c.id, p.id);
+      if (cDest) {
+        const dt = el('text', {
+          x: pos.side === 'left' ? pos.x - 7 : pos.x + 7, y: pos.y + 3,
+          class: 'pin-dest', 'text-anchor': pos.side === 'left' ? 'end' : 'start'
+        }, g);
+        dt.textContent = cDest;
+        dt.style.pointerEvents = 'none';
+      }
 
       if (!showPins) return;
       const t = el('text', {
@@ -1527,14 +1711,45 @@
 
   let drcCache = { sig: null, map: null };
 
+  /* Metni 32 bit tamsayıya indirger (FNV-1a türevi). İmzanın ucuz kalması için
+   * alan değerleri tek tek dizeye eklenmez, bu toplayıcıya karıştırılır. */
+  function sigMix(h, v) {
+    const s = v == null ? '' : String(v);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = (h * 16777619) >>> 0;
+    }
+    return (h ^ 0x2d) >>> 0;
+  }
+
   function drcSignature(state) {
     if (!state) return 'yok';
     const n = (a) => (Array.isArray(a) ? a.length : 0);
     let pins = 0, len = 0;
-    (state.connectors || []).forEach((c) => { pins += n(c.pins); });
-    (state.wires || []).forEach((w) => { len += (Number(w.lengthMm) || 0) + (w.awg ? String(w.awg).length : 0); });
+    /* ELEKTRİKSEL alanlar da imzaya girer: sinyal adı, net sınıfı, gerilim ve
+     * akım kuralları (net-power-ground-short, net-voltage-conflict, …) bu
+     * alanları okur. İmzada olmasalardı kullanıcı bir sinyali GND'den +28V'a
+     * çevirdiğinde kanvas rozetleri eski denetimde takılı kalırdı. */
+    let h = 2166136261;
+    (state.connectors || []).forEach((c) => {
+      pins += n(c.pins);
+      (c.pins || []).forEach((p) => {
+        h = sigMix(h, p.signal);
+        h = sigMix(h, p.netClass);
+        h = sigMix(h, p.contactSize);
+      });
+    });
+    (state.terminals || []).forEach((t) => { h = sigMix(h, t.signal); });
+    (state.nodes || []).forEach((nd) => { h = sigMix(h, nd.type); });
+    (state.wires || []).forEach((w) => {
+      len += (Number(w.lengthMm) || 0) + (w.awg ? String(w.awg).length : 0);
+      h = sigMix(h, w.voltageV);
+      h = sigMix(h, w.currentA);
+      h = sigMix(h, w.cableType);
+      h = sigMix(h, w.shielded ? '1' : '0');
+    });
     return [n(state.connectors), n(state.terminals), n(state.nodes), n(state.components),
-      n(state.wires), n(state.cables), n(state.segments), n(state.wireGroups), pins, len].join('|');
+      n(state.wires), n(state.cables), n(state.segments), n(state.wireGroups), pins, len, h].join('|');
   }
 
   /* { 'tur:id' -> { count, severity, messages[] } } */
@@ -2361,13 +2576,15 @@
     const stepY = h + 50;
     for (let row = 0; row < 24; row++) {
       for (let col = 0; col < 8; col++) {
-        const x = snapVal(Math.max(0, x0 + col * stepX));
-        const y = snapVal(Math.max(0, y0 + row * stepY));
+        /* Kırpma 0'dan değil dünya sınırından yapılır: çizimin tamamı
+         * negatif bölgeye taşınmışsa yeni takım da oraya konabilmelidir. */
+        const x = snapVal(clampWorld(x0 + col * stepX));
+        const y = snapVal(clampWorld(y0 + row * stepY));
         const cand = { x: x, y: y, w: w, h: h };
         if (!boxes.some((b) => rectsOverlap(b, cand))) return { x: x, y: y };
       }
     }
-    return { x: snapVal(Math.max(0, x0)), y: snapVal(Math.max(0, y0 + 24 * stepY)) };
+    return { x: snapVal(clampWorld(x0)), y: snapVal(clampWorld(y0 + 24 * stepY)) };
   }
 
   /* Takım kurulduktan sonraki ortak son işlemler: bildirim, seçim, geri alma. */
@@ -2430,6 +2647,312 @@
       gap: ASM_GAP
     });
     return finishAssembly(state, res, cableId);
+  }
+
+  /* ================= Otomatik yerleşim (auto layout) =================
+   *
+   * İHTİYAÇ: elle taşınan kutular zamanla dağılıyor; tek düğmeyle okunabilir
+   * bir düzene dönmek isteniyor. Yerleşim KİLİT DEĞİLDİR — sonuç yalnızca
+   * yeni koordinatlardır: kullanıcı hemen ardından her şeyi elle taşımaya
+   * devam edebilir, tek Ctrl+Z ile de eski düzene döner.
+   *
+   * NEDEN KATMANLI (layered) YERLEŞİM:
+   *   · Bir kablo demeti doğası gereği yönlüdür (kaynak konektör → ara nokta
+   *     → hedef konektör). Katmanlı yerleşim bu akışı soldan sağa okunur
+   *     kılar; teknik çizim geleneğine de uyar.
+   *   · Kuvvet tabanlı (force-directed) yerleşim daha "organik" durur ama
+   *     rastgele başlangıç ve yinelemeli gevşetme ister: aynı proje iki kez
+   *     farklı çıkar. Burada DETERMİNİZM şarttır (aynı proje → aynı sonuç),
+   *     bu yüzden tercih edilmedi.
+   *
+   * ADIMLAR:
+   *   1. Kablolardan bağlantı grafiği kurulur (uç → varlık).
+   *   2. Birbirine bağlı olmayan parçalar ayrılır; her biri kendi BANDINA
+   *      (alt alta duran blok) yerleşir. Hiç kablosu olmayan öğeler en alta,
+   *      ayrı bir "serbest öğeler" ızgarasına konur.
+   *   3. Her bantta çift BFS ile grafiğin en uzun ekseni bulunur (ağaç çapı
+   *      kalıbı); o uçtan hesaplanan derinlik SÜTUN numarası olur.
+   *   4. Sütun içi satır sırası, komşuların y ORTANCASINA göre birkaç
+   *      ileri-geri geçişte düzeltilir — kablo kesişmelerini azaltan klasik
+   *      Sugiyama adımı.
+   *   5. Kutular gerçek boyutlarıyla (konektör yüksekliği pin sayısına bağlı)
+   *      üst üste binmeyecek şekilde istiflenir ve ızgaraya yapıştırılır.
+   *
+   * Her sıralamada eşitlik, varlığın proje içindeki SABİT sırasıyla bozulur;
+   * algoritmanın hiçbir yerinde rastgelelik yoktur.
+   */
+
+  const AL_COL_GAP = 160;        /* sütunlar arası yatay boşluk */
+  const AL_ROW_GAP = 40;         /* aynı sütunda kutular arası dikey boşluk */
+  const AL_BAND_GAP = 120;       /* ayrı demet blokları arası dikey boşluk */
+  const AL_ORIGIN_X = 80;        /* yerleşimin sol üst başlangıcı */
+  const AL_ORIGIN_Y = 80;
+  const AL_FREE_COLS = 6;        /* bağlantısız öğe ızgarasının sütun sayısı */
+  const AL_PASSES = 4;           /* ortanca sıralamasının ileri-geri geçiş sayısı */
+
+  /* Yerleşimde bir varlığın kapladığı alan.
+   *
+   * computeLayout() BİLEREK kullanılmaz: o, kutunun genişliğini pinlerin
+   * hangi kenara düştüğüne — yani MEVCUT konumlara — bakarak hesaplar;
+   * yerleşim ise konumları daha yeni belirleyecektir (tavuk-yumurta). Ayrıca
+   * layoutCache'i doldurur, bu da saf fonksiyon olma sözünü bozardı. Onun
+   * yerine konumdan bağımsız, kutunun dışına taşan etiketleri de kapsayan
+   * kaba bir alan kullanılır.
+   *
+   * ox/oy: alanın sol üst köşesinden varlığın SAKLANAN (x,y) noktasına olan
+   * kayma. Demet noktasında (x,y) merkezdir, diğerlerinde sol üst köşedir. */
+  function arrangeFootprint(kind, obj) {
+    if (kind === 'connector') {
+      const rows = Math.max(((obj && obj.pins) || []).length, 1);
+      /* +26: kutunun altındaki aksesuar satırı (fitToView de bunu ekler) */
+      return { w: CONN_W, h: TITLE_H + PAD_TOP + rows * ROW_H + PAD_BOTTOM + 26, ox: 0, oy: 0 };
+    }
+    if (kind === 'component') return { w: COMP_W + 60, h: COMP_H + 36, ox: 30, oy: 18 };
+    if (kind === 'node') {
+      return { w: NODE_R * 2 + 60, h: NODE_R * 2 + 44, ox: NODE_R + 30, oy: NODE_R + 22 };
+    }
+    /* terminal ve bilinmeyen türler */
+    return { w: TERM_W + 60, h: TERM_H + 36, ox: 30, oy: 18 };
+  }
+
+  /* Sayı dizisinin ortancası (boşsa null). */
+  function medianOf(vals) {
+    if (!vals.length) return null;
+    const s = vals.slice().sort((a, b) => a - b);
+    const m = s.length >> 1;
+    return (s.length % 2) ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  /* SAF HESAP — DOM'a hiç dokunmaz, state'i DEĞİŞTİRMEZ.
+   *
+   * Dönen değer: { varlıkId: { x, y, box: { x, y, w, h } } }
+   *   x / y : varlığın SAKLANACAĞI koordinat (obj.x / obj.y ile aynı anlam)
+   *   box   : o varlık için ayrılan alan — çakışma denetimi buradan yapılır.
+   *
+   * Boş projede boş nesne döner; tek öğeli projede de çökmez. */
+  function autoArrangePositions(state) {
+    const out = {};
+    if (!state || !window.HSchema) return out;
+    const items = HSchema.placedEntities(state);
+    if (!items.length) return out;
+
+    /* Proje içindeki sabit sıra: tüm eşitlik bozucuların ve determinizmin
+     * tek dayanağı budur. */
+    const order = new Map();
+    const info = new Map();
+    items.forEach((it, i) => {
+      order.set(it.obj.id, i);
+      info.set(it.obj.id, { kind: it.kind, box: arrangeFootprint(it.kind, it.obj) });
+    });
+
+    /* --- 1) Bağlantı grafiği --- */
+    const adj = new Map();
+    items.forEach((it) => adj.set(it.obj.id, []));
+    (state.wires || []).forEach((w) => {
+      const a = w && w.endA, b = w && w.endB;
+      if (!a || !b || !a.refId || !b.refId) return;
+      if (a.refId === b.refId) return;               /* kendine dönen kablo */
+      if (!adj.has(a.refId) || !adj.has(b.refId)) return;  /* kopuk uç referansı */
+      adj.get(a.refId).push(b.refId);
+      adj.get(b.refId).push(a.refId);
+    });
+    /* Komşu listeleri tekilleştirilip sabit sıraya çekilir: aynı iki varlık
+     * arasındaki birden çok kablo yerleşimi değiştirmez. */
+    adj.forEach((list, id) => {
+      const seenN = new Set();
+      const uniq = [];
+      list.forEach((n) => { if (!seenN.has(n)) { seenN.add(n); uniq.push(n); } });
+      uniq.sort((p, q) => order.get(p) - order.get(q));
+      adj.set(id, uniq);
+    });
+
+    /* --- 2) Ayrı demet parçaları --- */
+    const visited = new Set();
+    const bands = [];      /* kablolarla birbirine bağlı parçalar */
+    const loose = [];      /* hiç kablosu olmayan öğeler */
+    items.forEach((it) => {
+      const id = it.obj.id;
+      if (visited.has(id)) return;
+      visited.add(id);
+      if (!adj.get(id).length) { loose.push(id); return; }
+      const comp = [];
+      const stackIds = [id];
+      while (stackIds.length) {
+        const cur = stackIds.pop();
+        comp.push(cur);
+        adj.get(cur).forEach((n) => {
+          if (visited.has(n)) return;
+          visited.add(n);
+          stackIds.push(n);
+        });
+      }
+      comp.sort((p, q) => order.get(p) - order.get(q));
+      bands.push(comp);
+    });
+
+    /* Verilen düğümden BFS: en uzak düğüm ve tüm uzaklıklar. Eşit uzaklıkta
+     * sabit sıradaki ilk düğüm seçilir (determinizm). */
+    function farthest(from) {
+      const dist = new Map([[from, 0]]);
+      const q = [from];
+      let best = from;
+      for (let i = 0; i < q.length; i++) {
+        const cur = q[i];
+        const d = dist.get(cur);
+        if (d > dist.get(best) || (d === dist.get(best) && order.get(cur) < order.get(best))) best = cur;
+        adj.get(cur).forEach((n) => {
+          if (dist.has(n)) return;
+          dist.set(n, d + 1);
+          q.push(n);
+        });
+      }
+      return { node: best, dist: dist };
+    }
+
+    /* --- 3) Sütunlar: çift BFS ile en uzun eksenin bir ucundan derinlik --- */
+    function columnsOf(comp) {
+      const root = farthest(comp[0]).node;
+      const dist = farthest(root).dist;
+      const cols = [];
+      comp.forEach((id) => {
+        const d = dist.has(id) ? dist.get(id) : 0;
+        if (!cols[d]) cols[d] = [];
+        cols[d].push(id);
+      });
+      for (let i = 0; i < cols.length; i++) if (!cols[i]) cols[i] = [];
+      cols.forEach((c) => c.sort((p, q) => order.get(p) - order.get(q)));
+      return cols;
+    }
+
+    /* Bir sütunun yüksekliği (boşluklar dahil) */
+    function colHeight(col) {
+      return col.reduce((a, id, i) => a + info.get(id).box.h + (i ? AL_ROW_GAP : 0), 0);
+    }
+
+    /* Sütunu bandın dikey ortasına hizalayarak istifler; kutu merkezlerini
+     * cy haritasına yazar. */
+    function stackColumn(col, centerY, cy) {
+      let y = centerY - colHeight(col) / 2;
+      col.forEach((id) => {
+        const b = info.get(id).box;
+        cy.set(id, y + b.h / 2);
+        y += b.h + AL_ROW_GAP;
+      });
+    }
+
+    function place(id, bx, by) {
+      const b = info.get(id).box;
+      const sx = snapVal(bx + b.ox);
+      const sy = snapVal(by + b.oy);
+      out[id] = { x: sx, y: sy, box: { x: sx - b.ox, y: sy - b.oy, w: b.w, h: b.h } };
+    }
+
+    let bandTop = AL_ORIGIN_Y;
+
+    bands.forEach((comp) => {
+      const cols = columnsOf(comp);
+      const bandH = cols.reduce((a, c) => Math.max(a, colHeight(c)), 0);
+      const centerY = bandTop + bandH / 2;
+
+      const cy = new Map();
+      cols.forEach((c) => stackColumn(c, centerY, cy));
+
+      /* --- 4) Ortanca geçişleri: kesişmeleri azalt ---
+       * Her sütun, komşu sütundaki bağlantı noktalarının ortancasına göre
+       * yeniden sıralanır; sıra değişince istif yenilenir. Geçişler bir ileri
+       * bir geri yapılır ki bilgi grafiğin iki yönünde de yayılsın. */
+      for (let pass = 0; pass < AL_PASSES; pass++) {
+        const fwd = (pass % 2) === 0;
+        for (let k = 1; k < cols.length; k++) {
+          const ci = fwd ? k : (cols.length - 1 - k);
+          const ref = fwd ? ci - 1 : ci + 1;
+          if (ref < 0 || ref >= cols.length) continue;
+          const refSet = new Set(cols[ref]);
+          const keyed = cols[ci].map((id) => {
+            const vals = adj.get(id).filter((n) => refSet.has(n)).map((n) => cy.get(n));
+            const m = medianOf(vals);
+            /* Komşusu olmayan düğüm yerinde kalsın diye kendi y'si anahtar olur. */
+            return { id: id, key: (m == null ? cy.get(id) : m) };
+          });
+          keyed.sort((a, b) => (a.key - b.key) || (order.get(a.id) - order.get(b.id)));
+          cols[ci] = keyed.map((e) => e.id);
+          stackColumn(cols[ci], centerY, cy);
+        }
+      }
+
+      /* --- 5) Sütunları soldan sağa yerleştir --- */
+      let x = AL_ORIGIN_X;
+      cols.forEach((col) => {
+        const w = col.reduce((a, id) => Math.max(a, info.get(id).box.w), 0);
+        col.forEach((id) => {
+          const b = info.get(id).box;
+          /* Dar kutular sütunun ortasına hizalanır. */
+          place(id, x + (w - b.w) / 2, cy.get(id) - b.h / 2);
+        });
+        x += w + AL_COL_GAP;
+      });
+
+      bandTop += bandH + AL_BAND_GAP;
+    });
+
+    /* --- Bağlantısız öğeler: en altta düzenli bir ızgara --- */
+    if (loose.length) {
+      const cellW = loose.reduce((a, id) => Math.max(a, info.get(id).box.w), 0) + AL_COL_GAP;
+      let rowTop = bandTop;
+      for (let i = 0; i < loose.length; i += AL_FREE_COLS) {
+        const row = loose.slice(i, i + AL_FREE_COLS);
+        const rowH = row.reduce((a, id) => Math.max(a, info.get(id).box.h), 0);
+        row.forEach((id, j) => place(id, AL_ORIGIN_X + j * cellW, rowTop));
+        rowTop += rowH + AL_ROW_GAP;
+      }
+    }
+
+    return out;
+  }
+
+  /* Alt bardaki durum satırı. app.js'teki setStatus dışa açılmadığı için
+   * hedef metin düğümü doğrudan yazılır; eleman yoksa (test ortamı) sessizce
+   * geçilir. */
+  function setStatusText(msg) {
+    const e = document.getElementById('statusText');
+    if (e) e.textContent = msg;
+  }
+
+  /* Saf hesabın sonucunu kanvasa uygular. Tek onChange ile bittiği için
+   * Ctrl+Z yerleşimi TEK ADIMDA geri alır. Uygulandıktan sonra hiçbir şey
+   * kilitlenmez: her öğe yine elle taşınabilir. */
+  function autoArrange() {
+    const state = getState();
+    const pos = autoArrangePositions(state);
+    const ids = Object.keys(pos);
+    if (!ids.length) {
+      setStatusText('Otomatik yerleşim: kanvasta düzenlenecek öğe yok.');
+      toast('Kanvasta düzenlenecek öğe yok.', 'warn');
+      return 0;
+    }
+
+    let moved = 0;
+    HSchema.placedEntities(state).forEach((it) => {
+      const p = pos[it.obj.id];
+      if (!p) return;
+      if (it.obj.x === p.x && it.obj.y === p.y) return;
+      it.obj.x = p.x;
+      it.obj.y = p.y;
+      moved++;
+    });
+
+    if (!moved) {
+      setStatusText('Otomatik yerleşim: düzen zaten güncel (' + ids.length + ' öğe).');
+      toast('Yerleşim zaten düzenli.');
+      return 0;
+    }
+
+    onChange('otomatik-yerlesim');
+    fitToView();
+    setStatusText('Otomatik yerleşim uygulandı — ' + moved + ' öğe yeniden konumlandırıldı. ' +
+      'Ctrl+Z ile geri alabilir, öğeleri elle taşımaya devam edebilirsiniz.');
+    toast(moved + ' öğe yeniden yerleştirildi.');
+    return moved;
   }
 
   /* ================= Sağ tık menüsü =================
@@ -2805,6 +3328,8 @@
           pick: (id) => addReadyAssembly(id, ctxLengthMm, at)
         }), { keepOpen: true }));
       body.appendChild(ctxEl('div', 'dropdown-sep'));
+      /* Araç çubuğundaki "Otomatik Yerleşim" düğmesiyle aynı komut. */
+      body.appendChild(ctxItem('Otomatik Yerleşim', 'Ctrl+L', () => autoArrange()));
       body.appendChild(ctxItem('Tümünü Seç', 'Ctrl+A', () => { selectAll(); }));
       body.appendChild(ctxItem('Ekrana Sığdır', 'Ctrl+0', () => fitToView()));
       /* Arama katmanının ikinci giriş yolu; araç çubuğuna düğme eklenmedi. */
@@ -2934,7 +3459,13 @@
 
   /* Klavye: Ctrl/Cmd+A tümünü seçer, Esc seçimi temizler.
    * Delete tuşu uygulama kabuğu (app.js) tarafından deleteSelection'a
-   * yönlendirilir; burada tekrar ele alınmaz. */
+   * yönlendirilir; burada tekrar ele alınmaz.
+   *
+   * Görünüm anahtarlarının TEK HARFLİ kısayolları da buradadır — çünkü
+   * "yalnızca blok şema etkinken" koşulunu sağlayan canMeasure() denetimi
+   * zaten burada. Uygulama menüsüne accelerator olarak eklenmezler: menü
+   * kısayolu metin kutusundayken de tetiklenir ve odak denetimi yapılamaz
+   * (bkz. DEVAM.md "bilinen tuzaklar"). */
   function onKeyDown(e) {
     if (isTypingTarget(e.target)) return;
     if (!canMeasure()) return;          /* blok şema görünür değilse karışma */
@@ -2950,6 +3481,24 @@
       if (marquee) { cancelMarquee(); return; }
       if (pendingFrom) return;          /* kablo çizimini app.js iptal eder */
       if (selections.length) setSelections([]);
+      return;
+    }
+    /* Ctrl+L — otomatik yerleşim (Layout). Aşağıdaki "değiştirici tuş varsa
+     * çık" korumasından ÖNCE durmalı, yoksa hiç tetiklenmez. */
+    if (ctrl && !e.shiftKey && (e.key === 'l' || e.key === 'L')) {
+      e.preventDefault();
+      autoArrange();
+      return;
+    }
+
+    /* Değiştirici tuş basılıysa karışılmaz: Ctrl+N / Ctrl+P gibi uygulama
+     * kısayolları çıplak harf kısayollarıyla ele geçirilmemeli. */
+    if (ctrl || e.altKey) return;
+    if (modalOpen()) return;
+    const optId = VIEW_KEY_BY_LETTER[String(e.key || '').toUpperCase()];
+    if (optId) {
+      e.preventDefault();
+      toggleViewOption(optId);          /* durum metnini app.js olaydan yazar */
     }
   }
 
@@ -2982,9 +3531,12 @@
     openContextMenu, closeContextMenu,
     cancelPending, fitToView, onShown, setZoom, zoomAt, setGrid, setSnap, getView,
     computeLayout, endpointPos, entityBox,
+    /* Otomatik yerleşim: autoArrangePositions saf hesaptır (state'i
+     * değiştirmez), autoArrange onu kanvasa uygular. */
+    autoArrange, autoArrangePositions,
     /* Görünüm anahtarları */
-    VIEW_OPTIONS, getViewOption, getViewOptions, setViewOption, toggleViewOption,
-    invalidateWarnings,
+    VIEW_OPTIONS, VIEW_BAR, getViewOption, getViewOptions, setViewOption, toggleViewOption,
+    invalidateWarnings, drcSignature,
     /* Arama */
     foldTr, searchProject, setSearchHighlight, searchHighlightKeys,
     focusEntity, centerOn,

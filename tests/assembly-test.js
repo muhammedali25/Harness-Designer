@@ -548,5 +548,310 @@ t('yıldız ve kopuk demetlerde de ihlal yok', () => {
   deq(faceViolations(HAssembly.build(s).svg), []);
 });
 
+console.log('\n=== Boy ölçeği: monotonluk (bildirilen hata) ===');
+/* Kullanıcı bildirimi: "450 mm olan kablaj, 290 mm olandan daha KISA görünüyor."
+ * Eski kod her parçayı ayrı ayrı [170, 330] arasına KIRPIYORDU; farklı boylar
+ * aynı çizim boyuna iniyor, sonra uçtaki backshell/buşon payı düşülünce sıra
+ * tersine dönebiliyordu. Artık eşleme kesin artan ve sembol payları telafi
+ * ediliyor. Saplar (stub) sabit boyludur; garanti onları kapsamaz. */
+
+const S = HAssembly.segmentDrawLengths;
+const LO = 170, HI = 330;      /* varsayılan bant (MIN_SEG … MAX_SEG) */
+
+/* Bir çizim boyu dizisinin gerçek boylarla aynı sırada olduğunu doğrular. */
+function checkMonotone(lens, out, m) {
+  eq(out.length, lens.length, (m || '') + ' dizi boyu');
+  out.forEach((v, i) => {
+    ok(isFinite(v), (m || '') + ' sayısal olmayan çizim boyu: ' + v);
+    ok(v >= LO - 0.001 && v <= HI + 0.001, (m || '') + ' bant dışı: ' + v);
+  });
+  for (let i = 0; i < lens.length; i++) {
+    for (let j = 0; j < lens.length; j++) {
+      const a = Number(lens[i]) > 0 ? Number(lens[i]) : 0;
+      const b = Number(lens[j]) > 0 ? Number(lens[j]) : 0;
+      if (a > b) {
+        ok(out[i] > out[j], (m || '') + ' ' + a + ' mm (' + out[i] + ' px) ≤ ' +
+          b + ' mm (' + out[j] + ' px)');
+      } else if (a === b) {
+        eq(out[i], out[j], (m || '') + ' eşit boylar farklı çizilmiş');
+      }
+    }
+  }
+}
+
+t('kullanıcının vakası: 450 mm, 290 mm\'den kesinlikle daha uzun çizilir', () => {
+  const out = S([290, 450]);
+  ok(out[1] > out[0], '450 mm daha kısa çizilmiş: ' + JSON.stringify(out));
+  ok(out[1] - out[0] > 20, 'fark gözle ayırt edilemeyecek kadar küçük: ' + JSON.stringify(out));
+  checkMonotone([290, 450], out);
+});
+
+t('özellik testi: rastgele boy kümelerinde monotonluk hep sağlanır', () => {
+  let seed = 20260820;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (let it = 0; it < 300; it++) {
+    const n = 1 + Math.floor(rnd() * 12);
+    const lens = [];
+    for (let i = 0; i < n; i++) {
+      const r = rnd();
+      /* karışım: sıfır/boş, küçük, orta, çok büyük ve yinelenen boylar */
+      if (r < 0.12) lens.push(0);
+      else if (r < 0.2) lens.push(null);
+      else if (r < 0.5) lens.push(Math.round(rnd() * 400) + 5);
+      else if (r < 0.85) lens.push(Math.round(rnd() * 2000) + 100);
+      else lens.push(Math.round(rnd() * 8000) + 1000);
+    }
+    if (lens.length > 2 && rnd() < 0.5) lens.push(lens[0]);   /* yinelenen boy */
+    checkMonotone(lens, S(lens), 'tur ' + it + ' ' + JSON.stringify(lens) + ':');
+  }
+});
+
+t('kenar durumu: tüm boylar eşit', () => {
+  const out = S([250, 250, 250, 250]);
+  eq(new Set(out).size, 1, 'eşit boylar farklı çizilmiş');
+  ok(out[0] >= LO && out[0] <= HI, 'bant dışı');
+});
+t('kenar durumu: tek parça', () => {
+  const out = S([480]);
+  eq(out.length, 1);
+  ok(isFinite(out[0]) && out[0] >= LO && out[0] <= HI, 'tek parça bant dışı: ' + out[0]);
+});
+t('kenar durumu: boy girilmemiş parçalar (0 / null / undefined / metin)', () => {
+  const lens = [0, null, undefined, '', -50, 300];
+  const out = S(lens);
+  ok(out.every((v) => isFinite(v)), 'NaN üretildi: ' + JSON.stringify(out));
+  for (let i = 0; i < 5; i++) eq(out[i], out[0], 'boysuz parçalar aynı çizilmeli');
+  ok(out[5] > out[0], '300 mm, boysuzdan uzun çizilmeli');
+});
+t('kenar durumu: 10 mm ↔ 5000 mm (500 kat oran) taşmaz', () => {
+  const out = S([10, 5000]);
+  checkMonotone([10, 5000], out);
+  ok(out[1] <= HI + 0.001, '5000 mm bandı taşırdı: ' + out[1]);
+  ok(out[0] >= LO - 0.001, '10 mm okunamayacak kadar kısaldı: ' + out[0]);
+});
+t('kenar durumu: boş dizi', () => { deq(S([]), []); deq(S(null), []); });
+t('çok sayıda farklı boy banda sığar ve sıra korunur', () => {
+  const lens = [];
+  for (let i = 0; i < 120; i++) lens.push(10 + i * 7);
+  const out = S(lens);
+  checkMonotone(lens, out, '120 farklı boy:');
+});
+t('sıkıştırma gerçekten sıkıştırır: oran korunmaz ama sıra korunur', () => {
+  const out = S([100, 200, 400, 800, 1600]);
+  checkMonotone([100, 200, 400, 800, 1600], out);
+  ok(out[4] / out[0] < 16 / 1, 'sıkıştırma yok — sayfa taşar');
+  ok(out[1] - out[0] > 0 && out[4] - out[3] > 0, 'kesin artış yok');
+});
+t('bant sınırları dışarıdan verilebilir', () => {
+  const out = S([100, 300, 900], { lo: 60, hi: 120 });
+  ok(out[0] >= 60 - 0.001 && out[2] <= 120 + 0.001, 'verilen bant dışına çıktı: ' + JSON.stringify(out));
+  ok(out[0] < out[1] && out[1] < out[2], 'verilen bantta sıra bozuldu');
+});
+
+console.log('\n=== Boy ölçeği: çizim üzerinde doğrulama ===');
+/* SVG'den okunan gerçek geometri. Ölçüm iki yerden yapılır:
+ *   - data-rear: sembolün demete bağlandığı x (aynı ebeveynden çıkan dallarda
+ *     bu değerlerin sırası, çizilen parça boylarının sırasıdır),
+ *   - düz demet koşuları: <path d="M x1 y L x2 y"> genişliği. */
+function runsAtY(svg, y) {
+  const out = [];
+  const re = /<path d="M (-?[\d.]+) (-?[\d.]+) L (-?[\d.]+) (-?[\d.]+)" class="(as-wire|as-bundle-edge)"/g;
+  let m;
+  while ((m = re.exec(svg))) {
+    const x1 = parseFloat(m[1]), y1 = parseFloat(m[2]), x2 = parseFloat(m[3]), y2 = parseFloat(m[4]);
+    if (Math.abs(y1 - y2) > 0.5) continue;
+    if (y != null && Math.abs(y1 - y) > 0.5) continue;
+    out.push({ x1, x2, w: x2 - x1, y: y1 });
+  }
+  return out;
+}
+
+/* HUB'dan çıkan iki dal: 290 mm sade konektöre, 450 mm ise KALIN backshell +
+ * buşonlu konektöre gidiyor. Hatanın en sinsi biçimi buydu: iki parça aynı
+ * boya kırpılınca, kalın backshell 450 mm'lik dalı görsel olarak yiyordu. */
+function twoBranchProject(lenA, lenB) {
+  const s = HSchema.createEmpty();
+  const hub = HSchema.addConnector(s, { refDes: 'HUB', pinCount: 4 });
+  const a = HSchema.addConnector(s, { refDes: 'JA', pinCount: 2 });
+  const b = HSchema.addConnector(s, { refDes: 'JB', pinCount: 2 });
+  b.accessories.backshell.type = 'emi-band';
+  b.accessories.boot.type = 'molded';
+  HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: hub.id, pinId: HSchema.signalPins(hub)[0].id },
+    endB: { kind: 'connector', refId: a.id, pinId: HSchema.signalPins(a)[0].id }, lengthMm: lenA
+  });
+  HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: hub.id, pinId: HSchema.signalPins(hub)[1].id },
+    endB: { kind: 'connector', refId: b.id, pinId: HSchema.signalPins(b)[0].id }, lengthMm: lenB
+  });
+  return s;
+}
+
+t('çizimde 450 mm\'lik dal, 290 mm\'likten daha ileride biter', () => {
+  const r = HAssembly.build(twoBranchProject(290, 450));
+  const ja = symOf(r.svg, 'JA'), jb = symOf(r.svg, 'JB');
+  ok(ja && jb, 'dal konektörleri çizilmemiş');
+  ok(jb.rear > ja.rear + 10,
+    '450 mm dal (x=' + jb.rear + ') 290 mm dalı (x=' + ja.rear + ') geçmiyor');
+});
+t('boy sırası değişince çizim sırası da değişir (kırpma kalmadı)', () => {
+  const r = HAssembly.build(twoBranchProject(450, 290));
+  const ja = symOf(r.svg, 'JA'), jb = symOf(r.svg, 'JB');
+  ok(ja.rear > jb.rear + 10,
+    'boylar takas edilince çizim sırası dönmüyor: JA=' + ja.rear + ' JB=' + jb.rear);
+});
+t('çizimdeki ölçü METNİ gerçek mm değerini gösterir', () => {
+  const r = HAssembly.build(twoBranchProject(290, 450));
+  const labels = segLabels(r.svg).map((l) => l.split(' ')[0]).sort((x, y) => x - y);
+  deq(labels, ['290', '450'], 'ölçü metinleri gerçek mm olmalı');
+});
+t('çizimin ölçekli olmadığı not olarak yazar', () => {
+  const r = HAssembly.build(twoBranchProject(290, 450));
+  ok(/ÖLÇEKLİ DEĞİLDİR/.test(r.svg), 'ölçek notu yok');
+});
+
+t('zincirde çizilen koşu genişlikleri gerçek boy sırasını izler', () => {
+  /* K0→K1→K2→K3 boyları karışık (300, 120, 500). K0'a iki halka uç eklenir ki
+   * kök K0 olsun ve zincirin tamamı ana hatta (baseY=300) kalsın; saplar ile
+   * uç dalları başka şeritlerde olduğu için ölçüme girmez. */
+  const lens = [300, 120, 500];
+  const s = HSchema.createEmpty();
+  const items = [];
+  for (let i = 0; i < 4; i++) items.push(HSchema.addConnector(s, { refDes: 'K' + i, pinCount: 4 }));
+  lens.forEach((L, i) => {
+    HSchema.addWire(s, {
+      endA: { kind: 'connector', refId: items[i].id, pinId: HSchema.signalPins(items[i])[1].id },
+      endB: { kind: 'connector', refId: items[i + 1].id, pinId: HSchema.signalPins(items[i + 1])[0].id },
+      lengthMm: L
+    });
+  });
+  [60, 900].forEach((L, i) => {
+    const e = HSchema.addTerminal(s, { refDes: 'EK' + i, type: 'ring' });
+    HSchema.addWire(s, {
+      endA: { kind: 'connector', refId: items[0].id, pinId: HSchema.signalPins(items[0])[2 + i].id },
+      endB: { kind: 'terminal', refId: e.id }, lengthMm: L
+    });
+  });
+  const r = HAssembly.build(s);
+  const runs = runsAtY(r.svg, 300).sort((a, b) => a.x1 - b.x1);
+  eq(runs.length, 3, 'ana hatta 3 koşu olmalı');
+  ok(runs[1].w < runs[0].w, '120 mm parça 300 mm parçadan uzun çizilmiş');
+  ok(runs[2].w > runs[0].w, '500 mm parça 300 mm parçadan kısa çizilmiş');
+  checkMonotone(lens, runs.map((x) => x.w), 'zincir koşu genişlikleri:');
+});
+
+t('ölçek AYRI DEMETLER arasında da ortaktır', () => {
+  /* Aynı sayfada iki bağımsız demet: 200 mm'lik parça, öteki demetteki
+   * 600 mm'lik parçadan kısa çizilmeli (her demet kendi ölçeğini kurarsa
+   * ikisi de aynı boyda çıkar ve mantık hatası geri gelir). */
+  const s = HSchema.createEmpty();
+  const pair = (ra, rb, L) => {
+    const a = HSchema.addConnector(s, { refDes: ra, pinCount: 2 });
+    const b = HSchema.addConnector(s, { refDes: rb, pinCount: 2 });
+    HSchema.addWire(s, {
+      endA: { kind: 'connector', refId: a.id, pinId: HSchema.signalPins(a)[0].id },
+      endB: { kind: 'connector', refId: b.id, pinId: HSchema.signalPins(b)[0].id }, lengthMm: L
+    });
+  };
+  pair('J1', 'J2', 200);
+  pair('JA', 'JB', 600);
+  const r = HAssembly.build(s);
+  const span = (root, leaf) => symOf(r.svg, leaf).rear - symOf(r.svg, root).rear;
+  ok(span('JA', 'JB') > span('J1', 'J2') + 10,
+    '600 mm demet 200 mm demetten uzun çizilmedi: ' +
+    span('J1', 'J2') + ' / ' + span('JA', 'JB'));
+});
+
+t('sap (stub) sabit boyludur — monotonluk garantisinin dışındadır', () => {
+  const r = HAssembly.build(midConnectorProject());
+  ok(!/NaN|undefined/.test(r.svg), 'sap çizimi bozuldu');
+  const j2 = symOf(r.svg, 'J2');
+  ok(j2, 'sapa alınan konektör çizilmemiş');
+  ok(segLabels(r.svg).every((l) => !/^0 mm/.test(l)), 'sap ölçülendirilmiş');
+});
+
+t('uç uca çizim: aşırı oran farkında bile taşma / çökme yok', () => {
+  const s = HSchema.createEmpty();
+  const hub = HSchema.addConnector(s, { refDes: 'HUB', pinCount: 6 });
+  [10, 50, 500, 5000, 0].forEach((L, i) => {
+    const e = HSchema.addTerminal(s, { refDes: 'E' + i, type: 'ring' });
+    HSchema.addWire(s, {
+      endA: { kind: 'connector', refId: hub.id, pinId: HSchema.signalPins(hub)[i].id },
+      endB: { kind: 'terminal', refId: e.id }, lengthMm: L
+    });
+  });
+  const r = HAssembly.build(s);
+  ok(!/NaN|undefined/.test(r.svg), 'çizimde NaN var');
+  const vb = /viewBox="([^"]+)"/.exec(r.svg)[1].split(' ').map(Number);
+  ok(vb[2] > 0 && vb[2] <= 1800, 'tuval genişliği sınırı aşıldı: ' + vb[2]);
+  const order = ['E4', 'E0', 'E1', 'E2', 'E3'].map((ref) => symOf(r.svg, ref).rear);
+  for (let i = 1; i < order.length; i++) {
+    ok(order[i] > order[i - 1], 'yıldız dallarında boy sırası bozuk: ' + JSON.stringify(order));
+  }
+});
+
+/* ================= Çizilen boy sırası (data-len / data-draw) =================
+ *
+ * Saf ölçek fonksiyonu monotondur, ama asıl soru ÇİZİLEN genişliğin de monoton
+ * olup olmadığıdır: uçlardaki sembol payları ve dal eğrileri araya girer.
+ * `.as-seg-text` üzerindeki data-len (gerçek mm) / data-draw (çizilen px)
+ * ikilisi bunu doğrudan ölçmeyi sağlar.
+ *
+ * DİKKAT: dal parçalarında etiketin x1'i eğri sonrasına kaydırılır; görünen boy
+ * eğri dahil tüm yatay açıklıktır (`span`). data-draw bu açıklığı yazar —
+ * yanlışlıkla yalnızca düz uç yazılırsa bu test 78 px'lik sabit değerlerle
+ * düşer. Saplar (stub) sabit boyludur, sıra garantisinin dışındadır.
+ */
+
+function segRows(svg) {
+  const rows = [];
+  const re = /<text[^>]*class="as-seg-text"[^>]*>/g;
+  let m;
+  while ((m = re.exec(svg))) {
+    const tag = m[0];
+    const L = /data-len="([-\d.]+)"/.exec(tag);
+    const D = /data-draw="([-\d.]+)"/.exec(tag);
+    const S = /data-stub="([01])"/.exec(tag);
+    if (L && D) rows.push({ mm: Number(L[1]), px: Number(D[1]), stub: !!(S && S[1] === '1') });
+  }
+  return rows;
+}
+
+t('Her demet parçası gerçek boyunu ve çizilen genişliğini bildirir', () => {
+  const rows = segRows(HAssembly.build(HDemo.build()).svg);
+  ok(rows.length >= 5, 'parça bildirimi eksik: ' + rows.length);
+  rows.forEach((r) => {
+    ok(isFinite(r.mm) && isFinite(r.px), 'sayısal olmayan boy: ' + JSON.stringify(r));
+    ok(r.px > 0, 'sıfır/negatif genişlik: ' + JSON.stringify(r));
+  });
+});
+
+t('Örnek projede uzun parça daima daha uzun çizilir', () => {
+  const rows = segRows(HAssembly.build(HDemo.build()).svg)
+    .filter((r) => !r.stub)
+    .sort((a, b) => a.mm - b.mm);
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1], b = rows[i];
+    if (a.mm < b.mm) {
+      ok(b.px > a.px, a.mm + ' mm = ' + a.px + ' px iken ' + b.mm + ' mm = ' + b.px + ' px');
+    } else {
+      ok(Math.abs(b.px - a.px) < 0.5, 'eşit boy farklı çizildi: ' + a.px + ' / ' + b.px);
+    }
+  }
+});
+
+t('Dal parçalarının genişliği düz uç sabitine çökmemiş', () => {
+  /* Dal eğrisinin düz ucu 78 px'de sınırlıdır; farklı boydaki iki dal aynı
+   * genişliği bildiriyorsa açıklık yerine düz uç ölçülüyor demektir. */
+  const rows = segRows(HAssembly.build(HDemo.build()).svg).filter((r) => !r.stub);
+  const gruplar = {};
+  rows.forEach((r) => { (gruplar[r.px] = gruplar[r.px] || []).push(r.mm); });
+  Object.keys(gruplar).forEach((px) => {
+    const boylar = gruplar[px];
+    const tekil = boylar.filter((v, i) => boylar.indexOf(v) === i);
+    ok(tekil.length <= 1, px + ' px genişliği farklı boylarda paylaşılıyor: ' + tekil.join(', '));
+  });
+});
+
 console.log('\n' + (fail === 0 ? '✅ ' : '❌ ') + pass + ' başarılı, ' + fail + ' başarısız\n');
 process.exit(fail ? 1 : 0);

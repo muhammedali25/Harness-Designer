@@ -89,7 +89,32 @@
     // Arama: büyüteç
     search: '<circle cx="8.8" cy="8.8" r="5.6" />' + P('M12.9 12.9l4.3 4.3'),
     // Göz: görünüm anahtarları
-    eye: P('M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z') + '<circle cx="10" cy="10" r="2.4" />'
+    eye: P('M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z') + '<circle cx="10" cy="10" r="2.4" />',
+
+    /* --- Görünüm anahtarları çubuğu (kanvas sağ alt) ---
+     * Her simge, anahtarın KAPATTIĞI/AÇTIĞI bilgiyi tek bakışta anlatmalı;
+     * çizgi dili yukarıdaki simgelerle aynı (20×20, 1.5 kalınlık, uçlar yuvarlak). */
+    // Net vurgusu: bir iletken üzerinde ilerleyen kırık hat + düğüm noktaları
+    net: P('M2.5 14l4-4.5 3.5 3L17 5.5') +
+      '<circle cx="2.5" cy="14" r="1.3" fill="currentColor" stroke="none" />' +
+      '<circle cx="6.5" cy="9.5" r="1.3" fill="currentColor" stroke="none" />' +
+      '<circle cx="10" cy="12.5" r="1.3" fill="currentColor" stroke="none" />',
+    // Tanımsız güzergâh: kesik çizgi
+    dashed: P('M2 10h3.4') + P('M8.3 10h3.4') + P('M14.6 10H18'),
+    // Parça numarası: hedef çemberi (kataloğa "nişan alma")
+    partNo: '<circle cx="10" cy="10" r="7.2" /><circle cx="10" cy="10" r="2.6" />' +
+      P('M10 1.4v3.2') + P('M10 15.4v3.2') + P('M1.4 10h3.2') + P('M15.4 10h3.2'),
+    // Kaplama: içinden geçen damarları saran makaron / örgü
+    covering: '<rect x="2" y="6.5" width="16" height="7" rx="3.5" />' +
+      P('M6 6.5v7') + P('M10 6.5v7') + P('M14 6.5v7'),
+    // Hedef: karşı ucu gösteren etiket (beşgen bagaj etiketi)
+    destination: P('M2.5 5.5h9l5.2 4.5-5.2 4.5h-9z') +
+      '<circle cx="6" cy="10" r="1.4" fill="currentColor" stroke="none" />',
+    // Eleman kimliği: "#"
+    hash: P('M7.4 3L5.8 17') + P('M14 3l-1.6 14') + P('M3.6 7.6h13.2') + P('M2.9 12.4h13.2'),
+    // Uyarı: ünlem çemberi (üçgen simge DRC bulgusunun kendisinde kullanılıyor)
+    warnCircle: '<circle cx="10" cy="10" r="7.5" />' + P('M10 5.7v5') +
+      '<circle cx="10" cy="14" r="0.9" fill="currentColor" stroke="none" />'
   };
 
   /* Simgeyi SVG dizesi olarak döndürür. */
