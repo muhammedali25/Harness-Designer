@@ -2,7 +2,7 @@
 const { execFileSync } = require('child_process');
 const path = require('path');
 
-const suites = ['model-test.js', 'numbering-test.js', 'face-test.js', 'assembly-test.js', 'engineering-test.js', 'teststd-test.js', 'group-test.js', 'cables-test.js', 'wiring-test.js'];
+const suites = ['model-test.js', 'numbering-test.js', 'face-test.js', 'assembly-test.js', 'engineering-test.js', 'teststd-test.js', 'group-test.js', 'cables-test.js', 'wiring-test.js', 'pdf-test.js'];
 let failed = 0;
 
 suites.forEach((s) => {

@@ -1,6 +1,6 @@
 # Devam Notu — Harness Designer
 
-Son durum: **v2.7.0**, commit `482ac36`, etiket `v2.7.0`. Çalışma ağacı temiz, **349 test geçiyor**.
+Son durum: **v2.7.1**, etiket `v2.7.1`. Çalışma ağacı temiz, **365 test geçiyor** (10 paket).
 
 ## Nerede ne var
 
@@ -11,7 +11,7 @@ Son durum: **v2.7.0**, commit `482ac36`, etiket `v2.7.0`. Çalışma ağacı tem
 | `app/src/renderer/data/` | colors, contacts, crimpspec, library, inserts, wirespec, cables, teststd |
 | `app/src/renderer/render/` | icons, symbols, face, assembly, wiredrawing |
 | `app/src/renderer/ui/` | diagram, inspector, faces, crimp, drc, notes, bom, testplan |
-| `tests/` | 9 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
+| `tests/` | 10 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
 | `versions/v1.1.0 … v2.7.0` | Her sürümün tam kaynak kopyası |
 | `app/build-v270/` | Derlenmiş portable exe (`Harness Designer 2.7.0.exe`, 68 MB). Eski sürümler `build-v260/`, `build-v250/`. Hepsi gitignore'da |
 
@@ -35,24 +35,32 @@ Son durum: **v2.7.0**, commit `482ac36`, etiket `v2.7.0`. Çalışma ağacı tem
 - Montaj çizimi: eşleşme yüzünden demet çıkmıyor (`stubTree` — ara konektör arkasına dallanma + sap)
 - Hazır kablo kataloğu (`data/cables.js`, 21 kayıt) + araç çubuğu menüsü + damar ataması
 
+## v2.7.1'de tamamlananlar
+
+- **Uçtan uca tur atıldı** (Electron ile gerçek DOM tıklamaları + her adımda PNG):
+  Hazır Kablo menüsünden Cat6 eklemek (21 katalog kaydı), damarı kabloya atamak
+  (renk/AWG damardan geliyor), iki kablo seçip "Bükümlü Çift Yap" (TP1 grubu,
+  wiring diagram'da büküm çizimi), BP taşıma, kement seçimi (20 öğe, denetçide
+  tür dökümü), 9 sekmenin tamamı, PDF dışa aktarma. Renderer hatası çıkmadı.
+- **PDF sayfalama düzeltildi** (asıl iş, bkz. CHANGELOG): taşan içerik artık
+  antetli ve doğru numaralı yeni yaprağa bölünüyor. Örnek proje 13 bölüm →
+  13 yaprak; 30 konektör / 161 kablo → 61 bölüm → 61 yaprak (önce 81 idi).
+- Yeni test paketi `tests/pdf-test.js` (16 test).
+
 ## Sıradaki işler
 
 ### Hemen yapılacak
-1. **Uygulamayı açıp yeni özellikleri elle denemek.** Montaj çizimi 5 senaryoda
-   PNG alınıp gözle doğrulandı (eşleşme yüzünden demet çıkmıyor, ara konektörler
-   arkalarındaki dallanmaya sapla asılı). Diğerleri yalnızca kod ve test düzeyinde
-   doğrulandı — dört ajanın çalışması aynı anda indiği için uçtan uca tur atılmadı:
-   - Hazır Kablo menüsünden Cat6 ekleyip bir damarı bir kabloya atamak
-   - İki kablo seçip "Bükümlü Çift Yap"
-   - BP/SP taşıma, kement seçimi
-   - PDF çıktısının tüm sayfalarını gözden geçirmek
+1. **v2.7.1 exe'sini derlemek** (`app/` içinde `npm run dist:win`, `build-v271/`).
+   v2.7.0 exe'si `app/build-v270/` altında duruyor.
+2. Test planı sayfasında **Prosedür sütunundaki metin kutuları** iki satırda
+   kesiliyor (ekranda; PDF'te tam metin var). Otomatik yükseklik verilebilir.
 
 ### Kapatılmamış boşluklar (profesyonel değerlendirmeden)
 | # | Alan | Eksik |
 |---|---|---|
 | 1 | **Uzunluk & topoloji** | Segment bazlı uzunluk yok; her kablo ayrı girilir. Kesim uzunluğu (yol + soyma + servis payı) hesabı yok. **Formboard (1:1 üretim şablonu) yok** |
 | 2 | Veri alışverişi | Netlist içe/dışa aktarım yok (şematikten from-to, KBL/VEC, PLM). Excel BOM şablonu yok |
-| 3 | Çizim standardı | Sayfa çerçevesi ve ölçek yok (A3/A2 formu), revizyon bulutu / delta üçgeni yok, detay görünüşü yok |
+| 3 | Çizim standardı | Sayfa çerçevesi ve ölçek yok (A3/A2 formu), revizyon bulutu / delta üçgeni yok, detay görünüşü yok. **Not:** antette "Syf. Boyutu A3 / Ölçek YOK" yazıyor ama baskı A4 yatay; ikisi uyumlanmalı |
 | 4 | Üretim çıktıları | Kesim listesi, etiket (marker) baskı listesi, iş emri / operasyon rotası yok |
 | 5 | Test | Test noktası tanımı ve otomatik test cihazı (Cirris vb.) program çıktısı yok |
 | 6 | Uygulama | Çoklu sayfa/varyant, konfigürasyon (opsiyon) yönetimi, otomatik kaydetme yok |
