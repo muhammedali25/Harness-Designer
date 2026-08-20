@@ -94,15 +94,50 @@ t('her sayfada antet ve sayfa numarası kutusu var', () => {
   });
 });
 
-t('her sayfada gizlilik bandı var', () => {
-  pages.forEach((p, i) => eq(count(p, 'pdf-classif-box'), 1, 'sayfa ' + (i + 1) + ':'));
+/* Gizlilik derecesi HER yaprakta bulunmak zorundadır; yalnızca biçimi değişir:
+ * ilk yaprakta kutu (pdf-classif-box), sonraki yapraklarda ince şeritteki
+ * etiket (pdf-slim-classif). v2.9.0'da Doküman Değişiklik Çizelgesi ilk
+ * yaprağa indirilirken bu kuralın korunduğu buradan doğrulanır. */
+t('her sayfada gizlilik derecesi var', () => {
+  pages.forEach((p, i) => {
+    eq(count(p, 'pdf-classif-box') + count(p, 'pdf-slim-classif'), 1, 'sayfa ' + (i + 1) + ':');
+  });
+});
+
+t('revizyon çizelgesi yalnızca ilk yaprakta', () => {
+  eq(count(pages[0], 'pdf-dcc-table'), 1, 'ilk yaprakta çizelge yok:');
+  pages.slice(1).forEach((p, i) => {
+    eq(count(p, 'pdf-dcc-table'), 0, 'sayfa ' + (i + 2) + ' çizelgeyi tekrarlıyor:');
+    eq(count(p, 'pdf-top-slim'), 1, 'sayfa ' + (i + 2) + ' ince şerit yok:');
+  });
+});
+
+t('imalat notları belgede tek kez basılır', () => {
+  const tum = pages.join('');
+  eq(count(tum, 'pdf-notes-title">NOTLAR:'), 1, 'not listesi tekrarlanıyor:');
+});
+
+/* Notlar antetin solundaki ayrılmış alanda durur, akışın içinde değil.
+ * Alan sabit yüksekliktedir; not listesi sığmayacak kadar uzunsa sayfalayıcı
+ * onu çalışma anında akışa geri alır — o davranış gerçek yerleşim ölçümü
+ * gerektirdiği için burada değil, tarayıcıda doğrulanır. */
+t('imalat notları antetin solundaki alanda', () => {
+  const p1 = pages[0];
+  const alan = p1.indexOf('pdf-bottom-left');
+  const not = p1.indexOf('pdf-notes-title">NOTLAR:');
+  const antet = p1.indexOf('pdf-antet');
+  ok(alan >= 0, 'not alanı yok');
+  ok(not > alan && not < antet, 'notlar ayrılmış alanda değil');
+  ok(p1.indexOf('pdf-notes-title">NOTLAR:', p1.indexOf('pdf-flow')) > alan, 'notlar akışın içinde');
 });
 
 t('antet ve üst bant akışın dışında (sayfalayıcı taşımasın)', () => {
   pages.forEach((p, i) => {
     const flow = p.slice(p.indexOf('<div class="pdf-flow">'));
     ok(flow.indexOf('pdf-page-bottom') > flow.indexOf('</div>'), 'sayfa ' + (i + 1) + ': antet akışın içinde');
-    ok(p.indexOf('pdf-top-row') < p.indexOf('pdf-flow'), 'sayfa ' + (i + 1) + ': üst bant akıştan sonra');
+    const bant = Math.max(p.indexOf('pdf-top-row'), p.indexOf('pdf-top-slim'));
+    ok(bant >= 0, 'sayfa ' + (i + 1) + ': üst bant yok');
+    ok(bant < p.indexOf('pdf-flow'), 'sayfa ' + (i + 1) + ': üst bant akıştan sonra');
   });
 });
 

@@ -22,9 +22,18 @@
    * Başlık ve antetteki sayfa numarası, baskı belgesindeki sayfalayıcı
    * (bkz. paginateDocument) tarafından yeniden yazılır; bu yüzden sayfa adı
    * data-sheet içinde ayrıca saklanır. */
+  /* Doküman Değişiklik Çizelgesi YALNIZCA ilk yaprakta basılır. Eskiden her
+   * sayfada tekrarlanıyordu: aynı revizyon listesi 13 yaprakta 13 kez, her
+   * seferinde ~18 mm yer kaplayarak. Sonraki yapraklar yerine ince bir kimlik
+   * şeridi alır; doküman no / rev / sayfa bilgisi zaten antette her yaprakta
+   * duruyor, bu yüzden bilgi kaybı yoktur.
+   *
+   * Devam yaprakları üst bandı KOPYALAYARAK açılır (bkz. paginateDocument →
+   * newSheetAfter); oradaki temizlik adımı kopyalanan çizelgeyi kaldırır. */
   function pageHeader(state, sheetName, pageNum) {
     const title = (pageNum != null ? 'Sayfa ' + pageNum + ' — ' : '') + sheetName;
     const m = state.meta;
+    if (pageNum !== 1) return slimHeader(state, sheetName, title);
     let revRows = '';
     (state.revisionHistory || []).forEach((r) => {
       revRows += '<tr>' +
@@ -49,12 +58,30 @@
       '(2) Değişiklik türü "E": Ekleme, "S": Silme, "G": Güncelleme</div>';
   }
 
+  /* İlk yaprak dışındaki yaprakların üst bandı: tek satır, tek çizgi.
+   * Sol uçta gizlilik derecesi, ortada sayfa adı, sağ uçta proje adı —
+   * üçü de aynı taban çizgisinde durur. */
+  function slimHeader(state, sheetName, title) {
+    const m = state.meta;
+    return '<div class="pdf-top-slim">' +
+      '<span class="pdf-slim-classif">' + esc(m.classification) + '</span>' +
+      '<span class="pdf-sheet-title js-sheet-title" data-sheet="' + esc(sheetName) + '">' + esc(title) + '</span>' +
+      '<span class="pdf-slim-proj">' + esc(m.projectName) + '</span>' +
+      '</div>';
+  }
+
   /* ---- Sağ alt antet ---- */
-  function pageFooter(state, pageNum, totalPages) {
+  /* sideBlock: antetin SOLUNDAKİ alana (105 mm) yerleşen blok. Bu alan eskiden
+   * her yaprakta boş duruyordu ve sayfanın alt kenarı yarım kalmış görünüyordu;
+   * teknik resim pratiğinde antetin solu genel notlara ayrılır. Devam
+   * yapraklarında paginateDocument bu bloğu boşaltır (not listesi tekrarlanmaz). */
+  function pageFooter(state, pageNum, totalPages, sideBlock) {
     const m = state.meta;
     const logo = (typeof window !== 'undefined' && window.EHSIM_LOGO) ? window.EHSIM_LOGO : '';
     const ver = (window.HVersion ? window.HVersion.APP_VERSION : '');
     return '<div class="pdf-page-bottom">' +
+      '<div class="pdf-bottom-left">' + (sideBlock || '') + '</div>' +
+      '<div class="pdf-bottom-right">' +
       '<div class="pdf-tool-stamp">Harness Designer v' + esc(ver) + '</div>' +
       '<table class="pdf-antet">' +
       '<tr>' +
@@ -90,7 +117,7 @@
       '  <td class="cat">Onay</td><td class="role">Proje Yöneticisi</td><td class="name">' + (esc(m.projectManager) || '&nbsp;') + '</td>' +
       '  <td class="box"><span class="box-lab">SAYFA</span><span class="box-val js-page-num">' + pageNum + ' / ' + totalPages + '</span></td>' +
       '</tr>' +
-      '</table></div>';
+      '</table></div></div>';
   }
 
   /* ---- Kanvas SVG'sini baskıya kopyala ---- */
@@ -217,10 +244,10 @@
    * Her sayfa: üst bant + akış (.pdf-flow) + antet. İçerik bir A4 yatay yaprağa
    * sığmazsa baskı belgesindeki sayfalayıcı akışı bölüp yeni yaprak açar; bu
    * yüzden içerik ayrı bir kapsayıcıda tutulur. */
-  function sheet(state, sheetName, n, total, content) {
+  function sheet(state, sheetName, n, total, content, sideBlock) {
     return '<section class="pdf-page">' + pageHeader(state, sheetName, n) +
       '<div class="pdf-flow">' + content + '</div>' +
-      pageFooter(state, n, total) + '</section>';
+      pageFooter(state, n, total, sideBlock) + '</section>';
   }
 
   function pageAssembly(state, n, total) {
@@ -242,7 +269,11 @@
       '    <tr><th>NO</th><th>AÇIKLAMA</th></tr></thead><tbody>' + labelRows + '</tbody></table>' +
       '    <div class="pdf-guide-wrap">' + guide + '</div>' +
       '  </div>' +
-      '</div>' + warn + buildMfgNotes(state));
+      '</div>' + warn,
+      /* Notlar akışın sonunda değil, antetin solundaki ayrılmış alanda durur:
+       * akışta olduğunda çizim uzayınca alta itiliyor, taşınca da kendi
+       * başına yarım boş bir yaprak açıyordu. */
+      buildMfgNotes(state));
   }
 
   function pageBlock(state, svgEl, n, total) {
@@ -258,7 +289,10 @@
   function pageWiring(state, n, total) {
     const svg = window.HWireDrawing ? window.HWireDrawing.buildSvg(state) : '';
     return sheet(state, SHEET.wiring, n, total,
-      '<div class="pdf-wiring-wrap">' + svg + '</div>' + buildMfgNotes(state));
+      /* İmalat notları BURADA TEKRARLANMAZ: aynı liste montaj çizimi
+       * yaprağında zaten basılıyor ve buradaki kopyası, wiring çizimi
+       * yaprağı doldurduğu için tek başına yarım boş bir yaprak açıyordu. */
+      '<div class="pdf-wiring-wrap">' + svg + '</div>');
   }
 
   /* Konektör yüz diyagramları + pin tabloları.
@@ -455,7 +489,23 @@
       '* { box-sizing: border-box; }',
       '@page { size: A4 landscape; margin: 0; }',
       'html, body { margin: 0; padding: 0; font-family: Arial, "Segoe UI", sans-serif; color: #111; background: #fff; }',
-      '.pdf-page { width: 297mm; min-height: 210mm; padding: 8mm 10mm 34mm 10mm; page-break-after: always; position: relative; background: #fff; }',
+      /* Yaprak düzeni — tek bir dış çerçeve ve ona hizalanmış üç bant:
+       *
+       *   ┌─ çerçeve (6 mm içeride) ───────────────────┐
+       *   │ üst bant  (1. yaprakta çizelge, sonra şerit)│
+       *   │ .pdf-flow  içerik                           │
+       *   │ alt bant   notlar | antet                   │
+       *   └─────────────────────────────────────────────┘
+       *
+       * Eskiden çerçeve yoktu; her blok kendi kutusuyla ayrı hizada duruyor,
+       * sayfa dağınık görünüyordu. Çerçeve ::before ile absolute çizilir —
+       * içerik akışına ve sayfalayıcının ölçümlerine karışmaz.
+       *
+       * padding-bottom, alt bandın GERÇEK yüksekliğinden büyük olmalıdır:
+       * flowLimit() içeriği bu paya göre keser, pay küçük kalırsa içerik
+       * antetin üstüne biner (eski değer 34 mm, antet 37,6 mm idi). */
+      '.pdf-page { width: 297mm; min-height: 210mm; padding: 9mm 10mm 42mm 10mm; page-break-after: always; position: relative; background: #fff; }',
+      '.pdf-page::before { content: ""; position: absolute; top: 6mm; left: 6mm; right: 6mm; bottom: 6mm; border: 0.4mm solid #14202c; pointer-events: none; }',
       '.pdf-page:last-child { page-break-after: auto; }',
       /* İçerik akışı: sayfalayıcı taşan kısmı buradan alıp yeni yaprağa taşır.
        * flow-root, çocukların alt boşluklarının kutudan sızmasını (margin
@@ -476,6 +526,13 @@
       '.pdf-dcc-table th.desc, .pdf-dcc-table td.desc { text-align: left; }',
       '.pdf-dcc-table td { border: 1px solid #b9c3cc; padding: 0.6mm 1.2mm; text-align: center; }',
       '.pdf-dcc-foot { font-size: 5.9pt; color: #666; text-align: right; margin-bottom: 2mm; }',
+
+      /* İnce üst şerit (2. yapraktan itibaren): tek satır, altında tek çizgi.
+       * Üç öğe de aynı taban çizgisinde; ortadaki başlık kalan yeri alır. */
+      '.pdf-top-slim { display: flex; align-items: baseline; gap: 4mm; border-bottom: 0.3mm solid #14202c; padding-bottom: 1.2mm; margin-bottom: 2.5mm; }',
+      '.pdf-top-slim .pdf-sheet-title { font-size: 10.5pt; margin-top: 0; flex: 1; }',
+      '.pdf-slim-classif { font-size: 7pt; font-weight: 700; letter-spacing: 0.8px; color: #14202c; border: 0.3mm solid #14202c; padding: 0.5mm 2mm; white-space: nowrap; }',
+      '.pdf-slim-proj { font-size: 8pt; color: #444; white-space: nowrap; }',
 
       '.pdf-diagram-row { display: flex; gap: 3mm; margin-bottom: 2.5mm; align-items: stretch; }',
       '.pdf-diagram-wrap { flex: 1; height: 74mm; border: 1px solid #ccc; overflow: hidden; }',
@@ -518,7 +575,16 @@
       '.pdf-table tr { page-break-inside: avoid; }',
       '.pdf-swatch { display: inline-block; width: 2.4mm; height: 2.4mm; border: 0.2mm solid #888; margin-right: 1mm; vertical-align: -0.3mm; }',
 
-      '.pdf-page-bottom { position: absolute; bottom: 3mm; left: 10mm; right: 10mm; }',
+      /* Alt bant çerçevenin iç kenarına oturur ve TAM GENİŞLİĞİ kullanır:
+       * solda notlar alanı, sağda antet. Eskiden antet sağa yaslıydı ve
+       * solundaki 105 mm her yaprakta boş kalıyordu. */
+      /* Sol/sağ kenarlar içerikle AYNI eksende (10 mm): çerçeve 6 mm'de, içerik
+       * ve alt bant 10 mm'de — üç bant da tek bir dikey hatta hizalanır. */
+      '.pdf-page-bottom { position: absolute; bottom: 8mm; left: 10mm; right: 10mm; display: flex; align-items: flex-end; gap: 3mm; }',
+      '.pdf-bottom-left { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: flex-end; }',
+      '.pdf-bottom-left .pdf-notes-box { margin-bottom: 0; width: 100%; }',
+      '.pdf-bottom-left .pdf-notes-list { font-size: 6.4pt; line-height: 1.3; }',
+      '.pdf-bottom-right { flex: 0 0 auto; }',
       '.pdf-tool-stamp { font-size: 5.4pt; color: #aaa; text-align: right; margin-bottom: 0.6mm; }',
 
       '.pdf-antet { border-collapse: collapse; font-size: 6.8pt; margin-left: auto; width: 172mm; }',
@@ -672,7 +738,37 @@
       return clone.tagName === 'TABLE' ? clone.tBodies[0] : clone;
     }
 
-    /* Sayfanın üst bandı ve anteti aynen kopyalanarak yeni yaprak açılır */
+    /* Kalın üst bandı (gizlilik kutusu + revizyon çizelgesi) ince şeride
+     * indirger. Devam yaprağı hiçbir zaman ilk yaprak olamaz, dolayısıyla
+     * Doküman Değişiklik Çizelgesi'ni taşımamalıdır: aynı liste her yaprakta
+     * tekrarlanınca belge dağınık görünüyordu. Metinler kopyalanan bandın
+     * kendi içinden okunur, dışarıdan veri gerekmez. */
+    function slimify(row) {
+      var slim = doc.createElement('div');
+      slim.className = 'pdf-top-slim';
+      var cls = row.querySelector('.pdf-classif-box span');
+      var title = row.querySelector('.js-sheet-title');
+      var proj = row.querySelector('.pdf-proj-line');
+
+      var c = doc.createElement('span');
+      c.className = 'pdf-slim-classif';
+      c.textContent = cls ? cls.textContent : '';
+      slim.appendChild(c);
+
+      if (title) {
+        title.className = 'pdf-sheet-title js-sheet-title';
+        slim.appendChild(title);
+      }
+
+      var p = doc.createElement('span');
+      p.className = 'pdf-slim-proj';
+      p.textContent = proj ? proj.textContent : '';
+      slim.appendChild(p);
+      return slim;
+    }
+
+    /* Sayfanın üst bandı ve anteti kopyalanarak yeni yaprak açılır. Üst bant
+     * kalın biçimdeyse ince şeride indirgenir, çizelge dipnotu düşürülür. */
     function newSheetAfter(page) {
       var next = doc.createElement('section');
       next.className = page.className;
@@ -680,14 +776,23 @@
       var i, kids = page.children;
       for (i = 0; i < kids.length; i++) {
         var k = kids[i];
-        if (k.className && String(k.className).indexOf('pdf-flow') >= 0) {
+        var cn = k.className ? String(k.className) : '';
+        if (cn.indexOf('pdf-flow') >= 0) {
           var f = doc.createElement('div');
           f.className = 'pdf-flow';
           next.appendChild(f);
+        } else if (cn.indexOf('pdf-dcc-foot') >= 0) {
+          continue;                                   /* çizelge dipnotu taşınmaz */
+        } else if (cn.indexOf('pdf-top-row') >= 0) {
+          next.appendChild(slimify(k.cloneNode(true)));
         } else {
           next.appendChild(k.cloneNode(true));
         }
       }
+      /* Antetin solundaki not alanı devam yaprağında boşaltılır: notlar
+       * belgenin tamamı için geçerlidir, her yaprakta tekrarlanmaz. */
+      var bl = next.querySelector('.pdf-bottom-left');
+      if (bl) bl.innerHTML = '';
       page.parentNode.insertBefore(next, page.nextSibling);
       return next;
     }
@@ -728,6 +833,26 @@
         var units = plan.units;
         var u = 0;
         while (u < units.length && bottomOf(units[u]) <= limit) u++;
+
+        /* Dul / yetim satır denetimi.
+         *
+         * Kesme noktası olduğu gibi kullanılınca yaprak sonunda tek satırlık
+         * bir kuyruk ("Test Planı (devam)" yaprağında 1 satır) ya da yaprak
+         * başında tek satırlık bir baş kalabiliyordu; belgenin dağınık
+         * görünmesinin en somut nedeni buydu.
+         *
+         *   MIN_KEEP  bu yaprakta kalması gereken en az satır
+         *   MIN_MOVE  sonraki yaprağa geçmesi gereken en az satır
+         *
+         * Kuyruk çok kısaysa kesme noktası yukarı çekilir; bu da bu yaprakta
+         * yeterli satır bırakmıyorsa tablo hiç bölünmez, tamamı sonraki
+         * yaprağa taşınır. */
+        var MIN_KEEP = 3, MIN_MOVE = 2;
+        if (u > 0 && u < units.length && units.length - u < MIN_MOVE) {
+          u = units.length - MIN_MOVE;
+        }
+        if (u > 0 && u < MIN_KEEP) u = 0;
+
         if (u > 0 && u < units.length) {
           tail = emptyClone(plan.box);
           var dest = targetOf(tail);
@@ -745,6 +870,24 @@
       if (tail) nflow.appendChild(tail);
       for (var k2 = moveFrom; k2 < kids.length; k2++) nflow.appendChild(kids[k2]);
       return nflow.children.length ? next : null;
+    }
+
+    /* Antetin solundaki not alanı SABİT yüksekliktedir (antet kadar). Not
+     * listesi uzunsa oraya sığmaz ve çerçevenin dışına taşardı; bu durumda
+     * notlar akışa geri alınır ve normal sayfalama kuralları işler.
+     * Ölçüm reflow'dan ÖNCE yapılır: akış henüz bölünmediği için not kutusunun
+     * gerçek yüksekliği okunabilir. */
+    var bands = doc.querySelectorAll('.pdf-page-bottom');
+    for (var bi = 0; bi < bands.length; bi++) {
+      var left = bands[bi].querySelector('.pdf-bottom-left');
+      var kutu = left && left.firstElementChild;
+      if (!kutu) continue;
+      var antet = bands[bi].querySelector('.pdf-antet');
+      var yer = antet ? antet.getBoundingClientRect().height : 0;
+      if (kutu.getBoundingClientRect().height <= yer + 2) continue;
+      var sayfa = bands[bi].parentNode;
+      var akis = sayfa && sayfa.querySelector('.pdf-flow');
+      if (akis) akis.appendChild(kutu);
     }
 
     var page = doc.querySelector('.pdf-page');

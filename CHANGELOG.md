@@ -5,6 +5,70 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.10.0] - 2026-08-20 — PDF sayfa düzeni: tek çerçeve, tek revizyon çizelgesi, notların yeri ve dul satır denetimi
+
+Bildirilen sorun: "PDF çıktısı dağınık; çerçeveler, notlar, antetler her sayfada
+karman çorman." Belgenin iskeleti yeniden düzenlendi. Örnek proje **13 yaprak →
+11 yaprak** oldu ve içerik alanı yaprak başına ~18 mm büyüdü.
+
+### Tek dış çerçeve (`pdf-template.js` → `printCss`)
+Her yaprakta, kenarlardan 6 mm içeride tek çizgili bir çerçeve çizilir; üst bant,
+içerik ve alt bant bu çerçevenin içinde **tek bir dikey eksende** (10 mm) hizalanır.
+Eskiden çerçeve yoktu ve her blok kendi hizasında duruyordu: içerik 10 mm'de,
+alt bant 7 mm'de, antet sağa yaslı. Çerçeve `::before` ile absolute çizilir —
+içerik akışına ve sayfalayıcının ölçümlerine karışmaz.
+
+### Doküman Değişiklik Çizelgesi yalnızca ilk yaprakta
+Aynı revizyon listesi 13 yaprakta 13 kez basılıyor ve her seferinde ~18 mm yer
+kaplıyordu. Artık yalnızca 1. yaprakta; sonraki yapraklar tek satırlık ince bir
+şerit alır (gizlilik derecesi · sayfa adı · proje adı, altında tek çizgi).
+
+Bilgi kaybı yoktur: doküman no, revizyon, sayfa n/N ve tarih zaten **antette**
+her yaprakta duruyor. Gizlilik derecesi de her yaprakta korunur, yalnızca biçimi
+değişir (kutu → şerit etiketi); `tests/pdf-test.js` bunu doğrular.
+
+Devam yaprakları üst bandı kopyalayarak açıldığı için sayfalayıcıya `slimify()`
+adımı eklendi: kopyalanan kalın bant ince şeride indirgenir, çizelge dipnotu düşer.
+
+### İmalat notları: tek yer, doğru yer
+- **Tekrar kaldırıldı:** notlar hem montaj çizimi hem wiring diagram yaprağında
+  basılıyordu. Wiring yaprağındaki kopya, çizim yaprağı zaten doldurduğu için
+  tek başına yarım boş bir yaprak açıyordu.
+- **Yeri değişti:** notlar akışın sonundan alınıp **antetin solundaki** ayrılmış
+  alana taşındı (teknik resim pratiğinde genel notların yeri orasıdır). Bu alan
+  eskiden her yaprakta boş duruyor, sayfanın alt kenarı yarım kalmış görünüyordu.
+- **Taşma güvencesi:** alan antet yüksekliğindedir. Not listesi sığmayacak kadar
+  uzunsa sayfalayıcı, akış bölünmeden ÖNCE ölçüp notları akışa geri alır; normal
+  sayfalama kuralları işler ve hiçbir not kaybolmaz. 18 uzun notla denendi:
+  çerçeve dışına taşma yok, maddelerin tamamı belgede.
+
+### Dul / yetim satır denetimi (`paginateDocument`)
+Kesme noktası olduğu gibi kullanılınca yaprak sonunda tek satırlık kuyruk ya da
+yaprak başında tek satırlık baş kalabiliyordu — örnek projede "Test Planı (devam)"
+yaprağı **tek satır** için açılıyordu. Artık bu yaprakta en az 3, sonraki yaprağa
+en az 2 satır düşer; kuyruk kısa kalıyorsa kesme noktası yukarı çekilir, o da
+yetmiyorsa tablo hiç bölünmez ve tamamı sonraki yaprağa taşınır.
+
+### İçeriğin antete binmesi (gerçek hata)
+`.pdf-page` alt payı 34 mm idi, alt bandın gerçek yüksekliği ise 37,6 mm.
+`flowLimit()` içeriği bu paya göre kestiği için içerik antetin üstüne binebiliyordu
+(örnek projede kalan boşluk 6 px'e kadar iniyordu). Pay 42 mm'ye çıkarıldı ve alt
+bandın konumu paya göre kuruldu; ölçümde tüm yapraklarda çakışma sıfır.
+
+### Testler
+`tests/pdf-test.js` 16 → 19: gizlilik derecesinin her yaprakta korunduğu (iki
+biçimden biriyle), revizyon çizelgesinin yalnızca ilk yaprakta olduğu, ince
+şeridin sonraki yapraklarda bulunduğu, notların belgede tek kez ve antetin
+solundaki alanda basıldığı. Üst bandın akıştan önce geldiği testi, ince şeridi de
+tanıyacak biçimde sıkılaştırıldı (eskiden `pdf-top-row` bulunmayan yaprakta
+boşuna geçiyordu).
+
+Sayfalayıcının çalışma anındaki davranışı (uzun not listesinin akışa geri
+alınması, dul satır denetiminin gerçek yaprak sonucu) gerçek yerleşim ölçümü
+gerektirir; tarayıcıda doğrulandı, düğüm testlerinde değil.
+
+---
+
 ## [2.9.0] - 2026-08-20 — Kanvas görünüm çubuğu, hedef gösterimi, elektriksel DRC kuralları, otomatik yerleşim ve montaj çizimi boy ölçeği
 
 ### Kanvas görünüm çubuğu (`index.html`, `app.js`, `styles/app.css`, `render/icons.js`, `ui/diagram.js`)

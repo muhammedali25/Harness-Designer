@@ -1,6 +1,6 @@
 # Devam Notu — Harness Designer
 
-Son durum: **v2.9.0**, etiket `v2.9.0`. Çalışma ağacı temiz, **727 test geçiyor** (19 paket).
+Son durum: **v2.10.0**, etiket `v2.10.0`. Çalışma ağacı temiz, **730 test geçiyor** (19 paket).
 
 **GitHub:** https://github.com/muhammedali25/harness-designer (public, `origin/master`).
 `gh` bu makinede **yok** (eski nottaki `%LOCALAPPDATA%\gh-cli\bin\gh.exe` artık duruyor değil).
@@ -15,9 +15,9 @@ Push düz `git` ile yapılıyor; kimlik doğrulama Git Credential Manager üzeri
 | `app/src/renderer/data/` | colors, contacts, crimpspec, library, inserts, wirespec, cables, teststd |
 | `app/src/renderer/render/` | icons, symbols, face, assembly, wiredrawing |
 | `app/src/renderer/ui/` | diagram, inspector, faces, crimp, drc, notes, bom, testplan |
-| `tests/` | 17 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
-| `versions/v1.1.0 … v2.8.0` | Her sürümün tam kaynak kopyası |
-| `app/build-v290/` | Derlenmiş exe'ler: portable (`Harness Designer 2.9.0.exe`) + NSIS kurulum, ~69 MB. Eski sürümler `build-v280/`, `build-v270/`, `build-v260/`, `build-v250/`. Hepsi gitignore'da |
+| `tests/` | 19 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
+| `versions/v1.1.0 … v2.10.0` | Her sürümün tam kaynak kopyası |
+| `app/build-v2100/` | Derlenmiş exe'ler: portable (`Harness Designer 2.10.0.exe`) + NSIS kurulum, ~69 MB. Eski sürümler `build-v290/`, `build-v280/`, `build-v270/`, `build-v260/`, `build-v250/`. Hepsi gitignore'da |
 
 **Script yükleme sırası `index.html`'de önemlidir**: `data/colors.js` ve `data/contacts.js` → `core/schema.js`; `data/wirespec.js` → `data/cables.js`; `data/teststd.js` → `core/derive.js`.
 
@@ -86,6 +86,26 @@ Yol boyunca çıkan gerçek hatalar:
 **İş bölümü notu:** bu sürüm 4 paralel alt ajanla yapıldı; dosya sahipliği önceden
 ayrıldığı için çakışma yaşanmadı (drc / assembly / görünüm çubuğu / kanvas yerleşimi).
 
+## v2.10.0'da tamamlananlar
+
+PDF sayfa düzeni. Bildirilen sorun: "çerçeveler, notlar, antetler her sayfada
+karman çorman". Ayrıntı CHANGELOG'da. Örnek proje **13 yaprak → 11 yaprak**.
+
+- Tek dış çerçeve (6 mm), üç bant da tek dikey eksende (10 mm).
+- Doküman Değişiklik Çizelgesi yalnız 1. yaprakta; sonrakiler ince şerit alır.
+  Gizlilik derecesi her yaprakta korunur (biçimi değişir).
+- İmalat notları tek yerde ve antetin solundaki ayrılmış alanda; sığmazsa
+  sayfalayıcı akışa geri alır.
+- Sayfalayıcıya dul/yetim satır kuralı (bu yaprakta ≥3, sonrakine ≥2 satır).
+
+Yol boyunca çıkan gerçek hata: `.pdf-page` alt payı 34 mm, alt bandın gerçek
+yüksekliği 37,6 mm idi — `flowLimit()` bu paya göre kestiği için **içerik
+antetin üstüne binebiliyordu** (örnek projede pay 6 px'e kadar iniyordu).
+
+**Not:** sayfalayıcının çalışma anı davranışı (uzun not listesi, dul satır)
+gerçek yerleşim ölçümü ister; sahte DOM ile test edilemiyor, tarayıcıda
+doğrulandı. Düğüm testleri yalnız üretilen işaretlemeyi denetler.
+
 ## Sıradaki işler
 
 ### Hemen yapılacak
@@ -101,7 +121,7 @@ gündemden kalktı.
 |---|---|---|
 | 1 | **Uzunluk & topoloji** | Segment bazlı uzunluk yok; her kablo ayrı girilir. Kesim uzunluğu (yol + soyma + servis payı) hesabı yok. **Formboard (1:1 üretim şablonu) yok** |
 | 2 | Veri alışverişi | Netlist içe/dışa aktarım yok (şematikten from-to, KBL/VEC, PLM). Excel BOM şablonu yok |
-| 3 | Çizim standardı | Sayfa çerçevesi ve ölçek yok (A3/A2 formu), revizyon bulutu / delta üçgeni yok, detay görünüşü yok. **Not:** antette "Syf. Boyutu A3 / Ölçek YOK" yazıyor ama baskı A4 yatay; ikisi uyumlanmalı |
+| 3 | Çizim standardı | Sayfa çerçevesi v2.10.0'da geldi (tek çizgi, 6 mm). Kalan: A3/A2 form seçeneği, ölçek, revizyon bulutu / delta üçgeni, detay görünüşü. **Not:** antette "Syf. Boyutu A3 / Ölçek YOK" yazıyor ama baskı A4 yatay; ikisi uyumlanmalı |
 | 4 | Üretim çıktıları | Kesim listesi, etiket (marker) baskı listesi, iş emri / operasyon rotası yok |
 | 5 | Test | Test noktası tanımı ve otomatik test cihazı (Cirris vb.) program çıktısı yok |
 | 6 | Uygulama | Çoklu sayfa/varyant, konfigürasyon (opsiyon) yönetimi, otomatik kaydetme yok |
