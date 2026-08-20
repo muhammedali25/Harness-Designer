@@ -18,7 +18,10 @@
     test: 'Test Planı'
   };
 
-  /* ---- Üst bant: gizlilik + başlık + doküman değişiklik çizelgesi ---- */
+  /* ---- Üst bant: gizlilik + başlık + doküman değişiklik çizelgesi ----
+   * Başlık ve antetteki sayfa numarası, baskı belgesindeki sayfalayıcı
+   * (bkz. paginateDocument) tarafından yeniden yazılır; bu yüzden sayfa adı
+   * data-sheet içinde ayrıca saklanır. */
   function pageHeader(state, sheetName, pageNum) {
     const title = (pageNum != null ? 'Sayfa ' + pageNum + ' — ' : '') + sheetName;
     const m = state.meta;
@@ -34,7 +37,7 @@
     return '<div class="pdf-top-row">' +
       '<div class="pdf-top-left">' +
       '  <div class="pdf-classif-box">GİZLİLİK DERECESİ<span>' + esc(m.classification) + '</span></div>' +
-      '  <div class="pdf-sheet-title">' + esc(title) + '</div>' +
+      '  <div class="pdf-sheet-title js-sheet-title" data-sheet="' + esc(sheetName) + '">' + esc(title) + '</div>' +
       '  <div class="pdf-proj-line">' + esc(m.projectName) + '</div>' +
       '</div>' +
       '<table class="pdf-dcc-table">' +
@@ -78,7 +81,7 @@
       '</tr>' +
       '<tr>' +
       '  <td class="cat">Onay</td><td class="role">Proje Yöneticisi</td><td class="name">' + (esc(m.projectManager) || '&nbsp;') + '</td>' +
-      '  <td class="box"><span class="box-lab">SAYFA</span><span class="box-val">' + pageNum + ' / ' + totalPages + '</span></td>' +
+      '  <td class="box"><span class="box-lab">SAYFA</span><span class="box-val js-page-num">' + pageNum + ' / ' + totalPages + '</span></td>' +
       '</tr>' +
       '</table></div>';
   }
@@ -201,7 +204,16 @@
       '<ol class="pdf-notes-list">' + items + '</ol></div>';
   }
 
-  /* ================= Sayfalar ================= */
+  /* ================= Sayfalar =================
+   *
+   * Her sayfa: üst bant + akış (.pdf-flow) + antet. İçerik bir A4 yatay yaprağa
+   * sığmazsa baskı belgesindeki sayfalayıcı akışı bölüp yeni yaprak açar; bu
+   * yüzden içerik ayrı bir kapsayıcıda tutulur. */
+  function sheet(state, sheetName, n, total, content) {
+    return '<section class="pdf-page">' + pageHeader(state, sheetName, n) +
+      '<div class="pdf-flow">' + content + '</div>' +
+      pageFooter(state, n, total) + '</section>';
+  }
 
   function pageAssembly(state, n, total) {
     const res = window.HAssembly ? window.HAssembly.build(state) : { svg: '', labels: [], warnings: [] };
@@ -214,33 +226,31 @@
 
     const guide = window.HAssembly ? window.HAssembly.buildCoveringGuide() : '';
 
-    return '<section class="pdf-page">' + pageHeader(state, SHEET.assembly, n) +
-      '<div class="pdf-asm-row">' +
+    return sheet(state, SHEET.assembly, n, total,
+      '<div class="pdf-asm-row" data-split-inner="1">' +
       '  <div class="pdf-asm-wrap">' + res.svg + '</div>' +
       '  <div class="pdf-side-col">' +
       '    <table class="pdf-side-table"><thead><tr><th colspan="2">ETİKET DETAYLARI</th></tr>' +
       '    <tr><th>NO</th><th>AÇIKLAMA</th></tr></thead><tbody>' + labelRows + '</tbody></table>' +
       '    <div class="pdf-guide-wrap">' + guide + '</div>' +
       '  </div>' +
-      '</div>' + warn + buildMfgNotes(state) + pageFooter(state, n, total) + '</section>';
+      '</div>' + warn + buildMfgNotes(state));
   }
 
   function pageBlock(state, svgEl, n, total) {
-    return '<section class="pdf-page">' + pageHeader(state, SHEET.block, n) +
-      '<div class="pdf-diagram-row">' +
+    return sheet(state, SHEET.block, n, total,
+      '<div class="pdf-diagram-row" data-split-inner="1">' +
       '  <div class="pdf-diagram-wrap">' + cloneSvgMarkup(svgEl) + '</div>' +
       '  <div class="pdf-side-col">' + buildLabelLegend(state) + '</div>' +
       '</div>' +
       '<div class="pdf-section-title">Konektör Listesi</div>' + buildConnectorTable(state) +
-      '<div class="pdf-section-title">Bağlantı Listesi</div>' + buildConnectionsTable(state) +
-      pageFooter(state, n, total) + '</section>';
+      '<div class="pdf-section-title">Bağlantı Listesi</div>' + buildConnectionsTable(state));
   }
 
   function pageWiring(state, n, total) {
     const svg = window.HWireDrawing ? window.HWireDrawing.buildSvg(state) : '';
-    return '<section class="pdf-page">' + pageHeader(state, SHEET.wiring, n) +
-      '<div class="pdf-wiring-wrap">' + svg + '</div>' + buildMfgNotes(state) +
-      pageFooter(state, n, total) + '</section>';
+    return sheet(state, SHEET.wiring, n, total,
+      '<div class="pdf-wiring-wrap">' + svg + '</div>' + buildMfgNotes(state));
   }
 
   /* Konektör yüz diyagramları + pin tabloları.
@@ -277,9 +287,8 @@
           '</div>';
       });
       const pageNo = startNo + pages.length;
-      pages.push('<section class="pdf-page">' + pageHeader(state, SHEET.faces, pageNo) +
-        '<div class="pdf-face-list">' + cards + '</div>' +
-        pageFooter(state, pageNo, total) + '</section>');
+      pages.push(sheet(state, SHEET.faces, pageNo, total,
+        '<div class="pdf-face-list">' + cards + '</div>'));
     }
     return pages;
   }
@@ -322,7 +331,7 @@
     });
     if (!contacts) contacts = '<tr><td colspan="5" class="empty">—</td></tr>';
 
-    return '<section class="pdf-page">' + pageHeader(state, SHEET.crimp, n) +
+    return sheet(state, SHEET.crimp, n, total,
       '<table class="pdf-table small"><thead><tr>' +
       '<th>#</th><th>Ref Des</th><th>Kavite</th><th>Sinyal</th><th>Kontak</th><th>Boyut</th><th>Kontak P/N</th>' +
       '<th>AWG</th><th>Renk</th><th>Soyma Boyu</th><th>Kıvırma Aleti</th><th>Pozisyoner</th><th>Asgari Çekme</th>' +
@@ -341,8 +350,7 @@
       '<li>Her kıvırma, çizelgede belirtilen asgari çekme kuvvetinde kopmadan dayanmalıdır.</li>' +
       '<li>' + esc(window.HCrimpSpec ? HCrimpSpec.CRIMP_HEIGHT_METHOD : '') + '</li>' +
       '<li>Kıvırma aletleri kalibrasyon geçerlilik süresi içinde olmalı; her vardiya başında ilk parça onayı yapılmalıdır.</li>' +
-      '</ol></div>' +
-      pageFooter(state, n, total) + '</section>';
+      '</ol></div>');
   }
 
   function pageNotes(state, n, total) {
@@ -372,7 +380,7 @@
         '<td>' + (esc(nd.note) || '<span class="empty">—</span>') + '</td></tr>';
     });
 
-    return '<section class="pdf-page">' + pageHeader(state, SHEET.notes, n) +
+    return sheet(state, SHEET.notes, n, total,
       '<div class="pdf-section-title">Genel Montajcı Talimatları</div>' +
       '<ol class="pdf-steps">' + steps + '</ol>' +
       (nodeRows
@@ -382,8 +390,7 @@
         : '') +
       '<div class="pdf-section-title">Bağlantı Bazlı Özel Notlar</div>' +
       '<table class="pdf-table small"><thead><tr><th>Bağlantı Adı</th><th>Uç A</th><th>Uç B</th><th>Kablo Tipi</th><th>Ekran</th><th>Montaj / Özel Notu</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody></table>' +
-      pageFooter(state, n, total) + '</section>';
+      '<tbody>' + rows + '</tbody></table>');
   }
 
   function pageBom(state, n, total) {
@@ -396,11 +403,10 @@
         '<td>' + esc(r.manufacturer) + '</td><td>' + esc(r.notes) + '</td></tr>';
     });
     if (!rows) rows = '<tr><td colspan="9" class="empty">Malzeme listesi boş.</td></tr>';
-    return '<section class="pdf-page">' + pageHeader(state, SHEET.bom, n) +
+    return sheet(state, SHEET.bom, n, total,
       '<table class="pdf-table"><thead><tr>' +
       '<th>#</th><th>Kalem</th><th>Ref Des</th><th>Parça No</th><th>Açıklama</th><th>Miktar</th><th>Birim</th><th>Üretici</th><th>Not</th>' +
-      '</tr></thead><tbody>' + rows + '</tbody></table>' +
-      pageFooter(state, n, total) + '</section>';
+      '</tr></thead><tbody>' + rows + '</tbody></table>');
   }
 
   function pageTest(state, n, total) {
@@ -424,11 +430,10 @@
       }
     }
 
-    return '<section class="pdf-page">' + pageHeader(state, SHEET.test, n) +
+    return sheet(state, SHEET.test, n, total,
       '<table class="pdf-table small"><thead><tr>' +
       '<th>#</th><th>Bağlantı / Ağ</th><th>Test Adı</th><th>Prosedür</th><th>Ekipman</th><th>Beklenen Sonuç</th>' +
-      '</tr></thead><tbody>' + rows + '</tbody></table>' + scope +
-      pageFooter(state, n, total) + '</section>';
+      '</tr></thead><tbody>' + rows + '</tbody></table>' + scope);
   }
 
   /* ================= Baskı CSS ================= */
@@ -440,6 +445,11 @@
       'html, body { margin: 0; padding: 0; font-family: Arial, "Segoe UI", sans-serif; color: #111; background: #fff; }',
       '.pdf-page { width: 297mm; min-height: 210mm; padding: 8mm 10mm 34mm 10mm; page-break-after: always; position: relative; background: #fff; }',
       '.pdf-page:last-child { page-break-after: auto; }',
+      /* İçerik akışı: sayfalayıcı taşan kısmı buradan alıp yeni yaprağa taşır.
+       * flow-root, çocukların alt boşluklarının kutudan sızmasını (margin
+       * collapse) engeller; böylece ölçülen yükseklik yaprağın gerçek
+       * yüksekliğiyle örtüşür. */
+      '.pdf-flow { display: flow-root; }',
 
       '.pdf-top-row { display: flex; align-items: flex-start; gap: 6mm; margin-bottom: 1mm; }',
       '.pdf-top-left { flex: 1; }',
@@ -567,6 +577,201 @@
     ].join('\n');
   }
 
+  /* ================= Baskı belgesindeki sayfalayıcı =================
+   *
+   * Bir sayfanın içeriği (uzun BOM / test planı / bağlantı listesi) A4 yatay
+   * yaprağa sığmazsa tarayıcı onu kendiliğinden ikinci yaprağa taşırdı; o
+   * yaprakta ne antet ne gizlilik bandı olurdu ve "SAYFA 8 / 8" yazısı basılan
+   * yaprak sayısını tutmazdı. Aşağıdaki işlev, belge yüklendiğinde taşan
+   * akışları ölçüp bölerek her yaprağı kendi üst bandı ve anteti ile
+   * tamamlar, sonunda tüm sayfaları yeniden numaralar.
+   *
+   * Metin olarak baskı HTML'ine gömülür; uygulama global'lerini kullanmaz. */
+  function paginateDocument(doc) {
+    var MAX_PAGES = 400;
+    /* Kırpma payı: alt kenara dayanan içerik, alt piksel yuvarlamaları ve
+     * çöken alt boşluklar yüzünden yaprağı yarım piksel aşıp ikinci bir boş
+     * yaprağa taşabiliyor. Küçük bir pay bunu tamamen keser. */
+    var SAFETY = 3;
+
+    /* 210 mm'nin piksel karşılığı — offsetHeight tam sayıya yuvarladığı için
+     * ölçüm kesirli değeri veren getBoundingClientRect ile alınır. */
+    var probe = doc.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;height:210mm;width:297mm;';
+    doc.body.appendChild(probe);
+    var sheetPx = probe.getBoundingClientRect().height;
+    doc.body.removeChild(probe);
+    if (!sheetPx) return;
+
+    /* Akışın bölünebileceği kapsayıcılar: satır satır (tablo) ya da
+     * çocuk çocuk (liste, konektör yüz kartları) taşınabilenler.
+     *
+     * Çizim + yan sütun satırlarında (montaj / blok şema sayfası) bölünecek
+     * olan satırın kendisi değil, yan sütundaki uzun tablodur: çizim yerinde
+     * kalır, tabloya sığmayan satırlar sonraki yaprağa geçer. */
+    function splitPlan(el, fits) {
+      if (el.tagName === 'TABLE') {
+        var tb = el.tBodies && el.tBodies[0];
+        return tb && tb.rows.length > 1 ? { box: el, units: Array.prototype.slice.call(tb.rows) } : null;
+      }
+      if (el.tagName === 'OL' || el.tagName === 'UL' ||
+        (el.className && String(el.className).indexOf('pdf-face-list') >= 0)) {
+        return el.children.length > 1 ? { box: el, units: Array.prototype.slice.call(el.children) } : null;
+      }
+      if (el.hasAttribute && el.hasAttribute('data-split-inner')) {
+        /* Sınırı aşan ilk tablo bölünür: ilk satırı sayfada duran ama son
+         * satırı taşan tablo. Tamamen sınırın altındaki (kılavuz) ya da
+         * tamamen üstündeki tablolar bölünemez. */
+        var tables = el.querySelectorAll('table');
+        for (var i = 0; i < tables.length; i++) {
+          var body = tables[i].tBodies && tables[i].tBodies[0];
+          if (!body || body.rows.length < 2) continue;
+          if (fits(body.rows[0]) && !fits(body.rows[body.rows.length - 1])) {
+            return { box: tables[i], units: Array.prototype.slice.call(body.rows) };
+          }
+        }
+      }
+      return null;
+    }
+
+    /* Kapsayıcının, taşınan parçaları alacak boş kopyası (başlık satırı korunur) */
+    function emptyClone(el) {
+      if (el.tagName === 'TABLE') {
+        var t = el.cloneNode(false);
+        if (el.tHead) t.appendChild(el.tHead.cloneNode(true));
+        t.appendChild(doc.createElement('tbody'));
+        return t;
+      }
+      return el.cloneNode(false);
+    }
+
+    function targetOf(clone) {
+      return clone.tagName === 'TABLE' ? clone.tBodies[0] : clone;
+    }
+
+    /* Sayfanın üst bandı ve anteti aynen kopyalanarak yeni yaprak açılır */
+    function newSheetAfter(page) {
+      var next = doc.createElement('section');
+      next.className = page.className;
+      next.setAttribute('data-cont', '1');
+      var i, kids = page.children;
+      for (i = 0; i < kids.length; i++) {
+        var k = kids[i];
+        if (k.className && String(k.className).indexOf('pdf-flow') >= 0) {
+          var f = doc.createElement('div');
+          f.className = 'pdf-flow';
+          next.appendChild(f);
+        } else {
+          next.appendChild(k.cloneNode(true));
+        }
+      }
+      page.parentNode.insertBefore(next, page.nextSibling);
+      return next;
+    }
+
+    /* Akışın bu yaprakta kullanabileceği yükseklik: yaprağın alt kenarı eksi
+     * antet payı. Ölçüler ekran kutularından alınır; yerleşim (flex, position)
+     * ne olursa olsun geçerlidir. */
+    function flowLimit(page, flow) {
+      var padBottom = parseFloat(doc.defaultView.getComputedStyle(page).paddingBottom) || 0;
+      return sheetPx - padBottom - SAFETY -
+        (flow.getBoundingClientRect().top - page.getBoundingClientRect().top);
+    }
+
+    /* Bir yaprağın akışını sığdırır; taşan kısmı yeni yaprağa aktarır.
+     * Geriye taşınacak içerik kaldıysa yeni yaprağı döndürür. */
+    function reflow(page) {
+      var flow = page.querySelector('.pdf-flow');
+      if (!flow) return null;
+      var flowTop = flow.getBoundingClientRect().top;
+      var limit = flowLimit(page, flow);
+      if (limit <= 0) return null;
+
+      var bottomOf = function (el) { return el.getBoundingClientRect().bottom - flowTop; };
+      var kids = Array.prototype.slice.call(flow.children);
+      if (!kids.length || bottomOf(kids[kids.length - 1]) <= limit + 1) return null;
+
+      /* Sığmayan ilk çocuk */
+      var idx = 0;
+      while (idx < kids.length && bottomOf(kids[idx]) <= limit) idx++;
+      if (idx >= kids.length) return null;
+
+      var target = kids[idx];
+      var plan = splitPlan(target, function (el) { return bottomOf(el) <= limit; });
+      var moveFrom = idx;          /* bu çocuktan itibaren komple taşınacak */
+      var tail = null;             /* bölünen kapsayıcının devamı */
+
+      if (plan) {
+        var units = plan.units;
+        var u = 0;
+        while (u < units.length && bottomOf(units[u]) <= limit) u++;
+        if (u > 0 && u < units.length) {
+          tail = emptyClone(plan.box);
+          var dest = targetOf(tail);
+          for (var j = u; j < units.length; j++) dest.appendChild(units[j]);
+          moveFrom = idx + 1;      /* kapsayıcının kendisi bu yaprakta kalır */
+        }
+      }
+      /* İlk çocuk hiç bölünemiyorsa (tek parça çizim) olduğu gibi bırakılır;
+       * aksi halde boş yaprak açıp sonsuz döngüye girerdik. */
+      if (!tail && moveFrom === 0) moveFrom = 1;
+      if (!tail && moveFrom >= kids.length) return null;
+
+      var next = newSheetAfter(page);
+      var nflow = next.querySelector('.pdf-flow');
+      if (tail) nflow.appendChild(tail);
+      for (var k2 = moveFrom; k2 < kids.length; k2++) nflow.appendChild(kids[k2]);
+      return nflow.children.length ? next : null;
+    }
+
+    var page = doc.querySelector('.pdf-page');
+    var guard = 0;
+    while (page && guard++ < MAX_PAGES) {
+      var made = reflow(page);
+      page = made || page.nextElementSibling;
+    }
+
+    /* Bölünemeyen tek parça içerik (büyük bir çizim) hâlâ taşıyorsa, içerik
+     * kırpılmasın diye yaprağa sığacak kadar küçültülür — böylece "SAYFA n / m"
+     * her zaman basılan yaprak sayısını tutar. Okunaksız olmaması için
+     * küçültme %70 ile sınırlıdır. */
+    var all = doc.querySelectorAll('.pdf-page');
+    for (var f = 0; f < all.length; f++) {
+      var fl = all[f].querySelector('.pdf-flow');
+      if (!fl) continue;
+      var lim = flowLimit(all[f], fl);
+      if (lim <= 0 || fl.getBoundingClientRect().height <= lim) continue;
+
+      /* İçerik bir kutuya alınıp ölçeklenir. transform (zoom değil) kullanılır:
+       * dönüşüm yerleşim yüksekliğini değiştirmediği için kutunun yüksekliğini
+       * sınıra sabitleyebiliyoruz — yaprak baskıda da büyüyemez. */
+      var inner = doc.createElement('div');
+      inner.className = 'pdf-fitbox';
+      while (fl.firstChild) inner.appendChild(fl.firstChild);
+      fl.appendChild(inner);
+
+      var k = Math.max(0.5, Math.min(1, lim / inner.getBoundingClientRect().height));
+      inner.style.width = (100 / k) + '%';           /* ölçekten önce genişlet */
+      k = Math.max(0.5, Math.min(1, lim / inner.getBoundingClientRect().height));
+      inner.style.transformOrigin = 'top left';
+      inner.style.transform = 'scale(' + k + ')';
+      fl.style.height = lim + 'px';
+      fl.style.overflow = 'hidden';
+    }
+
+    /* Yeniden numaralama: başlık ve antet gerçek yaprak sayısını gösterir */
+    var pages = doc.querySelectorAll('.pdf-page');
+    for (var p = 0; p < pages.length; p++) {
+      var t = pages[p].querySelector('.js-sheet-title');
+      if (t) {
+        t.textContent = 'Sayfa ' + (p + 1) + ' — ' + (t.getAttribute('data-sheet') || '') +
+          (pages[p].getAttribute('data-cont') ? ' (devam)' : '');
+      }
+      var num = pages[p].querySelector('.js-page-num');
+      if (num) num.textContent = (p + 1) + ' / ' + pages.length;
+    }
+  }
+
   function buildPdfHtml(state, svgEl) {
     /* Konektör yüz sayfaları sayıya göre çoğaldığı için toplam önce hesaplanır. */
     const faceCount = state.connectors.length ? Math.ceil(state.connectors.length / 3) : 0;
@@ -584,10 +789,15 @@
     pages.push(pageBom(state, n++, total));
     pages.push(pageTest(state, n++, total));
 
+    /* Sayfalayıcı belgenin sonunda, gövde yerleştikten hemen sonra çalışır;
+     * printToPDF / yazdırma bu noktadan sonra tetiklendiği için ölçümler
+     * gerçek yaprak düzenini yansıtır. */
+    const pager = '<script>(' + paginateDocument.toString() + ')(document);<\/script>';
+
     return '<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8" />' +
       '<title>' + esc(state.meta.projectName) + '</title>' +
-      '<style>' + printCss() + '</style></head><body>' + pages.join('\n') + '</body></html>';
+      '<style>' + printCss() + '</style></head><body>' + pages.join('\n') + pager + '</body></html>';
   }
 
-  window.HPdf = { buildPdfHtml, cloneSvgMarkup };
+  window.HPdf = { buildPdfHtml, cloneSvgMarkup, paginateDocument };
 })();

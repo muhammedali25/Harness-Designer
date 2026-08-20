@@ -5,6 +5,49 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.7.1] - 2026-08-20 — PDF sayfalama: her yaprak kendi anteti ve doğru numarasıyla
+
+### Sorun
+Uzun tablolar (malzeme listesi, test planı, bağlantı listesi) A4 yatay yaprağa
+sığmıyordu. Tarayıcı taşan kısmı kendiliğinden ikinci bir yaprağa aktarıyor,
+ancak o yaprakta **ne antet ne gizlilik bandı ne de tablo başlığı** bulunuyordu;
+antetteki `SAYFA n / m` yazısı da basılan yaprak sayısını tutmuyordu.
+Örnek projede 8 sayfa olduğu yazan doküman 12 yaprak olarak basılıyordu; büyük
+bir projede fark 61 sayfaya karşılık 81 yaprağa çıkıyordu.
+
+### Çözüm — baskı belgesine gömülü sayfalayıcı (`pdf-template.js`)
+- Her sayfanın içeriği artık `.pdf-flow` kutusunda; üst bant ve antet bu kutunun dışında.
+- Belge yüklendiğinde sayfalayıcı taşan akışı ölçüp böler:
+  - **tablolar** satır satır, başlık satırı (`thead`) yeni yaprakta tekrarlanarak,
+  - **listeler ve konektör yüz kartları** öğe öğe,
+  - **çizim + yan sütun** satırlarında (montaj / blok şema) çizim yerinde kalır,
+    yan sütundaki uzun tablo bölünür.
+- Yeni yaprak, kaynağının üst bandını ve antedini birebir alır; başlığına `(devam)` eklenir.
+- Bölünemeyen tek parça içerik (büyük bir çizim) yaprağa sığacak şekilde ölçeklenir
+  (`transform: scale`, en fazla %50 küçültme) — içerik kırpılmaz.
+- Sayfalama bittikten sonra tüm yapraklar yeniden numaralanır; `SAYFA n / m`
+  artık basılan gerçek yaprak sayısını gösterir.
+
+### Ölçüm hataları (taşmanın asıl kaynağı)
+- Yaprak yüksekliği `offsetHeight` ile tam sayıya yuvarlanıyordu (794 px), gerçeği
+  793,69 px. Yarım pikselik bu fark, dolu sayfaların baskıda ikinci yaprağa
+  taşmasına yol açıyordu — ölçüm `getBoundingClientRect()` ile kesirli hale getirildi
+  ve 3 px'lik kırpma payı bırakıldı.
+- Akış kutusu `display: flow-root` yapıldı; çocukların alt boşlukları kutudan sızıp
+  yaprağı sessizce büyütmüyor.
+
+### Doğrulama
+- Yeni test paketi `tests/pdf-test.js` (16 test): her sayfada tek akış kutusu, yeniden
+  numaralanabilir başlık, antet ve gizlilik bandı; sayfalayıcının belgeye gömülü,
+  korumalı ve uygulama global'lerinden bağımsız olması; içerik kaybı olmaması.
+- Electron ile uçtan uca: örnek projede 13 bölüm → 13 fiziksel yaprak; 30 konektör /
+  161 kablodan oluşan büyük projede 61 bölüm → 61 fiziksel yaprak (önce 81 idi).
+
+### Ayrıca
+- Sürüm rozeti ve antet v2.7.1.
+
+---
+
 ## [2.7.0] - 2026-08-18 — MIL-STD-202G test şartnamesi, kanvas etkileşimi, damar grupları ve hazır kablolar
 
 ### MIL-STD-202G standart kabul testleri (`data/teststd.js`)
