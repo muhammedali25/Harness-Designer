@@ -518,6 +518,25 @@ t('her konektör sembolü ara konumda kuralı korur', () => {
   });
 });
 
+t('kök TERMİNAL ise de uç serbest, kablolar namludan çıkar', () => {
+  const s = HSchema.createEmpty();
+  const e1 = HSchema.addTerminal(s, { refDes: 'E1', type: 'ring' });
+  ['SP1', 'SP2', 'BP1'].forEach((ref, i) => {
+    const nd = HSchema.addNode(s, { refDes: ref, type: i === 2 ? 'breakout' : 'splice' });
+    HSchema.addWire(s, {
+      endA: { kind: 'terminal', refId: e1.id },
+      endB: { kind: 'node', refId: nd.id }, lengthMm: 100 + i * 20
+    });
+  });
+  const { g, tree } = treeOf(s);
+  eq(HAssembly.pickRoot(s, g, g.nodes), tree.rootKey);
+  ok(tree.rootKey.indexOf('terminal') === 0, 'kurgu kök olarak terminal seçtirmiyor');
+  const r = HAssembly.build(s);
+  deq(faceViolations(r.svg), []);
+  const t1 = symOf(r.svg, 'E1');
+  ok(t1.face < t1.rear, 'kök terminalin halka ucu solda (demetten uzakta) olmalı');
+});
+
 t('yıldız ve kopuk demetlerde de ihlal yok', () => {
   const s = HDemo.build();
   const a = HSchema.addConnector(s, { refDes: 'JA', pinCount: 2 });

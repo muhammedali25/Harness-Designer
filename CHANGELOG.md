@@ -53,6 +53,24 @@ bir yansımaya dönüştü — mevcut çizim ve PDF kodu değişmeden çalışı
 tipin altına düşerse grup silinmez, nötr "demet"e indirilir (2+ damar kalıyorsa);
 1 veya 0 damarda tamamen silinir.
 
+### Montaj çizimi: eşleşme yüzünden demet çıkmıyor (`render/assembly.js`)
+Çizim her demet parçasını ebeveynin çıkışından çocuğun girişine çiziyordu; bir
+konektör ağaçta ARA düğüm olduğunda bu çıkış noktası eşleşme (pin) yüzüne denk
+geliyor, demet gövdenin içinden geçip pin yüzünden çıkıyordu. Kök terminallerde
+de tüm kablolar halka ucundan çıkıyordu.
+
+Çözüm (`stubTree`): konektör ve terminal bir hattın SONUDUR. Ara düğüm olan biri
+yerini gövdesinin arkasındaki sanal bir dallanma noktasına bırakır, kendisi oraya
+kısa bir sapla yaprak olarak asılır. Böylece dallanma konektörün arkasında olur,
+eşleşme yüzü serbest kalır. Diyot/direnç ve ek/dallanma noktaları istisnadır —
+onlar gerçekten iki uçlu geçiş elemanıdır. Semboller `data-rear`/`data-face`
+taşıdığı için kural çizilmiş SVG üzerinden test edilebiliyor.
+
+Yanında düzeltilen teknik resim hataları: dal eğrisinin tek büyük sınır kutusu
+yüzünden parça etiketlerinin yanlış yere itilmesi, uzaklaşan etikete kılavuz
+çizgisi, balonun demetten uzak tarafa konması, kök sembolünün ayrılan alanı ve
+katman sırası (ölçü kuşağı → gövde → referans/balon → parça etiketleri).
+
 ### Wiring diagram: tüm bağlantılar (`render/wiredrawing.js`)
 Şema tek bir "ana konektör" seçip yalnızca ona değen kabloları çiziyordu; kalanlar
 altta düz metin listesine düşüyordu (örnek projede 11 kablonun 6'sı). Artık
@@ -75,7 +93,7 @@ gerilim alanları) **null bırakıldı ve notlarda belirtildi**, uydurulmadı.
 
 ### Doğrulama
 Beş yeni test paketi: `teststd-test.js` (27), `group-test.js` (34), `cables-test.js` (38),
-`wiring-test.js` (37) + mevcut paketler. Toplam **337 test** geçiyor.
+`wiring-test.js` (37) + mevcut paketler; montaj paketi 29 → 41 teste çıktı. Toplam **349 test** geçiyor.
 
 ---
 
