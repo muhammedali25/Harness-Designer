@@ -70,8 +70,10 @@ doldurmuyordu (20 alan `undefined` kalıyordu) — düzeltildi.
    En son derlenen exe v2.7.0, `app/build-v270/` altında.
 2. Test planı sayfasında **Prosedür sütunundaki metin kutuları** iki satırda
    kesiliyor (ekranda; PDF'te tam metin var). Otomatik yükseklik verilebilir.
-3. Sekme sayısı 9; kullanıcı sadeleştirme turunda sekmeler için karar vermedi.
-   İstenirse "Çizimler / Belgeler" gibi iki üst gruba indirilebilir.
+
+**Kapalı karar:** 9 sekmeli gezinme **böyle kalacak** (kullanıcı 2026-08-20'de
+onayladı). Sadeleştirme yalnızca düğmeler içindi; sekmeleri gruplama önerisi
+gündemden kalktı.
 
 ### Kapatılmamış boşluklar (profesyonel değerlendirmeden)
 | # | Alan | Eksik |
