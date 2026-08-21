@@ -488,6 +488,194 @@
     return { svg: s, len: L, h: 14 };
   }
 
+  /* ================= Raf & panel modüler (ARINC 600 / EN 4165 / 83733) ======
+   * Aviyonik rafı konektörü. rect-housing'ten AYRI bir sembol olmasının
+   * gerekçesi İKİ KILAVUZ PİMİDİR: konektör rafa körlemesine (blind mate)
+   * girer, hizalamayı kilit dili değil bu pimler yapar. Genel dikdörtgen
+   * gövdeyle çizilirse montaj çiziminde "elle takılıp kilitlenen bir
+   * muhafaza" gibi okunur ki takma yöntemi bambaşkadır. Kabuğun içindeki
+   * yatay bloklar MODÜLER insert yuvalarıdır (sinyal / güç / koaksiyel
+   * modülleri ayrı ayrı takılır).
+   *
+   * TEK SEMBOL, ÜÇ AİLE: ARINC 600, EN 4165 ve MIL-DTL-83733 farklı
+   * şartnamelerdir ama montaj çizimi açısından üçü de "kılavuz pimli, modüler
+   * insertli raf konektörü"dür. Her biri için ayrı sembol çizmek kopya varyant
+   * üretmek olurdu; aileyi parça numarası ve kayıt adı ayırır. */
+  function rackPanel() {
+    const H = 46, L = 64, bw = 36;
+    let s = r(-L, -H / 2, bw, H);
+    /* Kılavuz pimleri — ailenin ayırt edici özelliği */
+    s += ci(-L + 8, -H / 2 + 8, 5);
+    s += ci(-L + 8, H / 2 - 8, 5);
+    /* Modüler insert yuvaları */
+    for (let i = 0; i < 3; i++) s += r(-L + 16, -H / 2 + 4 + i * 13, bw - 22, 10, 'as-hole');
+    s += r(-L + bw, -H / 2 + 9, 14, H - 18, 'as-boot');
+    s += taper(-L + bw + 14, H - 18, 0, 14);
+    return { svg: s, len: L, h: H };
+  }
+
+  /* ================= Minyatür dairesel (Mighty Mouse / 2M) =================
+   * Dairesel MIL fişiyle aynı ailedendir ama gövde boyu ve çapı kabaca yarısı
+   * kadardır. Ayrı sembolün gerekçesi ÖLÇEKTİR: montaj çiziminde bir 38999'un
+   * yanında duran minyatür konektör aynı büyüklükte çizilirse çizim, kablo
+   * demetinin gerçek görünümü hakkında yanlış bilgi verir. Kavrama somunu
+   * tırtılı da daha ince adımlıdır. */
+  function miniCircular() {
+    const H = 22, L = 46;
+    let s = r(-L, -H / 2 + 3, 5, H - 6);
+    s += r(-L + 5, -H / 2 - 2.5, 16, H + 5);
+    for (let i = 1; i < 8; i++) s += ln(-L + 5 + i * 2, -H / 2 - 2.5, -L + 5 + i * 2, H / 2 + 2.5);
+    s += r(-L + 21, -H / 2 + 1, 9, H - 2);
+    s += r(-L + 30, -H / 2 + 4, 7, H - 8);
+    s += taper(-L + 37, H - 8, 0, 8);
+    return { svg: s, len: L, h: H + 5 };
+  }
+
+  /* ================= Nano-D (MIL-DTL-32139) =================
+   * Micro-D ile aynı D silueti ailesindendir; farkı ADIMDIR (0,635 mm'ye
+   * karşı 1,27 mm). Sembolü yalnızca küçülterek çizmek işe yaramaz: montaj
+   * çiziminde her sembol kendi ölçeğinde durur, küçültme fark edilmez.
+   * Bu yüzden ayırt edici öge KONTAK YOĞUNLUĞUDUR — aynı ağız genişliğinde
+   * Micro-D'nin iki katı kontak çizgisi — ve gövdenin daha yassı oranı.
+   * Uçlardaki bosler jackscrew (vida) donanımıdır; Nano-D'de kilitleme
+   * vidayla yapılır, kabuk kendi başına tutmaz. */
+  function nanoD() {
+    const H = 16, L = 44, head = 12;
+    let s = pth('M ' + (-L) + ' ' + (-H / 2 + 2.6) + ' L ' + (-L + head) + ' ' + (-H / 2) +
+      ' L ' + (-L + head) + ' ' + (H / 2) + ' L ' + (-L) + ' ' + (H / 2 - 2.6) + ' Z');
+    for (let i = 0; i < 11; i++) {
+      const x = -L + 1.2 + i;
+      s += ln(x, -3.2, x, 3.2, 'as-detail');
+    }
+    s += r(-L + head, -H / 2 - 3, 12, H + 6);
+    s += ci(-L + head + 6, -H / 2 - 3, 2.2, 'as-hole');   // jackscrew bosu
+    s += ci(-L + head + 6, H / 2 + 3, 2.2, 'as-hole');
+    s += taper(-L + head + 12, H + 6, 0, 8);
+    /* h, jackscrew boslarının dış kenarını da kapsar: sembol önizlemesi
+     * viewBox'ı h üzerinden simetrik kurar, dar verilirse bosler kırpılır. */
+    return { svg: s, len: L, h: H + 11 };
+  }
+
+  /* ================= Push-pull dairesel (LEMO B / FGG-EGG tipi) =============
+   * Kilit MEKANİZMASI dairesel MIL konektöründen bambaşkadır: vidalı somun ya
+   * da bayonet yoktur, dış bilezik geriye ÇEKİLEREK açılır. Tezgâhta "somunu
+   * sık" ile "bileziği geri çek" farkı yanlış işçilik demektir; bu yüzden
+   * çevresel tırtıl yerine UZUNLAMASINA kilit dilleri ve kavrama olukları
+   * çizilir — siluetin yönü mekanizmayı anlatır. */
+  function pushPullCircular() {
+    const H = 26, L = 56;
+    let s = r(-L, -H / 2 + 4, 6, H - 8);                  // yalıtkan yüz
+    s += r(-L + 6, -H / 2, 26, H);                        // kilit bileziği
+    s += r(-L + 9, -H / 2 + 2.5, 20, 3.4, 'as-hole');     // uzunlamasına kilit dilleri
+    s += r(-L + 9, H / 2 - 5.9, 20, 3.4, 'as-hole');
+    for (let i = 0; i < 4; i++) s += ln(-L + 12 + i * 4, -H / 2 + 7, -L + 12 + i * 4, H / 2 - 7);
+    s += r(-L + 32, -H / 2 + 5, 12, H - 10);              // arka gövde
+    s += taper(-L + 44, H - 10, 0, 10);
+    return { svg: s, len: L, h: H };
+  }
+
+  /* ================= Twinax / Triax =================
+   * Genel koaksiyel sembolünden AYRILMALARININ nedeni kontak sayısıdır:
+   *   twinax : tek ekran içinde İKİ merkez kontak (dengeli veri yolu —
+   *            ör. MIL-STD-1553 sonlandırmaları)
+   *   triax  : merkez kontak + İÇ EKRAN KOVANI + dış gövde (üç iletken)
+   * Tek merkez kontaklı koaksiyel çizimi bu iki ailede kavite sayısını
+   * yanlış gösterir; yüz diyagramıyla montaj çizimi çelişir. */
+  function twinaxConnector() {
+    const H = 24, L = 54;
+    let s = r(-L - 8, -4.8, 8, 3.2);                    // 1. merkez kontak
+    s += r(-L - 8, 1.6, 8, 3.2);                        // 2. merkez kontak
+    s += r(-L, -H / 2 + 3, 8, H - 6);                   // yalıtkan yüz
+    s += threadedNut(-L + 8, 18, H, 8);                 // vidalı kaplin
+    s += r(-L + 26, -H / 2 + 4, 14, H - 8);
+    s += taper(-L + 40, H - 8, 0, 10);
+    return { svg: s, len: L + 8, h: H };
+  }
+
+  function triaxConnector() {
+    const H = 26, L = 56;
+    let s = r(-L - 7, -7, 7, 14, 'as-hole');            // iç kovanın ağzı
+    s += r(-L - 7, -7, 7, 2.6);                         // iç ekran kovanı (üst cidar)
+    s += r(-L - 7, 4.4, 7, 2.6);                        // iç ekran kovanı (alt cidar)
+    s += r(-L - 12, -1.6, 12, 3.2);                     // merkez kontak
+    s += r(-L, -H / 2 + 3, 9, H - 6);
+    s += threadedNut(-L + 9, 17, H, 9);
+    s += r(-L + 26, -H / 2 + 4, 16, H - 8);
+    s += taper(-L + 42, H - 8, 0, 10);
+    return { svg: s, len: L + 12, h: H };
+  }
+
+  /* Bayrak (flag) tipi hızlı bağlantı: bıçak, kabloya DİK durur. Düz
+   * fastondan (fastonMale) siluetiyle ayrılır; dar hacimlerde kabloyu 90°
+   * kıvırmadan bağlamak için kullanılır, yani seçim üretim yöntemini
+   * değiştirir. */
+  function flagTerminal() {
+    const L = 36;
+    let s = r(-L + 8, -23, 13, 18);            // dik duran bıçak
+    s += ci(-L + 14.5, -14, 2.4, 'as-hole');
+    s += r(-L + 5, -6, 18, 12);                // omuz
+    s += r(-L + 23, -5.5, 13, 11);             // kıvırma kovanı
+    s += ln(-L + 29, -5.5, -L + 29, 5.5);
+    /* Çizim kablo ekseninin YALNIZCA ÜSTÜNE taşar (bıçak yukarı bakar) ama
+     * h simetrik yorumlanır (viewBox -h/2 … +h/2); bu yüzden h, en uzak
+     * noktanın İKİ KATIDIR — dar verilseydi bıçak kırpılırdı. */
+    return { svg: s, len: L, h: 46 };
+  }
+
+  /* Lehimli ek manşonu (solder sleeve): manşonun ORTASINDAKİ lehim halkası
+   * ısıyla erir, manşon büzüşerek ek yerini yalıtır. Kıvırmalı ek manşonundan
+   * (butt-splice) bu halka ile ayrılır — ikisi farklı alet ve farklı muayene
+   * kriteri ister, çizimde karışmamalıdır. */
+  function solderSleeve() {
+    const L = 44;
+    let s = pth('M ' + (-L + 5) + ' -8 Q ' + (-L) + ' 0 ' + (-L + 5) + ' 8 L -5 8 Q 0 0 -5 -8 Z', 'as-boot');
+    s += r(-L / 2 - 4, -8.6, 8, 17.2, 'as-emi-band');   // lehim halkası
+    s += ln(-L - 8, 0, -L + 5, 0, 'as-body-line');      // giren damar
+    return { svg: s, len: L + 8, h: 18 };
+  }
+
+  /* Paralel ek (parallel splice): birden çok damar TEK kovanda birleşir.
+   * butt-splice iki damarı uç uca ekler; bu sembol dallanmayı gösterir.
+   * İkisi karıştırılırsa kovan kesiti ve kıvırma aleti yanlış seçilir. */
+  function parallelSplice() {
+    const L = 42;
+    let s = r(-L + 16, -7, L - 16, 14);
+    s += ln(-L + 24, -7, -L + 24, 7);
+    s += ln(-L + 33, -7, -L + 33, 7);
+    [-1, 0, 1].forEach((k) => { s += ln(-L - 6, k * 7, -L + 16, k * 3, 'as-strand'); });
+    return { svg: s, len: L + 6, h: 20 };
+  }
+
+  /* Ekranlı çok damarlı kablo ucu: kılıf soyulur, ekran örgüsü GERİ KIVRILIR
+   * ve bant / manşon altında sonlandırılır; damarlar örgünün önünden çıkar.
+   * Ekran sonlandırmasının çizimde görünmesi "ekran nereye bağlanıyor?"
+   * sorusunu üretimden ÖNCE sordurur — açık uç sembolü bu soruyu gizler. */
+  function shieldedCableEnd() {
+    const L = 52;
+    let s = '';
+    [-1, 0, 1].forEach((k) => { s += r(-L, k * 7 - 1.6, 20, 3.2, 'as-hole'); });
+    s += r(-L + 20, -10, 12, 20, 'as-emi-band');        // geri kıvrılmış örgü
+    s += r(-L + 32, -9, 20, 18, 'as-boot');             // dış kılıf
+    return { svg: s, len: L, h: 22 };
+  }
+
+  /* Ekran sonlandırıcı (shield terminator — MIL-S-83519 tipi lehimli manşon)
+   *
+   * Kablonun EKRANINI yandan çıkan kısa bir uca (pigtail) lehimle aktarır.
+   * Ek manşonundan (butt-splice) farkı iki damarı uç uca EKLEMEMESİDİR:
+   * burada bir damar geçer, ekran ayrı bir uca döner. Askeri demetlerde bu
+   * ayrı bir imalat adımıdır (ayrı ısı takımı, ayrı muayene); ek manşonuyla
+   * aynı gösterilirse tezgâhta yanlış işçilik yapılır. Ayırt edici öge
+   * YANDAN ÇIKAN UÇTUR. */
+  function shieldTerminator() {
+    const L = 46;
+    let s = pth('M ' + (-L + 6) + ' -8.5 Q ' + (-L) + ' 0 ' + (-L + 6) + ' 8.5 L -6 8.5 Q 0 0 -6 -8.5 Z', 'as-boot');
+    s += r(-L + 14, -8.5, 7, 17, 'as-emi-band');         // lehim halkası (ekran bandı)
+    s += pth('M ' + (-L + 17) + ' 6 L ' + (-L + 24) + ' 15.5 L ' + (-L + 30) + ' 15.5 L ' + (-L + 20) + ' 5 Z');
+    s += ln(-L - 8, 0, -L + 6, 0, 'as-body-line');       // geçen damar
+    return { svg: s, len: L + 8, h: 32 };
+  }
+
   const SYMBOLS = {
     'circular-plug': { label: 'Dairesel Fiş (Circular Plug)', group: 'Konektör', draw: circularPlug },
     'circular-receptacle': { label: 'Dairesel Priz (Receptacle)', group: 'Konektör', draw: circularReceptacle },
@@ -516,6 +704,12 @@
     'powerpole': { label: 'Anderson Powerpole', group: 'Konektör', draw: powerpole },
     'fuse-holder': { label: 'Bıçak Sigorta Yuvası (ATO / ATC)', group: 'Konektör', draw: fuseHolder },
     'heavy-duty': { label: 'Ağır Hizmet Muhafazası (Han)', group: 'Konektör', draw: heavyDuty },
+    'rack-panel': { label: 'Raf & Panel Modüler (ARINC 600 / EN 4165 / 83733)', group: 'Konektör', draw: rackPanel },
+    'mini-circular': { label: 'Minyatür Dairesel (Mighty Mouse / 2M)', group: 'Konektör', draw: miniCircular },
+    'nano-d': { label: 'Nano-D (MIL-DTL-32139)', group: 'Konektör', draw: nanoD },
+    'push-pull': { label: 'Push-Pull Dairesel (LEMO B / FGG-EGG)', group: 'Konektör', draw: pushPullCircular },
+    'twinax': { label: 'Twinax (İki Merkez Kontak)', group: 'Konektör', draw: twinaxConnector },
+    'triax': { label: 'Triax (Merkez + İç Ekran Kovanı)', group: 'Konektör', draw: triaxConnector },
     'ring-terminal': { label: 'Halka Uç (Ring)', group: 'Terminal', draw: ringTerminal },
     'spade-terminal': { label: 'Çatal Uç (Spade)', group: 'Terminal', draw: spadeTerminal },
     'ferrule': { label: 'Yüksük (Ferrule)', group: 'Terminal', draw: ferrule },
@@ -526,7 +720,15 @@
     'banana-plug': { label: 'Muz Fiş (Banana)', group: 'Terminal', draw: bananaPlug },
     'alligator-clip': { label: 'Timsah Klips', group: 'Terminal', draw: alligatorClip },
     'open-end': { label: 'Açık Uç', group: 'Terminal', draw: openEnd },
-    'heatshrink-cap': { label: 'Yalıtımlı Kapak', group: 'Terminal', draw: heatShrinkCap }
+    'heatshrink-cap': { label: 'Yalıtımlı Kapak', group: 'Terminal', draw: heatShrinkCap },
+    'flag-terminal': { label: 'Bayrak Tipi Hızlı Bağlantı (Flag Faston)', group: 'Terminal', draw: flagTerminal },
+    'solder-sleeve': { label: 'Lehimli Ek Manşonu (Solder Sleeve)', group: 'Terminal', draw: solderSleeve },
+    'parallel-splice': { label: 'Paralel Ek (Parallel Splice)', group: 'Terminal', draw: parallelSplice },
+    'shielded-cable-end': { label: 'Ekranlı Çok Damarlı Kablo Ucu', group: 'Terminal', draw: shieldedCableEnd },
+    /* NOT: bu sembolün karşılığı olan terminal TİPİ henüz HSchema.TERMINAL_TYPES
+     * içinde yoktur (o dosya bu çalışmada başka bir ajandaydı). Tip eklenene
+     * kadar sembol yalnızca kütüphane kaydı üzerinden seçilebilir. */
+    'shield-terminator': { label: 'Ekran Sonlandırıcı (MIL-S-83519 Manşon)', group: 'Terminal', draw: shieldTerminator }
   };
 
   /* ================= Buşon / Backshell ================= */
@@ -564,24 +766,96 @@
     return s;
   }
 
+  /* ---- Açı × sonlandırma birleşimleri (yalnızca KATALOG çizimi) ----
+   *
+   * NEDEN BUNLAR AYRI SEMBOL: gerçek bir backshell iki bağımsız şeyi birden
+   * söyler — gövdenin AÇISI (düz / 45° / 90°) ve ekranın SONLANDIRMA YÖNTEMİ
+   * (bant, kelepçe, ısıyla daralan). HSchema.BACKSHELL_TYPES bir konektöre
+   * yalnızca TEK bir çizim tipi bağlayabildiği için "90°, EMI bantlı" gibi bir
+   * parça o listede tam karşılığını bulamaz; katalog kaydı (data/backshells.js)
+   * ikisini birlikte gösteren bu sembolleri kullanır. Kısacası: BACKSHELL_TYPES
+   * konektörün nasıl çizileceğini, buradaki ek anahtarlar katalog satırında
+   * PARÇANIN nasıl görüneceğini belirler. Bu anahtarlar konektöre atanamaz —
+   * atanabilseydi şema listesine de eklenmeleri gerekirdi. */
+  function backshellEmiAngled(L) {
+    let s = bootAngled(L);
+    s += r(L * 0.58, -8.4, 3.2, 16.4, 'as-emi-band');
+    s += r(L * 0.73, -8.0, 3.2, 15.2, 'as-emi-band');
+    return s;
+  }
+  function backshellEmi90(L) {
+    let s = boot90(L);
+    s += r(L * 0.62, -9.4, 3.2, 18.8, 'as-emi-band');
+    s += r(L * 0.78, -9.4, 3.2, 18.8, 'as-emi-band');
+    return s;
+  }
+  function backshellStrainAngled(L) {
+    let s = bootAngled(L);
+    s += r(L * 0.55, -7.2, L * 0.42, 14.4, 'as-boot');
+    s += ln(L * 0.68, -7.2, L * 0.68, 7.2);
+    s += ln(L * 0.84, -7.2, L * 0.84, 7.2);
+    return s;
+  }
+  function backshellStrain90(L) {
+    let s = boot90(L);
+    s += r(L * 0.58, -7.6, L * 0.4, 15.2, 'as-boot');
+    s += ln(L * 0.70, -7.6, L * 0.70, 7.6);
+    s += ln(L * 0.86, -7.6, L * 0.86, 7.6);
+    return s;
+  }
+
+  /* Kendinden kilitli backshell: konektör tarafında yaylı kilit bileziği
+   * vardır (titreşimde gevşemeyi önler).
+   * DÜZELTME: bu tip eskiden düz backshell ile TIPATIP aynı çizimi
+   * veriyordu; katalogda iki kayıt yan yana geldiğinde kullanıcı hangisinin
+   * hangisi olduğunu göremiyordu. Ayırt edici öge bileziktir. */
+  function backshellSelfLock(L) {
+    let s = pth('M 0 -8.5 L ' + L + ' -5.5 L ' + L + ' 5.5 L 0 8.5 Z', 'as-boot');
+    s += r(1.5, -10.5, 7, 21);
+    for (let i = 1; i < 5; i++) s += ln(1.5 + i * 1.4, -10.5, 1.5 + i * 1.4, 10.5, 'as-detail');
+    s += ln(L * 0.62, -7, L * 0.62, 7);
+    return s;
+  }
+
+  /* Toz kapağı (protective cover): konektör YÜZÜNÜ kapatır, içinden kablo
+   * geçmez — kapalı uç ve zincir (lanyard) bu yüzden çizilir. Bir backshell
+   * değildir; katalogda neden durduğu data/backshells.js başlığında yazılıdır. */
+  function backshellDustCover(L) {
+    let s = pth('M 0 -9.5 L ' + (L * 0.6) + ' -9.5 Q ' + L + ' -9.5 ' + L + ' 0 Q ' +
+      L + ' 9.5 ' + (L * 0.6) + ' 9.5 L 0 9.5 Z', 'as-boot');
+    s += r(1.5, -10.5, 6, 21);
+    for (let i = 0; i < 3; i++) s += ci(L * 0.3 + i * 7, 14.5, 2.8, 'as-hole');
+    return s;
+  }
+
+  /* h alanı: sembolün DİKEY yayılımı. renderBoot / renderBackshell yalnızca
+   * len kullanır (montaj çiziminde sembol kablo ekseni üzerinde oturur); h,
+   * katalog önizlemesinin (backshellMeta) viewBox'ını doğru kurabilmesi için
+   * eklendi — zincirli toz kapağı gibi aşağı taşan çizimler kırpılmasın. */
   const BOOT_SYMBOLS = {
     'none': null,
-    'straight': { len: 30, draw: bootStraight },
-    'angle45': { len: 30, draw: bootAngled },
-    'angle90': { len: 26, draw: boot90 },
-    'heatshrink': { len: 28, draw: bootShrink },
-    'molded': { len: 32, draw: bootShrink }
+    'straight': { len: 30, h: 18, draw: bootStraight },
+    'angle45': { len: 30, h: 18, draw: bootAngled },
+    'angle90': { len: 26, h: 20, draw: boot90 },
+    'heatshrink': { len: 28, h: 17, draw: bootShrink },
+    'molded': { len: 32, h: 17, draw: bootShrink }
   };
 
   const BACKSHELL_SYMBOLS = {
     'none': null,
-    'straight': { len: 26, draw: bootStraight },
-    'angle45': { len: 28, draw: bootAngled },
-    'angle90': { len: 26, draw: boot90 },
-    'emi-band': { len: 34, draw: backshellEmi },
-    'emi-shrink': { len: 30, draw: bootShrink },
-    'strain-relief': { len: 32, draw: backshellStrain },
-    'self-locking': { len: 28, draw: bootStraight }
+    'straight': { len: 26, h: 18, draw: bootStraight },
+    'angle45': { len: 28, h: 18, draw: bootAngled },
+    'angle90': { len: 26, h: 20, draw: boot90 },
+    'emi-band': { len: 34, h: 20, draw: backshellEmi },
+    'emi-shrink': { len: 30, h: 17, draw: bootShrink },
+    'strain-relief': { len: 32, h: 20, draw: backshellStrain },
+    'self-locking': { len: 28, h: 23, draw: backshellSelfLock },
+    /* Katalog çizimi için açı × sonlandırma birleşimleri (yukarıdaki gerekçe) */
+    'emi-band-45': { len: 32, h: 20, draw: backshellEmiAngled },
+    'emi-band-90': { len: 30, h: 22, draw: backshellEmi90 },
+    'strain-relief-45': { len: 34, h: 20, draw: backshellStrainAngled },
+    'strain-relief-90': { len: 32, h: 22, draw: backshellStrain90 },
+    'dust-cover': { len: 26, h: 36, draw: backshellDustCover }
   };
 
   /* ================= Hat üstü elemanlar (merkezlenmiş) ================= */
@@ -706,6 +980,20 @@
     return def.draw();
   }
 
+  /* Buşon / backshell sembolünü ölçüleriyle birlikte döndürür (katalog ve
+   * kütüphane önizlemesi için).
+   *
+   * NEDEN symbolMeta() KULLANILAMAZ: o fonksiyon tanımadığı kimliği SESSİZCE
+   * 'circular-plug'a düşürür. Backshell kimliği ('emi-band' gibi) SYMBOLS'ta
+   * bulunmadığı için kütüphanede bir backshell satırının yanında dairesel fiş
+   * çizilirdi — kullanıcıya YANLIŞ PARÇA göstermek, hiç göstermemekten kötüdür.
+   * Burada bilinmeyen kimlikte null döner ve çağıran taraf çizim yapmaz. */
+  function backshellMeta(type) {
+    const def = BACKSHELL_SYMBOLS[type] || BOOT_SYMBOLS[type];
+    if (!def) return null;
+    return { svg: def.draw(def.len), len: def.len, h: def.h || 20 };
+  }
+
   function renderConnector(type, x, y, scale, flip) {
     const m = symbolMeta(type);
     const sc = scale || 1;
@@ -779,7 +1067,8 @@
 
   window.HSymbols = {
     SYMBOLS, BOOT_SYMBOLS, BACKSHELL_SYMBOLS, COMPONENT_SYMBOLS, NODE_SYMBOLS,
-    symbolMeta, renderConnector, renderBoot, renderBackshell, renderComponent, renderNode,
+    symbolMeta, backshellMeta,
+    renderConnector, renderBoot, renderBackshell, renderComponent, renderNode,
     symbolForTerminal, symbolForTermination
   };
 })();

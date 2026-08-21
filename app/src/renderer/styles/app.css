@@ -100,6 +100,26 @@ button { font-family: inherit; }
 }
 .tab-btn:hover { color: var(--fg-topbar); }
 .tab-btn.active { color: var(--fg-topbar); font-weight: 600; }
+
+/* Sekme başlığındaki BETA rozeti.
+ *
+ * Sekme adının PARÇASI değil, yanına iliştirilen bir işarettir: metne
+ * "(BETA)" diye yazılsaydı sekme adı uzar ve sekme çubuğunun hizası
+ * bozulurdu; ayrıca özellik doğrulandığında adı düzeltmek gerekirdi.
+ * Rozet ayrı bir düğüm olduğu için o gün silinmesi yeter.
+ *
+ * Rengi danger'dır, sayfa afişiyle aynı: kullanıcı sekmede gördüğü işaretin
+ * karşılığını sayfanın en üstünde AYNI renkte bulur.
+ *
+ * `.tab-btn` bir flex kutudur ve `gap` uygular; rozetin kendi margin'i yoktur.
+ * app.js'in applyIcons'ı simgeyi BAŞA ekler (prepend), bu yüzden sondaki
+ * rozet yerinde kalır. */
+.beta-badge {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.5px; line-height: 1;
+  padding: 2px 4px; border-radius: 3px;
+  background: var(--danger-soft); color: var(--danger);
+  border: 1px solid var(--danger);
+}
 #tabIndicator {
   position: absolute; bottom: 0; height: 2.5px; background: var(--accent);
   border-radius: 2px 2px 0 0; transition: left 240ms var(--ease), width 240ms var(--ease);
@@ -195,6 +215,53 @@ button { font-family: inherit; }
 .ctx-menu .ctx-back { color: var(--fg-muted); font-size: 11.5px; padding-top: 4px; padding-bottom: 4px; }
 .ctx-menu .ctx-danger { color: var(--danger); }
 .ctx-menu .ctx-danger:hover { background: var(--danger-soft, var(--bg-hover)); }
+
+/* --- Kütüphane satırı: pin sayısı uyumu ---
+ *
+ * Rozet satırın sağ üstüne mutlak konumlanır; satır dikey akışlıdır (ad /
+ * gerekçe / parça no) ve rozeti akışa sokmak bu düzeni bozardı.
+ *
+ * 'unknown' NÖTRDÜR: uyarı ya da hata rengi ALMAZ. Kayıtta pin sayısı bilgisi
+ * bulunmaması "uymuyor" değil "bilinmiyor" demektir; eksik veriden olumsuz
+ * karar çıkarmak bu kod tabanının her yerinde reddedilmiştir. Bu yüzden
+ * bilinmeyen rozet gri kenarlı ve renksizdir, uymayan ise uyarı rengindedir. */
+.ctx-menu .ctx-lib { position: relative; padding-right: 118px; }
+.ctx-fit-badge {
+  position: absolute; top: 7px; right: 8px; max-width: 106px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.2px;
+  border-radius: 3px; padding: 1px 5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border: 1px solid var(--border-strong); color: var(--fg-muted);
+}
+.ctx-lib-pn { font-size: 10px; color: var(--fg-faint); }
+
+.ctx-menu .ctx-fit-exact .ctx-fit-badge {
+  border-color: var(--success); color: var(--success);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+}
+.ctx-menu .ctx-fit-common .ctx-fit-badge {
+  border-color: var(--accent); color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.ctx-menu .ctx-fit-range .ctx-fit-badge {
+  border-color: var(--accent); color: var(--accent);
+}
+/* Bilinmiyor: nötr — kenarlık kesikli (renksiz ayırt edici), zemin yok. */
+.ctx-menu .ctx-fit-unknown .ctx-fit-badge {
+  border-style: dashed; border-color: var(--border-strong); color: var(--fg-muted);
+}
+.ctx-menu .ctx-fit-mismatch .ctx-fit-badge {
+  border-color: var(--warn); color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+/* Uyum derecesi satırın sol kenarında da işaretlenir: rozeti okumadan da
+   listede göz gezdirilebilsin. Bilinmiyor burada da nötr (soluk gri). */
+.ctx-menu .ctx-lib { border-left: 3px solid transparent; }
+.ctx-menu .ctx-fit-exact { border-left-color: var(--success); }
+.ctx-menu .ctx-fit-common { border-left-color: var(--accent); }
+.ctx-menu .ctx-fit-range { border-left-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.ctx-menu .ctx-fit-unknown { border-left-color: var(--border-strong); }
+.ctx-menu .ctx-fit-mismatch { border-left-color: var(--warn); }
 .ctx-len-row {
   display: flex; align-items: center; gap: 8px; padding: 5px 9px 8px;
 }
@@ -296,13 +363,83 @@ button { font-family: inherit; }
   transition: stroke var(--speed) var(--ease), filter var(--speed) var(--ease);
 }
 .conn-group:hover .conn-box { stroke: var(--accent); }
-.conn-box.selected { stroke: var(--success); stroke-width: 2.5; filter: drop-shadow(0 0 5px rgba(30, 138, 69, 0.35)); }
+/* SEÇİM ÇERÇEVESİ — CİNSİYETE GÖRE
+ *
+ * Eskiden her seçim aynı yeşildi. Kablo demetinde en sık yapılan hata yanlış
+ * cinsiyetteki konektörü eşlemektir; seçili öğenin cinsiyeti çerçevede
+ * görünürse hata seçim anında fark edilir.
+ *
+ * RENK TEK AYIRT EDİCİ DEĞİLDİR (renk körlüğü ve gri baskı):
+ *   · pin    → düz çizgi   + mavi (--accent)
+ *   · soket  → kesik çizgi + yeşil (--success)
+ *   · herm   → noktalı     + turuncu (--warn)
+ * Ayrıca kutunun üstündeki cinsiyet rozetinde dolu daire / halka / yarım
+ * daire şekilleri aynı bilgiyi üçüncü kez verir.
+ *
+ * Renkler theme.css DEĞİŞKENLERİNDEN gelir; sabit renk kodu yazılmaz, iki
+ * temada da okunur. Parıltı currentColor üzerinden color-mix ile üretilir —
+ * böylece drop-shadow da temayı izler. */
+.conn-box.selected {
+  stroke: var(--success); stroke-width: 2.5;
+  color: var(--success);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 40%, transparent));
+}
+.conn-box.selected.sel-pin { stroke: var(--accent); color: var(--accent); }
+.conn-box.selected.sel-socket { stroke: var(--success); color: var(--success); stroke-dasharray: 7 3.5; }
+.conn-box.selected.sel-herm { stroke: var(--warn); color: var(--warn); stroke-dasharray: 1.5 3; }
 .conn-title-bar { fill: var(--node-title); cursor: grab; }
 .conn-group:active .conn-title-bar { cursor: grabbing; }
 .conn-title-text { fill: #fff; font-size: 12px; font-weight: 600; }
 .conn-title-badge { fill: rgba(255, 255, 255, 0.62); font-size: 9.5px; }
 .conn-sub-text { fill: var(--fg-muted); font-size: 9.5px; }
 .conn-acc-text { fill: var(--success); font-size: 9px; }
+
+/* --- Kanvas üstü düzenleme şeridi (yalnızca seçili konektörde) ---
+ *
+ * Şerit kutunun ÜSTÜNDE yüzer. Küçük ve sönük durur; amacı çizimin bir
+ * parçası gibi görünmek değil, seçili öğenin geçici bir aracı olmaktır. */
+.conn-edit-strip { cursor: default; }
+.conn-edit-strip .strip-btn {
+  fill: var(--bg-panel); stroke: var(--border-strong); stroke-width: 1;
+}
+.conn-edit-strip .strip-text { font-size: 10px; fill: var(--fg); font-weight: 600; }
+.conn-edit-strip .gender-badge { cursor: pointer; }
+.conn-edit-strip .gender-badge:hover .strip-btn { fill: var(--bg-hover); stroke: var(--accent); }
+/* Şekil = ikinci ayırt edici: dolu daire (pin), halka (soket), yarım (herm) */
+.conn-edit-strip .gender-mark { stroke-width: 1.6; }
+.conn-edit-strip .gender-pin .gender-mark { fill: var(--accent); stroke: var(--accent); }
+.conn-edit-strip .gender-socket .gender-mark { fill: none; stroke: var(--success); }
+.conn-edit-strip .gender-herm .gender-mark { fill: none; stroke: var(--warn); }
+.conn-edit-strip .gender-herm .gender-half { fill: var(--warn); stroke: none; }
+.conn-edit-strip .gender-pin .strip-text { fill: var(--accent); }
+.conn-edit-strip .gender-socket .strip-text { fill: var(--success); }
+.conn-edit-strip .gender-herm .strip-text { fill: var(--warn); }
+
+.conn-edit-strip .pc-value { font-variant-numeric: tabular-nums; font-size: 11px; }
+.conn-edit-strip .pc-hit { fill: transparent; stroke: none; }
+.conn-edit-strip .pc-btn { cursor: pointer; }
+.conn-edit-strip .pc-btn .pc-sign { font-size: 13px; fill: var(--accent); font-weight: 700; }
+.conn-edit-strip .pc-btn:hover .pc-hit { fill: var(--accent-soft); }
+/* Sönük düğme: sebebi ipucu balonunda yazar (bkz. drawPinStepBtn). */
+.conn-edit-strip .pc-btn.disabled { cursor: not-allowed; }
+.conn-edit-strip .pc-btn.disabled .pc-sign { fill: var(--fg-faint); }
+.conn-edit-strip .pc-btn.disabled:hover .pc-hit { fill: transparent; }
+.conn-edit-strip .pin-counter.fixed .strip-btn { stroke-dasharray: 3 2; }
+
+/* Pin satırının görünmez çift tık bandı — çizimde HİÇBİR iz bırakmaz. */
+.pin-row-hit { fill: transparent; stroke: none; cursor: default; }
+.conn-group .pin-row-hit:hover { fill: var(--accent-soft); opacity: 0.5; }
+
+/* --- Yerinde (inline) metin düzenleme --- */
+.inline-edit { overflow: visible; }
+.canvas-inline-input {
+  width: 100%; height: 100%; box-sizing: border-box;
+  border: 1.5px solid var(--accent); border-radius: 3px;
+  background: var(--bg-input); color: var(--fg);
+  font-family: inherit; font-size: 11px; font-weight: 600;
+  padding: 0 4px; outline: none;
+}
+.canvas-inline-input:focus { box-shadow: 0 0 0 2px var(--accent-soft); }
 
 .pin-dot {
   fill: var(--pin-fill); stroke: var(--pin-stroke); stroke-width: 1.3; cursor: crosshair;
@@ -672,6 +809,24 @@ button { font-family: inherit; }
   transition: background var(--speed) var(--ease);
 }
 .modal-actions button:hover { background: var(--success-hover); }
+/* İkincil eylem (Kapat / Vazgeç): onay yeşilini yalnızca ilerleten düğme
+   taşımalı, yoksa kapı kipinde "Kapat" da onay gibi okunur. */
+.modal-actions button.btn-secondary { background: var(--bg-sunken); color: var(--fg); border: 1px solid var(--border); }
+.modal-actions button.btn-secondary:hover { background: var(--bg-hover); }
+
+/* ---- PDF dışa aktarma kapısı ---- */
+.gate-lead {
+  font-size: 12.5px; line-height: 1.5; padding: 10px 12px; border-radius: var(--radius-sm);
+  border-left: 3px solid var(--border); margin-bottom: 4px;
+}
+.gate-lead.sev-error { border-left-color: var(--danger); background: var(--danger-soft); }
+.gate-lead.sev-warning { border-left-color: var(--warn); background: var(--warn-soft); }
+/* Kapıdan antet alanına atlandığında kutuyu kısa süre işaretler. */
+@keyframes fieldFlash {
+  from { box-shadow: 0 0 0 3px var(--warn); }
+  to { box-shadow: 0 0 0 3px transparent; }
+}
+.field-flash { animation: fieldFlash 1200ms var(--ease); border-color: var(--warn) !important; }
 
 .mini-table { width: 100%; border-collapse: collapse; }
 .mini-table th { background: var(--bg-sunken); color: var(--fg-muted); font-size: 10.5px; text-align: left; padding: 5px 7px; border: 1px solid var(--border); }
@@ -948,6 +1103,15 @@ button { font-family: inherit; }
 .wire-group.net-hi .wire-label-bg { stroke: var(--accent); stroke-width: 1.2; }
 .pin-dot.net-hi { stroke: var(--accent); stroke-width: 2.4; }
 
+/* Nete hiç dokunmayan VARLIK kutuları (konektör / terminal / nokta / eleman).
+ * Kablolardan daha AZ söndürülür (0.13 değil 0.22): kutular şemanın iskeleti
+ * olduğu için tamamen kaybolduklarında vurgulanan hattın nereye gittiği de
+ * okunamaz hâle geliyordu — sönen şey bağlam, hedef değil.
+ * pointer-events açık bırakılır: soluk bir konektöre tıklayıp vurguyu ona
+ * taşımak, vurguyu önce kapatmayı gerektirmemeli. */
+.conn-group.ent-dim, .term-group.ent-dim,
+.node-group.ent-dim, .comp-group.ent-dim { opacity: 0.22; }
+
 /* Tanımsız güzergâh / uzunluk */
 .wire-line.route-undefined { stroke-dasharray: 9 6; opacity: 0.85; }
 
@@ -1045,6 +1209,21 @@ button { font-family: inherit; }
 .cirris-sum-l { font-size: 10.5px; color: var(--fg-muted); margin-top: 2px; }
 
 .cirris-banner { margin-bottom: 12px; }
+
+/* BETA afişi — sayfanın en üstündeki kalıcı uyarı.
+ *
+ * Kendi kutu stili YOKTUR: `warn-banner` ile birlikte kullanılır, buradaki
+ * kural yalnızca rengi turuncudan (warn) kırmızıya (danger) çeker. Sayfada
+ * zaten bir warn-banner var ("kontak direnci payı girilmedi"); ikisi aynı
+ * renkte olsaydı BETA uyarısı, bir alan doldurulunca kaybolan geçici bir
+ * eksiklik gibi okunurdu. Bu uyarı ise özelliğin DURUMUDUR, kaybolmaz.
+ *
+ * Üst kenar kalınlaştırılmıştır: afiş sayfanın ilk düğümü olduğu için üstünde
+ * hiçbir şey yoktur ve ince kenarla panelin boşluğuna karışır. */
+.cirris-beta-banner {
+  background: var(--danger-soft); border-color: var(--danger); color: var(--danger);
+  border-top-width: 3px; font-weight: 600; margin-bottom: 14px;
+}
 
 .cirris-ok { font-size: 11.5px; color: var(--success); font-weight: 600; }
 .cirris-finding {

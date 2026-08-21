@@ -511,6 +511,98 @@ t('iletken / yalıtım ayrımı raporlanabilir', () => {
   near(b.conductorGPerM, 2.9516, 0.005, 'iletken payı');
   near(b.insulationGPerM, 0.8806, 0.005, 'yalıtım payı');
   near(b.conductorGPerM + b.insulationGPerM, b.totalGPerM, 0.001, 'paylar toplamı');
+  /* Mevcut çağıranların okuduğu alanların anlamı DEĞİŞMEDİ: source hâlâ
+     yöntemdir (tip adı değil), bayrak eklemek bunu bozmamalı. */
+  eq(b.source, 'hesaplanan', 'source alanının anlamı değişmiş');
+});
+
+/* ----- wireMassBreakdown: sessiz varsayım tuzağı kapatıldı -----
+ * Fonksiyon parça numarası çözülemeyen kabloyu varsayılan tipe düşürüyor ama
+ * bunu SÖYLEMİYORDU; çağıran varsayımı "bilinen" diye raporlardı. Aşağıdaki
+ * testlerin asıl değeri, bayrağın projectMass'in assumedWireCount ölçütüyle
+ * AYNI olduğunu kanıtlamaktır — iki ayrı "varsayım" kavramı doğarsa yakalanır. */
+
+t('parça numarası çözülen kabloda breakdown.assumed false', () => {
+  const { s, w } = oneWire();
+  const b = HMass.wireMassBreakdown(s, w);
+  eq(b.assumed, false, 'parça numarası varken varsayım işaretlendi');
+  eq(b.assumedTypeId, null, 'varsayım yokken tip yazılmış');
+  ok(b.totalGPerM > 0, 'değer üretilmedi');
+});
+
+t('parça numarası çözülemeyen kabloda breakdown.assumed true ve tip yazılı', () => {
+  const { s, w } = oneWire({ partNumber: 'BİLİNMEYEN-KABLO-99' });
+  const b = HMass.wireMassBreakdown(s, w);
+  eq(b.assumed, true, 'varsayım işaretlenmedi — sessiz düşüş tuzağı geri geldi');
+  eq(b.assumedTypeId, HMass.DEFAULT_TYPE, 'hangi tipe düşüldüğü söylenmiyor');
+  ok(b.totalGPerM > 0, 'varsayılan tipten değer üretilmedi');
+});
+
+t('breakdown.assumed ile wireMassPerM.assumed AYNI ölçüte dayanır', () => {
+  /* Aynı kablo iki yoldan sorulur; cevaplar ayrışırsa ikinci bir varsayım
+     kavramı doğmuş demektir. */
+  [{ partNumber: 'M22759/16-22', awg: '22' },
+    { partNumber: 'BİLİNMEYEN-KABLO-99', awg: '22' },
+    { partNumber: '', awg: '22' },
+    { partNumber: 'M27500-22TG2T14', awg: '22' }].forEach((o) => {
+    const { s, w } = oneWire(o);
+    const perM = HMass.wireMassPerM(s, w);
+    const b = HMass.wireMassBreakdown(s, w);
+    eq(b.assumed, perM.assumed,
+      'ayrıştı (' + (o.partNumber || 'parça no yok') + '): breakdown=' + b.assumed +
+      ' wireMassPerM=' + perM.assumed);
+    /* Bilinen/bilinmeyen ayrımı da aynı olmalı: biri değer üretip diğeri
+       üretmiyorsa ölçüt yine ikiye ayrılmış demektir. */
+    eq(b.totalGPerM != null, perM.known,
+      'değer üretme kararı ayrıştı (' + (o.partNumber || 'parça no yok') + ')');
+  });
+});
+
+t('breakdown.assumed, projectMass.assumedWireCount ile sayı sayı tutuyor', () => {
+  /* Projedeki kabloları tek tek breakdown'dan sorup sayınca çekirdek modülün
+     kendi sayacıyla aynı sayı çıkmalı — bu testin ASIL değeri budur. */
+  const check = (s) => {
+    const m = HMass.projectMass(s);
+    let n = 0;
+    (Array.isArray(s.wires) ? s.wires : []).forEach((w) => {
+      if (!w) return;
+      const b = HMass.wireMassBreakdown(s, w);
+      /* assumedWireCount yalnızca DEĞER ÜRETİLEN kabloları sayar; kütlesi hiç
+         bilinmeyen kablo varsayım değil, bilinmeyendir. */
+      if (b.assumed && b.totalGPerM != null) n++;
+    });
+    eq(n, m.assumedWireCount, 'varsayım sayısı ayrıştı');
+    return n;
+  };
+  check(HDemo.build());
+  /* Karşı sınama: sayaç sabit sıfır değil, veriye bağlı hareket ediyor. */
+  const { s } = oneWire({ partNumber: 'BİLİNMEYEN-KABLO-99' });
+  eq(check(s), 1, 'varsayım üretilen projede sayaç 1 olmalı');
+  const { s: s2 } = oneWire();
+  eq(check(s2), 0, 'parça numarası çözülen projede varsayım sayılmamalı');
+});
+
+t('kütlesi hiç bilinmeyen kabloda breakdown varsayım İDDİA ETMEZ', () => {
+  /* Tablo dışı AWG: varsayılan tip de değer üretemez. Bilinmeyen, "varsayıldı"
+     diye raporlanmamalı — sıfır uydurmamakla aynı ilke. */
+  const { s, w } = oneWire({ awg: '999', partNumber: '' });
+  const b = HMass.wireMassBreakdown(s, w);
+  eq(b.totalGPerM, null, 'bilinmeyen kütle sayıya çevrilmiş');
+  eq(b.assumed, false, 'değer üretilmeden varsayım iddia edildi');
+  eq(b.assumedTypeId, null);
+  eq(b.conductorGPerM, null);
+  eq(b.source, 'bilinmiyor');
+});
+
+t('breakdown bozuk / eksik girdide çökmez', () => {
+  /* null/undefined kablo listede YOK: HSchema.wireAwg zaten kablo nesnesi
+     bekliyor ve wireMassPerM de onu korumasız çağırıyor. Bayrak eklerken
+     fonksiyonun dayanıklılık sözleşmesi genişletilmedi — sınanmayan güvence
+     vermek, veri uydurmakla aynı türden bir yanlıştır. */
+  [{}, { partNumber: 42 }, { partNumber: 'M22759/16-22', awg: 'zzz' }, 'metin'].forEach((bad) => {
+    const b = HMass.wireMassBreakdown(HSchema.createEmpty(), bad);
+    ok(b && typeof b.assumed === 'boolean', 'çıktı üretilmedi: ' + JSON.stringify(bad));
+  });
 });
 
 t('parça numarası çözülemeyen kablo VARSAYIM olarak işaretlenir', () => {
@@ -521,11 +613,347 @@ t('parça numarası çözülemeyen kablo VARSAYIM olarak işaretlenir', () => {
   ok(/varsayılan/.test(m.source), m.source);
 });
 
+/* ----- Koaksiyel: katalog "bilmiyorum" dediğinde varsayıma düşülmez -----
+ * data/wirespec.js koaksiyellerde massGm'i BİLEREK null bırakıyor ("uydurulmadı").
+ * RG-316 örgü ekran + dielektrik + kılıf taşır; aynı nominal AWG'de M22759/16
+ * montaj telinden bambaşka ağırlıktadır. Oraya varsayılan tipin gramını koyup
+ * "varsayıldı" demek, BAŞKA BİR NESNENİN değerini bu nesneninmiş gibi
+ * raporlamaktır — `assumed` "makul varsayılan" diye okunur ve orada makul değildir. */
+
+t('katalogda kütlesi olmayan tipte (koaksiyel) DEĞER ÜRETİLMEZ', () => {
+  const { s, w } = oneWire({ partNumber: 'RG-316', awg: '' });
+  /* Ön koşul: tip gerçekten çözülüyor ve katalog kütlesini bilmediğini söylüyor. */
+  eq(HWireSpec.parsePartNumber('RG-316').typeId, 'RG-316', 'tip çözülemedi — test anlamsız');
+  eq(HWireSpec.massPerMeter('RG-316', ''), null, 'katalog koaksiyel ağırlığı vermeye başlamış');
+  const m = HMass.wireMassPerM(s, w);
+  eq(m.known, false, 'katalog bilmiyorum derken değer üretildi');
+  eq(m.assumed, false, 'uydurulan değere "varsayıldı" etiketi yapıştırıldı');
+  eq(m.gPerM, null, 'bilinmeyen kütle sayıya çevrilmiş');
+  ok(/RG-316/.test(m.source), 'hangi tipin kütlesinin bilinmediği yazılmıyor: ' + m.source);
+});
+
+t('koaksiyel SESSİZCE varsayılan tipin kütlesine düşmüyor', () => {
+  /* Karşı sınama: known/assumed bayrakları doğru olsa bile sayı geri düşmüş
+     olabilir. Değer varsayılan tipinkine EŞİT ÇIKMAMALI. */
+  const coax = oneWire({ partNumber: 'RG-316', awg: '22' });
+  const def = oneWire({ partNumber: '', awg: '22' });
+  const dm = HMass.wireMassPerM(def.s, def.w);
+  ok(dm.known && dm.assumed, 'varsayılan tip yolu çalışmıyor — sınama anlamsız');
+  const cm = HMass.wireMassPerM(coax.s, coax.w);
+  ok(cm.gPerM !== dm.gPerM, 'koaksiyel ' + HMass.DEFAULT_TYPE + ' kütlesine düşmüş: ' + cm.gPerM);
+  eq(HMass.wireMass(coax.s, coax.w).known, false, 'kablo kütlesi bilinen sayıldı');
+  eq(HMass.wireMass(coax.s, coax.w).grams, 0, 'bilinmeyen kütle grama çevrilmiş');
+});
+
+t('koaksiyelin ÇAPI hâlâ biliniyor (kütle ile çap yolu ayrı)', () => {
+  /* Ayrımın kanıtı: katalog koaksiyelin AĞIRLIĞINI bilmiyor ama ÇAPINI biliyor
+     (fixedOdMm). Kütle yolundaki kural çap yoluna taşınırsa bu test düşer. */
+  const { s, w } = oneWire({ partNumber: 'RG-316', awg: '' });
+  const od = HMass.wireOd(s, w);
+  eq(od.known, true, 'koaksiyel çapı da bilinmiyor sayılmış');
+  eq(od.assumed, false, 'gerçek katalog çapı varsayım işaretlendi');
+  near(od.od, 2.49, 0.001, 'RG-316 dış çapı');
+  /* Demet çapı hesabı bu kablodan hâlâ besleniyor. */
+  ok(HMass.segmentSummary(s)[0].odMm >= 2.49, 'koaksiyel demet çapına girmedi');
+});
+
+t('koaksiyel BİLİNMEYEN kalem olarak sayılıyor, varsayım olarak değil', () => {
+  const { s, w } = oneWire({ partNumber: 'RG-316', awg: '' });
+  const m = HMass.projectMass(s);
+  eq(m.wires, 0, 'bilinmeyen kablo kütlesi toplama girdi');
+  eq(m.assumedWireCount, 0, 'koaksiyel varsayım sayıldı');
+  eq(m.unknownWireCount, 1, 'koaksiyel bilinmeyen sayılmadı');
+  ok(m.unknown.some((x) => /RG-316/.test(x)), 'bilinmeyen listesinde koaksiyel yok: ' + m.unknown.join(' | '));
+  /* Kablonun kendisi bilinmiyor ama üstündeki kılıf hâlâ hesaplanabilir:
+     kılıf kütlesi çaptan gelir, çap biliniyor. */
+  w.sleeveType = 'convoluted';
+  ok(HMass.projectMass(s).sleeving > 0, 'kılıf kütlesi de düştü — çap yolu bozulmuş');
+});
+
+t('koaksiyelde wireMassPerM ile wireMassBreakdown aynı kararı veriyor', () => {
+  ['RG-316', 'RG-142', 'RG-178'].forEach((pn) => {
+    const { s, w } = oneWire({ partNumber: pn, awg: '' });
+    const perM = HMass.wireMassPerM(s, w);
+    const b = HMass.wireMassBreakdown(s, w);
+    eq(perM.known, false, pn + ' değer üretti');
+    eq(b.totalGPerM, null, pn + ' breakdown değer üretti');
+    eq(b.assumed, perM.assumed, pn + ' varsayım kararı ayrıştı');
+    eq(b.assumed, false, pn + ' varsayım iddia etti');
+    eq(b.assumedTypeId, null, pn + ' varsayım tipi yazılmış');
+    eq(b.conductorGPerM, null, pn + ' iletken payı uydurulmuş');
+  });
+});
+
+t('tanınmayan tipte VARSAYIM hakkı korunuyor (iki durum birleştirilmedi)', () => {
+  /* "İkisi de bilinmiyor, sadeleştirelim" diyen biri bu testi düşürür:
+     hiçbir bilgi yokken tipik montaj teli varsaymak meşrudur, katalog
+     "bilmiyorum" derken başka bir telin değerini koymak değildir. */
+  [{ partNumber: 'BİLİNMEYEN-KABLO-99', awg: '22' }, { partNumber: '', awg: '22' }].forEach((o) => {
+    const { s, w } = oneWire(o);
+    const m = HMass.wireMassPerM(s, w);
+    eq(m.known, true, (o.partNumber || 'parça no yok') + ' için taban değer üretilmedi');
+    eq(m.assumed, true, (o.partNumber || 'parça no yok') + ' varsayım işaretlenmedi');
+    eq(HMass.wireMassBreakdown(s, w).assumed, true, 'breakdown ayrıştı');
+  });
+});
+
 t('tablo dışı AWG kütlesi bilinmiyor kalır, sıfır değil', () => {
   const { s, w } = oneWire({ awg: '999', partNumber: '' });
   const m = HMass.wireMassPerM(s, w);
   eq(m.known, false);
   eq(m.gPerM, null, 'bilinmeyen kütle sayıya çevrilmiş');
+});
+
+/* ==================================================================== */
+console.log('\n=== Elle girilen birim kütle (wire.massGPerM, g/m) ===');
+
+/* Bu bölüm bir ÇIKMAZ SOKAĞIN kapandığını sınar: katalog koaksiyellerin birim
+ * ağırlığını bilmediğini söylüyor (ve BİLEREK uydurmuyor), kullanıcının ise o
+ * satırı kapatacak hiçbir alanı yoktu. Alan eklendi; buradaki testlerin yarısı
+ * alanın ÇALIŞTIĞINI, diğer yarısı ise alan BOŞKEN eski üç durumlu davranışın
+ * (değer / bilinmiyor / yok) hiç değişmediğini bekçiler. */
+
+t('elle girilen değer katalog hesabının ÖNÜNE geçer', () => {
+  const { s, w } = oneWire();                       // M22759/16 AWG22 -> 3.832 g/m
+  near(HMass.wireCatalogMassPerM(s, w).gPerM, 3.832, 0.01, 'ön koşul: katalog değeri');
+  w.massGPerM = 6.5;
+  const m = HMass.wireMassPerM(s, w);
+  eq(m.known, true, 'elle girilen değer bilinmiyor sayıldı');
+  eq(m.gPerM, 6.5, 'katalog değeri kullanıcınınkini ezmiş');
+  eq(m.assumed, false, 'kullanıcının ÖLÇÜMÜ varsayım diye işaretlendi');
+  ok(/elle/.test(m.source), 'kütlenin nereden geldiği yazılmıyor: ' + m.source);
+  /* Katalog kendi cevabını vermeye devam eder — denetçi "neyi eziyorsun"
+     diyebilmek için ona muhtaçtır. */
+  near(HMass.wireCatalogMassPerM(s, w).gPerM, 3.832, 0.01, 'katalog yolu ezilmiş');
+  near(HMass.wireMass(s, w).grams, 6.5, 0.01, '1 m kabloda gram = g/m');
+});
+
+t('koaksiyelde girilen değer kalemi KAPATIR (çıkmaz sokak açıldı)', () => {
+  const { s, w } = oneWire({ partNumber: 'RG-316', awg: '', lengthMm: 450 });
+  /* Ön koşul: alan boşken kalem hâlâ bilinmiyor. */
+  eq(HMass.projectMass(s).unknownWireCount, 1, 'ön koşul bozuk');
+  w.massGPerM = 12.0;                               // ölçülmüş değer (g/m)
+  const m = HMass.wireMassPerM(s, w);
+  eq(m.known, true, 'girilen değerle bile bilinmiyor kaldı');
+  eq(m.assumed, false, 'girilen değer varsayım sayıldı');
+  eq(m.gPerM, 12.0);
+  const pm = HMass.projectMass(s);
+  eq(pm.unknownWireCount, 0, 'bilinmeyen kablo sayacı düşmedi');
+  eq(pm.knownWireCount, 1);
+  eq(pm.assumedWireCount, 0, 'ölçülen değer varsayım sayacına yazıldı');
+  near(pm.wires, 12.0 * 0.45, 0.01, 'kütle toplama girmedi');
+  ok(!pm.unknown.some((x) => /RG-316/.test(x)), 'kapatılan kalem hâlâ listede');
+});
+
+t('alan BOŞKEN üç durumlu davranış aynen çalışıyor (gerileme yakalayıcı)', () => {
+  /* Alanın varlığı eski kararların HİÇBİRİNİ değiştirmemelidir:
+       değer      -> M22759/16 hesaplanır
+       bilinmiyor -> koaksiyel varsayıma düşmez
+       yok        -> tanınmayan tip varsayılan tiple hesaplanır */
+  const bos = oneWire();
+  eq(bos.w.massGPerM, null, 'varsayılan null değil');
+  near(HMass.wireMassPerM(bos.s, bos.w).gPerM, 3.832, 0.01, 'değer durumu bozuldu');
+  eq(HMass.wireMassPerM(bos.s, bos.w).assumed, false);
+
+  const coax = oneWire({ partNumber: 'RG-316', awg: '' });
+  eq(HMass.wireMassPerM(coax.s, coax.w).known, false, 'bilinmiyor durumu bozuldu');
+  eq(HMass.wireMassPerM(coax.s, coax.w).assumed, false, 'koaksiyel varsayıma düşürüldü');
+
+  const yok = oneWire({ partNumber: 'BİLİNMEYEN-KABLO-99' });
+  eq(HMass.wireMassPerM(yok.s, yok.w).known, true, 'yok durumu bozuldu');
+  eq(HMass.wireMassPerM(yok.s, yok.w).assumed, true, 'varsayım hakkı kaybolmuş');
+
+  /* ESKİ PROJE: alan dosyada HİÇ YOK (undefined) — null ile aynı davranmalı. */
+  const eski = oneWire();
+  delete eski.w.massGPerM;
+  eq('massGPerM' in eski.w, false, 'kurulum bozuk');
+  near(HMass.wireMassPerM(eski.s, eski.w).gPerM, 3.832, 0.01, 'eski proje kütlesi değişti');
+});
+
+t('negatif ve geçersiz değer BİLİNMİYOR sayılır, katalog yoluna düşülür', () => {
+  /* Denetçi negatifi zaten reddeder; burada sınanan, elle düzenlenmiş ya da
+     bozuk bir dosyanın modele negatif kütle sokamamasıdır. */
+  [-5, 'on gram', NaN, Infinity, {}].forEach((bad) => {
+    const { s, w } = oneWire();
+    w.massGPerM = bad;
+    const m = HMass.wireMassPerM(s, w);
+    near(m.gPerM, 3.832, 0.01, JSON.stringify(bad) + ' için kataloga düşülmedi');
+    eq(HMass.manualWireMassPerM(s, w).gPerM, null, JSON.stringify(bad) + ' değer sayıldı');
+  });
+  /* Koaksiyelde geçersiz değer kalemi KAPATMAZ: bozuk veri, veri değildir. */
+  const c = oneWire({ partNumber: 'RG-316', awg: '' });
+  c.w.massGPerM = -1;
+  eq(HMass.wireMassPerM(c.s, c.w).known, false, 'negatif değerle kalem kapandı');
+});
+
+t('0 g/m geçerli bir DEĞERDİR (boş alandan farkı budur)', () => {
+  /* massG ile aynı sözleşme: 0 bir iddiadır ("ağırlığı yok"), boş alan
+     iddiasızdır. İkinci bir kural icat edilmedi. */
+  const { s, w } = oneWire({ partNumber: 'RG-316', awg: '' });
+  w.massGPerM = 0;
+  const m = HMass.wireMassPerM(s, w);
+  eq(m.known, true, '0 g/m bilinmiyor sayıldı');
+  eq(m.gPerM, 0);
+  const pm = HMass.projectMass(s);
+  eq(pm.unknownWireCount, 0, '0 g/m girilen kablo hâlâ bilinmiyor');
+  eq(pm.wires, 0);
+});
+
+t('metin biçimli sayı (elle düzenlenmiş dosya) okunur', () => {
+  const { s, w } = oneWire({ partNumber: 'RG-316', awg: '' });
+  w.massGPerM = '12.5';
+  eq(HMass.wireMassPerM(s, w).gPerM, 12.5, 'JSON metni sayıya çevrilmedi');
+});
+
+t('wireMassPerM ile wireMassBreakdown elle girilen değerde de AYNI kararı verir', () => {
+  /* İki yolun ayrışmaması bu paketin eski bir bekçiliğidir; yeni yol da aynı
+     ölçüte bağlanmalıdır. */
+  [{ partNumber: 'M22759/16-22', awg: '22' }, { partNumber: 'RG-316', awg: '' },
+    { partNumber: 'BİLİNMEYEN-KABLO-99', awg: '22' }].forEach((o) => {
+    const { s, w } = oneWire(o);
+    w.massGPerM = 7.25;
+    const perM = HMass.wireMassPerM(s, w);
+    const b = HMass.wireMassBreakdown(s, w);
+    eq(perM.gPerM, 7.25, o.partNumber + ' perM ayrıştı');
+    eq(b.totalGPerM, 7.25, o.partNumber + ' breakdown ayrıştı');
+    eq(b.assumed, perM.assumed, o.partNumber + ' varsayım kararı ayrıştı');
+    eq(b.assumed, false, o.partNumber + ' ölçüm varsayım sayıldı');
+    eq(b.assumedTypeId, null);
+    /* AYRIM UYDURULMAZ: kullanıcı tek sayı girdi, iletken/yalıtım payını
+       bilmiyoruz. Katalogun oranıyla bölmek ölçümü varsayımla karıştırırdı. */
+    eq(b.conductorGPerM, null, o.partNumber + ' iletken payı uydurulmuş');
+    eq(b.insulationGPerM, null, o.partNumber + ' yalıtım payı uydurulmuş');
+    ok(/elle/.test(b.source), 'kütlenin kaynağı yazılmıyor: ' + b.source);
+  });
+});
+
+t('elle girilen kütle ÇAP yolunu etkilemez (iki yol ayrı kalmalı)', () => {
+  const { s, w } = oneWire({ partNumber: 'RG-316', awg: '' });
+  const odBefore = HMass.wireOd(s, w);
+  const segBefore = HMass.segmentSummary(s)[0];
+  w.massGPerM = 99;
+  const odAfter = HMass.wireOd(s, w);
+  eq(odAfter.od, odBefore.od, 'kütle alanı çapı değiştirdi');
+  eq(odAfter.known, odBefore.known);
+  eq(odAfter.assumed, odBefore.assumed);
+  eq(odAfter.source, odBefore.source);
+  const segAfter = HMass.segmentSummary(s)[0];
+  eq(segAfter.odMm, segBefore.odMm, 'demet çapı kütleden etkilendi');
+  eq(segAfter.unknownOdCount, segBefore.unknownOdCount);
+  /* Ama parça KÜTLESİ değişmeli — yoksa değer hiç kullanılmıyor demektir. */
+  ok(segAfter.massPerMeter > segBefore.massPerMeter, 'parça kütlesi güncellenmedi');
+  eq(segAfter.unknownMassCount, 0, 'parça bilinmeyen kütle sayacı düşmedi');
+});
+
+/* ----- Çok damarlı kablo: değer damara değil kabloya aittir -----
+ * Tartılan şey çok damarlı kablonun TAMAMIDIR. 12 damarın her birine yazmak
+ * toplamı 12 katına çıkarırdı ve her satır tek başına makul görünürdü. */
+
+function cableWire(condCount, opts) {
+  const s = HSchema.createEmpty();
+  const a = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
+  const b = HSchema.addConnector(s, { refDes: 'J2', pinCount: 4 });
+  const cab = HSchema.addCable(s, { refDes: 'W1', conductorCount: condCount, awg: '22', partNumber: 'M27500-22TG2T14' });
+  const ws = cab.conductors.map((cd, i) => HSchema.addWire(s, Object.assign({
+    endA: { kind: 'connector', refId: a.id, pinId: HSchema.signalPins(a)[i].id },
+    endB: { kind: 'connector', refId: b.id, pinId: HSchema.signalPins(b)[i].id },
+    cableId: cab.id, conductorId: cd.id, awg: '22', lengthMm: 1000
+  }, opts || {})));
+  return { s, cab, ws };
+}
+
+t('çok damarlı kablonun damarında elle giriş KABUL EDİLMEZ', () => {
+  const { s, cab, ws } = cableWire(4);
+  const pol = HMass.manualWireMassPerM(s, ws[0]);
+  eq(pol.allowed, false, 'çok damarlı kabloda giriş açık kalmış');
+  ok(pol.reason && pol.reason.length > 20, 'gerekçe yazılmamış: ' + pol.reason);
+  ok(new RegExp(cab.refDes).test(pol.reason), 'gerekçe hangi kablo olduğunu söylemiyor');
+});
+
+t('çok damarlı kabloda girilen değer toplamı damar sayısıyla ÇARPMAZ', () => {
+  const { s, ws } = cableWire(4);
+  const before = HMass.projectMass(s).wires;
+  ws.forEach((w) => { w.massGPerM = 45; });          // kablonun TAMAMININ ağırlığı
+  const after = HMass.projectMass(s).wires;
+  eq(after, before, 'damara yazılan değer hesaba katıldı — toplam katlandı');
+  ws.forEach((w) => {
+    eq(HMass.wireMassPerM(s, w).source !== 'elle girildi (g/m)', true, 'değer kullanıldı');
+    eq(HMass.manualWireMassPerM(s, w).gPerM, null);
+    /* Değer SİLİNMEZ: kullanıcının verisidir, denetçi yok sayıldığını yazar. */
+    eq(w.massGPerM, 45, 'kullanıcının girdiği değer silinmiş');
+    eq(HMass.manualWireMassPerM(s, w).present, true, 'girilmiş değer görünmüyor');
+  });
+});
+
+t('tek damarlı kablo kaydında giriş KABUL EDİLİR', () => {
+  /* Sınır: damar ile kablo aynı fiziksel nesneyse çift sayma riski yoktur. */
+  const { s, ws } = cableWire(1);
+  eq(HMass.manualWireMassPerM(s, ws[0]).allowed, true, 'tek damarlı kabloda giriş kapatılmış');
+  ws[0].massGPerM = 8;
+  eq(HMass.wireMassPerM(s, ws[0]).gPerM, 8);
+});
+
+t('kablo kaydı bulunamayan damar bağımsız sayılır', () => {
+  /* Kopuk bağda modelin geri kalanı (AWG, renk, parça no) damarın kendi
+     alanlarına düşer; kütlede farklı davranıp ölçümü çöpe atmak tutarsız
+     olurdu. */
+  const { s, ws } = cableWire(4);
+  ws[0].cableId = 'olmayan_kablo';
+  ws[0].massGPerM = 8;
+  eq(HMass.manualWireMassPerM(s, ws[0]).allowed, true);
+  eq(HMass.wireMassPerM(s, ws[0]).gPerM, 8);
+});
+
+t('bağımsız damarda (cableId yok) giriş her zaman açıktır', () => {
+  const { s, w } = oneWire();
+  eq(HMass.manualWireMassPerM(s, w).allowed, true);
+});
+
+t('elle girilen kütle katalog olmadan da çalışır', () => {
+  /* Kullanıcının verisi data/wirespec.js'e muhtaç değildir; katalog
+     yüklenmemişse bile okunmalıdır (script sırası eksik olan kurulum). */
+  const { s, w } = oneWire({ partNumber: 'RG-316', awg: '' });
+  w.massGPerM = 4.4;
+  const spec = sandbox.HWireSpec;
+  sandbox.HWireSpec = null;
+  try {
+    eq(HMass.wireMassPerM(s, w).gPerM, 4.4, 'katalogsuz ortamda kullanıcı verisi kayboldu');
+    eq(HMass.wireMassBreakdown(s, w).totalGPerM, 4.4, 'breakdown katalogsuz ortamda ayrıştı');
+  } finally { sandbox.HWireSpec = spec; }
+});
+
+/* ----- Bağ bekçisi: alanın GİRİLEBİLİR olduğu doğrulanır -----
+ * Bu bölümün tamamı, kullanıcının değeri GİREBİLDİĞİ varsayımına dayanır.
+ * Denetçideki alan silinir ya da adı yanlış yazılırsa buradaki hesapların
+ * hepsi geçmeye devam eder, ekranda ise yine çıkmaz sokak olur — bu tam
+ * olarak massui-test.js'in anlattığı "yetim modül" hatasıdır. Kaynak metnine
+ * bakmak DOM kurmadan bu kopukluğu yakalar. */
+t('denetçi kablo panelinde birim kütle alanı GERÇEKTEN bağlı', () => {
+  const src = fs.readFileSync(path.join(R, 'ui', 'inspector.js'), 'utf8');
+  ok(/massGPerM/.test(src), 'ui/inspector.js alanı hiç tanımıyor — giriş yolu yok');
+  ok(/Birim Kütle \(g\/m\)/.test(src), 'alanın Türkçe etiketi yok');
+  /* Alan yalnızca tanımlı olmasın, kablo panelinde ÇAĞRILSIN. */
+  ok(/wireMassPerMField\(state, w\)/.test(src), 'alan kablo panelinde çağrılmıyor');
+  /* Yazım hatası istisna fırlatmaz, sessizce undefined döner: kullanılan her
+     HMass adı modülün dışa açtığı listede olmalı. */
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const used = new Set();
+  let mm;
+  const re = /HMass\.([A-Za-z_$][\w$]*)/g;
+  while ((mm = re.exec(code))) used.add(mm[1]);
+  ok(used.size > 0, 'denetçi HMass\'i hiç çağırmıyor');
+  [...used].forEach((n) => ok(Object.keys(HMass).indexOf(n) >= 0, 'HMass.' + n + ' dışa açık değil'));
+});
+
+t('manualWireMassPerM bozuk / eksik girdide çökmez', () => {
+  [null, undefined, 'metin', 42, {}, { massGPerM: 5 }, { cableId: 'x', massGPerM: 5 }].forEach((bad) => {
+    const r = HMass.manualWireMassPerM(HSchema.createEmpty(), bad);
+    ok(r && typeof r.allowed === 'boolean', 'çıktı üretilmedi: ' + JSON.stringify(bad));
+  });
+  [null, undefined, 'metin', 42].forEach((badState) => {
+    const r = HMass.manualWireMassPerM(badState, { cableId: 'x', massGPerM: 5 });
+    ok(r && typeof r.allowed === 'boolean', 'bozuk durumda çıktı üretilmedi');
+  });
 });
 
 /* ==================================================================== */

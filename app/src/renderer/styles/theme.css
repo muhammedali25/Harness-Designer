@@ -41,6 +41,7 @@
   --warn-soft: #fdf3e0;
   --danger: #c0392b;
   --danger-hover: #d9503f;
+  --danger-soft: #fdecea;
   --balloon: #b93a3a;
 
   /* Kanvas öğeleri */
@@ -94,6 +95,7 @@
   --warn-soft: #2c2517;
   --danger: #e05a4a;
   --danger-hover: #ea6f60;
+  --danger-soft: #2e1a18;
   --balloon: #e07a72;
 
   --node-fill: #212c38;

@@ -1308,13 +1308,34 @@ t('Anahtar kapatılınca duran vurgu temizlenir', () => {
   ok(!focused(c), 'anahtar kapandı ama vurgu kaldı');
 });
 
-t('Konektör seçimi net vurgusu açmaz (tüm şemayı boyardı)', () => {
+/* v2.12.0'da konektör seçimi vurgu AÇMIYORDU: netlerinin birleşimi şemanın
+ * tamamına yakınını kapsadığı için vurgu bilgi taşımıyordu. Kullanıcı kararıyla
+ * davranış değişti, ama netleri vurgulayarak değil — konektör seçimi artık
+ * "yalnız kutu" kipini açıyor: kablolar DAHİL her şey söner, seçilen konektör
+ * tek başına parlak kalır. Eski gerekçe bu kapsamda düşer (vurgulanan bir küme
+ * yok, tek nesne var); bu yüzden test tersine çevrildi, silinmedi. */
+t('Konektör seçimi "yalnız kutu" vurgusunu açar', () => {
   const c = makeCanvas({});
   const s = pnState();
   c.setState(s);
   c.sb.HDiagram.setViewOption('highlightNets', true);
   c.sb.HDiagram.setSelection({ type: 'connector', id: s.connectors[0].id });
-  ok(!focused(c), 'konektör seçimi tüm neti vurguladı');
+  ok(focused(c), 'konektör seçimi vurgu açmadı');
+});
+
+/* "Yalnız kutu" kipini net vurgusundan AYIRT EDEN sınama: hiç kablosu olmayan
+ * bir konektör. Vurgu netlerden türeseydi bu konektörün hiçbir neti olmadığı
+ * için vurgu AÇILMAZDI; kutunun kendisinden türediği için açılır. Kablosu olan
+ * konektörle yapılan sınama ikisini ayırt edemez, bu yüzden bilerek kablosuz
+ * konektör kullanılıyor. */
+t('Kablosuz konektör de vurgu açar — vurgu netten değil kutudan geliyor', () => {
+  const c = makeCanvas({});
+  const s = HSchema.createEmpty();
+  const lone = c.sb.HSchema.addConnector(s, { refDes: 'J9', pinCount: 2 });
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('highlightNets', true);
+  c.sb.HDiagram.setSelection({ type: 'connector', id: lone.id });
+  ok(focused(c), 'kablosuz konektör vurgu açmadı — yalnız kutu kipi net üzerinden çalışıyor');
 });
 
 t('Terminal seçimi netini vurgular', () => {

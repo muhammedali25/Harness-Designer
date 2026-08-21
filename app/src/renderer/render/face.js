@@ -39,6 +39,12 @@
     { id: 'dsub', tr: 'D-Sub — 2 Sıra' },
     { id: 'dsub3', tr: 'D-Sub HD — 3 Sıra' },
     { id: 'microd', tr: 'Micro-D — 2 Sıra' },
+    /* Nano-D (MIL-DTL-32139): Micro-D ile aynı 2 sıralı D düzeni ama adımı
+     * yarısı kadardır. Ayrı düzen olmasının gerekçesi kavite ADIMI ve
+     * yarıçapıdır — Micro-D düzeniyle çizilirse aynı kabuğa sığan kavite
+     * sayısı gerçekte olduğundan az görünür. Kimlik data/inserts.js'teki
+     * insertFamily 'nanod' ile BİLEREK aynıdır. */
+    { id: 'nanod', tr: 'Nano-D — 2 Sıra (MIL-DTL-32139)' },
     { id: 'row', tr: 'Tek Sıra (Klemens / Genel)' },
     { id: 'grid', tr: 'Dikdörtgen Izgara' },
     { id: 'header', tr: 'Header / IDC (1. Pim Kare)' },
@@ -47,7 +53,17 @@
     { id: 'usbb', tr: 'USB Tip B (2×2)' },
     { id: 'usbc', tr: 'USB Tip C (A / B sıraları)' },
     { id: 'single', tr: 'Tek Kavite (Faston / Geçmeli)' },
-    { id: 'coax', tr: 'Koaksiyel (Merkez Kontak + Ekran)' }
+    { id: 'coax', tr: 'Koaksiyel (Merkez Kontak + Ekran)' },
+    /* Raf & panel (ARINC 600 / EN 4165 / MIL-DTL-83733): dikdörtgen ızgara ama
+     * kabuğun iki ucunda KILAVUZ PİMİ vardır. 'grid' ile çizilirse pimler
+     * görünmez; oysa yüz diyagramının işi montaj sırasında hangi tarafın nereye
+     * oturduğunu göstermektir. Üç aile tek düzeni paylaşır: yüz çiziminde
+     * ayrıldıkları nokta kavite deseni değil, parça numarasıdır. */
+    { id: 'rack-panel', tr: 'Raf & Panel Modüler (ARINC 600 / EN 4165)' },
+    /* Twinax / triax kombine yuva: merkezde iki kontak, kalanlar çevrede.
+     * 'coax' düzeni TEK merkez kontak çizer ve ikinci kontağı sessizce
+     * yutardı — kavite sayısı yanlış görünürdü. */
+    { id: 'twinax', tr: 'Twinax / Triax — Merkez Çift + Halka' }
   ];
 
   function esc(v) {
@@ -359,6 +375,25 @@
     return { svg: s, outerR: hw + 6, w, h };
   }
 
+  /* Raf & panel kabuğu (ARINC 600 / EN 4165): dikdörtgen gövde + İKİ KILAVUZ PİMİ.
+   *
+   * Kılavuz pimleri KAVİTE DEĞİLDİR: numaralanmaz, tele bağlanmaz. Bu yüzden
+   * kavite çizim döngüsünün dışında, kabuğun bir parçası olarak çizilirler.
+   * Dielektrik alanı pimlerin arasında kalır; kaviteler asla pim bosuna
+   * girmesin diye yerleşim hesabında yanlara ayrıca pay bırakılır. */
+  function rackPanelShell(w, h) {
+    const hw = w / 2, hh = h / 2;
+    let s = '<rect x="' + n1(-hw) + '" y="' + n1(-hh) + '" width="' + n1(w) + '" height="' + n1(h) +
+      '" rx="4" class="fc-shell-outer" />';
+    s += '<rect x="' + n1(-hw + 28) + '" y="' + n1(-hh + 7) + '" width="' + n1(w - 56) + '" height="' + n1(h - 14) +
+      '" rx="3" class="fc-insert" />';
+    [-1, 1].forEach((sg) => {
+      s += '<circle cx="' + n1(sg * (hw - 14)) + '" cy="0" r="10" class="fc-keyway master" />';
+      s += '<circle cx="' + n1(sg * (hw - 14)) + '" cy="0" r="4.4" class="fc-flange-hole" />';
+    });
+    return { svg: s, outerR: hw + 6, w, h };
+  }
+
   /* Koaksiyel: dış iletken + dielektrik + merkez kontak */
   function coaxShell(insertR) {
     const wallR = insertR + WALL;
@@ -499,6 +534,57 @@
       };
     }
 
+    /* Raf & panel: ızgara + kılavuz pimli dikdörtgen kabuk.
+     * Yanlardaki 56 birimlik pay kılavuz pimlerinindir; kaviteler bu payın
+     * içine taşarsa pim bosunun üstüne biner ve numara okunmaz olur. */
+    if (layout === 'rack-panel') {
+      const rows = n > 4 ? 2 : 1;
+      const res = gridPositions(n, Math.ceil(n / rows), PITCH);
+      const w = (res.cols - 1) * PITCH + CR * 2 + 26 + 56;
+      const h = (res.rows - 1) * PITCH + CR * 2 + 26;
+      const shell = rackPanelShell(w, h);
+      return {
+        items: res.pts.map((p, i) => ({ pin: pins[i], x: p.x, y: p.y })),
+        cr: CR, shellSvg: shell.svg, outerR: shell.outerR, shellW: w, shellH: h,
+        w: w + 24, h: h + 26, kind: 'grid'
+      };
+    }
+
+    /* Twinax / triax kombine yuva
+     *
+     * Merkezde İKİ kontak yan yana durur (dengeli çift); fazladan kavite varsa
+     * çevrelerinde tek halkaya dizilir. Halka yarıçapı hem komşu kaviteler hem
+     * de MERKEZ ÇİFT için temizlik bırakacak kadar büyütülür — aksi hâlde
+     * kalabalık düzenlerde daireler üst üste biner ve numaralar okunmaz.
+     * Tek kaviteli durumda kontak merkeze oturur (o zaman düzen koaksiyele
+     * dönüşmüş demektir, ama kabuk YUVARLAK kalır: parça hâlâ twinax gövdesi). */
+    if (layout === 'twinax') {
+      const dx = CR * 1.25;
+      const centerN = Math.min(2, n);
+      const items = [];
+      if (centerN === 1) items.push({ pin: pins[0], x: 0, y: 0 });
+      else {
+        items.push({ pin: pins[0], x: -dx, y: 0 });
+        items.push({ pin: pins[1], x: dx, y: 0 });
+      }
+      const ringN = n - centerN;
+      let R = 0;
+      if (ringN > 0) {
+        R = Math.max(dx + CR * 2.3, (CR * 2.9 * ringN) / (Math.PI * 2));
+        const dir = order === 'ring-ccw' ? -1 : 1;
+        for (let i = 0; i < ringN; i++) {
+          const a = -Math.PI / 2 + dir * (i / ringN) * Math.PI * 2;
+          items.push({ pin: pins[centerN + i], x: Math.cos(a) * R, y: Math.sin(a) * R });
+        }
+      }
+      const insertR = (ringN > 0 ? R : dx) + CR + INSERT_PAD;
+      const shell = roundShell(insertR);
+      return {
+        items, cr: CR, shellSvg: shell.svg, outerR: shell.outerR, insertR,
+        w: shell.outerR * 2 + 24, h: shell.outerR * 2 + 24, kind: 'circular'
+      };
+    }
+
     /* Header / IDC: satır-sütun ızgarası, 1 numaralı pim KARE pad */
     if (layout === 'header') {
       const rows = n > 3 ? 2 : 1;
@@ -526,11 +612,22 @@
       };
     }
 
-    if (layout === 'dsub' || layout === 'dsub3' || layout === 'microd') {
+    /* D biçimli aileler.
+     *
+     * NANO-D NEDEN AYRI: MIL-DTL-32139 adımı (0,635 mm) Micro-D'nin (1,27 mm)
+     * yarısıdır. Çizimde bunu gösteren şey mutlak ölçü değil, kavite yarıçapı
+     * ile adım arasındaki ORANDIR: daha küçük kavite + daha sık adım, aynı
+     * kabuk genişliğine daha çok kavite sığdığını görünür kılar. Micro-D
+     * düzeniyle çizilseydi 51 kaviteli bir Nano-D, 51 kaviteli bir Micro-D
+     * kadar geniş görünürdü — yerleşim kararı buna göre yanlış verilirdi.
+     * Vida kulakları: Micro-D ve Nano-D'de kilitleme jackscrew donanımıyla
+     * yapılır, kabuğun kendi kulağı yoktur (dShell'e screws=false gider). */
+    if (layout === 'dsub' || layout === 'dsub3' || layout === 'microd' || layout === 'nanod') {
       const rows = layout === 'dsub3' ? 3 : 2;
-      const pitch = layout === 'microd' ? 25 : 32;
-      const rowGap = layout === 'microd' ? 24 : 30;
-      const cr = layout === 'microd' ? 9.5 : (layout === 'dsub3' ? 11.5 : CR);
+      const pitch = layout === 'nanod' ? 19 : (layout === 'microd' ? 25 : 32);
+      const rowGap = layout === 'nanod' ? 18 : (layout === 'microd' ? 24 : 30);
+      const cr = layout === 'nanod' ? 7.5
+        : (layout === 'microd' ? 9.5 : (layout === 'dsub3' ? 11.5 : CR));
       const res = rowPositions(n, rows, pitch, rowGap);
       /* Kabuk, kavitelerin GERÇEK yayılımından türetilir (kaydırma dâhil).
        * Payların toplamı, en dış kontağın kenarı ile dielektrik iç kenarı
@@ -541,7 +638,7 @@
       const maxAbsY = (rows - 1) * rowGap / 2;
       const w = (maxAbsX + cr + D_CLEAR + D_CHAMFER * 0.7 + D_INSET_X) * 2;
       const h = (maxAbsY + cr + D_CLEAR + D_INSET_Y) * 2;
-      const shell = dShell(w, h, layout !== 'microd');
+      const shell = dShell(w, h, layout !== 'microd' && layout !== 'nanod');
       return {
         items: res.pts.map((p, i) => ({ pin: pins[i], x: p.x, y: p.y })), cr,
         shellSvg: shell.svg, outerR: shell.outerR,

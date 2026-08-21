@@ -25,6 +25,21 @@
  *       için tipik değerler.
  *   - Birim ağırlık : TABLO DEĞİLDİR, geometriden HESAPLANIR
  *       (bkz. massPerMeter). Yöntem ve malzeme yoğunlukları aşağıda.
+ *
+ * KAPSANAN AİLELER (her birinin dayanağı kendi blok başlığındadır)
+ *   MIL-DTL-22759 (/11, /12, /16, /32) · MIL-DTL-81044 (/12) ·
+ *   MIL-W-16878 (/4, /5) · MIL-DTL-17 koaksiyeller · MIL-STD-1553B twinax ·
+ *   MIL-DTL-27500 çok damarlı (1–7 damar).
+ *
+ * ÜÇ DURUMLU AĞIRLIK SÖZLEŞMESİ (core/mass.js massLookup bunun üstüne kurulu)
+ *   massInfo üç ayrı cevap verir ve üçü BİRBİRİNE KARIŞTIRILMAMALIDIR:
+ *     · nesne + gPerM sayı  -> değer var
+ *     · nesne + gPerM null  -> "tipi tanıyorum, ağırlığını BİLMİYORUM"
+ *     · null                -> "bu tip + AWG için elimde hiçbir şey yok"
+ *   Ortadaki durum core/mass.js'te VARSAYIMA DÜŞMEZ; sonuncusu düşer. Yeni bir
+ *   aile eklerken ağırlığı bilinmiyorsa null DÖNDÜRMEYİN, gPerM'i null olan
+ *   nesne döndürün (massFromTable / kind alanlarına bakınız) — yoksa o kablonun
+ *   gramı sessizce M22759/16'nın gramıyla raporlanır.
  */
 (function () {
   const DISCLAIMER =
@@ -149,6 +164,24 @@
     };
   }
 
+  /* Duvar kalınlığı DOĞRULANMAMIŞ tek damar aileleri için sarmalayıcı.
+   *
+   * NEDEN AYRI BİR YAPICI VAR: bu dosyada bir tipin ağırlığı geometriden
+   * hesaplanır (bkz. 8. bölüm) ve hesap yalıtım DUVAR KALINLIĞINA dayanır.
+   * Duvarı bilmediğimiz bir ailede massInfo hiçbir şey döndüremez; bu durumda
+   * core/mass.js'in massLookup'ı 'yok' kararı verir ve kalemi VARSAYILAN tipe
+   * (M22759/16) düşürür — yani PTFE bir telin gramını ETFE bir telin
+   * gramıyla raporlar. Oysa doğru cevap "bu tipi tanıyorum ama ağırlığını
+   * BİLMİYORUM"dur; o cevap massLookup'ta 'bilinmiyor' durumudur ve varsayıma
+   * DÜŞMEZ. massFromTable bayrağı tam olarak bunu söyler.
+   * Kullanıcı ölçtüğü değeri denetçideki g/m alanından girerek kalemi kapatır. */
+  function singleUnknownGeometry(o) {
+    const t = single(o);
+    t.massFromTable = true;   /* geometri yok -> kütle hesaplanamaz, uydurulmaz */
+    t.massGm = null;          /* tablo değeri de yok -> 'bilinmiyor' */
+    return t;
+  }
+
   const TYPES = [
     single({
       id: 'M22759/16', family: 'M22759', tr: 'M22759/16 — Kalaylı bakır, ETFE, normal duvar',
@@ -177,6 +210,58 @@
       tempC: 150, voltV: 600, awgRange: { thin: 26, thick: 10 },
       wallMm: WALL_XLETFE_THIN, odMm: null,
       note: 'İnce duvar; ağırlık kritik uygulamalar. Dış çap hesaplanır.'
+    }),
+
+    /* ---- EK AİLE 1: MIL-DTL-22759 PTFE grubu, nikel kaplı iletken ----
+     * DAYANAK: MIL-DTL-22759 ekstrüde PTFE grubunda /11 ile /12 YALNIZCA
+     * iletken kaplamasında ayrılır (/11 gümüş, /12 nikel); yalıtım malzemesi
+     * ve duvar sınıfı aynıdır. Bu yüzden /12'ye /11 ile AYNI duvar tablosu
+     * (WALL_PTFE_NORMAL) verilmiştir — bu bir kopyalama değil, aynı slash
+     * grubunun aynı duvar sınıfını paylaşmasıdır.
+     * Sıcaklık farkı kaplamadandır: gümüş kaplama 200 °C, nikel kaplama
+     * 260 °C sınıfını taşır (PTFE polimeri ikisini de kaldırır).
+     * DOĞRULANACAK: nihai duvar ve dış çap /12 slash sayfasından okunmalıdır;
+     * buradaki dış çap tablo değil, HESAPLANAN değerdir. */
+    single({
+      id: 'M22759/12', family: 'M22759', tr: 'M22759/12 — Nikel kaplı bakır, PTFE',
+      spec: 'MIL-DTL-22759/12', insulation: 'PTFE', plating: 'Nikel (nickel)',
+      tempC: 260, voltV: 600, awgRange: { thin: 24, thick: 8 },
+      wallMm: WALL_PTFE_NORMAL, odMm: null,
+      note: 'Motor bölmesi / egzoz yakını gibi 200 °C üstü bölgeler. Nikel kaplama ' +
+        'lehimlenmez, kıvırma (crimp) ile sonlandırılır. Dış çap tablosu yok, ' +
+        '/11 ile aynı duvar sınıfından HESAPLANIR.'
+    }),
+
+    /* ---- EK AİLE 2: MIL-W-16878 (yer/aviyonik montaj teli) ----
+     * DAYANAK: MIL-W-16878 slash sayfaları yalıtım TİPİ ve GERİLİM SINIFI ile
+     * ayrılır. Buraya yalnızca tip harfinden emin olunan ikisi konmuştur:
+     *     /4 = Tip E  — ekstrüde PTFE, 600 V, 200 °C
+     *     /5 = Tip EE — ekstrüde PTFE, 1000 V, 200 °C
+     * DUVAR KALINLIĞI TABLOSU BU DOSYADA YOKTUR. MIL-W-16878 duvarları
+     * M22759 ailesininkiyle aynı DEĞİLDİR (farklı şartname, farklı ölçü
+     * sınıfları); M22759 tablosunu buraya kopyalamak yanlış çap ve yanlış
+     * gram üretirdi. Bu yüzden geometri ve birim ağırlık BİLİNMİYOR olarak
+     * işaretlendi (singleUnknownGeometry) — uydurulmadı.
+     * DOĞRULANACAK: /4 ve /5 duvar tabloları girildiğinde bu iki kayıt normal
+     * single() yapıcısına çevrilebilir ve ağırlık kendiliğinden hesaplanır.
+     * EKLENMEYEN: /6 (Tip ET, ince duvar) — tip harfi ↔ slash eşlemesinden
+     * emin olunmadığı için tabloya KONMADI. */
+    singleUnknownGeometry({
+      id: 'M16878/4', family: 'M16878', tr: 'M16878/4 (Tip E) — PTFE, 600 V, 200 °C',
+      spec: 'MIL-W-16878/4', insulation: 'PTFE', plating: 'Gümüş veya nikel kaplı bakır',
+      tempC: 200, voltV: 600, awgRange: { thin: 32, thick: 8 },
+      wallMm: null, odMm: null,
+      note: 'Yer donanımı ve kabin içi montaj teli. DUVAR KALINLIĞI TABLOSU YOK: ' +
+        'dış çap ve birim ağırlık BİLİNMİYOR, üretici veri sayfasından girilmelidir. ' +
+        'Kaplama siparişte seçilir (gümüş lehimlenebilir, nikel 200 °C üstü içindir).'
+    }),
+    singleUnknownGeometry({
+      id: 'M16878/5', family: 'M16878', tr: 'M16878/5 (Tip EE) — PTFE, 1000 V, 200 °C',
+      spec: 'MIL-W-16878/5', insulation: 'PTFE', plating: 'Gümüş veya nikel kaplı bakır',
+      tempC: 200, voltV: 1000, awgRange: { thin: 32, thick: 8 },
+      wallMm: null, odMm: null,
+      note: '/4 ile aynı yapı, kalın duvar / 1000 V sınıfı. DUVAR KALINLIĞI TABLOSU ' +
+        'YOK: dış çap ve birim ağırlık BİLİNMİYOR, üretici veri sayfasından girilmelidir.'
     })
   ];
 
@@ -190,17 +275,78 @@
     { id: 'RG-178', tr: 'RG-178 (M17/93) — minyatür RF', spec: 'MIL-DTL-17/93', fixedOdMm: 1.80, impedanceOhm: 50, tempC: 200, massGm: null },
     { id: 'RG-179', tr: 'RG-179 (M17/94) — 75 Ω video', spec: 'MIL-DTL-17/94', fixedOdMm: 2.54, impedanceOhm: 75, tempC: 200, massGm: null },
     { id: 'RG-400', tr: 'RG-400 (M17/128) — çift ekranlı', spec: 'MIL-DTL-17/128', fixedOdMm: 4.95, impedanceOhm: 50, tempC: 200, massGm: null },
-    { id: 'RG-142', tr: 'RG-142 (M17/60) — çift ekranlı, PTFE', spec: 'MIL-DTL-17/60', fixedOdMm: 4.95, impedanceOhm: 50, tempC: 200, massGm: null }
+    { id: 'RG-142', tr: 'RG-142 (M17/60) — çift ekranlı, PTFE', spec: 'MIL-DTL-17/60', fixedOdMm: 4.95, impedanceOhm: 50, tempC: 200, massGm: null },
+
+    /* ---- EK KOAKSİYELLER ----
+     * Yukarıdaki beş kayıt PTFE dielektrikli / gümüş kaplı bakır iletkenli
+     * havacılık tipleridir ve döngünün varsayılanları onlara göredir. Aşağıdaki
+     * dört tip AYNI VARSAYIMLARI TAŞIMAZ, bu yüzden malzemelerini kendileri
+     * bildirir (insulation / plating alanları):
+     *   · RG-58 / RG-59 : POLİETİLEN dielektrik, kalaylı/çıplak bakır — PTFE
+     *       değildir. Sıcaklık sınıfı kılıf malzemesine bağlı olduğundan (PVC,
+     *       PE, PVDF ...) tek bir değer verilemez -> tempC null.
+     *   · RG-180 : 95 Ω'luk ender bir tiptir; EMPEDANSI kesindir, DIŞ ÇAPI
+     *       katalogtan katalağa değiştiği için doğrulanamadı -> fixedOdMm null.
+     *       Çapı bilinmeyen bir kablo, çapı yanlış bilinen kablodan iyidir.
+     *   · RG-401 : YARI SERT (semi-rigid) — bükülebilir demet kablosu değildir,
+     *       dış iletkeni bakır borudur. Demet çapı hesabına girmeden önce
+     *       güzergâhın bu tipi kaldırıp kaldırmadığı kontrol edilmelidir.
+     * BİRİM AĞIRLIK hepsinde null: bu dosyanın duruşu bozulmadı. */
+    { id: 'RG-58', tr: 'RG-58 C/U (M17/28) — 50 Ω, polietilen dielektrik', spec: 'MIL-DTL-17/28', fixedOdMm: 4.95, impedanceOhm: 50, tempC: null, massGm: null, insulation: 'PE (polietilen)', plating: 'Kalaylı bakır', note: 'Tek kat kalaylı bakır örgü ekran. Sıcaklık sınıfı kılıfa bağlı, tek değer verilemez. Birim ağırlık BİLİNMİYOR.' },
+    { id: 'RG-59', tr: 'RG-59 B/U — 75 Ω video, polietilen dielektrik', spec: 'MIL-DTL-17 (RG-59 B/U)', fixedOdMm: 6.15, impedanceOhm: 75, tempC: null, massGm: null, insulation: 'PE (polietilen)', plating: 'Çıplak / kalaylı bakır', note: '75 Ω video. Slash numarası doğrulanmadığı için yalnızca aile referansı verildi. Birim ağırlık BİLİNMİYOR.' },
+    { id: 'RG-180', tr: 'RG-180 B/U — 95 Ω, PTFE dielektrik', spec: 'MIL-DTL-17 (RG-180 B/U)', fixedOdMm: null, impedanceOhm: 95, tempC: 200, massGm: null, note: 'ENDER 95 Ω tip. DIŞ ÇAP DOĞRULANAMADI -> null bırakıldı, üretici kataloğundan girilmelidir. Birim ağırlık da BİLİNMİYOR.' },
+    { id: 'RG-401', tr: 'RG-401 — 50 Ω yarı sert (semi-rigid), PTFE', spec: 'MIL-DTL-17 (RG-401)', fixedOdMm: 6.35, impedanceOhm: 50, tempC: 200, massGm: null, plating: 'Gümüş kaplı bakır (iç), bakır boru (dış)', note: 'YARI SERT: bükülmez, tezgâhta şekillendirilir. Demet içine serbestçe alınamaz. Birim ağırlık BİLİNMİYOR.' }
   ];
   COAX.forEach((c) => {
     TYPES.push({
       id: c.id, family: 'COAX', tr: c.tr, spec: c.spec, kind: 'coax',
       conductors: 1, shielded: true, jacketed: true,
-      insulation: 'PTFE', plating: 'Gümüş kaplı bakır',
+      /* Varsayılanlar havacılık PTFE tipleri içindir; farklı yapıdaki kayıt
+       * malzemesini kendisi bildirir (bkz. ek koaksiyeller notu). */
+      insulation: c.insulation || 'PTFE',
+      plating: c.plating || 'Gümüş kaplı bakır',
+      tempC: c.tempC, voltV: null, awgRange: null,
+      wallMm: null, odMm: null, fixedOdMm: c.fixedOdMm != null ? c.fixedOdMm : null,
+      impedanceOhm: c.impedanceOhm, massGm: c.massGm,
+      note: c.note || 'Birim ağırlık BİLİNMİYOR — üretici kataloğundan doğrulayın.'
+    });
+  });
+
+  /* --- Veri yolu kabloları (twinax) ---
+   * DAYANAK: MIL-STD-1553B veri yolu kablosunun karakteristik empedansı
+   * 1 MHz'te 70–85 Ω aralığında olmalıdır; sektörde nominal değer 78 Ω'dur.
+   * Empedans bu ailenin TEK KESİN sayısıdır ve tasarımın da asıl kısıtıdır
+   * (sonlandırma dirençleri ve kol uzunlukları ona göre seçilir).
+   *
+   * DIŞ ÇAP, SICAKLIK ve BİRİM AĞIRLIK BİLEREK null: 1553 twinax'ı her üretici
+   * farklı damar kesiti, farklı ekran katı (tek/çift örgü) ve farklı kılıfla
+   * üretir; tek bir nominal değer bu ailede yanlış olur. Koaksiyellerdeki
+   * duruşun aynısı: bilinmiyorsa null, kullanıcı g/m alanından kapatır.
+   *
+   * kind: 'twinax' — massInfo bu türü de "tablodan gelir" grubuna alır, yani
+   * kütlesi bilinmediğinde core/mass.js VARSAYILAN TİPE DÜŞMEZ. Ekranlı,
+   * kılıflı, iki damarlı bir veri yolu kablosunun gramını tek damarlı montaj
+   * telinden almak, başka bir nesnenin ağırlığını bunun ağırlığı diye
+   * raporlamak olurdu. */
+  const TWINAX = [
+    {
+      id: 'MIL-1553-TWINAX',
+      tr: 'MIL-STD-1553B veri yolu — 78 Ω ekranlı twinax',
+      spec: 'MIL-STD-1553B (veri yolu kablosu)',
+      impedanceOhm: 78, tempC: null, fixedOdMm: null, massGm: null,
+      note: 'Empedans 1 MHz\'te 70–85 Ω olmalıdır; nominal 78 Ω. Dış çap, sıcaklık ' +
+        've birim ağırlık üreticiye göre değiştiğinden BİLİNMİYOR bırakıldı.'
+    }
+  ];
+  TWINAX.forEach((c) => {
+    TYPES.push({
+      id: c.id, family: 'DATABUS', tr: c.tr, spec: c.spec, kind: 'twinax',
+      conductors: 2, shielded: true, jacketed: true,
+      insulation: null, plating: null,
       tempC: c.tempC, voltV: null, awgRange: null,
       wallMm: null, odMm: null, fixedOdMm: c.fixedOdMm,
       impedanceOhm: c.impedanceOhm, massGm: c.massGm,
-      note: 'Birim ağırlık BİLİNMİYOR — üretici kataloğundan doğrulayın.'
+      note: c.note
     });
   });
 
@@ -228,8 +374,24 @@
   const M27500_SHIELD_FILL = 0.45;      /* örgünün metal doluluk oranı (hacimce) */
   const M27500_JACKET_WALL_MM = 0.25;   /* ETFE dış kılıf, tek taraf */
 
+  /* Damar sayısı ÜST SINIRI 7'DİR VE BU KEYFİ DEĞİLDİR: çekirdek çapı
+   * CORE_RATIO tablosundan gelir ve o tablo yalnızca 1–7 için EŞİT ÇAPLI
+   * DAİRELERİN KESİN paketleme oranını taşır (geometrik teorem, kestirim
+   * değil). 8 ve üstünde kesin oran YOKTUR, bu yüzden multiOd oradan çap
+   * ÜRETMEZ (bkz. multiOd içindeki gerekçe) — tahmini "hesaplanmış çap" diye
+   * sunmayız.
+   *
+   * PEKİ 8+ DAMARLI TİPLER NEDEN YİNE DE TABLODA (aşağıdaki ikinci döngü)?
+   * Çünkü tipi HİÇ TANIMAMAK, tanıyıp "bilmiyorum" demekten DAHA KÖTÜDÜR.
+   * Tanınmayan bir parça numarasında core/mass.js varsayılan tipe (M22759/16)
+   * düşer: 8 damarlı, ekranlı, kılıflı bir kablonun gramını TEK DAMARLI bir
+   * montaj telinin gramıyla raporlar — hem de "varsayıldı" etiketiyle, yani
+   * makul görünerek. Aşağıdaki kayıtlar massFromTable ile işaretlidir; bu
+   * sayede cevap 'bilinmiyor' olur, varsayıma DÜŞÜLMEZ ve kalem Malzeme
+   * Listesi'nde "kütlesi eksik" diye sayılır. Kullanıcı üretici kataloğundaki
+   * çapı ve g/m'yi girerek kalemi kapatır. */
   M27500_BASICS.forEach((b) => {
-    for (let n = 1; n <= 4; n++) {
+    for (let n = 1; n <= 7; n++) {
       TYPES.push({
         id: 'M27500-' + n + b.code,
         family: 'M27500',
@@ -249,6 +411,41 @@
         wallMm: null,
         odMm: null,
         note: 'Dış çap ve ağırlık geometriden HESAPLANIR. ' + b.note
+      });
+    }
+
+    /* 8–12 damar: TANINIR ama ÖLÇÜLMEZ (gerekçesi yukarıdaki blok başlığında).
+     * kind 'multi' DEĞİL: 'multi' olsaydı odInfo multiOd'a girer, multiOd da
+     * kesin oran bulamayıp null dönerdi — sonuç aynı olurdu ama niyet okunmaz
+     * hâle gelirdi. Ayrı kind, "bu ailenin geometrisi bilinmiyor" bilgisini
+     * kaydın kendisinde taşır ve massFromTable ile birlikte kütlenin de
+     * 'bilinmiyor' dönmesini sağlar. */
+    for (let n = 8; n <= 12; n++) {
+      TYPES.push({
+        id: 'M27500-' + n + b.code,
+        family: 'M27500',
+        tr: 'M27500 — ' + n + ' damar, ' + b.tr + ', ekranlı + kılıflı',
+        spec: 'MIL-DTL-27500',
+        kind: 'multi-unknown-geom',
+        conductors: n,
+        shielded: true,
+        jacketed: true,
+        baseTypeId: b.base,
+        basicCode: b.code,
+        insulation: 'ETFE (kılıf)',
+        plating: null,
+        tempC: b.base === 'M22759/11' ? 200 : 150,
+        voltV: 600,
+        awgRange: { thin: 24, thick: 12 },
+        wallMm: null,
+        odMm: null,
+        fixedOdMm: null,
+        massFromTable: true,
+        massGm: null,
+        note: 'DIŞ ÇAP VE BİRİM AĞIRLIK BİLİNMİYOR: 7 damardan büyük demetlerde ' +
+          'eşit çaplı dairelerin kesin paketleme oranı yoktur, çap tahmin edilirdi. ' +
+          'İkisini de üretici kataloğundan girin. Sıcaklık, gerilim ve damar ' +
+          'kesiti aralığı şartnameden gelir ve geçerlidir. ' + b.note
       });
     }
   });
@@ -282,7 +479,10 @@
       };
     }
 
-    m = s.match(/^(M22759\/\d+|M81044\/\d+)(?:-(\d{1,2}))?/);
+    /* M16878 de aynı "aile/slash-AWG" kalıbını kullanır (M16878/4-22), bu yüzden
+     * ayrı bir dal değil, aynı düzenli ifadeye eklendi. Mevcut iki ailenin
+     * çözümlemesi değişmedi. */
+    m = s.match(/^(M22759\/\d+|M81044\/\d+|M16878\/\d+)(?:-(\d{1,2}))?/);
     if (m) {
       return { typeId: BY_TYPE[m[1]] ? m[1] : null, awg: m[2] || null, conductors: 1, raw: s };
     }
@@ -339,7 +539,17 @@
     if (!base) return null;
     const b = singleOd(base, awg);
     if (!b) return null;
-    const ratio = CORE_RATIO[type.conductors] || Math.sqrt(type.conductors / 0.80);
+    /* KESİN ORAN YOKSA ÇAP ÜRETİLMEZ.
+     * Burada eskiden sqrt(n/0.80) yedek formülü vardı: o bir doluluk faktörü
+     * TAHMİNİDİR, CORE_RATIO'daki gibi bir teorem değil. İkisi de aynı yoldan
+     * 'hesaplanan' etiketiyle dönünce çağıran taraf teoremi tahminden ayırt
+     * edemiyordu — demet çapı ve ondan seçilen kılıf ölçüsü sessizce yanlış
+     * çıkardı. Oran yoksa doğru cevap "bilmiyorum"dur; kullanıcı üretici
+     * kataloğundaki çapı girer. (Bu dal bugün YALNIZCA 7 damardan büyük
+     * türevlere düşer; 1–7 için CORE_RATIO kesin değeri taşır, yani mevcut
+     * hiçbir tipin çıktısı değişmedi.) */
+    const ratio = CORE_RATIO[type.conductors];
+    if (ratio == null) return null;
     const core = ratio * b.mm;
     const od = core + 2 * M27500_SHIELD_WALL_MM + 2 * M27500_JACKET_WALL_MM;
     return { mm: od, source: 'hesaplanan', coreMm: core, baseOdMm: b.mm };
@@ -367,6 +577,18 @@
    * Not: 1 mm² kesit × 1 m = 1 cm³ olduğundan mm² × g/cm³ doğrudan g/m verir.
    * Doğrulama: M22759/16-22 için 3.8 g/m hesaplanır; katalog değeri ~4.0 g/m.
    */
+  /* Ağırlığı GEOMETRİDEN hesaplanamayan tipler: değeri ya tablodan gelir ya da
+   * bilinmez. Koaksiyelde dielektrik + örgü + kılıf katmanları, twinax'ta ayrıca
+   * büküm; ikisinde de duvar kalınlıkları şartnamede tek tek verilmez.
+   * massFromTable bayrağı, duvar tablosu olmayan TEK DAMARLI aileleri de bu
+   * gruba katar (bkz. singleUnknownGeometry).
+   * NOT: liste eskiden 'coax' sabitiydi; genişletildi ama mevcut koaksiyel
+   * kayıtların davranışı BİREBİR AYNI kaldı. */
+  const MASS_FROM_TABLE_KINDS = { coax: true, twinax: true };
+  function massIsFromTable(t) {
+    return !!(t && (MASS_FROM_TABLE_KINDS[t.kind] || t.massFromTable === true));
+  }
+
   function conductorMass(awg) {
     const a = byAwg(awg);
     return a ? a.mm2 * MATERIALS.CU.densityGcm3 * LAY_FACTOR : null;
@@ -382,8 +604,12 @@
     const t = findType(typeRef);
     if (!t) return null;
 
-    if (t.kind === 'coax') {
-      /* Koaksiyel ağırlık tablosu YOK -> bilinmiyor. Uydurulmaz. */
+    if (massIsFromTable(t)) {
+      /* Ağırlık tablosu YOK -> bilinmiyor. Uydurulmaz.
+       * Dönüş NESNEDİR ama gPerM null'dır: core/mass.js'in massLookup'ı tam
+       * olarak bu ayrımı okur ("tipi tanıyorum, ağırlığını bilmiyorum") ve
+       * kalemi varsayılan tipe DÜŞÜRMEDEN bilinmeyen sayar. null döndürmek
+       * bu bilgiyi yok eder ve kalemi sessizce varsayıma çevirirdi. */
       return { gPerM: t.massGm != null ? t.massGm : null, source: t.massGm != null ? 'tablo' : 'bilinmiyor' };
     }
     if (!supportsAwg(t, awg)) return null;

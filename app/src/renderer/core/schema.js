@@ -71,6 +71,22 @@
     { id: 'faston-f-sf1d', tr: 'Dişi Faston 6,3 mm — SF1D (Hatko 04006)', symbol: 'faston-female', catalogId: 'hatko-sf1d-63' },
     { id: 'pin-term', tr: 'Pim Uç (Pin Terminal)', symbol: 'pin-terminal' },
     { id: 'butt', tr: 'Ek Manşonu (Butt Splice)', symbol: 'butt-splice' },
+    /* NEDEN EK MANŞONUNUN YANINDA, HALKA/ÇATAL UÇLARIN ARASINDA DEĞİL
+     *   Liste kullanıcıya açılır menüde BU SIRAYLA gösteriliyor; manşon
+     *   tipleri bir arada durmalı ki seçim sırasında gruplama anlamlı kalsın.
+     *
+     * NEDEN AYRI TİP, 'butt' YETMİYOR
+     *   data/library.js'teki MIL-S-83519 lehimli manşon kaydı, listede karşılığı
+     *   olmadığı için 'butt'a bağlanmıştı: ekran sonlandırma tezgâhta düz bir
+     *   kablo eki gibi görünüyordu. Askeri demette bunlar AYRI imalat
+     *   adımlarıdır (biri iletkeni ekler, öteki ekranı gövdeye/drenaj teline
+     *   sonlandırır); aynı gösterilmesi yanlış işçiliğe yol açar.
+     *
+     * SEMBOL ALANI ZORUNLU: render/symbols.js symbolForTerminal() eşleşme
+     * bulamazsa SESSİZCE 'open-end'e düşer — yani kanvasa yanlış şekil çizilir
+     * ve hiçbir yerde hata görünmez. 'shield-terminator' SYMBOLS içinde
+     * tanımlıdır; tests/connectorfit-test.js bu bağı bekçiler. */
+    { id: 'shield-term', tr: 'Ekran Sonlandırıcı (Shield Terminator — MIL-S-83519)', symbol: 'shield-terminator' },
     { id: 'banana', tr: 'Muz Fiş (Banana Plug)', symbol: 'banana-plug' },
     { id: 'alligator', tr: 'Timsah Klips (Alligator Clip)', symbol: 'alligator-clip' },
     { id: 'cap', tr: 'Yalıtımlı Kapak (Heat Shrink Cap)', symbol: 'heatshrink-cap' },
@@ -314,6 +330,219 @@
     signalPins(conn).forEach((p, i) => { p.index = i; });
   }
 
+  /* ================= PİN SAYISI DEĞİŞTİRME (tek giriş noktası) =================
+   *
+   *   setPinCount(state, conn, newCount, opts) -> rapor
+   *
+   * NEDEN resizeConnectorPins'İN ÜSTÜNE BİR KATMAN
+   *   resizeConnectorPins pinleri EKLER/SİLER, hepsi bu. Bilmediği üç şey var:
+   *   silinen pine bağlı KABLO ne olacak, yeni pinler hangi ŞEMAYA göre
+   *   etiketlenecek, kütüphane BAĞI kopacak mı. Bu üçü çağıranlara bırakılırsa
+   *   kanvastaki +/− düğmesi biri, denetçideki alan başkası yapar ve kullanıcı
+   *   aynı işlemin iki farklı sonucunu görür. resizeConnectorPins SİLİNMEDİ:
+   *   düğüm/etiket üretmeyen saf boyutlandırma hâlâ ona gerekiyor (kütüphane
+   *   kaydı uygulanırken data/library.js onu doğrudan çağırıyor) ve mevcut
+   *   testler ona dayanıyor. Yeni yol bu; ikinci bir yol açılmadı, VAR OLAN
+   *   yolun üstüne bir kapı kondu.
+   *
+   * VARSAYILAN GÜVENLİDİR: KABLOLU PİN SESSİZCE SİLİNMEZ
+   *   opts.wires verilmemişse ve silinecek pinlerin kablosu varsa işlem
+   *   YAPILMAZ; rapor `needsConfirm: true` ile döner ve HİÇBİR ŞEY değişmez.
+   *   Reddedilen alternatif 1 — varsayılan 'delete': kullanıcının çizdiği
+   *   bağlantıyı onay almadan siler; geri alınabilir olması onu görünür
+   *   yapmaz, kullanıcı kaybettiğini fark etmez.
+   *   Reddedilen alternatif 2 — varsayılan 'keep': kablo, artık var olmayan
+   *   bir pin kimliğine bakar. Model bozulur; core/drc.js bunu "pin bulunamadı"
+   *   diye yakalar ama tasarım o ana kadar yanlış görünür. 'keep' yine de
+   *   AÇIKÇA istenebilir (kullanıcı kabloyu başka pine taşımak isteyebilir);
+   *   varsayılan olamaz.
+   *
+   * GERİ ALMA
+   *   Bu fonksiyon HHistory ÇAĞIRMAZ — şemadaki hiçbir fonksiyon çağırmaz;
+   *   anlık görüntüyü düzenleme bittikten sonra çağıran taraf (app.js onChange)
+   *   alır. Tek bir çağrı içinde pin sayısı da, kopan bağın temizlediği alanlar
+   *   da değiştiği için TEK Ctrl+Z hepsini birden geri getirir. Bu yüzden
+   *   çağıran, bu işlemden sonra onChange'i BİR KEZ çağırmalıdır: iki ayrı
+   *   çağrı (biri pin, biri kütüphane) iki ayrı geri alma adımı üretir ve
+   *   kullanıcı parça numarasını elle geri yazmak zorunda kalır.
+   *
+   * opts:
+   *   entry   kütüphane kaydı (verilmezse conn.libraryId üzerinden aranır)
+   *   detach  true/false ile karar ZORLANIR; verilmezse HConnectorFit karar verir
+   *   wires   'delete' | 'keep'  (verilmezse: kablolu pin varsa onay istenir)
+   *   force   true ise kablolu pin onayı ARANMAZ ve kablolar silinir
+   *           (wires:'delete' ile aynı; ayrı ad, çağrı yerinde niyeti okutur)
+   */
+  function setPinCount(state, conn, newCount, opts) {
+    opts = opts || {};
+    const res = {
+      ok: false, changed: false, from: 0, to: 0,
+      detached: false, clearedFields: [],
+      removedPins: [], removedWires: [], danglingWires: [],
+      needsConfirm: false, warning: null
+    };
+    if (!state || !conn || !Array.isArray(conn.pins)) {
+      res.warning = 'Konektör bulunamadı; pin sayısı değiştirilmedi.';
+      return res;
+    }
+
+    const sig = signalPins(conn);
+    const to = Math.floor(Number(newCount));
+    res.from = sig.length;
+    res.to = isFinite(to) ? to : sig.length;
+    if (!isFinite(to) || to < 1 || to > 256) {
+      res.warning = 'Pin sayısı 1 ile 256 arasında olmalıdır; değişiklik yapılmadı.';
+      return res;
+    }
+
+    /* --- Veri kaybı kapısı. HConnectorFit YÜKLÜ OLMASA DA çalışır: kullanıcının
+     * çizdiği bağlantının korunması başka bir modülün varlığına bağlanamaz. --- */
+    const lost = to < sig.length ? sig.slice(to) : [];
+    const wiredLost = lost.filter((p) => wiresAtPin(state, 'connector', conn.id, p.id).length);
+    const mode = opts.force ? 'delete' : (opts.wires || '');
+    if (wiredLost.length && mode !== 'delete' && mode !== 'keep') {
+      res.needsConfirm = true;
+      res.warning = 'Silinecek ' + lost.length + ' pinden ' + wiredLost.length +
+        ' tanesinde kablo bağlı (' + wiredLost.map((p) => p.num || ('#' + (p.index + 1))).join(', ') +
+        '); onay verilmeden değişiklik yapılmadı.';
+      return res;
+    }
+
+    if (to === sig.length && opts.detach !== true) {
+      res.ok = true;
+      return res;   // değişiklik yok; boş bir geçmiş adımı üretilmesin
+    }
+
+    /* --- Bağ kopacak mı? --- */
+    let entry = opts.entry;
+    if (entry === undefined) {
+      entry = (conn.libraryId && window.HLibrary && HLibrary.findById)
+        ? HLibrary.findById(conn.libraryId) : null;
+    }
+    let detach = opts.detach;
+    if (detach == null) {
+      /* Karar HConnectorFit'in; o yoksa KARAR YOKTUR ve bağ koparılmaz.
+       * "Emin değilsen sil" bir kural olamaz — silinen alan geri gelmez. */
+      detach = false;
+      if (conn.libraryId && window.HConnectorFit) {
+        try {
+          detach = !!HConnectorFit.pinCountChange(conn, to, entry, { state: state }).detach;
+        } catch (e) { detach = false; }
+      }
+    }
+
+    /* --- Uygulama --- */
+    if (to < sig.length) {
+      res.removedPins = lost.map((p) => ({ id: p.id, num: p.num, index: p.index }));
+      if (mode === 'delete') {
+        const drop = [];
+        lost.forEach((p) => {
+          wiresAtPin(state, 'connector', conn.id, p.id).forEach((w) => {
+            if (drop.indexOf(w.id) < 0) drop.push(w.id);
+          });
+        });
+        drop.forEach((id) => removeWire(state, id));
+        res.removedWires = drop;
+      } else {
+        /* 'keep': kablolar duruyor, uçları artık var olmayan pini gösteriyor.
+         * Sessiz bırakılmaz — raporda listelenir ve DRC bunu bulgu olarak
+         * yakalar (bkz. core/drc.js "pin bulunamadı"). */
+        lost.forEach((p) => {
+          wiresAtPin(state, 'connector', conn.id, p.id).forEach((w) => {
+            if (res.danglingWires.indexOf(w.id) < 0) res.danglingWires.push(w.id);
+          });
+        });
+      }
+    }
+
+    const firstNew = sig.length;
+    resizeConnectorPins(conn, to);
+    if (to > firstNew) relabelNewPins(conn, firstNew);
+
+    if (detach) {
+      const plan = (window.HConnectorFit && HConnectorFit.detachPlan)
+        ? HConnectorFit.detachPlan(conn, entry)
+        /* Modül yoksa yalnızca bağın kendisi koparılır; hangi alanların
+         * kayıttan geldiğine karar verecek bilgi burada yoktur. */
+        : [{ key: 'libraryId', tr: 'Kütüphane Kaydı', value: String(conn.libraryId || '') }];
+      applyClear(conn, plan);
+      res.detached = true;
+      res.clearedFields = plan;
+    }
+
+    res.ok = true;
+    res.changed = true;
+    return res;
+  }
+
+  /* Yalnızca YENİ eklenen pinleri konektörün numaralandırma şemasına göre
+   * etiketler (core/numbering.js).
+   *
+   * NEDEN HNumbering.applyToConnector ÇAĞRILMIYOR
+   *   O fonksiyon TÜM pinleri yeniden etiketler. Kullanıcı pin etiketlerini
+   *   elle düzenlemiş olabilir (özel liste, atlanan kaviteler, üreticinin
+   *   kendi düzeni); tek bir pin eklemek için hepsini ezmek, alakasız bir
+   *   veriyi yok etmektir. Burada eski pinlere DOKUNULMAZ.
+   *
+   * ÇAKIŞMA KORUMASI
+   *   Üretilen etiket mevcut bir etiketle çakışıyorsa yazılmaz ve
+   *   resizeConnectorPins'in koyduğu sayısal varsayılan kalır. Gerekçe:
+   *   'reverse', 'zigzag' ya da kavite grupları devredeyken üretilen dizinin
+   *   kuyruğu eski etiketlerle örtüşebilir; çift etiketli konektör, tezgâhta
+   *   yanlış kaviteye kıvrılan kablo demektir. Çakışma olduğunda sessizce
+   *   güvenli tarafta kalınır — kullanıcı isterse denetçiden şemayı yeniden
+   *   uygulayabilir. */
+  function relabelNewPins(conn, firstNewIndex) {
+    if (!window.HNumbering || !HNumbering.generate) return;
+    const N = conn.numbering || {};
+    /* Özel liste kullanıcının kendi yazdığı etiketlerdir; üretilmez. */
+    if (N.scheme === 'custom') return;
+
+    const pins = signalPins(conn);
+    let labels;
+    try {
+      labels = HNumbering.generate(pins.length, {
+        scheme: N.scheme, start: N.start, prefix: N.prefix, suffix: N.suffix,
+        rowSize: N.rowSize
+      });
+    } catch (e) { return; }
+
+    const used = {};
+    pins.slice(0, firstNewIndex).forEach((p) => { used[String(p.num)] = true; });
+    for (let i = firstNewIndex; i < pins.length; i++) {
+      const l = labels[i];
+      if (l && !used[l]) { pins[i].num = l; used[l] = true; }
+    }
+  }
+
+  /* detachPlan'ın ürettiği alan listesini UYGULAR (hepsi boş metne çekilir).
+   * Liste ile uygulama AYNI kaynaktan gelir; "şunlar temizlenecek" diyen
+   * rapor ile gerçekte temizlenen alanların ayrışması böyle engellenir.
+   *
+   * VARSAYILAN BOŞ METİNDİR, null değil: temizlenen alanların çoğu metindir,
+   * şemadaki açılış değerleri '' (bkz. addConnector) ve denetçideki açılır
+   * liste boş kimliği '' seçeneğiyle eşleştirir; null yazmak orada 'null'
+   * metnine dönüşürdü.
+   *
+   * KALEM KENDİ BOŞ DEĞERİNİ SÖYLEYEBİLİR (`clear` alanı): her alanın "boş"u
+   * aynı değildir. Kütle için boş değer null'dır — core/mass.js null'ı
+   * "BİLİNMİYOR" sayar ve 0'dan (ağırlıksız parça) ayırır; '' yazmak hem sayı
+   * bekleyen tarafı bozar hem de eksik veri sayımını kaçırır. Tek bir "hepsi
+   * '' olsun" kuralı, alan çeşitlendikçe sessizce yanlışlanırdı. */
+  function applyClear(conn, plan) {
+    (plan || []).forEach((f) => {
+      const blank = Object.prototype.hasOwnProperty.call(f, 'clear') ? f.clear : '';
+      const path = String(f.key || '').split('.');
+      if (path.length === 1) { conn[path[0]] = blank; return; }
+      let o = conn;
+      for (let i = 0; i < path.length - 1; i++) {
+        if (!o[path[i]] || typeof o[path[i]] !== 'object') return;
+        o = o[path[i]];
+      }
+      o[path[path.length - 1]] = blank;
+    });
+  }
+
   function addTerminal(state, opts) {
     opts = opts || {};
     const t = {
@@ -465,6 +694,41 @@
       route: opts.route || [],
       partNumber: opts.partNumber || '',
       ehsimStockNo: opts.ehsimStockNo || '',
+      /* BİRİM KÜTLE — GRAM / METRE. Kullanıcının kendi tarttığı ya da üretici
+       * kataloğundan doğruladığı değer.
+       *
+       * NEDEN VAR: kablo kütlesi data/wirespec.js'ten HESAPLANIR, ama katalog
+       * bazı tiplerin (koaksiyeller: RG-316/178/179/400/142) birim ağırlığını
+       * BİLMEDİĞİNİ söyler ve orada sayı UYDURULMAZ. O hâlde kullanıcının
+       * elinde ölçülmüş bir değer varsa onu yazacak HİÇBİR YER YOKTU: Malzeme
+       * Listesi "şu kalemlerin kütlesi eksik" diye listeliyor ama kablo satırı
+       * için kapatma yolu göstermiyordu — çıkmaz sokak. Alan o sokağı açar.
+       *
+       * REDDEDİLEN ALTERNATİF: değeri data/wirespec.js'e yazmak. Oradaki
+       * `massGm: null` bilinçli bir duruştur ("BİRİM AĞIRLIK BİLİNMİYOR ->
+       * uydurulmadı"); katalog HERKES için doğru olmak zorundadır, tek bir
+       * projede tartılan makara ise o projenin verisidir. Katalog kaydı ile
+       * proje ölçümü aynı yere yazılırsa ikisi bir daha ayrılamaz.
+       *
+       * NEDEN ADI BİRİMİ TAŞIYOR: varlıklardaki `massG` GRAMDIR (parçanın
+       * tamamı), bu alan GRAM/METREDİR. İkisi karıştırılırsa hata SESSİZDİR —
+       * 450 mm'lik bir kabloda 3 g ile 3 g/m arasında 2.2 kat fark vardır ve
+       * hiçbir şey uyarı vermez. Ortak `massG` adı bu karışıklığı davet
+       * ederdi; ad, birimi okuyanın gözüne sokar.
+       *
+       * VARSAYILAN null, 0 DEĞİL: 0 g/m "bu kablonun ağırlığı yoktur" DİYE bir
+       * iddiadır ve toplamı sessizce küçültür; null "bilmiyorum"dur ve
+       * core/mass.js bilinmeyeni ayrıca sayar. Boş bırakılan alan iddia
+       * üretmemelidir.
+       *
+       * ESKİ PROJELER: alan hiç bulunmaz. Okuyan taraf null varsayar
+       * (core/mass.js savunmacı okur); core/migrate.js'e EKLENMEDİ — gerekçesi
+       * orada kablo alanlarını dolduran fill() bloğunun başındadır.
+       *
+       * ÇOK DAMARLI KABLO: bu alan bir KABLO TAKIMININ damarında YOK SAYILIR;
+       * kararın tamamı ve gerekçesi tek yerdedir — core/mass.js
+       * `manualWireMassPerM`. Buraya kopyalanmadı ki iki yerde ayrışmasın. */
+      massGPerM: opts.massGPerM != null ? opts.massGPerM : null,
       sleeveType: opts.sleeveType || 'none',
       markerText: opts.markerText || '',
       currentA: opts.currentA || '',
@@ -1442,7 +1706,7 @@
     TERMINAL_TYPES, NODE_TYPES, SPLICE_METHODS, COMPONENT_TYPES, COMP_PREFIX,
     BOOT_TYPES, BACKSHELL_TYPES, SLEEVE_TYPES, WIRE_GROUP_TYPES, COLLECTIONS, KIND_LABELS,
     makePin, defaultNumbering, attachShellPin, detachShellPin, signalPins, shellPin,
-    addConnector, resizeConnectorPins, addTerminal, addNode, addComponent, addCable, addWire, addSegment,
+    addConnector, resizeConnectorPins, setPinCount, addTerminal, addNode, addComponent, addCable, addWire, addSegment,
     findEntity, findConnector, findTerminal, findNode, findComponent, findCable, findWire, findPin,
     endpointInfo, computeWireLabel, removeEntity, removeWire, wiresAtPin, wiresAtEntity,
     placedEntities, wireColor, wireAwg,

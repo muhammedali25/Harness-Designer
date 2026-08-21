@@ -2,7 +2,13 @@
 const { execFileSync } = require('child_process');
 const path = require('path');
 
-const suites = ['model-test.js', 'numbering-test.js', 'face-test.js', 'assembly-test.js', 'engineering-test.js', 'teststd-test.js', 'group-test.js', 'cables-test.js', 'wiring-test.js', 'pdf-test.js', 'meta-test.js', 'split-test.js', 'twist-test.js', 'readycable-test.js', 'stockno-test.js', 'symbols-test.js', 'viewsearch-test.js', 'layout-test.js', 'elecdrc-test.js', 'wirerules-test.js', 'cirris-test.js', 'blockasm-test.js', 'cutlength-test.js', 'cavity-mass-test.js', 'formboard-test.js', 'diffproject-test.js'];
+const suites = ['model-test.js', 'numbering-test.js', 'face-test.js', 'assembly-test.js', 'engineering-test.js', 'teststd-test.js', 'group-test.js', 'cables-test.js', 'wiring-test.js', 'pdf-test.js', 'meta-test.js', 'split-test.js', 'twist-test.js', 'readycable-test.js', 'stockno-test.js', 'symbols-test.js', 'viewsearch-test.js', 'layout-test.js', 'elecdrc-test.js', 'wirerules-test.js', 'cirris-test.js', 'blockasm-test.js', 'cutlength-test.js', 'cavity-mass-test.js', 'formboard-test.js', 'diffproject-test.js', 'exportgate-test.js', 'massui-test.js',
+  'pinprop-test.js', 'library-test.js', 'cirrisbeta-test.js', 'autosave-test.js',
+  'diffui-test.js',
+  /* v2.14.0 — kütüphane verisi ve kanvas düzenleme */
+  'libdata-connectors-test.js', 'libdata-contacts-test.js', 'libdata-cables-test.js',
+  'libdata-inserts-test.js', 'libdata-backshells-test.js',
+  'connectorfit-test.js', 'canvasedit-test.js', 'undefpart-test.js'];
 let failed = 0;
 
 suites.forEach((s) => {

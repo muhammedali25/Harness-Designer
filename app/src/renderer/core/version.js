@@ -2,7 +2,7 @@
  * package.json ile senkron tutulur; arayüz rozeti ve PDF antedi buradan okur.
  */
 (function () {
-  const APP_VERSION = '2.12.0';
+  const APP_VERSION = '2.14.0';
   const APP_NAME = 'EHSİM Harness Designer';
   const SCHEMA_VERSION = 2;
 

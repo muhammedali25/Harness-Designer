@@ -5,6 +5,464 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.14.0] - 2026-08-21 — Kütüphane genişletmesi, kanvas üstü konektör düzenleme, tanımsız parça işaretlemesi
+
+Yedi paralel alt ajanla yapıldı; dosya sahipliği önceden ayrıldı.
+
+Bu sürümün teması **kütüphanenin büyümesi** ve **konektörün kanvas üzerinden
+düzenlenebilmesi**. Ama asıl karakteri, ajanların NELERİ EKLEMEDİĞİ:
+her ajana "emin olmadığın sayısal değeri yazma, uydurma parça numarası üretme"
+sözleşmesi verildi ve raporların "ekleyemediklerim" bölümü çoğu zaman
+"eklediklerim"den değerli çıktı.
+
+### Kütüphane büyümesi
+
+| | Önce | Sonra |
+|---|---|---|
+| Konektör | 49 | **78** |
+| Terminal | 1 | **15** |
+| Kablo katalogu | 21 | **46** |
+| Tel tipi | 17 | **41** |
+| Kavite düzeni | 40 | **53** |
+| Backshell | 0 | **13** |
+| Sembol | 38 | **49** (+ 13 backshell, 6 buşon) |
+| Yüz düzeni | 15 | **18** |
+
+Konektörler: D38999 Seri I priz / II / IV, MIL-DTL-5015 MS3100/3101/3102/3108,
+26482 Seri 1, 83723 Seri III, Souriau 8STA, D-Sub, Micro-D, Nano-D, LEMO B
+push-pull, Deutsch DTM/DTP, Molex Mini-Fit Jr., JST XH/PH/VH.
+Teller: MIL-W-16878/4 ve /5, RG-58/59/180/401, MIL-STD-1553B twinax, ARINC 429,
+AFDX quadrax, DIN 47100 renk sıralı kontrol kabloları, M27500 türevleri (10 damara
+kadar). Terminaller: MS25036 / MS20659 halka uçlar, MIL-T-7928 ek manşonu,
+MIL-S-83519 lehimli manşon, DIN 46228 yüksükler, Faston 6,3/4,8/2,8 mm.
+
+**`ehsimStockNo` kütüphaneye eklendi.** Alan adı bilerek `meta.ehsimPartNumber`
+DEĞİL: o proje/antet düzeyidir. Parça düzeyindeki `ehsimStockNo` zaten
+konektörde, buşonda, backshell'de vardı ve `core/derive.js` onu BOM'a yazıyordu.
+Aynı adı kullanmak `applyToConnector`'ın değeri doğrudan taşımasını sağlıyor:
+stok numarası kütüphaneye BİR KEZ girilir, her projenin malzeme listesinde çıkar.
+Yerleşik kayıtlarda hepsi `null` — EHSİM iç numaraları bilinmiyor, uydurulmadı.
+
+### Eklenmeyenler ve gerekçeleri — bu liste kasıtlıdır
+- **Kontak tablosuna SIFIR yeni boyut.** `20HD`/`12HD` doğrulanamadı: M39029'un
+  boyut listesi #0/#4/#6/#8/#10/#12/#16/#20/#22/#22D/#22M'dir ve HD diye bir
+  boyut yoktur — o ailelerde yüksek yoğunluk daha sık kavite düzeninden gelir.
+  `#22M` ve `#10` gerçek ama akım/alet satırları doğrulanamadı; `CONTACTS`'a
+  değil ayrı bir `PENDING_SIZES` listesine kondular, çünkü `CONTACTS`'taki her
+  kayıt denetçinin açılır listesinde çıkar ve akımsız bir seçilebilir boyut
+  tezgâha yarım kıvırma satırı verirdi.
+- **MIL-STD-1560 / 5015 / 26482 kavite düzenlerine hiç girilmedi.** Cazip ama
+  yanlış olan akıl yürütme dosyaya yazıldı: düzen kodunun ikinci parçası kavite
+  sayısı SANILIYOR, oysa sıra numarasıdır — `15-35` düzeninde 35 değil **37**
+  kavite vardır.
+- **12 damarlı kablo eklenmedi.** Sebep çap değil RENK: MIL-STD-681'in düz
+  renkleri on tanedir, 11. damardan sonra şeritli kombinasyonlara geçilir ve
+  hangisinin kaçıncı damara düştüğü doğrulanamadı. Rastgele şerit uydurmak
+  tezgâhta yanlış tele kontak kıvırtır.
+- **M85049 slash sayfaları** (`/1 /2 /5 /49 /82 /88 /128`), **M22759 slash'ları**
+  (`/33 /34 /41 /43 /44 /86 /87 /92`), **ARINC 600 / EN 4165**, **backshell kabuk
+  boyutu uyum tablosu** — hiçbiri doğrulanamadı.
+
+### Kanvas üstü konektör düzenleme (`core/connectorfit.js` — yeni, `ui/diagram.js`)
+Seçili konektörün üstünde `−  N  +` sayacı; cinsiyet rozeti tek tıkla döner;
+Ref Des ve pin sinyali çift tıkla YERİNDE düzenlenir (Enter onaylar, Esc iptal,
+Tab sonraki pine geçer). Seçim çerçevesi cinsiyete göre renklenir.
+
+Çift tık tarayıcının `dblclick` olayına **bağlanmadı**: kanvas her seçimde varlık
+katmanını baştan çiziyor, ilk tıklamanın hedefi kopuyor ve olay ya hiç doğmuyor
+ya ortak ataya düşüyor. Mantıksal hedefe göre 450 ms'lik kendi sayacı var.
+
+**Kütüphane menüsü pin sayısına göre sıralanıyor**: Uyan Kayıtlar → Aile
+Destekliyor → Pin Sayısı Bilinmeyen → Farklı Pin Sayılı. Hiçbir kayıt
+filtrelenmiyor; güvenlik ağı girdi listesiyle karşılaştırıp eksikleri
+"bilinmeyen" grubuna alıyor.
+
+**`unknown` ile `mismatch` bilerek ayrıldı.** `mismatch` yalnızca kayıt AÇIKÇA
+konuştuğunda (`fixedPinCount` tutmuyor ya da bilinen aralığın dışı); `unknown`
+= kayıt hiçbir şey söylemedi. Bilinmeyen rozeti kesik çizgili gri, uyarı rengi
+YOK — eksik veriden olumsuz karar çıkarılmaz (`data/inserts.js` ve
+`contacts.js isCompatible` ile aynı çizgi).
+
+**Bağ yalnızca `mismatch`'te kopar.** "Uymuyorsa kopar" kuralı, pin sayısı
+bilgisi olmayan her kullanıcı kaydını ilk pin dokunuşunda koparırdı.
+
+### Pin sayısı değişince kütüphane bağının kopması
+Kullanıcı kararı: *"bambaşka bir ürüne döndü o."* Temizlenenler: `libraryId`,
+`partNumber`, `ehsimStockNo`, `shell.size`, düzen kodu. Korunanlar: `refDes`,
+ad, konum, pin etiketleri, sinyal adları, bağlı kablolar.
+`shell.style`, `insertFamily` ve `massG` **koşullu**: yalnız değer hâlâ
+kaydınkine eşitse temizlenir — kullanıcı üstüne yazmışsa o onun işidir.
+Bayat parça numarası tutmak silmekten tehlikelidir: `core/derive.js` onu BOM'a
+yazar ve oradan sipariş edilir.
+
+`massG` temizliğinde ince nokta: kütlenin "boş"u `''` değil **`null`** —
+`core/mass.js` null'ı "bilinmiyor" sayıp `0`'dan (ağırlıksız parça) ayırıyor.
+Temizlenecek her alan artık kendi boş değerini söylüyor.
+
+**Veri kaybına iki kapı.** Denetçi onay soruyor, ama `HSchema.setPinCount` kendi
+kapısını yine kuruyor: kablolu pin silinecekse ve niyet açıkça belirtilmemişse
+hiçbir şey değişmiyor. Koruma `HConnectorFit`'in varlığına bağlı değil.
+
+### Tanımsız parça işaretlemesi (`core/drc.js`, `core/derive.js`, `ui/bom.js`)
+İki yeni kural, yeni `library` kategorisi: `library-link-missing` ve
+`part-number-missing`, ikisi de **`warning`**.
+
+`error` değil, çünkü PDF kapısı `error`'ı engel sayıyor — kurallar error olsaydı
+parça seçimi yapılmamış her yarım tasarım hiç PDF üretemezdi. Bu, kural tanımına
+bakarak değil `HExportGate.check` çağrılarak testte kanıtlandı.
+`info` de değil: bu kod tabanında `info` "doğru ama zararsız" durumlar içindir;
+tanımsız parça zararsız değildir, BOM satırı tedariğe boş gider. Ayrıca kütüphane
+bağı yokken kavite/insert boyutu denetimi SESSİZCE ÇALIŞMIYOR — denetimin bir
+kısmının koşmadığı bilgisi görünür olmalı.
+
+İki eksik karıştırılmadı: elle P/N yazıp kütüphaneye eklememek meşrudur.
+
+BOM'da satır rozetli, üstte "N kalem TANIMSIZ" sayacı, CSV'de ayrı sütun + özet
+blok — ekrandaki rozet Excel'e gitmiyor (kütle uyarısı ve Cirris BETA ile aynı
+gerekçe).
+
+### Düzeltilen kusurlar
+- `multiOd` içindeki `Math.sqrt(n/0.80)` **doluluk faktörü tahmini** söküldü:
+  gerçek `CORE_RATIO` tablo değeriyle aynı `'hesaplanan'` etiketiyle dönüyordu,
+  yani çağıran taraf teoremi tahminden ayıramıyordu. Kesin oran yoksa artık `null`.
+- 8+ damarlı M27500 tel tablosunda tanınmıyordu; `core/mass.js` onun kütlesini
+  **tek damarlı montaj telinin gramıyla**, üstelik "varsayıldı" etiketiyle
+  raporlayacaktı. Tipler tabloya `massFromTable` ile kondu, cevap "bilinmiyor".
+- `self-locking` backshell sembolü düz backshell ile **tıpatıp aynı** çizimi
+  veriyordu — yaylı kilit bileziği eklendi.
+- `symbolMeta()` bilinmeyen sembolü sessizce dairesel fişe düşürdüğü için
+  backshell satırlarında yanlış şekil çiziliyordu; ayrı `backshellMeta()` eklendi.
+- Terminal kayıtlarında `symbol` alanı okunuyordu ama onu dolduran hiçbir giriş
+  yoktu — yeni terminal sembolleri erişilemeyen ölü çizim olarak kalacaktı.
+- `HContacts.isCompatible()` AWG aralığı bilinmeyen kayıtta `false` döndürüyordu,
+  yani "bilmiyorum"u "uyumsuz" diye raporluyordu; artık `null`.
+- Denetçi ipucusu akımı düz birleştiriyordu; ilk `currentA: null` boyutta ekranda
+  **"null A"** yazacaktı — uydurma değerden beter, çünkü hata gibi değil veri
+  gibi görünür.
+- `HSchema.TERMINAL_TYPES`'a `shield-term` (Ekran Sonlandırıcı, MIL-S-83519)
+  eklendi: ekran sonlandırma askeri demette ayrı bir imalat adımıdır, ek (splice)
+  ile aynı gösterilmesi yanlış işçilik demekti.
+
+### Kırılgan test fikstürleri düzeltildi
+Üç test kütüphanenin o günkü BÜYÜKLÜĞÜNÜ donduruyordu ve büyümeyi imkânsız
+kılıyordu (`byCategory('mil').length === 9`, `search('M27500').length === 6`,
+`terminalsForType('ring').length === 0`). Alt sınır / işlev sınamasına çevrildi:
+testin işi kaydı KORUMAKTIR, büyümeyi yasaklamak değil.
+`library-test.js`'te iki dize arasındaki **karakter mesafesini** ölçen bir sınama
+vardı — davranışı değil kod yerleşimini test ediyordu, araya satır girince
+kırıldı; gerçek koşula bağlandı.
+
+### Testler
+Yeni 8 paket: `libdata-connectors` (39), `libdata-contacts` (51),
+`libdata-cables` (41), `libdata-inserts` (33), `libdata-backshells` (37),
+`connectorfit` (60), `canvasedit` (58), `undefpart` (39).
+Toplam **41 paket, 1500+ doğrulama, hepsi geçiyor.**
+
+---
+
+## [2.13.0] - 2026-08-21 — PDF ve Cirris kapıları, şema etkileşimleri, menü çubuğu, kütüphane yöneticisi, ağırlık, otomatik kayıt, revizyon farkı
+
+Altı paralel alt ajanla yapıldı; dosya sahipliği önceden ayrıldı, çakışma olmadı.
+
+Sürümün iki ana teması var. Birincisi **üç yetim modülün bağlanması**: `HMass`,
+`HPinPropagate` ve `HDiffProject` tam yazılmış, testli ve `index.html`'de yüklü
+hâlde duruyordu ama hiçbir arayüz onları çağırmıyordu. Böyle bir kopukluk ne
+testten ne konsoldan belli olur — her şey "geçer", ekranda hiçbir şey yoktur.
+Üçü de bağlandı ve her birine kopukluğun tekrarını yakalayan bekçi test yazıldı.
+
+İkincisi **çıktıların önüne denetim kapısı konması**: kritik kural ihlali içeren
+ya da kimliği eksik bir belge artık üretilmiyor (PDF ve Cirris için ayrı ayrı,
+gerekçeleri farklı).
+
+### Ağırlık — yetim modül bağlandı (`ui/bom.js`)
+`core/mass.js` v2.12.0'da tam yazılmış, testli ve `index.html`'de yüklüydü ama
+**hiçbir arayüz onu çağırmıyordu**. Malzeme Listesi sekmesine kütle bölümü eklendi:
+kategori dökümü, bilinmeyen kalemler listesi, demet parçası çapları, önerilen
+kılıf ölçüsü.
+
+Modülün "veri uydurmama" duruşu arayüzde de korundu: ekranda **"Bilinen kütle"**
+yazıyor, "Toplam ağırlık" yazmıyor, ve hesaba girmeyen kalem sayısı göze çarpar
+biçimde gösteriliyor. Test bunu bekçiliyor — uyarı metni sabit değil, bütün
+kütleler girilince kalkıyor.
+
+`HMass.wireMassBreakdown` **bilerek kullanılmadı**: parça numarası çözülemeyen
+kabloyu sessizce varsayılan tipe düşürüyor ve `assumed` bayrağı döndürmüyor
+(`mass.js:151`). Kullanılsaydı varsayım "bilinen" gibi raporlanacaktı — modülün
+duruşunu tam da orada bozardı. İletken/yalıtım ayrımı istenirse önce o bayrak
+eklenmelidir.
+
+### Kütle verisi girilebilir oldu (`ui/inspector.js`, `data/library.js`)
+`massG` alanı şemada vardı ama **hiçbir arayüzde girilemiyordu** — panel açılsa
+bile sonsuza kadar "bilinmiyor" diyecekti. Konektör, terminal, demet noktası,
+eleman ve ayrıca buşon/backshell panellerine kütle alanı eklendi.
+
+**Boş = null, 0 değil.** Sıfır yazmak "kütlesi sıfır" demektir ve toplamı sessizce
+yanlışlar; boş "bilinmiyor" demektir ve sayaca girer. Negatif reddediliyor.
+
+Kütle kütüphane kaydından da taşınıyor (`applyToConnector`): konektör ağırlığı
+parça numarasının özelliğidir, her projede elle girilmesi saçmadır. Kayıtta kütle
+yoksa konektördeki değer **silinmiyor** — elle girilmiş olabilir.
+
+### Blok şema: pin adı yayma (`core/pinpropagate.js` — yeni)
+Pine sağ tık → **"Aynı Adı Yay"**. Ad, pinin bağlı olduğu ELEKTRİKSEL NET üzerinden
+yayılır; aynı net aynı sinyaldir, bu her zaman doğrudur.
+
+Reddedilen alternatifler ve nedenleri modül başlığında: fiziksel kavite eşlemesi
+(J1↔P1) — mate ilişkisi projede modellenmemiş; `ui/diagram.js`'teki `buildNets` —
+**sinyal ADI üzerinden de birleştiriyor, ad yaymak için ada bakan net kullanmak
+kendi kuyruğunu ısırırdı**; tek adımlık komşu-uç yayma — splice'ı geçemezdi.
+
+Mantıksız sonuç üretmeme kuralları: boş ad yayılmaz; aynı ad tekrar yazılmaz;
+farklı dolu ad **çakışmadır** ve onaysız ezilmez; karşılaştırma birebirdir (harf
+farkı = çakışma); gövde (SH) pini ne kaynak ne hedeftir.
+
+**Dallanma noktası geçilmez.** `core/drc.js` dallanmayı bilerek elektriksel
+birleşme saymıyor ("farklı devrelerin kabloları aynı noktada sonlanabilir");
+DRC'nin net tanımına uyuldu. Ek/terminal/şase geçilir. Durulan nokta menüde
+yazılı: `"… · BP1 dallanmasında durdu"`.
+
+### Blok şema: seçim vurgusu (`ui/diagram.js`, `styles/app.css`)
+- **Konektör seçimi → "yalnız kutu" kipi.** Kablolar dahil her şey söner, seçilen
+  konektör tek başına parlak kalır. v2.12.0'da konektör seçimi bilerek kapsam
+  dışıydı (gerekçe: "onlarca nete dokunur, tüm şemayı boyar") — o gerekçe
+  netleri vurgulamaya yönelikti ve bu kapsamda düşer, çünkü artık vurgulanan bir
+  küme değil tek nesne var. Cevaplanan soru değişti: "nereye gidiyor" değil, "nerede".
+  Yorum silinmedi, güncellendi.
+- **Kablo/terminal/nokta seçimi → net vurgusu** (v2.9.0'dan beri var) artık
+  VARLIK KUTULARINI da söndürüyor (`.ent-dim`, `opacity: 0.22`): yalnız kablolar
+  soluklaşınca vurgulanan hat ilgisiz konektörlerin arasında kayboluyordu. Nete
+  dokunan kutu tam parlaklıkta kalır — kablonun gittiği konektörler görünür.
+- Eleman (component) bilerek "yalnız kutu" kipine alınmadı: iki bacaklı bir diyot
+  hat ÜSTÜNDE durur, tek başına parlatmak hattı gizlerdi.
+- Kabloya sağ tık → **"Netteki Kabloları Seç"**.
+
+### Sağ tık menüsü — iki gerçek kusur düzeltildi (`ui/diagram.js`)
+Kullanıcı konektörde "Çoğalt"/"Sil" bulamadığını bildirdi. Menü içeriği eksik
+değildi; **menü hiç açılmıyordu.**
+
+- Sağ tuş aynı zamanda kaydırma tuşu. `panMoved` bayrağını sıfırlayan TEK yer
+  kanvasın `contextmenu` dinleyicisiydi. Kaydırma kanvas DIŞINDA bittiğinde (fare
+  denetçi paneline / alt çubuğa taştıysa) o olay kanvasa hiç ulaşmıyor, bayrak
+  açık kalıyor ve **bir sonraki yerinde sağ tık sessizce yutuluyordu.** Bayrak
+  yerine zaman damgası (`panEndedAt`, 350 ms) — kendi kendini iyileştirir.
+- `onPortClick` tuş denetimi yapmıyordu: pine sağ tıklamak görünmeyen bir kablo
+  çizimi başlatıyor, menü kapandıktan sonra asılı kalan uç bir sonraki sol tıkta
+  istenmeyen kablo üretiyordu.
+
+### Üst çubuk menü çubuğu oldu (`index.html`, `app.js`, `styles/shell.css` — yeni)
+Dosya / Düzen / Görünüm / Kütüphane / Yardım. Mevcut `.dropdown` deseni kullanıldı,
+yeni mekanizma icat edilmedi; komutlar `SHORTCUTS` ve `initMenuBridge()`'ten
+beslendi, Electron menüsüyle örtüşüyor. Klavye gezinmesi: ↓/↑ satır, ←/→ menü,
+Enter seç, Esc kapat.
+
+**PDF Dışa Aktar, Antet ve Tema üst çubukta KALDI.** PDF birincil eylem; Antet ise
+PDF kapısının zorunlu alanlarını dolduran ikinci yarısı — birini görünür bırakıp
+ötekini menüye gömmek, kullanıcıyı engelle karşılaştıktan sonra menü aramaya
+iterdi. Tema düğmesi durum gösterir (güneş/ay), menü satırı bunu yapamaz.
+
+### Kütüphane yöneticisi (`ui/library.js` — yeni)
+Eski tek-kategorili konektör modalı kaldırıldı, yerine sekmeli yönetici: Konektörler
+(49) · Terminaller (1) · Kablolar (21) · Kontaklar/Pinler (8) · Backshell/Buşon (0)
+· Insert Düzenleri (40) · Tel Şartnamesi (17) · Kıvırma Değerleri (13). Her sekmede
+arama, Yerleşik/Kullanıcı rozeti, detay dökümü, kullanıcı kaydını silme.
+
+**Üç sekme salt okunur** (insert düzenleri, tel şartnamesi, kıvırma değerleri):
+bunlar parça kataloğu değil, hesap modüllerinin (drc, mass, cutlength) doğrudan
+okuduğu standart tablolarıdır. Kullanıcı satırı hiçbir hesaba girmez ve "bu değer
+şartnameden mi?" sorusunu cevapsız bırakır. Ekleme yerine gerekçe gösteriliyor.
+
+**Backshell tip listesi katalog diye gösterilmedi.** `HSchema.BACKSHELL_TYPES`
+çizim tipidir; üretici, P/N, kabuk boyutu, kütle yoktur. Sekme boşken bunu yazıyor.
+
+Denetçide **"Bu Konektörü Kütüphaneye Ekle"** — `libraryId` yoksa düğme, varsa
+hangi kayıttan geldiği + "Kütüphanede Göster". `applyToConnector` çağrılmıyor
+(pin etiketlerini ezerdi).
+
+### Testler
+Yeni: `pinprop-test.js` (27), `library-test.js` (34), `massui-test.js` (21).
+`viewsearch-test.js` konektör vurgusu testi tersine çevrildi (silinmedi) ve
+ayırt edici bir sınama eklendi: **kablosuz konektör de vurgu açar** — vurgu
+netten değil kutudan geldiği için. Toplam 29 paket, hepsi geçiyor.
+
+### Cirris BETA işaretlemesi ve dışa aktarma kapısı
+Cirris çıktısı doğrulanmamıştır ve üretim testinde kullanılmamalıdır. İşaret
+**üç yerde**: sekme rozeti, panel afişi ve **CSV dosyasının içinde**. Üçüncüsü
+şart, çünkü ekrandaki afiş dosya USB'ye kopyalanınca kullanıcıyla gelmiyor.
+Uyarı ayrıca dosya ADINDA (`..._Cirris_BETA_DOGRULANMAMIS.csv`) — dosya adı,
+dosya hiç açılmadan görünen tek alandır.
+
+Biçim araştırıldı, tahmin edilmedi: dosya bir cihaz girdi dosyası değil, Türkçe
+Excel için insan raporudur ve `toCsv` zaten `#` ile başlayan satırlar yazıyordu.
+
+**Kapı** (`core/exportgate.js` → `checkCirris`). BETA CAYDIRIR, kapı ENGELLER;
+ikisi farklı işlerdir. Cirris çıktısı PDF'ten risklidir: PDF'i insan okur ve
+şüphelenir, Cirris dosyasını MAKİNE okur ve uygular — hatalı netlist'ten üretilen
+test programı hatalı kablajı "GEÇTİ" diye onaylayabilir.
+
+İki kapı arasındaki bilinçli farklar:
+- **`net-single-access-point` Cirris'te ENGEL, PDF'te uyarı.** Tek erişim noktası
+  olan net çizimde sorun değil, ölçümde ÖLÇÜLEMEZ. `CIRRIS_ESCALATED` içinde tek
+  yerde tutuluyor.
+- **Cirris yalnız Dok. No + Revizyon istiyor**, PDF'in dokuz zorunlu alanını
+  değil. Cirris çıktısı çizim değil makine dosyasıdır; Ölçek/Gizlilik/Çizen
+  gerekçeleri oraya geçmez. Ama izlenebilirlik şart: hangi çizimin hangi
+  revizyonuna ait olduğunu söylemeyen test programı arşivde işe yaramaz.
+
+Sıra: **kapı → BETA onayı → dosya.** Bozuk bir tasarım için "beta olduğunu kabul
+ediyorum" sorusu sormanın anlamı yok. `groupByRule` ortaklaştırıldı — iki kapı
+aynı hatayı aynı sayıda satırla göstersin.
+
+### Otomatik kayıt ve kurtarma (`core/autosave.js` — yeni)
+- **Kullanıcının dosyasının üzerine ASLA yazılmaz.** Kurtarma ayrı konuma gider:
+  Electron'da `userData/recovery/`, tarayıcıda IndexedDB. "Kaydetmedim ki" diyen
+  kullanıcının dosyasını sessizce değiştirmek, korumayı zarara çevirir.
+- Electron'da önce `.tmp`'ye yazılıp `rename` ile taşınıyor — kesintide yarım
+  kayıt kalmaz.
+- **localStorage bilerek kullanılmadı**: o kota `data/library.js`'in kullanıcı
+  kütüphanesiyle paylaşılıyor; megabaytlık proje oraya konsaydı kütüphane
+  yazılamaz hale gelirdi.
+- Zamanlama: 5 sn debounce + 2 dk aralık. Kaydedince, temiz kapanışta ve
+  kurtarma kararından sonra kayıt siliniyor — kalsaydı her açılışta yanlış alarm
+  verir, kullanıcı uyarıyı ciddiye almayı bırakırdı.
+- Açılışta SORULUR, sessizce yüklenmez: proje adı, zaman ve öğe sayısıyla.
+  Alt barda son otomatik kayıt zamanı görünüyor — görünmeyen koruma güven vermez.
+- Aralık ayarlanabilir YAPILMADI, tek kurtarma noktası tutuluyor: her ayar bir
+  destek sorusudur ve kurtarma anında "hangisini seçeyim" en istenmeyen sorudur.
+
+### Son açılan projeler
+Dosya menüsünde, en fazla 10. Silinmiş/taşınmış dosya çökertmiyor, listeden
+düşüyor. **Tarayıcı kipinde liste hiç tutulmuyor** ve yerine "tarayıcı bir dosya
+yolunu yeniden açamaz" açıklaması gösteriliyor — tıklandığında hiçbir şey
+yapmayan sahte satırlar göstermektense.
+
+### Revizyon farkı arayüzü (`ui/diffui.js` — yeni)
+`HDiffProject` üçüncü yetim modüldü (v2.12.0'da yazılmış, testli, hiç
+çağrılmamış). Dosya menüsünde **Revizyon Karşılaştır…**, "Aç…"ın hemen altında:
+diskten ikinci bir proje dosyası okur, ama açmak için değil karşılaştırmak için.
+
+- **Dosya önce elenir, sonra `migrate()`'e girer.** `HMigrate.migrate()` tanımadığı
+  nesneye boş proje döndürüyor; rastgele bir JSON doğrudan verilseydi "boş proje"
+  sayılır ve ekranda **"her şey silinmiş"** diye tamamen yanlış devasa bir liste
+  çıkardı.
+- **Yön ekranda yazılı** (`ESKİ: … → YENİ: …`) ve "Yönü Çevir" düğmesi var. Fark
+  listesinde yönü karıştırmak eklenenle sileneni ters okumak demektir.
+- Üretim odaklı gösterim: açılacak konektör + kavite listesi, yeniden kıvrılacak
+  kontak tablosu, yalnız-belge değişiklikleri ayrı. Fiziksel alanlar "tezgâh"
+  rozetiyle — tezgâhta iş değiştiren fark ile antet düzeltmesi eşit görünmemeli.
+- Açık projeyi DEĞİŞTİRMEZ; `app.js openProject()` bilerek çağrılmıyor.
+- Bilinen eksik ekranda yazılı: revizyon geçmişi ÇİZELGESİNİN satırları
+  karşılaştırmaya girmiyor (antetteki `revision` alanı giriyor). Uydurulmadı.
+
+### Kütle: uydurma pay çıkarıldı (`core/mass.js`)
+`wireMassBreakdown` parça numarası çözülemeyen kabloyu sessizce `DEFAULT_TYPE`'a
+düşürüp `assumed` bayrağı DÖNDÜRMÜYORDU — fonksiyon kullanılamaz durumdaydı ve
+sebebini bilmeyen biri sessizce yanlış rapor üretecekti. Bayrak eklendi.
+
+Ardından daha derin bir kusur çıktı: `DEFAULT_TYPE` (`M22759/16`) tek damarlı
+montaj telidir. RG-316 örgü ekran + dielektrik + kılıf taşır; kütlesi bambaşkadır.
+`data/wirespec.js` zaten *"BİRİM AĞIRLIK BİLİNMİYOR → uydurulmadı"* diye yazmışken
+kod başka bir telin değerini koyup üstüne "varsayıldı" etiketi yapıştırıyordu.
+
+Yeni üç durumlu `massLookup`:
+- **`'değer'`** — katalog gram verdi
+- **`'bilinmiyor'`** — katalog tipi TANIYOR ama ağırlığını bilmiyor → varsayıma
+  DÜŞÜLMEZ, `known:false, assumed:false`
+- **`'yok'`** — katalog hiçbir şey döndüremedi → `DEFAULT_TYPE`, `assumed:true`
+
+Ayrım yalnız KÜTLE yolundadır: koaksiyelin `fixedOdMm` çapı gerçek veridir,
+`wireOd` hiç değişmedi ve demet çapı hesabı etkilenmedi (testi var).
+
+Demo projede: bilinen kütle 30,82 g → **29,64 g**, bilinmeyen kalem 23 → **24**,
+varsayılan tiple hesaplanan kablo 1 → **0**. Sayı küçüldü çünkü 1,18 g uydurma
+pay çıktı.
+
+### CSV: Türkçe Excel ondalık ayracı (`ui/bom.js`)
+Dosya zaten UTF-8 BOM + `;` ayracı + CRLF ile yazılıyordu — Türkçe/Avrupa Excel
+sözleşmesi. Ama ondalıklar noktaydı: Türkçe yereldeki Excel `30.82`yi sayı değil
+METİN okur, hücre sola yaslanır, toplam alınamaz. Sözleşme yarım bırakılmıştı.
+
+Sessiz bir kusur: kimse hata görmez, yalnız toplamlar tutmaz. Çevrim YALNIZCA
+gerçek sayılara (`typeof 'number'`) uygulanıyor — `MIL-DTL-17/113` gibi metin
+değerlerdeki noktalara dokunulmuyor. **Cirris CSV'si bu yoldan geçmez ve
+geçmemelidir**: onu makine okur.
+
+Ayrıca kütle dökümü CSV'ye eklendi (`# KÜTLE / AĞIRLIK`), kesim listesi desenine
+uygun. Uyarı satırları dosyanın İÇİNDE: sayı Excel'e gidince ekrandaki
+"KESİN AĞIRLIK DEĞİLDİR" uyarısı onunla gelmiyor, ve sayıyı bağlamından koparmak
+verinin kendisini yanlışlamaktır.
+
+### Testler
+Yeni: `cirrisbeta-test.js` (53), `autosave-test.js` (77), `diffui-test.js` (31).
+Genişletilen: `exportgate-test.js` 36 → 64, `cavity-mass-test.js` 61 → 73,
+`massui-test.js` 21 → 32. Toplam **33 paket, hepsi geçiyor**.
+
+### Belge
+`WEB-DAGITIM.md` (yeni) — iç ağda web tabanlı dağıtım ve Nextcloud entegrasyonu
+yol haritası. Uygulama zaten tarayıcıda çalışıyor; kritik bulgu, çapraz kaynaklı
+iframe içinde `showSaveFilePicker`'ın engelli olması — yani Nextcloud'a gömmenin
+en doğal yolu (External Sites + iframe), istenen "yerel klasöre kaydet"
+özelliğini kırıyor. Çözüm: düğme yeni sekmede açsın ve uygulama Nextcloud ile
+aynı kaynaktan sunulsun. `showSaveFilePicker` ayrıca HTTPS şartı arıyor.
+
+### PDF dışa aktarma kapısı (`core/exportgate.js` — yeni)
+Kritik kural ihlali veya eksik antet varken **PDF üretilmiyor**. Kapı belge
+üretiminden ÖNCE çalışıyor: engel varsa `HPdf.buildPdfHtml()` hiç çağrılmıyor,
+tarayıcı önizlemesi de açılmıyor — yarım üretilmiş belgenin ekranda görünmesi
+bile paylaşılmasına yeter.
+
+**Ekranda serbestlik, belgede sıkılık.** Kapı tasarımı hiçbir yerde
+kısıtlamıyor; yalnız çıkışta duruyor. Sebebi asimetri: ekrandaki hata
+düzeltilir, PDF'teki hata imzalanır ve imal edilir — PDF'in üstünde "bu
+tasarımda 3 hata var" yazmaz.
+
+**Engeller** (düzeltilmeden PDF yok, atlama yolu yok):
+- Kural denetimindeki **her `error` seviyesi bulgu**. Kural başına tek satır
+  gösteriliyor, bulgu başına değil — 400 kabloluk projede aynı hata yüzlerce
+  kez çıkıp kipi okunamaz hale getiriyordu.
+- **Dokuz zorunlu antet alanı**: Tanım, Parça No, Dok. No, Rev.No, Tarih,
+  Syf. Boyutu, Ölçek, Gizlilik Derecesi, Çizen. Ölçüt "antette bastığı hücre
+  boş kalıyor mu" — boş kalıyorsa belge o bilgiyi taşımıyor demektir.
+- **Yer tutucu numaralar** (`999-99-9999-99`, `999-99-9999-99WW`). Boş alandan
+  daha tehlikeli: boş hücre "doldurulmamış" diye okunur, yer tutucu ise gerçek
+  numara gibi okunur ve öyle imal edilir. Şemanın `ehsimPartNumber` için zaten
+  benimsediği "yer tutucu uydurulmaz" duruşu artık diğer iki numaraya da
+  uygulanıyor.
+- **Boş proje** ve **okunamayan proje verisi**.
+
+**Uyarılar** (listeleniyor, "Yine de Oluştur" ile geçiliyor): onay bloğu adları,
+CAGE kodu, EHSİM P/N, platform, uzunluk toleransı, DRC uyarıları, proje adının
+varsayılanda kalması, antetteki revizyonun revizyon geçmişinde bulunmaması.
+
+**Onay bloğu bilerek engel DEĞİL.** Grup Lideri / Konfigürasyon / Kalite / Proje
+Yöneticisi adları gözden geçirme sırasında dolar, gözden geçirme ise bu PDF'in
+kendisiyle yapılır — engel yapılsaydı imza alınacak belge hiç üretilemezdi.
+"Çizen" engeldir: belgeyi kimin ürettiği üretim anında bellidir ve sahipsiz
+çizim dolaşıma girmemelidir.
+
+**Hata durumunda kapalı kalır (fail closed).** `core/exportgate.js` yüklenmemişse,
+`HDrc` yoksa ya da denetim çökerse PDF üretilmiyor. Bilinmeyen durumda belgeyi
+salıvermek, kapıyı hiç koymamakla aynı şey.
+
+### Arayüz (`app.js`, `styles/app.css`, `styles/theme.css`)
+- Kapı kipi DRC panelinin görsel diliyle aynı (`drc-*` sınıfları). Engelli
+  durumda **"Oluştur" düğmesi yok** — çıkış yolu düzeltmek.
+- Her bulguda hedefe atlama: **Antette düzelt** antet kipini açıp ilgili kutuya
+  odaklanıp kutuyu kısa süre işaretliyor (`.field-flash`); **Denetime git**
+  Kural Denetimi sekmesine geçiyor.
+- `exportPdf()` ikiye ayrıldı: kapı denetimi + `buildAndSendPdf()`. Üretim tek
+  yerden çağrılıyor, test bunu bekçiliyor.
+- Yeni: `--danger-soft` teması, `.btn-secondary` (onay yeşilini yalnız ilerleten
+  düğme taşısın diye), `.gate-lead`, `.field-flash`.
+
+### Testler (`tests/exportgate-test.js` — yeni, 36 test)
+Zorunlu alan listesi tek tek geziliyor; onay bloğunun engele kaymadığı ayrıca
+doğrulanıyor (sessiz kayma üretim sürecini değiştirir). Ayrıca: denetim yoksa /
+çökerse kapının kapalı kaldığı, `check()`'in durumu değiştirmediği, antet odak
+kimliklerinin `index.html`'de gerçekten bulunduğu, `buildPdfHtml`'in tek yerden
+çağrıldığı ve betik yükleme sırası.
+
+---
+
 ## [2.12.0] - 2026-08-21 — Kesim uzunluğu, segment modeli, formboard, kavite/kütle, Cirris adaptör haritası, revizyon farkı ve kablo etiketi anahtarları
 
 Kullanıcının "kablaj tasarlasan / test etsen neyi eklerdin" sorusuna verilen sekiz

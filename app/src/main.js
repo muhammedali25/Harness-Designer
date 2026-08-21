@@ -23,6 +23,13 @@ function buildMenu() {
         { type: 'separator' },
         { label: 'Kaydet', accelerator: 'CmdOrCtrl+S', click: () => send('menu:command', 'save') },
         { label: 'Farklı Kaydet...', accelerator: 'CmdOrCtrl+Shift+S', click: () => send('menu:command', 'saveAs') },
+        /* "Son Açılanlar" bilerek BU menüde değil, uygulama içindeki Dosya
+           menüsünde (index.html #recentList). Sebep: liste renderer tarafında
+           localStorage'da tutuluyor; burada da göstermek, her değişiklikte IPC
+           ile gönderilip Menu.setApplicationMenu ile menünün tamamen yeniden
+           kurulmasını gerektirirdi — ikinci bir doğruluk kaynağı ve bayat kalma
+           riski. Uygulama içi menü çubuğu zaten tarayıcı kipinde de çalışan
+           kanonik yüzeydir. */
         { type: 'separator' },
         { label: 'PDF Dışa Aktar...', accelerator: 'CmdOrCtrl+E', click: () => send('menu:command', 'exportPdf') },
         { type: 'separator' },
@@ -114,7 +121,16 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
   mainWindow.on('close', (e) => {
-    if (forceClose || !isDirty) return;
+    /* TEMİZ KAPANIŞTA KURTARMA DOSYASI SİLİNİR.
+     * Kalırsa uygulama her açılışta "kurtarılacak iş var" der; birkaç yanlış
+     * alarmdan sonra kullanıcı uyarıyı okumadan kapatmayı öğrenir ve gerçek
+     * bir çökmede de kapatır. Uyarının değeri, YALNIZCA gerçekten gerektiğinde
+     * çıkmasından gelir.
+     * Bu iki dal birlikte tüm temiz çıkışları kapsar: değişiklik yokken
+     * doğrudan, "Kaydetmeden Çık" seçildiğinde ise forceClose ile ikinci kez
+     * girilen bu daldan. Uygulama çökerse buraya hiç girilmez — dosya kalır,
+     * kurtarma da zaten o durum için vardır. */
+    if (forceClose || !isDirty) { clearRecoverySync(); return; }
     e.preventDefault();
     const choice = dialog.showMessageBoxSync(mainWindow, {
       type: 'warning',
@@ -153,6 +169,66 @@ ipcMain.on('app:set-dirty', (evt, value) => {
 });
 
 ipcMain.handle('app:get-version', () => app.getVersion());
+
+// ---- Otomatik kayıt / kurtarma dosyası ----
+//
+// NEREYE YAZILIR VE NEDEN
+//   app.getPath('userData') altındaki "recovery" klasörüne. Kullanıcının proje
+//   klasörüne DEĞİL: orası konfigürasyon kontrolü altındaki bir teslim dizini
+//   olabilir, salt okunur bir ağ payı olabilir, ya da yanına bırakılan yardımcı
+//   dosya yanlışlıkla teslim paketine girebilir. userData işletim sisteminin
+//   uygulamaya ayırdığı, yazma izni garantili, kullanıcıya özel yerdir.
+//
+// NEDEN KULLANICININ DOSYASININ ÜZERİNE YAZILMAZ
+//   Gerekçe core/autosave.js başlığında: kaydetme kararı kullanıcınındır.
+//   Burada yalnızca o kararın dosya sistemi tarafı uygulanır.
+//
+// NEDEN ÖNCE GEÇİCİ DOSYAYA YAZILIP SONRA TAŞINIR
+//   Doğrudan üzerine yazarken elektrik kesilirse geriye YARIM bir kurtarma
+//   dosyası kalır — yani tam da koruma gereken anda koruma yok olur. Geçici
+//   dosya + rename ile eski kayıt, yenisi tamamlanana kadar yerinde durur.
+
+function recoveryDir() { return path.join(app.getPath('userData'), 'recovery'); }
+function recoveryFile() { return path.join(recoveryDir(), 'autosave.json'); }
+
+function clearRecoverySync() {
+  try { fs.unlinkSync(recoveryFile()); } catch (e) { /* yoksa zaten temiz */ }
+}
+
+ipcMain.handle('autosave:write', (evt, { json }) => {
+  /* HİÇBİR KOŞULDA İSTİSNA FIRLATMAZ: disk dolu, klasör kilitli ya da antivirüs
+     dosyayı tutuyor olabilir. Otomatik kayıt bir arka plan güvencesidir;
+     başarısızlığı kullanıcının işini durdurmamalı. Sonuç renderer'a bildirilir,
+     orada yalnızca durum çubuğundaki gösterge değişir. */
+  try {
+    const dir = recoveryDir();
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const target = recoveryFile();
+    const tmp = target + '.tmp';
+    fs.writeFileSync(tmp, json, 'utf-8');
+    fs.renameSync(tmp, target);
+    return { ok: true, filePath: target, at: Date.now() };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+});
+
+ipcMain.handle('autosave:read', () => {
+  try {
+    const target = recoveryFile();
+    if (!fs.existsSync(target)) return { exists: false };
+    return { exists: true, json: fs.readFileSync(target, 'utf-8') };
+  } catch (err) {
+    /* Okunamayan kurtarma dosyası, olmayan kurtarma dosyası gibi ele alınır —
+       açılış yolunda hata kipi göstermek uygulamayı açılmaz gibi hissettirir. */
+    return { exists: false, error: String(err && err.message ? err.message : err) };
+  }
+});
+
+ipcMain.handle('autosave:clear', () => {
+  clearRecoverySync();
+  return { ok: true };
+});
 
 // ---- Proje kaydet / aç ----
 
@@ -196,6 +272,21 @@ ipcMain.handle('project:open', async () => {
   if (res.canceled || !res.filePaths.length) return { canceled: true };
   const content = fs.readFileSync(res.filePaths[0], 'utf-8');
   return { canceled: false, filePath: res.filePaths[0], json: content };
+});
+
+/* Son açılanlar listesinden gelen dosyayı açar — dosya seçme kipi AÇILMAZ.
+ *
+ * SİLİNMİŞ / TAŞINMIŞ DOSYA: bu kesinlikle olacak bir durumdur, o yüzden hata
+ * değil BEKLENEN bir sonuç olarak modellenir. { missing: true } döner; renderer
+ * girdiyi listeden düşürür ve kullanıcıya söyler. İstisna fırlatılsaydı,
+ * arşivlenmiş bir projeye tıklamak uygulamayı yakalanmamış hatayla bırakırdı. */
+ipcMain.handle('project:open-path', (evt, { filePath }) => {
+  try {
+    if (!filePath || !fs.existsSync(filePath)) return { missing: true };
+    return { missing: false, filePath, json: fs.readFileSync(filePath, 'utf-8') };
+  } catch (err) {
+    return { missing: true, error: String(err && err.message ? err.message : err) };
+  }
 });
 
 // ---- PDF dışa aktarma ----

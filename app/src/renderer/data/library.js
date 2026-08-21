@@ -491,8 +491,467 @@
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
       commonPinCounts: [2], fixedPinCount: 2, note: 'Hat üstü sigorta yuvası'
+    },
+
+    /* ================= MIL-DTL-38999 — EKSİK SERİLER =========================
+     *
+     * NEDEN BURADA: Seri I ve III dosyada zaten vardı; Seri II ve IV yoktu ve
+     * Seri I'in PRİZ karşılığı da eksikti (karşılık üretimi ters cinsiyetli
+     * kayıt bulamayınca "doğrulanmamış" tarife düşüyordu).
+     *
+     * NEDEN insertFamily YAZILDI: Dört serinin DE aynı MIL-STD-1560 insert
+     * düzenlerini kullandığı şartnamenin kendi tanımıdır; data/inserts.js
+     * FAMILIES kaydı bunu açıkça söyler. Çıkarım değil, alıntıdır.
+     *
+     * NEDEN PARÇA NUMARASI DESENİ GENEL BIRAKILDI: D38999 parça numarasında
+     * SERİYİ ve GÖVDE STİLİNİ (fiş / duvar prizi / panel somunlu priz / kutu
+     * prizi) belirleyen şey slash-sheet numarasıdır. Hangi slash numarasının
+     * hangi seri+stil çiftine karşılık geldiğini kesin bilmediğimiz için o
+     * hane UYDURULMADI; desen boş bırakıldı ve doğrulama notta istendi.
+     * Yanlış bir slash numarası, doğru görünen ama hiç eşleşmeyen bir konektör
+     * sipariş ettirir — boşluk bundan iyidir. */
+    {
+      id: 'd38999-1-recep', name: 'MIL-DTL-38999 Seri I Priz', family: 'MIL-DTL-38999 I',
+      manufacturer: 'Amphenol / Glenair', partPattern: 'D38999/__ __',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      insertFamily: '38999',
+      shell: { present: true, style: 'MIL-DTL-38999 Seri I', material: 'Alüminyum', finish: 'Kadmiyum (W)', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [3, 6, 10, 19, 26, 37],
+      note: 'Seri I fişin panel montaj karşılığı. Slash-sheet numarası (gövde stili) ve ' +
+        'kontak cinsiyeti parça numarasından DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'd38999-2-plug', name: 'MIL-DTL-38999 Seri II Fiş', family: 'MIL-DTL-38999 II',
+      manufacturer: 'Amphenol / ITT Cannon / Glenair', partPattern: 'D38999/__ __',
+      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      insertFamily: '38999',
+      shell: { present: true, style: 'MIL-DTL-38999 Seri II', material: 'Alüminyum', finish: 'Kadmiyum', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-cw' },
+      defaultBoot: 'straight', defaultBackshell: 'straight',
+      commonPinCounts: [3, 6, 10, 19, 26, 37],
+      note: 'Bayonet kilitli, ALÇAK PROFİL seri (Seri I\'in kısa flanşlı türevi). ' +
+        'Slash-sheet numarası ve kontak cinsiyeti üretici kataloğundan DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'd38999-2-recep', name: 'MIL-DTL-38999 Seri II Priz', family: 'MIL-DTL-38999 II',
+      manufacturer: 'Amphenol / ITT Cannon / Glenair', partPattern: 'D38999/__ __',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      insertFamily: '38999',
+      shell: { present: true, style: 'MIL-DTL-38999 Seri II', material: 'Alüminyum', finish: 'Kadmiyum', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [3, 6, 10, 19, 26, 37],
+      note: 'Alçak profil panel prizi. Slash-sheet numarası ve kontak cinsiyeti DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'd38999-4-plug', name: 'MIL-DTL-38999 Seri IV Fiş', family: 'MIL-DTL-38999 IV',
+      manufacturer: 'Amphenol / ITT Cannon', partPattern: 'D38999/__ __',
+      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      insertFamily: '38999',
+      shell: { present: true, style: 'MIL-DTL-38999 Seri IV', material: 'Alüminyum', finish: 'Kadmiyum/Nikel', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-cw' },
+      defaultBoot: 'straight', defaultBackshell: 'emi-band',
+      commonPinCounts: [3, 6, 10, 19, 26, 37],
+      note: 'Breech-lock (çeyrek tur mandal) kilitli seri — dar alanda hızlı takma/çıkarma. ' +
+        'Slash-sheet numarası ve kontak cinsiyeti DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'd38999-4-recep', name: 'MIL-DTL-38999 Seri IV Priz', family: 'MIL-DTL-38999 IV',
+      manufacturer: 'Amphenol / ITT Cannon', partPattern: 'D38999/__ __',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      insertFamily: '38999',
+      shell: { present: true, style: 'MIL-DTL-38999 Seri IV', material: 'Alüminyum', finish: 'Kadmiyum/Nikel', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [3, 6, 10, 19, 26, 37],
+      note: 'Breech-lock panel prizi. Slash-sheet numarası ve kontak cinsiyeti DOĞRULANMALIDIR.'
+    },
+
+    /* ================= MIL-DTL-5015 — GÖVDE STİLLERİ =========================
+     *
+     * MIL-DTL-5015 (eski MIL-C-5015) ağır hizmet dairesel konektör şartnamesidir.
+     * Aynı insert düzeni FARKLI GÖVDE STİLLERİYLE sipariş edilir ve stil MS
+     * numarasında saklıdır. Dosyada yalnızca düz fiş (MS3106) vardı; priz
+     * tarafı hiç yoktu, dolayısıyla karşılık üretimi çalışmıyordu.
+     *
+     * Gövde stilleri (yaygın olarak yayımlanmış eşleme):
+     *   MS3100 duvar montaj priz · MS3101 kablo bağlantı prizi
+     *   MS3102 kutu montaj priz  · MS3106 düz fiş · MS3108 90° açılı fiş
+     *
+     * NEDEN insertFamily YOK: 5015 kavite düzenleri MIL-STD-1651'e dayanır,
+     * data/inserts.js'teki tablolara DEĞİL. Yanlış tabloya bağlamak kavite
+     * boyutu denetimini sessizce yanlış çalıştırırdı (bkz. dosya başındaki
+     * 38999 yorumu — bu karar bilinçlidir).
+     *
+     * NEDEN gender BİR VARSAYIM: 5015'te kontak cinsiyeti parça numarasının
+     * SONUNDAKİ P (pim) / S (soket) harfiyle seçilir; gövde stili belirlemez.
+     * Kayıttaki değer yaygın kullanımdır, kural değildir — notta yazılıdır. */
+    {
+      id: 'm5015-ms3100', name: 'MIL-DTL-5015 MS3100 Duvar Montaj Priz', family: 'MIL-DTL-5015',
+      manufacturer: 'Amphenol / ITT Cannon', partPattern: 'MS3100__-__-__',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      shell: { present: true, style: 'MIL-DTL-5015 MS3100', material: 'Alüminyum', finish: 'Olive Drab', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [3, 4, 6, 10, 14, 19, 32, 37],
+      note: 'Duvar/panel montaj prizi. Kontak cinsiyeti P/S harfiyle seçilir — kayıttaki ' +
+        'soket varsayımdır. Kabuk boyutu ve insert düzeni MIL-STD-1651\'den DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'm5015-ms3101', name: 'MIL-DTL-5015 MS3101 Kablo Bağlantı Prizi', family: 'MIL-DTL-5015',
+      manufacturer: 'Amphenol / ITT Cannon', partPattern: 'MS3101__-__-__',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'inline',
+      shell: { present: true, style: 'MIL-DTL-5015 MS3101', material: 'Alüminyum', finish: 'Olive Drab', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
+      defaultBoot: 'straight', defaultBackshell: 'strain-relief',
+      commonPinCounts: [3, 4, 6, 10, 14, 19, 32, 37],
+      note: 'Kablo ucuna monte edilen (hat üstü) priz. Kontak cinsiyeti P/S harfiyle seçilir. ' +
+        'Kabuk boyutu ve insert düzeni DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'm5015-ms3102', name: 'MIL-DTL-5015 MS3102 Kutu Montaj Priz', family: 'MIL-DTL-5015',
+      manufacturer: 'Amphenol / ITT Cannon', partPattern: 'MS3102__-__-__',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      shell: { present: true, style: 'MIL-DTL-5015 MS3102', material: 'Alüminyum', finish: 'Olive Drab', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [3, 4, 6, 10, 14, 19, 32, 37],
+      note: 'Kutu/şasi montaj prizi (MS3106 düz fişin en yaygın karşılığı). Kontak cinsiyeti ' +
+        'P/S harfiyle seçilir. Kabuk boyutu ve insert düzeni DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'm5015-ms3108', name: 'MIL-DTL-5015 MS3108 90° Açılı Fiş', family: 'MIL-DTL-5015',
+      manufacturer: 'Amphenol / ITT Cannon', partPattern: 'MS3108__-__-__',
+      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      shell: { present: true, style: 'MIL-DTL-5015 MS3108', material: 'Alüminyum', finish: 'Olive Drab', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-cw' },
+      defaultBoot: 'angle90', defaultBackshell: 'strain-relief',
+      commonPinCounts: [3, 4, 6, 10, 14, 19, 32, 37],
+      note: 'Dik açılı gövdeli fiş — kablo çıkışı 90°. Kontak cinsiyeti P/S harfiyle seçilir. ' +
+        'Kabuk boyutu ve insert düzeni DOĞRULANMALIDIR.'
+    },
+
+    /* ================= MIL-DTL-26482 — SERİ 1 ve SERİ 2 PRİZ =================
+     *
+     * MIL-DTL-26482 bayonet kilitli, çevresel korumalı minyatür dairesel
+     * ailedir. İKİ SERİSİ birbirinin yerine geçmez:
+     *   Seri 1 — lehimli (MS3110 grubu) veya kıvırmalı (MS3120 grubu) kontak
+     *   Seri 2 — yalnızca çıkarılabilir kıvırmalı kontak (MS3470 grubu)
+     * Dosyada yalnızca Seri 2 FİŞ vardı. Seriler AYRI `family` altında tutulur;
+     * aksi halde karşılık üretimi Seri 1 fişe Seri 2 priz önerebilirdi.
+     *
+     * NEDEN insertFamily YOK: 26482 düzenleri MIL-STD-1669'a dayanır (bkz.
+     * dosya başındaki gerekçe).
+     *
+     * PARÇA NUMARASI UYARISI: slash numarası GÖVDE STİLİNİ belirler ve montaj
+     * tipine göre değişir; buradaki numaralar EN YAYGIN stil varsayımıdır ve
+     * notta açıkça doğrulanması istenmiştir. */
+    {
+      id: 'm26482-recep', name: 'MIL-DTL-26482 Seri 2 Priz', family: 'MIL-DTL-26482',
+      manufacturer: 'Amphenol / Souriau', partPattern: 'MS3470L__-__',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      shell: { present: true, style: 'MIL-DTL-26482 Seri 2', material: 'Alüminyum', finish: 'Kadmiyum', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [3, 6, 10, 14, 19, 26, 37],
+      note: 'Seri 2 fişin (MS3476) panel karşılığı. Gövde stili MS3470 / MS3474 / MS3475 ' +
+        'arasında montaj tipine göre değişir — slash numarası DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'm26482-1-plug', name: 'MIL-DTL-26482 Seri 1 Fiş', family: 'MIL-DTL-26482 Seri 1',
+      manufacturer: 'Amphenol / ITT Cannon', partPattern: 'MS3126__-__',
+      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      shell: { present: true, style: 'MIL-DTL-26482 Seri 1', material: 'Alüminyum', finish: 'Kadmiyum', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-cw' },
+      defaultBoot: 'straight', defaultBackshell: 'straight',
+      commonPinCounts: [3, 6, 10, 14, 19, 26, 37],
+      note: 'Seri 1, KIVIRMALI kontak (MS3120 grubu). Lehimli karşılığı MS3110 grubudur. ' +
+        'Buradaki 3126 düz fiş varsayımıdır; gövde stili slash numarası DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'm26482-1-recep', name: 'MIL-DTL-26482 Seri 1 Priz', family: 'MIL-DTL-26482 Seri 1',
+      manufacturer: 'Amphenol / ITT Cannon', partPattern: 'MS3122__-__',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      shell: { present: true, style: 'MIL-DTL-26482 Seri 1', material: 'Alüminyum', finish: 'Kadmiyum', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [3, 6, 10, 14, 19, 26, 37],
+      note: 'Seri 1, kıvırmalı kontaklı priz. Gövde stili slash numarası (MS3120…MS3126 ' +
+        'arasında montaj tipine göre) DOĞRULANMALIDIR.'
+    },
+
+    /* ================= MIL-DTL-83723 Seri III ===============================
+     * Vidalı kilitli, çevresel korumalı askeri dairesel aile. 38999 Seri III
+     * ile aynı kullanım alanını paylaşır ama AYRI bir şartnamedir ve kavite
+     * düzenleri farklıdır — bu yüzden insertFamily YAZILMAMIŞTIR.
+     * Seri I ve II bu dosyaya EKLENMEDİ: aralarındaki gövde/kilit farkı
+     * hakkında güvenilir bilgi olmadan kayıt üretmek yanlış sipariş doğurur. */
+    {
+      id: 'm83723-3-plug', name: 'MIL-DTL-83723 Seri III Fiş', family: 'MIL-DTL-83723 III',
+      manufacturer: 'Amphenol / ITT Cannon / Glenair', partPattern: 'M83723/__-__',
+      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      shell: { present: true, style: 'MIL-DTL-83723 Seri III', material: 'Alüminyum', finish: 'Kadmiyum', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-cw' },
+      defaultBoot: 'straight', defaultBackshell: 'emi-band',
+      commonPinCounts: [3, 6, 10, 19, 26, 37],
+      note: 'Vidalı kilit, çevresel koruma. Slash-sheet numarası (gövde stili), kabuk boyutu ' +
+        've insert düzeni üretici kataloğundan DOĞRULANMALIDIR. Kavite düzeni 38999 ile ' +
+        'AYNI DEĞİLDİR; insert tablosuna bilerek bağlanmamıştır.'
+    },
+    {
+      id: 'm83723-3-recep', name: 'MIL-DTL-83723 Seri III Priz', family: 'MIL-DTL-83723 III',
+      manufacturer: 'Amphenol / ITT Cannon / Glenair', partPattern: 'M83723/__-__',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      shell: { present: true, style: 'MIL-DTL-83723 Seri III', material: 'Alüminyum', finish: 'Kadmiyum', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [3, 6, 10, 19, 26, 37],
+      note: 'Panel montaj priz. Slash-sheet numarası, kabuk boyutu ve insert düzeni DOĞRULANMALIDIR.'
+    },
+
+    /* ================= SOURIAU 8STA — PRİZ KARŞILIĞI ========================
+     * Dosyada yalnızca fiş (8STA6) vardı; karşılık üretimi ters cinsiyetli
+     * kayıt bulamıyordu. Gövde stili hanesi montaj tipine göre değişir. */
+    {
+      id: 'souriau-8sta-recep', name: 'Souriau 8STA Serisi Priz', family: '8STA',
+      manufacturer: 'Souriau (Eaton)', partPattern: '8STA0__-__',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      shell: { present: true, style: '8STA', material: 'Kompozit', finish: 'Siyah', keying: 'N', groundable: true },
+      numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [3, 6, 10, 19, 26],
+      note: 'Fişin (8STA6) panel karşılığı. Gövde stili hanesi montaj tipine göre değişir — ' +
+        'tam parça numarası üretici kataloğundan DOĞRULANMALIDIR.'
+    },
+
+    /* ================= ASKERİ DİKDÖRTGEN / YÜKSEK YOĞUNLUK ==================
+     *
+     * MIL-DTL-24308  — askeri D-subminyatür (DE/DA/DB/DC/DD kabuk boyutları)
+     * MIL-DTL-83513  — Micro-D, 1.27 mm adım
+     * MIL-DTL-32139  — Nano-D, 0.635 mm adım
+     *
+     * NEDEN insertFamily YAZILDI: bu üç ailenin kavite düzenleri data/inserts.js
+     * içinde 'dsub', 'microd' ve 'nanod' anahtarlarıyla ZATEN tutuluyor
+     * (bkz. inserts.js FAMILIES). Yani başka bir standardın tablosuna
+     * bağlanmıyor, kendi tablosuna bağlanıyor. */
+    {
+      id: 'm24308-plug', name: 'MIL-DTL-24308 D-Sub (Erkek)', family: 'MIL-DTL-24308',
+      manufacturer: 'Amphenol / Glenair / Positronic', partPattern: 'M24308/__-__',
+      symbol: 'dsub', faceLayout: 'dsub', gender: 'pin', mountType: 'plug',
+      insertFamily: 'dsub',
+      shell: { present: true, style: 'D-Sub askeri kabuk', material: 'Çelik', finish: 'Kadmiyum/Nikel', keying: 'D-shape', groundable: true },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'heatshrink', defaultBackshell: 'emi-shrink',
+      commonPinCounts: [9, 15, 25, 37, 50],
+      note: 'Ticari D-Sub\'ın askeri şartnameli karşılığı. Slash-sheet numarası kabuk boyutunu, ' +
+        'kontak cinsiyetini ve sonlandırma tipini birlikte belirler — DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'm24308-recep', name: 'MIL-DTL-24308 D-Sub (Dişi)', family: 'MIL-DTL-24308',
+      manufacturer: 'Amphenol / Glenair / Positronic', partPattern: 'M24308/__-__',
+      symbol: 'dsub', faceLayout: 'dsub', gender: 'socket', mountType: 'receptacle',
+      insertFamily: 'dsub',
+      shell: { present: true, style: 'D-Sub askeri kabuk', material: 'Çelik', finish: 'Kadmiyum/Nikel', keying: 'D-shape', groundable: true },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'heatshrink', defaultBackshell: 'emi-shrink',
+      commonPinCounts: [9, 15, 25, 37, 50],
+      note: 'Erkek kaydın karşılığı. Slash-sheet numarası DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'microd-m83513-socket', name: 'Micro-D MIL-DTL-83513 (Dişi)', family: 'Micro-D',
+      manufacturer: 'Glenair / Harwin / Ulti-Mate', partPattern: 'M83513/__-__',
+      symbol: 'micro-d', faceLayout: 'microd', gender: 'socket', mountType: 'receptacle',
+      insertFamily: 'microd',
+      shell: { present: true, style: 'Micro-D metal kabuk', material: 'Alüminyum', finish: 'Kadmiyum', keying: 'D-shape', groundable: true },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'heatshrink', defaultBackshell: 'emi-shrink',
+      commonPinCounts: [9, 15, 21, 25, 31, 37, 51, 100],
+      note: 'Mevcut erkek Micro-D kaydının karşılığı. Slash-sheet numarası kontak cinsiyetini ' +
+        've sonlandırma tipini (tel çıkışlı / PCB) belirler — DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'nanod-m32139-plug', name: 'Nano-D MIL-DTL-32139 (Erkek)', family: 'Nano-D',
+      manufacturer: 'Glenair / Omnetics / Harwin', partPattern: 'M32139/__-__',
+      symbol: 'micro-d', faceLayout: 'microd', gender: 'pin', mountType: 'plug',
+      insertFamily: 'nanod',
+      shell: { present: true, style: 'Nano-D metal kabuk', material: 'Alüminyum', finish: 'Nikel', keying: 'D-shape', groundable: true },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'heatshrink', defaultBackshell: 'emi-shrink',
+      commonPinCounts: [9, 15, 21, 25, 31, 37, 51],
+      note: '0.635 mm adım, 2 sıra — Micro-D\'nin yarısı boyutta. ÇİZİM UYARISI: yüz düzeni ' +
+        'olarak Micro-D (microd) kullanılıyor; adım farkı ölçekli çizimde temsili kalır. ' +
+        'Slash-sheet numarası DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'nanod-m32139-recep', name: 'Nano-D MIL-DTL-32139 (Dişi)', family: 'Nano-D',
+      manufacturer: 'Glenair / Omnetics / Harwin', partPattern: 'M32139/__-__',
+      symbol: 'micro-d', faceLayout: 'microd', gender: 'socket', mountType: 'receptacle',
+      insertFamily: 'nanod',
+      shell: { present: true, style: 'Nano-D metal kabuk', material: 'Alüminyum', finish: 'Nikel', keying: 'D-shape', groundable: true },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'heatshrink', defaultBackshell: 'emi-shrink',
+      commonPinCounts: [9, 15, 21, 25, 31, 37, 51],
+      note: 'Erkek Nano-D kaydının karşılığı. Slash-sheet numarası DOĞRULANMALIDIR.'
+    },
+
+    /* ================= LEMO PUSH-PULL (B SERİSİ) ============================
+     * Kilit bilezikli (push-pull) dairesel konektör. Kod sistemi üreticinin
+     * kendi şemasıdır: ilk üç harf gövde tipini verir — FGG düz fiş,
+     * EGG panel prizi. Ardından seri (0B/1B/2B…), kontak sayısı ve kontak
+     * düzeni gelir. Bu haneler kayıtta BOŞ bırakıldı. */
+    {
+      id: 'lemo-b-fgg', name: 'LEMO B Serisi Push-Pull Fiş (FGG)', family: 'LEMO B',
+      manufacturer: 'LEMO', partPattern: 'FGG.__.___.___',
+      symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      shell: { present: true, style: 'LEMO B push-pull', material: 'Pirinç', finish: 'Krom', keying: 'kırmızı hizalama noktası', groundable: true },
+      numbering: { scheme: 'numeric', order: 'ring-cw' },
+      defaultBoot: 'molded', defaultBackshell: 'strain-relief',
+      commonPinCounts: [2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16],
+      note: 'Push-pull kilit; el aleti gerektirmez. Seri (0B/1B/2B), kontak sayısı ve kontak ' +
+        'düzeni kodu üretici kataloğundan DOĞRULANMALIDIR. Akım/gerilim değerleri kontak ' +
+        'çapına göre değişir ve burada VERİLMEMİŞTİR.'
+    },
+    {
+      id: 'lemo-b-egg', name: 'LEMO B Serisi Push-Pull Priz (EGG)', family: 'LEMO B',
+      manufacturer: 'LEMO', partPattern: 'EGG.__.___.___',
+      symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      shell: { present: true, style: 'LEMO B push-pull', material: 'Pirinç', finish: 'Krom', keying: 'kırmızı hizalama noktası', groundable: true },
+      numbering: { scheme: 'numeric', order: 'ring-ccw' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16],
+      note: 'FGG fişin panel karşılığı. Seri ve kontak düzeni kodu DOĞRULANMALIDIR.'
+    },
+
+    /* ================= DEUTSCH DT AİLESİ — KARŞILIKLAR ve DTP ===============
+     *
+     * DT kod sistemi: DT04 = PRİZ (receptacle) gövdesi, DT06 = FİŞ (plug)
+     * gövdesi; sondaki P kıvırmalı PİM, S kıvırmalı SOKET kontak demektir.
+     * Dosyada yalnızca fiş (…06-__S) kayıtları vardı; priz karşılıkları
+     * eksikti. DTP, DT'nin büyük kontaklı (yüksek akım) türevidir.
+     *
+     * Akım değerleri BİLEREK yazılmamıştır: DT/DTM/DTP akım kapasitesi kontak
+     * boyutuna ve kablo kesitine göre değişir, gövdenin özelliği değildir. */
+    /* DT (Deutsch DT06 fişinin DT04 PRİZ karşılığı) BİLEREK EKLENMEDİ — BEKLEYEN KARAR
+     *
+     *   Örnek proje (core/demo.js) J3 konektörünü 'deutsch-dt' kaydına bağlar ve
+     *   bu kaydı, "kütüphanede karşılığı TANIMLI OLMAYAN aile" örneği olarak
+     *   kullanır: karşılık üretimi confirmed=false döner, malzeme listesine
+     *   "doğrulanmalı" uyarısı düşer ve tests/teststd-test.js bu davranışı
+     *   iki ayrı testte bekçiler.
+     *
+     *   DT04-__P kaydını eklemek teknik olarak DOĞRUDUR (DT04 gerçekten DT06'nın
+     *   priz karşılığıdır) ama örnek projenin ANLAMINI sessizce değiştirir:
+     *   J3'ün BOM satırı "doğrulanmalı" uyarısını kaybeder. Bu, veri kararı
+     *   değil ÜRÜN kararıdır ve bu dosyanın tek başına vereceği bir karar
+     *   değildir. Kayıt, örnek projenin hangi konektörü "karşılığı yok" örneği
+     *   olarak kullanacağına karar verildikten sonra eklenmelidir.
+     *
+     *   DTM ve DTP prizleri örnek projede kullanılmadığı için eklenmiştir. */
+    {
+      id: 'deutsch-dtm-recep', name: 'Deutsch DTM Serisi Priz', family: 'Deutsch DTM',
+      manufacturer: 'TE Connectivity (Deutsch)', partPattern: 'DTM04-__P',
+      symbol: 'rect-housing', faceLayout: 'grid', gender: 'pin', mountType: 'inline',
+      shell: { present: false, groundable: false },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [2, 3, 4, 6, 8, 12],
+      note: 'DTM06 fişin karşılığı. Kama kilidi ayrı parça numarasıdır ve malzeme listesine ' +
+        'elle GİRİLMELİDİR. Kontak parça numarası DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'deutsch-dtp-plug', name: 'Deutsch DTP Serisi Fiş', family: 'Deutsch DTP',
+      manufacturer: 'TE Connectivity (Deutsch)', partPattern: 'DTP06-__S',
+      symbol: 'rect-housing', faceLayout: 'grid', gender: 'socket', mountType: 'inline',
+      shell: { present: false, groundable: false },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [2, 4],
+      note: 'DT ailesinin BÜYÜK kontaklı türevi — yüksek akım hatları için. Akım kapasitesi ' +
+        'kontak ve kablo kesitine bağlıdır, burada VERİLMEMİŞTİR; kıvırma çizelgesi için ' +
+        'kontak parça numarası ayrıca girilmelidir.'
+    },
+    {
+      id: 'deutsch-dtp-recep', name: 'Deutsch DTP Serisi Priz', family: 'Deutsch DTP',
+      manufacturer: 'TE Connectivity (Deutsch)', partPattern: 'DTP04-__P',
+      symbol: 'rect-housing', faceLayout: 'grid', gender: 'pin', mountType: 'inline',
+      shell: { present: false, groundable: false },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [2, 4],
+      note: 'DTP06 fişin karşılığı. Kama kilidi ayrı parça numarasıdır ve malzeme listesine ' +
+        'elle GİRİLMELİDİR. Akım kapasitesi kontak ve kablo kesitine bağlıdır, burada ' +
+        'VERİLMEMİŞTİR.'
+    },
+
+    /* ================= TİCARİ KART/KABLO KONEKTÖRLERİ =======================
+     * Adım (pitch) ölçüleri üreticinin yayımladığı KESİN değerlerdir ve
+     * yazılmıştır. Akım/gerilim değerleri kontak ve kablo kesitine bağlı
+     * olduğu için YAZILMAMIŞTIR. */
+    {
+      id: 'molex-minifit-jr', name: 'Molex Mini-Fit Jr. (4.2 mm)', family: 'Mini-Fit Jr.',
+      manufacturer: 'Molex', partPattern: '39-01-____',
+      symbol: 'rect-housing', faceLayout: 'grid', gender: 'socket', mountType: 'inline',
+      shell: { present: false, groundable: false },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24],
+      note: '4.2 mm adım, çift sıra güç konektörü. Gövde parça numarası yol sayısına göre ' +
+        'değişir; kontaklar (kıvırma terminalleri) AYRI sipariş edilir ve akım kapasitesini ' +
+        'onlar belirler — DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'jst-xh', name: 'JST XH Serisi (2.5 mm)', family: 'JST XH',
+      manufacturer: 'JST', partPattern: 'XHP-__',
+      symbol: 'rect-housing', faceLayout: 'row', gender: 'socket', mountType: 'inline',
+      shell: { present: false, groundable: false },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12],
+      note: '2.5 mm adım, tek sıra. Kontak (SXH-001T-P0.6 vb.) ve kart üstü header ayrı ' +
+        'parça numaralarıdır; kesin numaralar üretici kataloğundan DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'jst-ph', name: 'JST PH Serisi (2.0 mm)', family: 'JST PH',
+      manufacturer: 'JST', partPattern: 'PHR-__',
+      symbol: 'rect-housing', faceLayout: 'row', gender: 'socket', mountType: 'inline',
+      shell: { present: false, groundable: false },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12],
+      note: '2.0 mm adım, tek sıra. Kontak ve header parça numaraları ayrıdır — DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'jst-vh', name: 'JST VH Serisi (3.96 mm)', family: 'JST VH',
+      manufacturer: 'JST', partPattern: 'VHR-__',
+      symbol: 'rect-housing', faceLayout: 'row', gender: 'socket', mountType: 'inline',
+      shell: { present: false, groundable: false },
+      numbering: { scheme: 'numeric', order: 'row' },
+      defaultBoot: 'none', defaultBackshell: 'none',
+      commonPinCounts: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12],
+      note: '3.96 mm adım — JST\'nin güç serisi. Akım kapasitesi kontak ve kablo kesitine ' +
+        'bağlıdır, burada VERİLMEMİŞTİR.'
     }
   ];
+
+  /* EHSİM STOK NUMARASI — YERLEŞİK KAYITLARDA HER ZAMAN BOŞ
+   *
+   * NEDEN ALAN VAR: `applyToConnector` bu değeri doğrudan konektöre taşır ve
+   * oradan core/derive.js malzeme listesine "EHSİM Stok No" sütunu olarak
+   * yazar. Bir kez kütüphaneye girilen stok numarası böylece her projede
+   * kendiliğinden çıkar; parça numarası parçanın özelliğidir, projenin değil.
+   *
+   * NEDEN DEĞERİ null: EHSİM'in İÇ stok numaraları bu dosyadan bilinemez.
+   * core/schema.js'in yazılı duruşu aynıdır: "Varsayılanı BOŞTUR — numara
+   * uydurulmaz." Yer tutucu bir numara, malzeme listesine gerçek gibi girer
+   * ve yanlış parça sipariş ettirir.
+   *
+   * NEDEN TEK TEK KAYITLARA YAZILMADI, DÖNGÜYLE VERİLDİ: alanın 80+ kaydın
+   * her birinde elle tekrarlanması, yeni kayıt eklerken UNUTULABİLİR olması
+   * demektir. Unutulan alan `undefined` olur ve arayüzdeki giriş kutusu
+   * sessizce görünmez hale gelir. Döngü, alanın VARLIĞINI garanti eder. */
+  BUILTIN.forEach((e) => { if (!('ehsimStockNo' in e)) e.ehsimStockNo = null; });
 
 
   /* ================= TERMİNAL KATALOĞU =================
@@ -523,8 +982,296 @@
       note: '6,3 mm bıçak için düz tip dişi (geçmeli) faston terminal. Kablo kesiti (mm²/AWG), ' +
         'malzeme, kaplama, yalıtım durumu, akım/gerilim değerleri ve standart referansı üretici ' +
         'ürün sayfasında verilmemiştir; değerler üretici veri sayfasından doğrulanmalıdır.'
+    },
+
+    /* ================= HALKA (RING) TERMİNALLER ==============================
+     *
+     * MIL-T-7928, kıvırmalı bakır terminal ve eklerin ana şartnamesidir;
+     * MS25036 (yalıtımlı) ve MS20659 (yalıtımsız) halka uçlar bu şartnamenin
+     * altındaki sayfa numaralarıdır.
+     *
+     * NEDEN partNumber null: MS numarasının ARDINDAKİ tire numarası kablo
+     * kesiti + saplama (stud) çapı çiftini kodlar. O çifti bilmeden yazılacak
+     * her tam numara, üretimde YANLIŞ terminal kıvrılması demektir. Standart
+     * referansı `standard` alanında verilir, tam numara kullanıcıya bırakılır. */
+    {
+      id: 'ms25036-ring-ins',
+      terminalType: 'ring',
+      name: 'MS25036 — Yalıtımlı Kıvırmalı Halka Uç',
+      family: 'Halka Terminal (Ring Tongue)',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'ring-terminal',
+      bladeSize: null,
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: 'Yalıtımlı',
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: 'MS25036 (MIL-T-7928)',
+      crimpTool: null,
+      source: null,
+      note: 'Yalıtımlı bakır halka uç. TAM PARÇA NUMARASI YOK: MS25036\'nın tire numarası ' +
+        'kablo kesiti ve saplama çapı çiftini kodlar ve standardın tablosundan seçilmelidir. ' +
+        'Malzeme, kaplama, akım/gerilim değerleri ve kıvırma aleti (M22520 serisi) ' +
+        'doğrulanmalıdır.'
+    },
+    {
+      id: 'ms20659-ring-unins',
+      terminalType: 'ring',
+      name: 'MS20659 — Yalıtımsız Kıvırmalı Halka Uç',
+      family: 'Halka Terminal (Ring Tongue)',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'ring-terminal',
+      bladeSize: null,
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: 'Yalıtımsız',
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: 'MS20659 (MIL-T-7928)',
+      crimpTool: null,
+      source: null,
+      note: 'Yalıtımsız bakır halka uç; kıvırma sonrası ayrıca yalıtım (makaron / ısıyla ' +
+        'daralan) gerekir. Tire numarası kablo kesiti + saplama çapı çiftinden seçilir. ' +
+        'Malzeme, kaplama ve kıvırma aleti doğrulanmalıdır.'
+    },
+
+    /* ================= EK (SPLICE) ELEMANLARI ================================
+     * Ek elemanı iki kablo ucunu birleştirir; demet üzerindeki "ek noktası"
+     * (HSchema NODE_TYPES -> splice) ile karıştırılmamalıdır — burada tutulan
+     * FİZİKSEL PARÇADIR. */
+    {
+      id: 'm7928-butt-splice',
+      terminalType: 'butt',
+      name: 'MIL-T-7928 — Kıvırmalı Ek Manşonu (Butt Splice)',
+      family: 'Ek Elemanı (Splice)',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'butt-splice',
+      bladeSize: null,
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: null,
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: 'MIL-T-7928',
+      crimpTool: null,
+      source: null,
+      note: 'Kıvırmalı bakır ek manşonu. Yalıtımlı / yalıtımsız türü, kablo kesiti aralığı ' +
+        've kıvırma aleti seçilen sayfa numarasına göre değişir — DOĞRULANMALIDIR. ' +
+        'Askeri demetlerde ek sayısı ve konumu genellikle çizim notlarıyla sınırlandırılır.'
+    },
+    {
+      id: 'm83519-solder-sleeve',
+      terminalType: 'butt',
+      name: 'MIL-S-83519 — Lehimli Manşon (Solder Sleeve)',
+      family: 'Ek Elemanı (Splice)',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'butt-splice',
+      bladeSize: null,
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: 'Isıyla daralan, çevresel sızdırmaz',
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: 'MIL-S-83519',
+      crimpTool: null,
+      source: null,
+      note: 'Isı tabancasıyla uygulanan lehim halkalı manşon; ekran (shield) sonlandırmasında ' +
+        've kıvırma aleti kullanılamayan yerlerde tercih edilir. ÇİZİM UYARISI: ekran ' +
+        'sonlandırıcı için ayrı bir terminal tipi yoktur, kayıt "ek manşonu" tipine ' +
+        'bağlanmıştır. Kablo kesiti aralığı, sıcaklık sınıfı ve uygulama sıcaklığı ' +
+        'üretici veri sayfasından DOĞRULANMALIDIR.'
+    },
+    {
+      id: 'env-butt-splice-heatshrink',
+      terminalType: 'butt',
+      name: 'Isı Büzüşmeli Çevresel Sızdırmaz Ek Manşonu',
+      family: 'Ek Elemanı (Splice)',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'butt-splice',
+      bladeSize: null,
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: 'Isıyla daralan, yapıştırıcı astarlı',
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: null,
+      crimpTool: null,
+      source: null,
+      note: 'İç yüzeyi yapıştırıcı astarlı, kıvırma sonrası büzüştürülen sızdırmaz ek. ' +
+        'STANDART REFERANSI YOK: bu ürünler çoğunlukla üreticinin kendi serisiyle ' +
+        'anılır. Üretici, seri adı, kablo kesiti aralığı ve sıcaklık sınıfı GİRİLMELİDİR.'
+    },
+
+    /* ================= YÜKSÜK (FERRULE) =====================================
+     * DIN 46228, yüksüklerin ölçü ve renk kodu standardıdır:
+     *   Bölüm 1 — yalıtımsız yüksük
+     *   Bölüm 4 — yalıtımlı plastik bilezikli yüksük
+     * Renk kodu (kesite göre) üreticiden üreticiye DEĞİŞEBİLİR; bu yüzden
+     * renk buraya yazılmamıştır. */
+    {
+      id: 'din46228-4-ferrule-ins',
+      terminalType: 'ferrule',
+      name: 'DIN 46228-4 — Yalıtımlı Yüksük (Bilezikli)',
+      family: 'Yüksük (Ferrule)',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'ferrule',
+      bladeSize: null,
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: 'Yalıtımlı (plastik bilezik)',
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: 'DIN 46228-4',
+      crimpTool: null,
+      source: null,
+      note: 'Çok telli kabloyu klemense bağlamadan önce sonlandırmak için. Kesit (mm²), ' +
+        'yüksük boyu, bilezik rengi ve kıvırma aleti profili (kare / altıgen / yamuk) ' +
+        'üretici kataloğundan DOĞRULANMALIDIR. Renk kodu üreticiye göre değişebilir.'
+    },
+    {
+      id: 'din46228-1-ferrule-unins',
+      terminalType: 'ferrule',
+      name: 'DIN 46228-1 — Yalıtımsız Yüksük',
+      family: 'Yüksük (Ferrule)',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'ferrule',
+      bladeSize: null,
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: 'Yalıtımsız',
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: 'DIN 46228-1',
+      crimpTool: null,
+      source: null,
+      note: 'Bileziksiz yüksük. Kesit, boy ve kıvırma aleti profili DOĞRULANMALIDIR.'
+    },
+
+    /* ================= FASTON / BIÇAK TERMİNALLER ============================
+     * Bu kayıtlarda KESİN olarak bilinen tek şey BIÇAK GENİŞLİĞİDİR (6,3 /
+     * 4,8 / 2,8 mm) — parçanın adında geçer ve eşleşmeyi o belirler. Geri
+     * kalan her değer üreticiye göre değiştiği için null bırakılmıştır. */
+    {
+      id: 'faston-f-48',
+      terminalType: 'faston-f',
+      name: 'Dişi Faston Terminal — 4,8 mm Bıçak',
+      family: 'Faston / Geçmeli Terminal',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'faston-female',
+      bladeSize: '4,8 mm',
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: null,
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: null, crimpTool: null, source: null,
+      note: '4,8 mm bıçak genişliği için dişi geçmeli terminal. Yalıtım durumu, kablo kesiti, ' +
+        'malzeme/kaplama ve akım değeri üretici veri sayfasından GİRİLMELİDİR.'
+    },
+    {
+      id: 'faston-f-28',
+      terminalType: 'faston-f',
+      name: 'Dişi Faston Terminal — 2,8 mm Bıçak',
+      family: 'Faston / Geçmeli Terminal',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'faston-female',
+      bladeSize: '2,8 mm',
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: null,
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: null, crimpTool: null, source: null,
+      note: '2,8 mm bıçak genişliği için dişi geçmeli terminal. Diğer tüm değerler üretici ' +
+        'veri sayfasından GİRİLMELİDİR.'
+    },
+    {
+      id: 'faston-m-63',
+      terminalType: 'faston-m',
+      name: 'Erkek Faston (Bıçak) Terminal — 6,3 mm',
+      family: 'Faston / Geçmeli Terminal',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'faston-male',
+      bladeSize: '6,3 mm',
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: null,
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: null, crimpTool: null, source: null,
+      note: '6,3 mm bıçak. Karşılığı aynı bıçak genişliğinde DİŞİ faston olmalıdır — farklı ' +
+        'genişlikler geçmez. Diğer değerler üretici veri sayfasından GİRİLMELİDİR.'
+    },
+    {
+      id: 'faston-m-48',
+      terminalType: 'faston-m',
+      name: 'Erkek Faston (Bıçak) Terminal — 4,8 mm',
+      family: 'Faston / Geçmeli Terminal',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'faston-male',
+      bladeSize: '4,8 mm',
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: null,
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: null, crimpTool: null, source: null,
+      note: '4,8 mm bıçak. Karşılığı aynı genişlikte dişi faston olmalıdır. Diğer değerler ' +
+        'üretici veri sayfasından GİRİLMELİDİR.'
+    },
+
+    /* ================= ÇATAL / PİM / KAPAK ==================================
+     * Bu üç kayıt GENEL ÜRÜN SINIFIDIR; belirli bir standardı veya üreticisi
+     * yoktur. Amaçları, ilgili terminal tipine bir katalog kancası açmak ve
+     * kullanıcının kendi parça numarasını (ehsimStockNo dahil) girebileceği
+     * bir kayıt sunmaktır. Uydurma değer taşımazlar. */
+    {
+      id: 'spade-terminal-ins',
+      terminalType: 'spade',
+      name: 'Yalıtımlı Çatal (Spade / Fork) Uç',
+      family: 'Çatal Terminal (Spade)',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'spade-terminal',
+      bladeSize: null,
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: 'Yalıtımlı',
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: null, crimpTool: null, source: null,
+      note: 'Vidayı tam sökmeden takılabilen açık ağızlı uç; baryer klemens ve vidalı ' +
+        'bağlantılarda kullanılır. STANDART REFERANSI GİRİLMEMİŞTİR — bu sınıf için tek bir ' +
+        'askeri sayfa numarası doğrulanamadı. Saplama çapı, kablo kesiti, malzeme ve akım ' +
+        'değeri üretici veri sayfasından GİRİLMELİDİR.'
+    },
+    {
+      id: 'pin-terminal-ins',
+      terminalType: 'pin-term',
+      name: 'Yalıtımlı Pim (Pin) Uç',
+      family: 'Pim Terminal',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'pin-terminal',
+      bladeSize: null,
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: 'Yalıtımlı',
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: null, crimpTool: null, source: null,
+      note: 'Yuvarlak/yassı pim uç; vidalı klemens ve bazı bağlantı bloklarında kullanılır. ' +
+        'Kablo kesiti, pim çapı, malzeme ve akım değeri üretici veri sayfasından GİRİLMELİDİR.'
+    },
+    {
+      id: 'heatshrink-end-cap',
+      terminalType: 'cap',
+      name: 'Isıyla Daralan Yalıtım Kapağı (Uç Kapatma)',
+      family: 'Uç Kapatma',
+      manufacturer: null,
+      partNumber: null,
+      symbol: 'heatshrink-cap',
+      bladeSize: null,
+      awgRange: null, crossSectionMm2: null, material: null, plating: null,
+      insulation: 'Isıyla daralan, yapıştırıcı astarlı',
+      ratedCurrentA: null, ratedVoltageV: null,
+      standard: null, crimpTool: null, source: null,
+      note: 'Kullanılmayan damar ucunu yalıtmak ve neme kapatmak için. Askeri demetlerde ' +
+        'yedek damarların kapatılması genellikle çizim notuyla zorunlu tutulur. Kablo çapı ' +
+        'aralığı, daralma oranı ve sıcaklık sınıfı üretici veri sayfasından GİRİLMELİDİR.'
     }
   ];
+
+  /* Terminal kayıtlarında da EHSİM stok numarası alanı GARANTİ EDİLİR;
+   * gerekçesi BUILTIN döngüsündeki yorumda. Değer HER ZAMAN null: EHSİM'in
+   * iç numarasını bu dosya bilemez, uydurulmaz. */
+  TERMINAL_LIBRARY.forEach((e) => { if (!('ehsimStockNo' in e)) e.ehsimStockNo = null; });
 
   function findTerminal(id) {
     return TERMINAL_LIBRARY.find((e) => e.id === id) || null;
@@ -547,6 +1294,10 @@
     if (entry.awgRange) term.awgRange = entry.awgRange;
     if (entry.insulation) term.insulation = entry.insulation;
     if (entry.crimpTool) term.crimpTool = entry.crimpTool;
+    /* EHSİM stok numarası konektördekiyle AYNI KURALA tabidir: kayıtta doluysa
+     * yazılır, BOŞSA terminaldeki mevcut değer SİLİNMEZ (elle girilmiş olabilir).
+     * Ayrıntılı gerekçe applyToConnector içindedir. */
+    if (isFilled(entry.ehsimStockNo)) term.ehsimStockNo = String(entry.ehsimStockNo).trim();
     if (entry.note && !term.note) term.note = entry.note;
     return term;
   }
@@ -557,11 +1308,57 @@
    * tanımlı olmayan aileler için karşılık, aynı aileden TERS CİNSİYETLİ kayıt
    * olarak türetilir; bulunamazsa yalnızca tarif üretilir ve parça numarasının
    * üretici kataloğundan doğrulanması istenir. */
+  /* NEDEN HER AİLE BURAYA YAZILMADI
+   *   Harita BİRE BİR olmak zorundadır (a->b ise b->a). MIL-DTL-5015 gibi bir
+   *   fişin ÜÇ ayrı priz gövde stiliyle (MS3100 / MS3101 / MS3102) eşit ölçüde
+   *   eşleştiği ailelerde birini "asıl karşılık" ilan etmek keyfî olurdu ve
+   *   sipariş listesine yanlış gövde stili yazdırırdı. O aileler bilerek
+   *   dışarıda bırakıldı: `oppositeInFamily` zaten aynı aileden ters cinsiyetli
+   *   kaydı bulup confirmed=true döndürüyor. Buraya YALNIZCA karşılığı tek olan
+   *   çiftler yazılır. */
   const MATING_PAIRS = {
     'd38999-3-plug': 'd38999-3-recep',
     'd38999-3-recep': 'd38999-3-plug',
     'glenair-mm-plug': 'glenair-mm-recep',
-    'glenair-mm-recep': 'glenair-mm-plug'
+    'glenair-mm-recep': 'glenair-mm-plug',
+
+    /* 38999 — her seri kendi içinde eşleşir; seriler BİRBİRİNE TAKILMAZ
+     * (kilit mekanizmaları farklıdır: bayonet / vidalı / breech). */
+    'd38999-1-plug': 'd38999-1-recep',
+    'd38999-1-recep': 'd38999-1-plug',
+    'd38999-2-plug': 'd38999-2-recep',
+    'd38999-2-recep': 'd38999-2-plug',
+    'd38999-4-plug': 'd38999-4-recep',
+    'd38999-4-recep': 'd38999-4-plug',
+
+    /* 26482 — Seri 1 ve Seri 2 AYRI tutulur; kontak sistemleri farklıdır. */
+    'm26482-plug': 'm26482-recep',
+    'm26482-recep': 'm26482-plug',
+    'm26482-1-plug': 'm26482-1-recep',
+    'm26482-1-recep': 'm26482-1-plug',
+
+    'm83723-3-plug': 'm83723-3-recep',
+    'm83723-3-recep': 'm83723-3-plug',
+
+    'souriau-8sta': 'souriau-8sta-recep',
+    'souriau-8sta-recep': 'souriau-8sta',
+
+    'm24308-plug': 'm24308-recep',
+    'm24308-recep': 'm24308-plug',
+    'microd-m83513': 'microd-m83513-socket',
+    'microd-m83513-socket': 'microd-m83513',
+    'nanod-m32139-plug': 'nanod-m32139-recep',
+    'nanod-m32139-recep': 'nanod-m32139-plug',
+
+    'lemo-b-fgg': 'lemo-b-egg',
+    'lemo-b-egg': 'lemo-b-fgg',
+
+    /* Deutsch: 06 fiş <-> 04 priz (aynı yol sayısında).
+     * DT (düz) çifti yok — gerekçesi BUILTIN içindeki "bekleyen karar" notunda. */
+    'deutsch-dtm': 'deutsch-dtm-recep',
+    'deutsch-dtm-recep': 'deutsch-dtm',
+    'deutsch-dtp-plug': 'deutsch-dtp-recep',
+    'deutsch-dtp-recep': 'deutsch-dtp-plug'
   };
 
   /* Aynı aileden ters cinsiyetli kaydı arar. */
@@ -675,10 +1472,37 @@
     try { localStorage.setItem(LS_KEY, JSON.stringify(list)); } catch (e) { /* yoksay */ }
   }
 
+  /* Boşluktan ibaret metin DOLU sayılmaz: "   " yazılmış bir ad, listede boş
+   * satır olarak görünür ve aranamaz. */
+  function isFilled(v) {
+    return typeof v === 'string' ? v.trim().length > 0 : (v != null && v !== '');
+  }
+
+  /* Ad alanı ZORUNLUDUR ve doğrulama BURADA yapılır, çağıran arayüzde değil.
+   *
+   * Gerekçe: adsız bir kayıt sessizce kaybolur — kütüphane listesinde boş
+   * satır olur, aramada bulunmaz, denetçideki "Kütüphane Kaydı" açılır
+   * listesinde seçilemez hale gelir. Kullanıcı kaydı "eklediğini" sanır ama
+   * ona bir daha ulaşamaz. Kabul edip sonra kaybetmektense ekleme ANINDA
+   * reddedilir; çağıran null dönüşünü görüp gerekçeyi bildirir.
+   *
+   * Doğrulamanın arayüzde değil burada olmasının nedeni: kayıt eklemenin
+   * artık İKİ yolu var (kütüphane yöneticisi formu ve denetçideki "Bu
+   * konektörü kütüphaneye ekle" düğmesi). Kural tek yerde durmazsa
+   * yollardan biri kuralsız kalır. */
   function addCustom(entry) {
+    if (!entry || typeof entry !== 'object') return null;
+    if (!isFilled(entry.name)) return null;
     const list = getCustom();
     entry.id = entry.id || ('user_' + Date.now().toString(36));
     entry.custom = true;
+    /* EHSİM stok numarası KULLANICI kayıtlarının asıl kullanım yeridir:
+     * yerleşik kayıtlarda değer bilinmediği için null'dır, kullanıcı kendi
+     * numarasını burada girer. Alan normalize edilir — boş metin ("" ya da
+     * yalnızca boşluk) null'a çevrilir ki "girilmiş ama boş" ile "hiç
+     * girilmemiş" arasında iki ayrı durum oluşmasın; applyToConnector'ın
+     * "boşsa mevcut değeri silme" kuralı ikisini de aynı saymalıdır. */
+    entry.ehsimStockNo = isFilled(entry.ehsimStockNo) ? String(entry.ehsimStockNo).trim() : null;
     list.push(entry);
     saveCustom(list);
     return entry;
@@ -686,6 +1510,113 @@
 
   function removeCustom(id) {
     saveCustom(getCustom().filter((e) => e.id !== id));
+  }
+
+  /* ================= ÖZEL (KULLANICI) PARÇA KAYITLARI =======================
+   *
+   * NE İŞE YARAR
+   *   Kütüphane yöneticisi (ui/library.js) yalnızca konektörleri değil
+   *   terminal, kablo, kontak ve backshell/buşon kayıtlarını da gösterir ve
+   *   hepsinde "yeni bileşen ekle" ister. Yerleşik kataloglar ayrı dosyalarda
+   *   (data/cables.js, data/contacts.js, TERMINAL_LIBRARY…) ve SALT OKUNURDUR;
+   *   kullanıcının eklediği kayıtlar bu katmanda tutulur.
+   *
+   * NEDEN KATEGORİ KİMLİĞİYLE ÇALIŞAN TEK BİR KATMAN
+   *   Her kategoriye ayrı get/add/remove üçlüsü yazmak aynı kodu dört kez
+   *   doğururdu ve dördü zamanla birbirinden ayrışırdı (birinde doğrulama
+   *   olur, ötekinde olmaz). Depolama deseni TEK; kategoriler arasındaki fark
+   *   yalnızca zorunlu alan listesidir.
+   *
+   * NEDEN TEK ANAHTAR ALTINDA HARİTA, KATEGORİ BAŞINA AYRI ANAHTAR DEĞİL
+   *   Tek okuma/yazma yolu, tek göç noktası ve bozuk JSON için tek kurtarma
+   *   noktası demek. localStorage kotası zaten köken (origin) başınadır;
+   *   anahtarı bölmenin ölçülebilir bir kazancı yok.
+   *
+   * NEDEN KONEKTÖRLER BU HARİTAYA TAŞINMADI
+   *   Kullanıcıların tarayıcı deposunda ZATEN 'harness_connector_library_v2'
+   *   anahtarında konektör kayıtları var. Onları buraya taşımak, taşıma kodu
+   *   hatasız çalışsa bile geri dönüşü olmayan bir veri hareketidir ve tek
+   *   kazancı simetridir. Eski anahtar yerinde bırakıldı; asimetri bilinçlidir
+   *   ve yeni kategoriler yeni anahtara yazar.
+   *
+   * NEDEN KAYIT ŞEMASI SERBEST
+   *   Kategorilerin alanları birbirine hiç benzemiyor (kontakta AWG aralığı ve
+   *   alet, kabloda damar sayısı ve ekran). Ortak bir şema dayatmak alanların
+   *   çoğunu boş bırakırdı. Zorunlu olan tek ortak alan `name`; gerisi
+   *   kategoriye özgüdür ve formu ui/library.js tanımlar.
+   */
+  const LS_KEY_PARTS = 'harness_part_library_v1';
+
+  const PART_CATEGORIES = [
+    { id: 'terminal', tr: 'Terminaller', required: ['name'] },
+    { id: 'cable', tr: 'Kablolar', required: ['name'] },
+    { id: 'contact', tr: 'Kontaklar / Pinler', required: ['name'] },
+    /* Backshell ve buşon için YERLEŞİK katalog yoktur (bkz. ui/library.js
+     * başlığı: HSchema.BACKSHELL_TYPES bir ÇİZİM TİPİ listesidir, parça
+     * kataloğu değil). Bu kategori tamamen kullanıcı kayıtlarından oluşur. */
+    { id: 'backshell', tr: 'Backshell / Buşon', required: ['name'] }
+  ];
+
+  function partCategories() {
+    return PART_CATEGORIES.map((c) => ({ id: c.id, tr: c.tr, required: c.required.slice() }));
+  }
+
+  function partCategory(cat) {
+    return PART_CATEGORIES.find((c) => c.id === String(cat)) || null;
+  }
+
+  /* Tüm kategorileri içeren harita. Bozuk / eksik JSON sessizce boş haritaya
+   * düşer: kütüphane yöneticisinin açılmaması, bir kaydın kaybolmasından daha
+   * kötü bir arızadır. */
+  function readPartStore() {
+    try {
+      const raw = localStorage.getItem(LS_KEY_PARTS);
+      const obj = raw ? JSON.parse(raw) : {};
+      return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+    } catch (e) { return {}; }
+  }
+
+  function writePartStore(store) {
+    try { localStorage.setItem(LS_KEY_PARTS, JSON.stringify(store)); } catch (e) { /* yoksay */ }
+  }
+
+  function getCustomParts(cat) {
+    if (!partCategory(cat)) return [];
+    const list = readPartStore()[String(cat)];
+    if (!Array.isArray(list)) return [];
+    return list.map((e) => Object.assign({ custom: true }, e));
+  }
+
+  function saveCustomParts(cat, list) {
+    if (!partCategory(cat)) return;
+    const store = readPartStore();
+    store[String(cat)] = Array.isArray(list) ? list : [];
+    writePartStore(store);
+  }
+
+  /* Kaydı ekler; kategori tanınmıyorsa ya da zorunlu alanlardan biri boşsa
+   * null döner (bkz. addCustom gerekçesi — kural tek yerde durur). */
+  function addCustomPart(cat, entry) {
+    const def = partCategory(cat);
+    if (!def || !entry || typeof entry !== 'object') return null;
+    if (!def.required.every((k) => isFilled(entry[k]))) return null;
+    const list = getCustomParts(cat);
+    entry.id = entry.id || ('user_' + cat + '_' + Date.now().toString(36) +
+      Math.random().toString(36).slice(2, 6));
+    entry.custom = true;
+    /* EHSİM stok numarası TÜM kategorilerde geçerlidir (terminal, kablo,
+     * kontak, backshell/buşon) — hepsi malzeme listesinde ayrı sipariş
+     * kalemidir ve core/derive.js her biri için "EHSİM Stok No" sütununu
+     * doldurur. Normalizasyon gerekçesi addCustom ile aynıdır. */
+    entry.ehsimStockNo = isFilled(entry.ehsimStockNo) ? String(entry.ehsimStockNo).trim() : null;
+    list.push(entry);
+    saveCustomParts(cat, list);
+    return entry;
+  }
+
+  function removeCustomPart(cat, id) {
+    if (!partCategory(cat)) return;
+    saveCustomParts(cat, getCustomParts(cat).filter((e) => e.id !== id));
   }
 
   function all() {
@@ -724,6 +1655,41 @@
     if (entry.defaultBackshell) conn.accessories.backshell.type = entry.defaultBackshell;
     if (entry.fixedPinCount) HSchema.resizeConnectorPins(conn, entry.fixedPinCount);
 
+    /* KÜTLE KÜTÜPHANEDEN GELİR.
+     *
+     * Bir konektörün kütlesi parça numarasının özelliğidir; projeden projeye
+     * değişmez. Her projede elle yeniden girilmesi hem zaman kaybı hem de
+     * tutarsızlık kaynağıdır (aynı parça iki projede iki ayrı ağırlıkla
+     * görünür). Kayıtta değer varsa konektöre yazılır ve Malzeme Listesi'ndeki
+     * kütle dökümü kendiliğinden dolar.
+     *
+     * Kayıtta kütle YOKSA konektördeki değer SİLİNMEZ. Gerekçe: kullanıcı
+     * değeri elle girmiş olabilir; bilinmeyen bir kaydın onu null'a çekmesi
+     * bilgi kaybıdır. Bunun bedeli, kayıt değiştirildiğinde eski kütlenin
+     * kalabilmesidir — bilinçli tercih: yanlış olabilecek bir değer, kesin
+     * kaybolan bir değerden yeğdir ve alan denetçide görünür durumdadır. */
+    if (entry.massG != null && entry.massG !== '' && isFinite(Number(entry.massG))) {
+      conn.massG = Number(entry.massG);
+    }
+
+    /* EHSİM STOK NUMARASI DA KÜTÜPHANEDEN GELİR.
+     *
+     * `ehsimStockNo` alanı BİLEREK konektördeki alanla AYNI ADI taşır: değer
+     * buradan doğrudan konektöre yazılır, core/derive.js de onu malzeme
+     * listesindeki "EHSİM Stok No" sütununa kendiliğinden koyar. Aradaki
+     * dönüşüm katmanı ne kadar azsa, alan adının biri değişip diğeri kalınca
+     * oluşacak sessiz kopukluk riski de o kadar azdır.
+     *
+     * DİKKAT — PROJE DÜZEYİNDEKİ `meta.ehsimPartNumber` İLE KARIŞTIRILMAZ:
+     * o, çizimin/antetin numarasıdır ve TEK bir belgeye aittir. Buradaki ise
+     * PARÇANIN numarasıdır ve her projede aynıdır.
+     *
+     * Kayıtta değer YOKSA konektördeki mevcut değer SİLİNMEZ — massG'de
+     * uygulanan desenin aynısı ve aynı gerekçeyle: kullanıcı numarayı elle
+     * girmiş olabilir, bilinmeyen bir kaydın onu boşaltması bilgi kaybıdır ve
+     * malzeme listesinden sessizce bir sütun düşürür. */
+    if (isFilled(entry.ehsimStockNo)) conn.ehsimStockNo = String(entry.ehsimStockNo).trim();
+
     /* Numaralandırma şeması ailelere göre değişir (D38999 harf, D-Sub sayı...);
      * şema uygulandıktan sonra pin etiketleri yeniden üretilir. */
     if (entry.numbering) {
@@ -734,9 +1700,11 @@
   }
 
   window.HLibrary = {
-    BUILTIN, MATING_PAIRS, TERMINAL_LIBRARY,
+    BUILTIN, MATING_PAIRS, TERMINAL_LIBRARY, PART_CATEGORIES,
     all, findById, families, getCustom, addCustom, removeCustom, saveCustom,
     applyToConnector, matingFor, matingForConnector,
-    findTerminal, terminalsForType, applyToTerminal
+    findTerminal, terminalsForType, applyToTerminal,
+    /* Konektör dışı kategorilerin kullanıcı kayıtları */
+    partCategories, getCustomParts, addCustomPart, removeCustomPart, saveCustomParts
   };
 })();

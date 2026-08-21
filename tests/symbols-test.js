@@ -450,8 +450,16 @@ t('katalog kaydı terminale uygulanınca null alanlar yazılmaz', () => {
   eq(term.crimpTool, '', 'takım uydurulmuş');
 });
 t('terminalsForType katalog kaydını bulur', () => {
-  eq(HLibrary.terminalsForType('faston-f-sf1d').length, 1);
-  eq(HLibrary.terminalsForType('ring').length, 0);
+  ok(HLibrary.terminalsForType('faston-f-sf1d').length >= 1, 'faston kaydı bulunamadı');
+  /* Eskiden burada `terminalsForType('ring').length === 0` yazıyordu: kütüphanenin
+   * o günkü BOŞLUĞU fikstür olarak kullanılmıştı. MS25036 / MS20659 halka uçlar
+   * eklenince test kırıldı — oysa kırılan davranış değil, kataloğun büyüklüğüydü.
+   * Sınama artık boşluğa değil İŞLEVE bakıyor: sorgu, yalnızca istenen tipteki
+   * kayıtları döndürüyor mu? Bu, katalog büyüdükçe de doğru kalır. */
+  HLibrary.terminalsForType('ring').forEach((e) => {
+    eq(e.terminalType, 'ring', 'terminalsForType yanlış tipte kayıt döndürdü:');
+  });
+  eq(HLibrary.terminalsForType('boyle-bir-tip-yok').length, 0, 'bilinmeyen tip kayıt döndürdü:');
 });
 t('tüm terminal tipleri çizilebilir sembole bağlı', () => {
   HSchema.TERMINAL_TYPES.forEach((tt) => {

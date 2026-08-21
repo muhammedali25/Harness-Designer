@@ -27,6 +27,14 @@
              elle bir değer yazdıysa senkronizasyon onu ezmez, boşsa varlıktan
              gelen değerle doldurulur. */
           if (!existing.ehsimStockNo) existing.ehsimStockNo = c.ehsimStockNo;
+          /* "Kütüphaneye eklenmemiş" işareti TÜRETİLMİŞ bir veridir, kullanıcı
+             girdisi değil: her senkronizasyonda kaynağından yeniden yazılır ki
+             kullanıcı konektörü kütüphaneye bağladığında işaret satırda
+             ASILI KALMASIN. Boş dizeyle de ezilir — koşullu yazsaydık işaret
+             bir kez konduktan sonra hiç kalkmazdı.
+             `in` denetimi bu işlevin test planı satırlarında da kullanılıyor
+             olmasındandır; oradaki satırlarda alan hiç bulunmaz. */
+          if ('undefLibrary' in c) existing.undefLibrary = c.undefLibrary;
           Object.keys(c).forEach((k) => {
             if (['testName', 'procedure', 'equipment', 'expectedResult', 'netLabel'].indexOf(k) >= 0) existing[k] = c[k];
           });
@@ -51,12 +59,38 @@
     return g;
   }
 
+  /* ---- "Kütüphaneye eklenmemiş" izi ----
+   *
+   * NEDEN SATIRA YAZILIYOR: parça numarasının boş olduğu satırdan bakınca
+   * bellidir (ui/bom.js satırın kendisinden okur), ama "kütüphane kaydına bağlı
+   * değil" bilgisi satırda HİÇ YOKTUR — libraryId varlığın üstündedir, BOM
+   * satırının değil. Malzeme listesi ekranının varlıklara geri gitmesi
+   * gerekmesin diye iz burada, satır üretilirken bırakılır.
+   *
+   * Bir BOM satırı birden çok konektörü toplayabilir (aynı P/N + pin sayısı +
+   * cinsiyet tek satırda gruplanır). Bu yüzden bayrak değil, kütüphane bağı
+   * OLMAYAN varlıkların Ref Des LİSTESİ tutulur: kullanıcı 4 konektörlü bir
+   * satırda hangisinin bağsız olduğunu görebilmelidir.
+   *
+   * Yalnızca konektörde çağrılır; core/schema.js'te libraryId taşıyan tek
+   * varlık odur (aynı gerekçe core/drc.js'teki kural kapsamında da yazılıdır). */
+  function libLink(g, obj) {
+    if (!g.noLibrary) g.noLibrary = [];
+    const id = String(obj && obj.libraryId != null ? obj.libraryId : '').trim();
+    if (!id) g.noLibrary.push(obj && obj.refDes ? obj.refDes : '?');
+    return g;
+  }
+
   function flush(map, out) {
     Object.values(map).forEach((g) => {
       out.push({
         autoKey: g.autoKey, item: g.item, refDes: g.refDesList.join(', '),
         partNumber: g.partNumber || '', ehsimStockNo: g.ehsimStockNo || '', description: g.description,
-        qty: Math.round(g.qty * 100) / 100, unit: g.unit, manufacturer: g.manufacturer || '', notes: g.notes || ''
+        qty: Math.round(g.qty * 100) / 100, unit: g.unit, manufacturer: g.manufacturer || '', notes: g.notes || '',
+        /* Boş dize = "bu satırda kütüphane bağı eksiği yok" ya da "bu tür
+           parçanın kütüphane kaydı zaten olmaz". İkisini ayırmak gerekmez:
+           ekranda da CSV'de de gösterilecek bir şey kalmaz. */
+        undefLibrary: (g.noLibrary || []).join(', ')
       });
     });
   }
@@ -75,6 +109,7 @@
         unit: 'adet', manufacturer: c.manufacturer
       });
       stock(g, c.ehsimStockNo);
+      libLink(g, c);
       g.refDesList.push(c.refDes);
       g.qty += 1;
     });

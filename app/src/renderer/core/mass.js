@@ -29,7 +29,14 @@
  *   HWireSpec.sleeveGrowthMm(id) kadar büyür (kılıf duvarının iki katı).
  *
  * KÜTLE KAYNAKLARI
- *   Kablo    : HWireSpec.massPerMeter — kesit × bakır yoğunluğu (8.89 g/cm³,
+ *   Kablo    : ÖNCE kullanıcının girdiği birim kütle (wire.massGPerM, g/m),
+ *              yoksa katalogtan hesaplanan değer. Sıranın gerekçesi
+ *              manualWireMassPerM başlığındadır: elle girilen değer tartılmış
+ *              veridir, katalog ise nominal geometriden hesaplanan tahmindir.
+ *              Bu alan, katalogun "birim ağırlığını bilmiyorum" dediği
+ *              kablolarda (koaksiyeller) eksik verinin KAPATILABİLDİĞİ tek
+ *              yoldur; öncesinde kullanıcının o satırı kapatma yolu yoktu.
+ *              Katalog yolu: HWireSpec.massPerMeter — kesit × bakır yoğunluğu (8.89 g/cm³,
  *              malzeme kataloğu) × örgü yatış payı + yalıtım halkası hacmi ×
  *              yalıtım yoğunluğu. Tablo değil, GEOMETRİDEN hesaplanır; ayrıntı
  *              ve doğrulama örneği data/wirespec.js 8. bölümdedir.
@@ -44,6 +51,17 @@
  *   Kablonun parça numarası çözülemezse çap ve kütle M22759/16 varsayılan
  *   tipinden hesaplanır ve o kalem `assumed` (varsayılan tipten) işaretlenir.
  *   Varsayım sayısı raporda ayrıca gösterilir; "bilinen" ile karıştırılmaz.
+ *
+ *   AMA: tip ÇÖZÜLDÜ ve katalog o tipin birim ağırlığını BİLMEDİĞİNİ söylüyorsa
+ *   (koaksiyeller — data/wirespec.js "massGm: null bırakılmıştır (uydurulmadı)")
+ *   varsayılan tipe DÜŞÜLMEZ: kütle bilinmiyor kalır ve bilinmeyen olarak
+ *   sayılır. Gerekçesi massLookup başlığındadır. Bu kural yalnız KÜTLE için
+ *   geçerlidir; koaksiyelin ÇAPI gerçek veridir ve hesaplanmaya devam eder.
+ *
+ *   O KALEM ARTIK KAPATILABİLİR: kullanıcı kablonun birim kütlesini denetçiden
+ *   girerse (wire.massGPerM) kalem bilinene döner. Katalog yine değişmez —
+ *   "bilmiyorum" cevabı doğru cevaptır; değişen, kullanıcının kendi ölçümünü
+ *   yazabildiği bir yerin AÇILMIŞ olmasıdır.
  */
 (function () {
   /* Doluluk faktörü — şartname değeri DEĞİLDİR, bkz. dosya başı. */
@@ -125,33 +143,236 @@
     return { od: DEFAULT_OD, known: false, assumed: false, source: 'bilinmiyor' };
   }
 
-  /* Kablonun birim kütlesi (g/m). Alanlar wireOd ile aynı anlamdadır. */
-  function wireMassPerM(state, wire) {
-    if (!window.HWireSpec || !HWireSpec.massPerMeter) {
-      return { gPerM: null, known: false, assumed: false, source: 'bilinmiyor' };
+  /* Bir tipin KÜTLE kaydını ÜÇ DURUMLU okur — kütle yolunun tamamı buna dayanır.
+   *
+   *   'değer'      : katalog gram değeri verdi
+   *   'bilinmiyor' : katalog tipi TANIYOR ama birim ağırlığını BİLMEDİĞİNİ söylüyor
+   *                  (data/wirespec.js koaksiyeller: "massGm: null bırakılmıştır
+   *                  (uydurulmadı)"). massInfo bu durumda gPerM'i null olan bir
+   *                  NESNE döndürür — "nesne geldi" ile "değer geldi" aynı şey değil.
+   *   'yok'        : katalog bu tip + AWG için hiçbir şey döndüremedi (tip yok,
+   *                  ya da tip bu AWG'yi desteklemiyor)
+   *
+   * ÜÇÜNCÜ DURUM NEDEN AYRI — birleştirmeyin:
+   * 'bilinmiyor' ile 'yok' dışarıdan bakınca "değer üretilemedi" diye aynı görünür
+   * ama VARSAYIM HAKKI bakımından zıttırlar. 'yok' hâlinde elimizde hiçbir bilgi
+   * yoktur; tipik bir montaj teli (DEFAULT_TYPE) varsaymak makul bir tabandır.
+   * 'bilinmiyor' hâlinde ise katalog o tipi tanıyıp "ağırlığını bilmiyorum"
+   * DEMİŞTİR: RG-316 / RG-142 gibi koaksiyeller örgü ekran + dielektrik + kılıf
+   * taşır, aynı nominal AWG'de tek damarlı PTFE montaj telinden bambaşka ağırlıktadır.
+   * Oraya M22759/16'nın gramını koyup "varsayıldı" etiketi yapıştırmak, BAŞKA BİR
+   * NESNENİN değerini bu nesnenin değeriymiş gibi raporlamaktır; `assumed` etiketi
+   * "makul varsayılan" diye okunur ve bu okuma orada yanlıştır. Modülün "veri
+   * uydurmama" ilkesi tam olarak bunu yasaklar.
+   *
+   * SONUÇ: 'bilinmiyor' varsayıma DÜŞMEZ, bilinmeyen kalır ve raporda sayılır.
+   * Bu ayrım YALNIZCA kütle yolundadır. wireOd (çap) aynı şeyi YAPMAZ, çünkü
+   * koaksiyelde çap GERÇEK VERİDİR (fixedOdMm: RG-316 -> 2.49 mm); orada katalog
+   * "bilmiyorum" demiyor, biliyor. İki yolu tek kurala indirmeye çalışan, çalışan
+   * çap hesabını bozar. */
+  function massLookup(typeRef, awg) {
+    if (!typeRef || !window.HWireSpec || !HWireSpec.massInfo) return { state: 'yok', info: null };
+    let i = null;
+    try { i = HWireSpec.massInfo(typeRef, awg); } catch (e) { i = null; }
+    if (!i) return { state: 'yok', info: null };
+    return (i.gPerM != null) ? { state: 'değer', info: i } : { state: 'bilinmiyor', info: i };
+  }
+
+  /* ============ ELLE GİRİLEN BİRİM KÜTLE (wire.massGPerM, g/m) ============
+   *
+   * NEDEN VAR: katalog bir tipin ağırlığını bilmediğini söylediğinde (yukarıya
+   * bakınız) kalem "bilinmiyor" kalıyordu ve kullanıcının bunu kapatmasının
+   * HİÇBİR YOLU yoktu. Malzeme Listesi eksik kütle kalemlerini "kapatılacak
+   * liste" diye sunarken kablo satırı için çıkmaz sokaktı. Bu alan, kullanıcının
+   * KENDİ ölçtüğü değeri projeye yazmasıdır.
+   *
+   * NEDEN KATALOGTAN ÖNCE GELİR: elle girilen değer bu makaranın tartılmış /
+   * doğrulanmış ağırlığıdır; katalog ise tipin nominal geometrisinden
+   * hesaplanan bir tahmindir (bkz. data/wirespec.js 8. bölüm). Elinde ölçüm
+   * olan kullanıcıya "hayır, ben hesabıma güveniyorum" demek, alanı baştan
+   * anlamsız kılardı. Bu yüzden ezme SESSİZ DEĞİLDİR: denetçi alanı katalog
+   * değeri bilinen kabloda da gösterir ve "girilen değer katalogu EZER" der.
+   *
+   * ÇOK DAMARLI KABLODA YOK SAYILIR — KARARIN TAMAMI BURADADIR:
+   * Kullanıcı bir kabloyu tarttığında ölçtüğü şey ÇOK DAMARLI KABLONUN
+   * TAMAMIDIR, tek damar değil. Bu model damarı (wire) tutar, kablo takımını
+   * (cable) ayrı bir kayıtta tutar ve her damarın kendi boyu vardır. 12 damarlı
+   * bir kablonun 45 g/m'sini 12 damarın her birine yazmak toplamı 12 KATINA
+   * çıkarır; üstelik sessizce, çünkü her satır tek başına makul görünür.
+   *   REDDEDİLEN 1 — "değeri damar sayısına böl": kablonun ekranı, dolgusu ve
+   *     dış kılıfı damarlara ait değildir; bölme işlemi ölçülen değeri
+   *     ölçülmemiş bir şeye dönüştürür, yani veri uydurur.
+   *   REDDEDİLEN 2 — "değeri yalnızca ilk damara say": hangi damarın 'ilk'
+   *     olduğu sıralamaya bağlıdır; damar silinince kütle sessizce kaybolur.
+   *   REDDEDİLEN 3 — "kütleyi cable kaydına koy": DOĞRU YER BUDUR ama kablonun
+   *     FİZİKSEL BOYU modelde tanımlı değildir (boy damarındır ve damarlar ayrı
+   *     ayrı güzergâh izleyebilir). Boy tanımlanmadan g/m toplama çevrilemez;
+   *     yarım yapılmış bir alan, olmayan alandan kötüdür. Kablo boyu modele
+   *     girdiği gün bu kararın yeri burasıdır.
+   * SONUÇ: alan yalnızca kablo takımına bağlı OLMAYAN ya da takımı tek
+   * damardan ibaret olan tellerde geçerlidir. Geçersiz olduğu yerde değer
+   * SİLİNMEZ (kullanıcının verisidir) ama HESABA KATILMAZ ve denetçi bunu
+   * ekranda yazar — sessizce yok saymak, sessizce 12'yle çarpmak kadar kötüdür.
+   *
+   * 0 g/m KABUL EDİLİR: massGOf ile aynı sözleşme (bkz. tests: "massG = 0
+   * geçerli bir değerdir"). 0 bir İDDİADIR ("ağırlığı yok"), boş alan ise
+   * iddiasızdır; ikisini ayıran şey alanın boş olup olmamasıdır, ikinci bir
+   * kural icat edilmedi. Negatif değer fiziksel değildir, bilinmiyor sayılır.
+   *
+   * Dönüş: { gPerM, allowed, present, reason }
+   *   gPerM   : hesaba katılacak değer (yok/geçersiz/izinsizse null)
+   *   present : kullanıcı bir değer girmiş mi (izinli olmasa bile)
+   *   allowed : bu kablo türünde elle giriş anlamlı mı
+   *   reason  : izin yoksa Türkçe gerekçe (denetçi ekrana basar) */
+  function manualWireMassPerM(state, wire) {
+    const out = { gPerM: null, allowed: true, present: false, reason: '' };
+    if (!wire || typeof wire !== 'object') { out.allowed = false; return out; }
+
+    const v = wire.massGPerM;
+    const n = (v === null || v === undefined || v === '') ? null : Number(v);
+    out.present = (n != null && isFinite(n) && n >= 0);
+
+    if (wire.cableId) {
+      /* Kablo kaydı BULUNAMAZSA damar fiilen bağımsızdır: modelin geri kalanı
+         (AWG, renk, parça no) da bu durumda damarın kendi alanlarına düşer.
+         Burada farklı davranıp değeri yok saymak, kopuk bir bağ yüzünden
+         kullanıcının ölçümünü sessizce çöpe atmak olurdu. */
+      const cable = arr(state, 'cables').find((c) => c && c.id === wire.cableId) || null;
+      const condCount = cable ? (Array.isArray(cable.conductors) ? cable.conductors.length : 0) : 0;
+      if (cable && condCount > 1) {
+        out.allowed = false;
+        out.reason = (cable.refDes || 'Kablo') + ' kaydı ' + condCount +
+          ' damarlı: tartılan ağırlık kablonun TAMAMINA aittir, tek damara değil. ' +
+          'Damar başına yazılırsa proje toplamı damar sayısı kadar katlanır.';
+        return out;
+      }
     }
+    if (out.present) out.gPerM = n;
+    return out;
+  }
+
+  /* Kablonun KATALOGTAN gelen birim kütlesi (g/m) — elle girilen değere
+   * BAKMAZ. Ayrı durmasının sebebi denetçidir: kullanıcıya "katalog ne diyor,
+   * senin girdiğin değer neyi eziyor" diye göstermek için katalogun kendi
+   * cevabı gerekir. wireMassPerM bu fonksiyonu sarar; kararın kendisi tek
+   * yerde (burada) kalır.
+   *
+   * Alanlar wireOd ile aynı anlamdadır; ayrımın gerekçesi massLookup
+   * başlığındadır. Değerin kendisi HWireSpec.massPerMeter'dan alınır (yuvarlama
+   * tek yerde kalsın diye); massLookup yalnızca KARARI verir. */
+  function wireCatalogMassPerM(state, wire) {
+    const none = { gPerM: null, known: false, assumed: false, source: 'bilinmiyor' };
+    if (!window.HWireSpec || !HWireSpec.massPerMeter) return none;
     const awg = HSchema.wireAwg(state, wire);
-    let g = null;
     const tid = wireTypeId(wire);
-    try {
-      if (tid) g = HWireSpec.massPerMeter(tid, awg);
-      if (g != null) return { gPerM: g, known: true, assumed: false, source: tid };
-      g = HWireSpec.massPerMeter(DEFAULT_TYPE, awg);
-    } catch (e) { g = null; }
-    if (g != null) return { gPerM: g, known: true, assumed: true, source: DEFAULT_TYPE + ' (varsayılan)' };
-    return { gPerM: null, known: false, assumed: false, source: 'bilinmiyor' };
+    const own = massLookup(tid, awg);
+    if (own.state === 'değer') {
+      return { gPerM: HWireSpec.massPerMeter(tid, awg), known: true, assumed: false, source: tid };
+    }
+    /* Katalog "bu tipi tanıyorum, ağırlığını bilmiyorum" dedi -> varsayıma DÜŞÜLMEZ. */
+    if (own.state === 'bilinmiyor') {
+      return { gPerM: null, known: false, assumed: false, source: tid + ' (katalogda birim ağırlık yok)' };
+    }
+    const def = massLookup(DEFAULT_TYPE, awg);
+    if (def.state === 'değer') {
+      return {
+        gPerM: HWireSpec.massPerMeter(DEFAULT_TYPE, awg), known: true, assumed: true,
+        source: DEFAULT_TYPE + ' (varsayılan)'
+      };
+    }
+    return none;
+  }
+
+  /* Kablonun birim kütlesi (g/m) — kütle yolunun tek giriş noktası.
+   *
+   * SIRA: önce ELLE GİRİLEN değer, sonra katalog. Gerekçesi
+   * manualWireMassPerM başlığındadır.
+   *
+   * Elle girilen değer varsayım DEĞİLDİR (assumed: false): varsayım "biz
+   * seçtik", bu ise "kullanıcı ölçtü". İkisini aynı sayaca koymak,
+   * `assumedWireCount` kartını okuyan mühendise kendi girdiği ölçümü
+   * "uydurulmuş" diye gösterirdi.
+   *
+   * NEDEN HWireSpec KONTROLÜNDEN ÖNCE: elle girilen değerin kataloga ihtiyacı
+   * yoktur. data/wirespec.js yüklenmemiş olsa bile kullanıcının verisi
+   * çalışmalıdır. */
+  function wireMassPerM(state, wire) {
+    const man = manualWireMassPerM(state, wire);
+    if (man.gPerM != null) {
+      return { gPerM: man.gPerM, known: true, assumed: false, source: 'elle girildi (g/m)' };
+    }
+    return wireCatalogMassPerM(state, wire);
   }
 
   /* Kablonun iletken / yalıtım kütle ayrımı (g/m). Yalıtım payı bilinmiyorsa
-   * yalnızca iletken döner; eksik pay UYDURULMAZ. */
+   * yalnızca iletken döner; eksik pay UYDURULMAZ.
+   *
+   *   { conductorGPerM, insulationGPerM, totalGPerM, source, assumed, assumedTypeId }
+   *   assumed       : değer kablonun KENDİ tipinden değil, varsayılan tipten geldi
+   *   assumedTypeId : varsayımın düşüldüğü tip (assumed false ise null)
+   *
+   * NEDEN `assumed` EKLENDİ — bu bir TUZAK KALDIRMADIR:
+   * Fonksiyon eskiden tipi `wireTypeId(wire) || DEFAULT_TYPE` diye seçiyor, yani
+   * parça numarası çözülemeyen kabloyu SESSİZCE varsayılan tipe düşürüyor ama
+   * bunu çağırana SÖYLEMİYORDU. Çağıran her arayüz varsayımı "bilinen" diye
+   * raporlardı; modülün "veri uydurmama" duruşu tam da orada kırılırdı. Nitekim
+   * ağırlık panelini yazan taraf fonksiyonu bu yüzden bilerek kullanmadı — yani
+   * fonksiyon kullanılamaz durumdaydı ve sebebini bilmeyen biri onu kullanıp
+   * sessizce yanlış rapor üretebilirdi.
+   *
+   * ÖLÇÜT wireMassPerM İLE AYNIDIR, öyle kalmalıdır: ikisi de massLookup'ın üç
+   * durumlu kararını kullanır — kendi tipi değer verdiyse varsayım yok; katalog
+   * o tipin ağırlığını BİLMEDİĞİNİ söylediyse (koaksiyeller) varsayıma DÜŞÜLMEZ,
+   * bilinmeyen kalır; katalog hiçbir şey döndüremediyse varsayılan tipe düşülür
+   * ve varsayım işaretlenir. Gerekçesi massLookup başlığındadır.
+   * Bu, projectMass'in `assumedWireCount` sayacının kullandığı ölçütün ta
+   * kendisidir; İKİNCİ BİR "varsayım" kavramı icat edilmedi. Aynı kablo iki
+   * yoldan sorulduğunda aynı cevap gelir ve tests/cavity-mass-test.js bunu iki
+   * yolu karşılaştırarak bekçiler.
+   *
+   * `source` alanının anlamı DEĞİŞMEDİ: o hâlâ değerin YÖNTEMİ ('hesaplanan' /
+   * 'tablo'), tipin adı değil. Hangi tipe düşüldüğü assumedTypeId'dedir; mevcut
+   * çağıranların okuduğu alanların anlamı bozulmasın diye böyle ayrıldı.
+   *
+   * İletken / yalıtım dökümünü GÖSTEREN bir arayüz BİLEREK EKLENMEDİ:
+   * kullanılmayan bir arayüz yazmak yerine, kullanıldığı gün doğru olacak bir
+   * fonksiyon bırakıldı. */
   function wireMassBreakdown(state, wire) {
-    const out = { conductorGPerM: null, insulationGPerM: null, totalGPerM: null, source: 'bilinmiyor' };
+    const out = {
+      conductorGPerM: null, insulationGPerM: null, totalGPerM: null,
+      source: 'bilinmiyor', assumed: false, assumedTypeId: null
+    };
+    /* ELLE GİRİLEN DEĞER burada da katalogtan öncedir; iki fonksiyon aynı
+     * kararı vermek zorundadır (bkz. yukarıdaki "ÖLÇÜT wireMassPerM İLE
+     * AYNIDIR" notu ve onu bekçileyen test).
+     *
+     * AMA AYRIM UYDURULMAZ: kullanıcı tek bir sayı girer (g/m), bu sayı
+     * iletken ile yalıtımın nasıl paylaştığını SÖYLEMEZ. Toplam yazılır,
+     * paylar null bırakılır. Payları katalogun oranıyla bölmek —
+     * "%77 iletken, %23 yalıtım" — ölçülen değeri ölçülmemiş bir varsayımla
+     * karıştırıp ikisini de "girilen değer" diye sunardı; zaten kullanıcının
+     * bu alanı doldurmasının sebebi katalogun o kabloyu bilmemesidir. */
+    const man = manualWireMassPerM(state, wire);
+    if (man.gPerM != null) {
+      out.totalGPerM = man.gPerM;
+      out.source = 'elle girildi (g/m)';
+      return out;
+    }
     if (!window.HWireSpec || !HWireSpec.massInfo) return out;
     const awg = HSchema.wireAwg(state, wire);
-    const tid = wireTypeId(wire) || DEFAULT_TYPE;
-    let info = null;
-    try { info = HWireSpec.massInfo(tid, awg) || HWireSpec.massInfo(DEFAULT_TYPE, awg); } catch (e) { info = null; }
-    if (!info) return out;
+    const tid = wireTypeId(wire);
+    const own = massLookup(tid, awg);
+    /* Katalog o tipin ağırlığını bilmediğini SÖYLEDİYSE varsayıma düşülmez:
+     * dönüş bilinmiyor kalır (bkz. massLookup başlığı). */
+    if (own.state === 'bilinmiyor') return out;
+    let info = own.info;
+    if (own.state !== 'değer') {
+      const def = massLookup(DEFAULT_TYPE, awg);
+      if (def.state !== 'değer') return out;
+      info = def.info;
+      out.assumed = true;
+      out.assumedTypeId = DEFAULT_TYPE;
+    }
     out.totalGPerM = info.gPerM != null ? info.gPerM : null;
     out.source = info.source || 'bilinmiyor';
     const parts = info.parts || {};
@@ -511,7 +732,7 @@
     PACKING, DEFAULT_TYPE, BUCKETS, BUCKET_TR,
     bundleOD, bundleODFromDiameters, bundleODInfo, bundleODReport, sleeveSizeFor,
     coverGrowth, massGOf, accessoryItems,
-    wireOd, wireMassPerM, wireMass, wireMassBreakdown,
+    wireOd, wireMassPerM, wireCatalogMassPerM, manualWireMassPerM, wireMass, wireMassBreakdown,
     segmentSummary, projectMass, report, summaryText, formatGrams
   };
 })();

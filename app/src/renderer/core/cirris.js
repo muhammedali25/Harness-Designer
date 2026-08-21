@@ -18,6 +18,26 @@
  * arayüzüne ELLE girilecek ÖNERİLERDİR.
  * ===============================================================
  *
+ * ============================ BETA =============================
+ * BU ÖZELLİK BETA'DIR: buradaki hesaplar gerçek bir Cirris cihazında
+ * DOĞRULANMAMIŞTIR ve çıktısı ÜRETİM TESTİNDE KULLANILMAMALIDIR.
+ *
+ * Neden bu not HESAP modülünde de duruyor: uyarının kullanıcıya ulaştığı üç
+ * yol (sayfa afişi, indirme onayı, CSV başlığı + dosya adı) ui/cirris.js
+ * içindedir — bkz. oradaki "BETA İŞARETLEMESİ" başlığı ve `BETA` sabiti.
+ * Ama sayıları ÜRETEN yer burasıdır. Bu modülü okuyan ya da HCirris.analyze()
+ * çağrısını başka bir yerde kullanmaya kalkan biri, arayüz katmanına hiç
+ * bakmadan da durumu bilmelidir; aksi hâlde uyarı yalnızca bir arayüz
+ * ayrıntısı sanılır ve yeni bir çağrı yolu açıldığında sessizce düşer.
+ *
+ * BETA'nın kapsamı: aşağıdaki formüller ve kaynak notları elle
+ * doğrulanabilir durumdadır, gerekçeleri tek tek yazılmıştır. Doğrulanmamış
+ * olan, sonucun GERÇEK BİR TEZGÂHTA ölçümle karşılaştırılmamış olmasıdır —
+ * kâğıt üzerinde tutarlı bir sayı, sahada doğru limit demek değildir.
+ * Bu not, üretilen değerler bir Cirris tezgâhında ölçümle karşılaştırılıp
+ * doğrulanana kadar KALDIRILMAMALIDIR.
+ * ===============================================================
+ *
  *
  * ================= 1) DİRENÇ FORMÜLÜ =================
  *

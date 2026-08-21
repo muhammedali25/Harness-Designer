@@ -82,6 +82,7 @@
     { id: 'current', tr: 'Akım / Gerilim' },
     { id: 'shield', tr: 'Ekran / Topraklama' },
     { id: 'connector', tr: 'Konektör' },
+    { id: 'library', tr: 'Kütüphane / Parça Tanımı' },
     { id: 'topology', tr: 'Topoloji' },
     { id: 'length', tr: 'Uzunluk' },
     { id: 'testability', tr: 'Test Edilebilirlik' }
@@ -149,6 +150,46 @@
       tr: 'Aynı Ref Des birden fazla varlıkta kullanılmış' },
     { id: 'backshell-missing', severity: 'info', category: 'connector',
       tr: 'Ekranlı/sızdırmaz konektörde backshell tanımsız' },
+
+    /* --- Kütüphane / Parça Tanımı ---
+     *
+     * "Bu parça TANIMSIZ" demenin İKİ AYRI anlamı vardır ve bu iki kural
+     * bilerek ayrı tutulur; tek bulguya yığılsalardı kullanıcı hangi eksiği
+     * kapatacağını bilemezdi:
+     *
+     *   library-link-missing : varlık bir KÜTÜPHANE KAYDINA bağlı değil
+     *                          (connector.libraryId boş)
+     *   part-number-missing  : varlığın PARÇA NUMARASI girilmemiş
+     *
+     * İkisi birbirinden bağımsızdır. Kullanıcı elle bir P/N yazıp kütüphaneye
+     * hiç eklememiş olabilir — bu MEŞRUDUR (kütüphanede olmayan özel parça,
+     * müşteri temini parça). Tersi de olur: kayıt seçilmiş ama numara henüz
+     * boştur.
+     *
+     * NEDEN 'error' DEĞİL
+     *   core/exportgate.js PDF kapısı 'error' seviyesini ENGEL sayar. Bu
+     *   kurallar error yapılsaydı, parça seçimi henüz yapılmamış HER yarım
+     *   tasarım hiç PDF üretemezdi. Oysa tasarım sürerken kütüphane bağı
+     *   olmayan konektör NORMAL bir aradurumdur; kapı tasarımı değil BELGEYİ
+     *   durdurmak içindir.
+     *
+     * NEDEN 'info' DE DEĞİL
+     *   Bu dosyada 'info' seviyesi, doğru ama zararsız durumlar içindir
+     *   (boş kavite, backshell önerisi, referans tablodan doldurulabilen
+     *   kontak numarası). Tanımsız parça zararsız değildir: malzeme listesi
+     *   satırı tedariğe BOŞ gider, kalem sipariş edilemez. Ayrıca kütüphane
+     *   bağı yokken kavite/insert boyutu denetimi ve karşılık konektör satırı
+     *   SESSİZCE çalışmaz — denetimin bir kısmının koşmadığı bilgisi görünür
+     *   olmalıdır. 'warning' hem Kural Denetimi ekranında hem PDF kapısının
+     *   uyarı sayısında görünür; 'info' iki yerde de kaybolurdu.
+     *
+     * ÇAKIŞMA: kontak (crimp) parça numarası BU KURALLARIN KAPSAMINDA
+     * DEĞİLDİR; o zaten `contact-pn-missing` kuralında raporlanır. Aynı eksik
+     * iki kuralda birden çıkmaz. */
+    { id: 'library-link-missing', severity: 'warning', category: 'library',
+      tr: 'Konektör kütüphane kaydına bağlı değil — parça tanımsız' },
+    { id: 'part-number-missing', severity: 'warning', category: 'library',
+      tr: 'Sipariş kaleminin parça numarası girilmemiş' },
 
     /* --- Topoloji --- */
     { id: 'entity-unconnected', severity: 'warning', category: 'topology',
@@ -1447,6 +1488,128 @@
     });
   };
 
+  /* ---------------- KÜTÜPHANE / PARÇA TANIMI ----------------
+   *
+   * KAPSAM — neden bu varlıklar, neden ötekiler değil
+   *
+   * Ölçüt tek cümledir: "malzeme listesinde ADETLE sipariş edilen, KENDİ parça
+   * numarasını taşıyan bir kalem mi?" (bkz. core/derive.js syncBom).
+   *
+   *   KAPSAMDA
+   *     konektör            kendi P/N'i + kütüphane bağı (libraryId)
+   *     konektör aksesuarı  buşon, backshell, toz kapağı, kilit halkası, panel
+   *                         somunu, grommet, kavite tıpası. Her biri BOM'da
+   *                         AYRI bir sipariş satırıdır; numarasız satır
+   *                         tedariğe boş gider.
+   *     terminal            ayrı kalem
+   *     ek / birleşme noktası (splice, junction)  ayrı kalem
+   *     hat üstü eleman     diyot, direnç, sigorta — ayrı kalem
+   *
+   *   KAPSAM DIŞI (bilinçli kararlar)
+   *     kontak (crimp)      `contact-pn-missing` kuralının işidir. Aynı eksiği
+   *                         ikinci bir kuralla tekrar raporlamak, kullanıcıya
+   *                         iki kez iş çıkarır ve sayıları şişirir.
+   *     kablo ve kılıf      Adetle değil METREYLE alınır; BOM satırı kimliğini
+   *                         tip + AWG + renkten kurar. Tel başına bulgu üretmek
+   *                         161 telli bir projede denetimi boğardı. Bu satırlar
+   *                         malzeme listesinde yine de işaretlenir (ui/bom.js):
+   *                         ekran SATIR düzeyinde, denetim VARLIK düzeyinde
+   *                         konuşur — fark bilinçlidir.
+   *     dallanma / topraklama / ekran bağlantı noktası
+   *                         Sipariş kalemi değildir, BOM satırı üretmezler.
+   *     etiket aksesuarı    derive.js bunun için BOM satırı üretmiyor; olmayan
+   *                         satırın eksik numarası aranmaz.
+   *
+   * Kütüphane bağı YALNIZCA konektörde aranır: core/schema.js'te libraryId
+   * alanını taşıyan tek varlık odur. Terminale "kütüphaneye ekle" demek,
+   * şemada bulunmayan bir alanı istemek olurdu.
+   */
+
+  /* Etkin (gerçekten sipariş edilen) konektör aksesuarları. `active` ölçütü
+   * derive.js'in BOM satırı üretme ölçütüyle AYNIDIR; biri değişirse öteki de
+   * değişmelidir, yoksa denetim var olmayan bir satırın numarasını arar. */
+  const ACCESSORY_DEFS = [
+    { key: 'boot', tr: 'Buşon', active: (a) => !!(a && a.type && a.type !== 'none') },
+    { key: 'backshell', tr: 'Backshell', active: (a) => !!(a && a.type && a.type !== 'none') },
+    { key: 'dustCover', tr: 'Toz kapağı', active: (a) => !!(a && a.present) },
+    { key: 'lockRing', tr: 'Kilit halkası', active: (a) => !!(a && a.present) },
+    { key: 'jamNut', tr: 'Panel somunu', active: (a) => !!(a && a.present) },
+    { key: 'grommet', tr: 'Grommet', active: (a) => !!(a && a.present) },
+    { key: 'sealingPlug', tr: 'Kavite tıpası', active: (a) => (toNum(a && a.qty) || 0) > 0 }
+  ];
+
+  function hasText(v) { return String(v == null ? '' : v).trim() !== ''; }
+
+  RUNNERS['library-link-missing'] = function (ctx, add) {
+    ctx.connectors.forEach((c) => {
+      if (!c || !c.id) return;
+      if (hasText(c.libraryId)) return;
+      /* Elle girilmiş P/N ayrı bir durumdur ve mesajda AÇIKÇA söylenir:
+       * kullanıcı numarayı yazmışsa "hiçbir şey girmedin" demek yanlış olur,
+       * eksik olan doğrulanabilirliktir. */
+      const pn = String((c.partNumber == null ? '' : c.partNumber)).trim();
+      add('library-link-missing',
+        refDesOf(c) + ': konektör kütüphane kaydına bağlı değil — parça tanımsız' +
+        (pn ? ' (parça numarası elle girilmiş: ' + pn + ')' : ', parça numarası da boş'),
+        { kind: 'connector', refId: c.id },
+        refDesOf(c),
+        'Denetçideki "Kütüphane Kaydı" alanından parçayı seçin veya kütüphaneye ekleyin. ' +
+        'Kayıt olmadan kavite/insert boyutu denetimi ve karşılık konektör satırı sessizce ' +
+        'çalışmaz; elle girilen numara da hiçbir katalogla doğrulanmaz.');
+    });
+  };
+
+  RUNNERS['part-number-missing'] = function (ctx, add) {
+    /* --- 1. Konektörün kendi numarası --- */
+    ctx.connectors.forEach((c) => {
+      if (!c || !c.id) return;
+      if (hasText(c.partNumber)) return;
+      add('part-number-missing',
+        refDesOf(c) + ': konektörün parça numarası girilmemiş — malzeme listesinde tanımsız kalem',
+        { kind: 'connector', refId: c.id },
+        refDesOf(c),
+        'Konektörün parça numarasını girin ya da kütüphane kaydını seçin; seçim numarayı da getirir.');
+    });
+
+    /* --- 2. Aksesuarlar: konektör başına TEK bulgu ---
+     * Yedi aksesuarın her biri ayrı bulgu olsaydı tek konektör listeyi yedi
+     * satırla doldururdu. Eksiklerin hepsi zaten aynı kayıtta, aynı ekranda
+     * kapatılır; tek satırda saymak hem kısa hem yeterlidir. */
+    ctx.connectors.forEach((c) => {
+      if (!c || !c.id) return;
+      const acc = (c.accessories && typeof c.accessories === 'object') ? c.accessories : {};
+      const miss = ACCESSORY_DEFS.filter((d) => {
+        const a = acc[d.key];
+        return d.active(a) && !hasText(a && a.partNumber);
+      });
+      if (!miss.length) return;
+      add('part-number-missing',
+        refDesOf(c) + ': ' + miss.length + ' aksesuarın parça numarası boş (' +
+        miss.map((d) => d.tr).join(', ') + ')',
+        { kind: 'connector', refId: c.id },
+        refDesOf(c),
+        'Aksesuarlar bölümünde bu kalemlerin parça numarasını girin; her biri malzeme ' +
+        'listesinde ayrı bir sipariş satırıdır ve numarasız sipariş edilemez.');
+    });
+
+    /* --- 3. Terminal / ek noktası / hat üstü eleman --- */
+    const scan = (kind, arr, want, what) => arr.forEach((o) => {
+      if (!o || !o.id) return;
+      if (want && !want(o)) return;
+      if (hasText(o.partNumber)) return;
+      add('part-number-missing',
+        refDesOf(o) + ': ' + what + ' parça numarası girilmemiş — malzeme listesinde tanımsız kalem',
+        { kind: kind, refId: o.id },
+        refDesOf(o),
+        'Parça numarasını denetçiden girin; numarasız kalem tedarik listesine boş gider.');
+    });
+    scan('terminal', ctx.terminals, null, 'terminalin');
+    /* Yalnızca BOM satırı üreten düğümler: dallanma / topraklama / ekran
+     * bağlantı noktası sipariş kalemi değildir. */
+    scan('node', ctx.nodes, (n) => n.type === 'splice' || n.type === 'junction', 'ek noktasının');
+    scan('component', ctx.components, null, 'hat üstü elemanın');
+  };
+
   /* ---------------- TOPOLOJİ ---------------- */
 
   RUNNERS['entity-unconnected'] = function (ctx, add) {
@@ -1711,7 +1874,7 @@
   }
 
   window.HDrc = {
-    RULES, CATEGORIES, AMPACITY, ACCESS_KIND_TR,
+    RULES, CATEGORIES, AMPACITY, ACCESS_KIND_TR, ACCESSORY_DEFS,
     check, checkRule, ruleById, categoryLabel, ampacity, harnessGroups,
     nets, accessKind, isAccessPoint, netAccess
   };

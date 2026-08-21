@@ -442,11 +442,39 @@
    * Damar renkleri: şartname ek tablosuna göre siparişte belirlenir. Burada
    * yaygın beyaz / mavi / turuncu / yeşil sırası verilmiştir -> DOĞRULAYIN.
    */
-  const M27500_COLORS = ['WH', 'BU', 'OG', 'GN'];
+  /* DAMAR RENK SIRASI — İLK DÖRDÜ NEDEN DOKUNULMADAN KALDI, SONRASI NEREDEN GELDİ
+   *
+   * İlk dört renk (beyaz / mavi / turuncu / yeşil) bu dosyada zaten vardı ve
+   * baştan beri "DOĞRULANMALIDIR" diye işaretliydi; mevcut projelerde bu sırayla
+   * üretilmiş kablolar bulunduğu için DEĞİŞTİRİLMEDİ.
+   *
+   * 5–10. renkler MIL-STD-681'in sayısal renk sırasından alındı (0 siyah,
+   * 1 kahverengi, 2 kırmızı, 3 turuncu, 4 sarı, 5 yeşil, 6 mavi, 7 mor, 8 gri,
+   * 9 beyaz) — ilk dörtte kullanılanlar atlanarak: siyah, kahverengi, kırmızı,
+   * sarı, mor, gri. Bunlar askeri kablajın renk kodu standardının KENDİ
+   * renkleridir, uydurma değildir; her biri data/colors.js'te milDigit ile
+   * karşılığını taşır.
+   *
+   * SIRA YİNE DE BAĞLAYICI DEĞİLDİR: M27500'de damar renkleri şartnamenin
+   * sıralı renk tablosuna göre SİPARİŞTE belirlenir. Buradaki dizi, tezgâhta
+   * damar ayırt edilebilsin diye konmuş, birbirinden ayırt edilebilir ve
+   * standart renklerden oluşan bir YER TUTUCUDUR. Her kaydın note alanında bu
+   * açıkça yazılıdır.
+   *
+   * DİZİ 10'DA BİTİYOR — 11 VE 12. DAMAR BİLEREK YOK: MIL-STD-681'in düz
+   * renkleri on tanedir; 11. damardan sonra şartnamenin şeritli (iki-üç renkli)
+   * kombinasyonlarına geçilir ve HANGİ kombinasyonun kaçıncı damara düştüğünü
+   * doğrulayamadık. Bu yüzden katalogda 12 damarlı türev YOKTUR: iki damara
+   * rastgele şerit uydurmak, tezgâhta yanlış tele kontak kıvırtır. */
+  const M27500_COLORS = ['WH', 'BU', 'OG', 'GN', 'BK', 'BN', 'RD', 'YE', 'VT', 'GY'];
 
   function buildM27500() {
     const out = [];
-    [2, 3, 4].forEach(function (n) {
+    /* 8 ve 10 damarlı türevlerde DIŞ ÇAP null kalır: HWireSpec o boyutlarda
+     * kesin daire paketleme oranı olmadığı için çap üretmez (bkz.
+     * data/wirespec.js multiOd). Çap uydurmak demet çapını ve ondan seçilen
+     * kılıf ölçüsünü sessizce yanlışlardı. */
+    [2, 3, 4, 6, 8, 10].forEach(function (n) {
       [true, false].forEach(function (shielded) {
         const conductors = [];
         for (let i = 0; i < n; i++) {
@@ -480,13 +508,25 @@
           jacketMaterial: shielded ? 'ETFE (kılıf kodu 14)' : 'Kılıfsız',
           schemaType: schemaType,
           wirespecTypeId: shielded ? ('M27500-' + n + 'TG') : null,
+          /* Notun ilk yarısı 2/3/4 damarlı kayıtlarda KELİMESİ KELİMESİNE eskisi
+           * gibi bırakıldı (o kayıtlar değiştirilmiyor); 6+ damarda renk cümlesi
+           * gerçeğe uydurulmuş hâliyle yazılır, çünkü orada sıra dört renkten
+           * ibaret değildir. */
           note: 'Damar AWG değeri parça numarasında seçilir (şartname 24–12 AWG); ' +
             'varsayılan 22 AWG verilmiştir. DAMAR RENKLERİ şartnamenin renk ' +
-            'tablosuna göre siparişte belirlenir — buradaki beyaz/mavi/turuncu/yeşil ' +
-            'sırası DOĞRULANMALIDIR. ' +
+            'tablosuna göre siparişte belirlenir — ' +
+            (n <= 4
+              ? 'buradaki beyaz/mavi/turuncu/yeşil sırası DOĞRULANMALIDIR. '
+              : 'buradaki sıra (ilk dördü beyaz/mavi/turuncu/yeşil, sonrası ' +
+                'MIL-STD-681 renk sırasından siyah/kahverengi/kırmızı/sarı/mor/gri) ' +
+                'bir YER TUTUCUDUR ve DOĞRULANMALIDIR. ') +
             (shielded
-              ? 'Dış çap HWireSpec üzerinden geometriden HESAPLANIR (tablo değeri değildir); ' +
-                'ekran kalaylı bakır örgü, kılıf ETFE\'dir.'
+              ? (n <= 7
+                ? 'Dış çap HWireSpec üzerinden geometriden HESAPLANIR (tablo değeri değildir); ' +
+                  'ekran kalaylı bakır örgü, kılıf ETFE\'dir.'
+                : 'DIŞ ÇAP BİLİNMİYOR: 7 damardan büyük demetlerde eşit çaplı dairelerin ' +
+                  'kesin paketleme oranı yoktur, çap tahmin edilirdi — üretici kataloğundan ' +
+                  'girin. Ekran kalaylı bakır örgü, kılıf ETFE\'dir.')
               : 'Ekransız türevin ekran/kılıf kodunu doğrulayamadığımız için parça ' +
                 'numarası kalıbı ve dış çap boş bırakılmıştır.')
         });
@@ -556,6 +596,72 @@
       wirespecTypeId: 'RG-179',
       note: '75 Ω video/veri uygulamaları. İç iletken 7 telli gümüş kaplı bakır ' +
         '≈30 AWG. Kılıf rengi üreticiye göre değişir (beyaz veya kahverengi FEP).'
+    }),
+
+    /* ---- EK KOAKSİYEL KAYITLARI ----
+     * Dördü de HWireSpec'te ZATEN tanımlı tiplerdir; buradaki kayıtlar onların
+     * katalog karşılığıdır ve dış çapları HWireSpec ile BİREBİR aynıdır
+     * (kendi testimiz iki tarafı karşılaştırarak bunu bekçiler).
+     *
+     * İÇ İLETKEN KESİTİ — neden "≈" ile yazıldı: RG tiplerinin iç iletkeni
+     * çoğu zaman AWG tablosunun ara değerlerine düşer (RG-142/RG-400 ≈ 19 AWG,
+     * RG-59 ≈ 23 AWG). Uygulamanın AWG tablosunda 19 ve 23 YOKTUR. Bu
+     * durumlarda TABLODAKİ DAHA İNCE değer seçildi — akım kapasitesi kesitle
+     * arttığı için ince tarafa yuvarlamak Kural Denetimi'ni MUHAFAZAKÂR yapar;
+     * kalın tarafa yuvarlamak gerçekte taşınamayacak bir akımı onaylatırdı.
+     * Aynı yaklaşım cat6 kaydında da yazılıdır.
+     *
+     * BİRİM AĞIRLIK: hepsinde HWireSpec'te null — bu dosyada da bir kütle alanı
+     * yoktur, duruş korundu. Kullanıcı denetçideki g/m alanından girer.
+     */
+    coax({
+      id: 'rg142', name: 'RG-142 B/U — 50 Ω Çift Ekranlı Koaksiyel (PTFE)',
+      standard: 'MIL-DTL-17/60 (M17/60-RG142)', partPattern: 'M17/60-RG142',
+      awg: '20', impedanceOhm: 50, odMm: 4.95, temperatureC: 200,
+      jacketColor: 'BN', jacketMaterial: 'FEP', shieldType: 'braid',
+      wirespecTypeId: 'RG-142',
+      note: 'ÇİFT kat gümüş kaplı bakır örgü ekran, PTFE dielektrik — RG-58\'in ' +
+        'aynı dış çaptaki yüksek sıcaklık ve yüksek ekranlama karşılığıdır. ' +
+        'İç iletken masif, gümüş kaplı bakır kaplı çelik, gerçekte ≈19 AWG; ' +
+        'AWG tablosunda 19 bulunmadığı için MUHAFAZAKÂR yönde 20 AWG verilmiştir. ' +
+        'Birim ağırlık HWireSpec\'te BİLİNMİYOR olarak işaretlidir.'
+    }),
+    coax({
+      id: 'rg400', name: 'RG-400/U — 50 Ω Çift Ekranlı Koaksiyel (Örgü İletken)',
+      standard: 'MIL-DTL-17/128 (M17/128-RG400)', partPattern: 'M17/128-RG400',
+      awg: '20', impedanceOhm: 50, odMm: 4.95, temperatureC: 200,
+      jacketColor: 'BN', jacketMaterial: 'FEP', shieldType: 'braid',
+      wirespecTypeId: 'RG-400',
+      note: 'RG-142 ile aynı dış çap ve empedans; farkı İÇ İLETKENİN ÖRGÜ olmasıdır, ' +
+        'bu yüzden tekrarlı bükülmeye RG-142\'den daha dayanıklıdır — hareketli ' +
+        'bölümlerde ve dar kıvrımlı güzergâhlarda tercih edilir. İç iletken 19 telli ' +
+        'gümüş kaplı bakır, gerçekte ≈19 AWG; tabloda 19 bulunmadığı için ' +
+        'MUHAFAZAKÂR yönde 20 AWG verilmiştir. Birim ağırlık BİLİNMİYOR.'
+    }),
+    coax({
+      id: 'rg59', name: 'RG-59 B/U — 75 Ω Video Koaksiyel (Polietilen)',
+      standard: 'MIL-DTL-17 (RG-59 B/U)', partPattern: null,
+      awg: '24', impedanceOhm: 75, odMm: 6.15, temperatureC: null,
+      jacketColor: 'BK', jacketMaterial: 'PVC', shieldType: 'braid',
+      wirespecTypeId: 'RG-59',
+      note: '75 Ω baseband video. Dielektrik POLİETİLENDİR (PTFE değil), bu yüzden ' +
+        'sıcaklık sınıfı düşüktür ve kılıfa bağlı olarak değiştiğinden null bırakıldı — ' +
+        'motor bölmesi gibi sıcak bölgelerde RG-179 tercih edilmelidir. Slash numarası ' +
+        'doğrulanamadığı için parça numarası kalıbı boş bırakıldı. İç iletken masif, ' +
+        'gerçekte ≈23 AWG; tabloda 23 bulunmadığı için MUHAFAZAKÂR yönde 24 AWG verildi.'
+    }),
+    coax({
+      id: 'rg401', name: 'RG-401/U — 50 Ω Yarı Sert (Semi-Rigid) Koaksiyel',
+      standard: 'MIL-DTL-17 (RG-401)', partPattern: null,
+      awg: '14', impedanceOhm: 50, odMm: 6.35, temperatureC: 200,
+      jacketColor: 'SR', jacketMaterial: 'Kılıfsız — çıplak bakır dış iletken borusu',
+      shieldType: 'braid', wirespecTypeId: 'RG-401',
+      note: 'YARI SERT: dış iletkeni örgü değil MASİF BAKIR BORUDUR ve kablo bükülmez, ' +
+        'tezgâhta kalıpla şekillendirilir. Demet içine serbestçe alınamaz; güzergâh ' +
+        'planlanırken bu dikkate alınmalıdır. Ekran tipi kayıtta "örgü" seçilmiştir ' +
+        'çünkü katalogda boru için ayrı bir seçenek yoktur — gerçek yapı borudur ve ' +
+        '%100 kapsama sağlar. İç iletken masif gümüş kaplı bakır, ≈14 AWG. ' +
+        'Kılıfı yoktur; renk alanı çıplak metal yüzeyi temsil eder. Birim ağırlık BİLİNMİYOR.'
     })
   ];
 
@@ -629,6 +735,213 @@
     }
   ];
 
+  /* ================= 4b) VERİ YOLU KABLOLARI =================
+   *
+   * KATEGORİ SEÇİMİ — bilinçli: bu üç kayıt askeri/havacılık kaynaklı olsa da
+   * 'data' (Ağ / Veri) kategorisine konmuştur, çünkü kullanıcı bir VERİ YOLU
+   * kablosunu ararken CAN, PROFIBUS ve RS-485'in yanına bakar; hepsi aynı işi
+   * yapan, sonlandırma direnci ve empedansıyla seçilen kablolardır. Kategori
+   * "hangi sektör" değil "hangi işlev" sorusunu yanıtlar.
+   *
+   * NE KESİN, NE DEĞİL
+   *   · MIL-STD-1553B : empedans KESİN (1 MHz'te 70–85 Ω, nominal 78 Ω).
+   *       Dış çap, sıcaklık ve gerilim üreticiye göre değişir -> null.
+   *   · ARINC 429     : ekranlı bükümlü çift olduğu kesin; karakteristik
+   *       empedansı için tek bir zorunlu değer DOĞRULANAMADI -> null.
+   *       Uydurulmuş bir empedans, hat sonlandırma kararını yanlışlardı.
+   *   · ARINC 664 P2  : Ethernet olduğu için diferansiyel empedans 100 Ω'dur;
+   *       quadrax yapısı (tek ekran altında 2 çift) da kesindir.
+   *
+   * DAMAR RENKLERİ ÜÇÜNDE DE ZORUNLU DEĞİLDİR. Buradaki renkler yaygın
+   * kullanımdır ve her kaydın note alanında bu AÇIKÇA yazılıdır — RS-485 /
+   * DMX512 kayıtlarındaki duruşun aynısı. Damar kesitleri de siparişte
+   * belirlenir; kayıtta bir VARSAYILAN verilmiştir (kesit alanı boş
+   * bırakılamıyor), notta belirtilmiştir.
+   */
+  const RAW_DATABUS = [
+    {
+      id: 'mil1553-twinax',
+      name: 'MIL-STD-1553B Veri Yolu — Ekranlı Bükümlü Çift (Twinax, 78 Ω)',
+      category: 'data',
+      standard: 'MIL-STD-1553B — veri yolu kablosu (1 MHz\'te 70–85 Ω, nominal 78 Ω)',
+      manufacturerExamples: ['Carlisle IT', 'Thermax', 'Habia Cable', 'TE Connectivity (Raychem)'],
+      partPattern: null,
+      conductorCount: 2,
+      conductors: [
+        cd(1, parseColor('WH'), 'Veri A (Bus A / HI)', 'P1'),
+        cd(2, parseColor('BK'), 'Veri B (Bus B / LO)', 'P1')
+      ],
+      pairs: [pr('P1', 'Veri Yolu Çifti', 1, 2, 'Diferansiyel veri yolu (Manchester II)')],
+      twisted: true,
+      shielded: true,
+      shieldType: 'braid',
+      impedanceOhm: 78,
+      odMm: null,
+      awg: '22',
+      temperatureC: null,
+      voltageV: null,
+      jacketColor: 'WH',
+      jacketMaterial: 'ETFE / PTFE (siparişe göre)',
+      schemaType: 'stp',
+      wirespecTypeId: 'MIL-1553-TWINAX',
+      note: 'Veri yolu her iki uçta hattın karakteristik empedansına eşit dirençle ' +
+        'sonlandırılır; kol (stub) uzunlukları şartnamenin sınırları içinde kalmalıdır. ' +
+        'Ekran örgüdür ve şartnamenin istediği kapsama oranını sağlamalıdır. ' +
+        'DAMAR RENKLERİ ZORUNLU DEĞİLDİR — buradaki beyaz/siyah düzen yaygın ' +
+        'kullanımdır, kullanılan kablonun veri sayfasından doğrulayın. Damar kesiti ' +
+        'siparişte seçilir; varsayılan 22 AWG verilmiştir. Dış çap, sıcaklık ve ' +
+        'gerilim sınıfı üreticiye göre değiştiğinden null bırakıldı.'
+    },
+    {
+      id: 'arinc429-stp',
+      name: 'ARINC 429 — Ekranlı Bükümlü Çift (Aviyonik Veri Yolu)',
+      category: 'data',
+      standard: 'ARINC 429 (Mark 33 DITS) — ekranlı bükümlü çift',
+      manufacturerExamples: ['Carlisle IT', 'Thermax', 'Habia Cable', 'Nexans'],
+      partPattern: null,
+      conductorCount: 2,
+      conductors: [
+        cd(1, parseColor('WH'), 'Hat A (Data A / HI)', 'P1'),
+        cd(2, parseColor('BK'), 'Hat B (Data B / LO)', 'P1')
+      ],
+      pairs: [pr('P1', 'Veri Çifti', 1, 2, 'ARINC 429 diferansiyel hat')],
+      twisted: true,
+      shielded: true,
+      shieldType: 'braid',
+      impedanceOhm: null,
+      odMm: null,
+      awg: '24',
+      temperatureC: null,
+      voltageV: null,
+      jacketColor: 'WH',
+      jacketMaterial: 'ETFE (siparişe göre)',
+      schemaType: 'stp',
+      wirespecTypeId: null,
+      note: 'Tek verici, en çok yirmi alıcı; hat tek yönlüdür ve verici uçtan sürülür. ' +
+        'Ekran HER İKİ UÇTA gövdeye sonlandırılır (şartnamenin istediği düzen budur). ' +
+        'KARAKTERİSTİK EMPEDANS için tek bir zorunlu değer doğrulanamadığından null ' +
+        'bırakıldı — sonlandırma kararı vermeden önce kablonun veri sayfasına bakın. ' +
+        'DAMAR RENKLERİ ZORUNLU DEĞİLDİR. Damar kesiti siparişte seçilir; varsayılan ' +
+        '24 AWG verilmiştir.'
+    },
+    {
+      id: 'afdx-quadrax',
+      name: 'ARINC 664 P2 (AFDX) — Quadrax, 2 Çift 100 Ω',
+      category: 'data',
+      standard: 'ARINC 664 Part 2 — quadrax havacılık Ethernet kablosu (100 Ω diferansiyel)',
+      manufacturerExamples: ['Carlisle IT', 'Amphenol', 'TE Connectivity', 'Habia Cable'],
+      partPattern: null,
+      conductorCount: 4,
+      conductors: [
+        cd(1, parseColor('WH'), 'TX+ (Gönderim +)', 'P1'),
+        cd(2, parseColor('OG'), 'TX− (Gönderim −)', 'P1'),
+        cd(3, parseColor('GN'), 'RX+ (Alım +)', 'P2'),
+        cd(4, parseColor('BU'), 'RX− (Alım −)', 'P2')
+      ],
+      pairs: [
+        pr('P1', 'Gönderim Çifti', 1, 2, 'TX+ / TX−'),
+        pr('P2', 'Alım Çifti', 3, 4, 'RX+ / RX−')
+      ],
+      twisted: true,
+      shielded: true,
+      shieldType: 'braid',
+      impedanceOhm: 100,
+      odMm: null,
+      awg: '24',
+      temperatureC: null,
+      voltageV: null,
+      jacketColor: 'WH',
+      jacketMaterial: 'ETFE (siparişe göre)',
+      schemaType: 'shielded-multicore',
+      wirespecTypeId: null,
+      note: 'Quadrax: tek ekran ve tek kılıf altında iki bükümlü çift (gönderim + alım), ' +
+        'quadrax kontakla sonlandırılır. Ethernet olduğu için çift başına diferansiyel ' +
+        'empedans 100 Ω\'dur. DAMAR RENKLERİ ŞARTNAMEDE ZORUNLU DEĞİLDİR; buradaki ' +
+        'düzen yaygın kullanımdır, kablonun veri sayfasından doğrulayın. Dış çap ve ' +
+        'sıcaklık sınıfı üreticiye göre değiştiğinden null bırakıldı.'
+    }
+  ];
+
+  /* ================= 4c) ÇOK DAMARLI KONTROL KABLOLARI (DIN 47100) =========
+   *
+   * DAYANAK: DIN 47100, çok damarlı kabloların damar RENK SIRASINI tanımlar.
+   * Sıra bir üretici tercihi değil, standardın kendisidir; bu yüzden aşağıdaki
+   * on iki renk UYDURULMUŞ DEĞİLDİR ve tezgâhta damar ayırt etmenin dayanağıdır:
+   *   1 beyaz · 2 kahverengi · 3 yeşil · 4 sarı · 5 gri · 6 pembe · 7 mavi ·
+   *   8 kırmızı · 9 siyah · 10 mor · 11 gri/pembe · 12 kırmızı/mavi
+   * Tablo 12'de KESİLMİŞTİR: standart 20 damara kadar devam eder ama 13'ten
+   * sonrası çift renkli kombinasyonlardır ve sırasından emin olunmadığı için
+   * yazılmadı. Eksik tablo, yanlış tablodan iyidir.
+   *
+   * NEYİN SAYISI YOK VE NEDEN
+   *   · odMm      : dış çap hem damar sayısına hem de KESİTE bağlıdır; kayıt
+   *       kesiti siparişte belirlediği için tek bir nominal değer verilemez.
+   *   · voltageV  : bu yapıdaki kablolar 250 V ile 500 V arasında farklı
+   *       sınıflarda üretilir; sınıf üreticinin veri sayfasındadır. Yanlış bir
+   *       gerilim sınıfı, Kural Denetimi'nin gerilim kuralını sessizce
+   *       yanlışlardı (bkz. core/drc.js 'wire-voltage-over-cable').
+   *   · temperatureC : kılıf bileşimine göre değişir (tipik PVC 70 °C, esnek
+   *       türevler 80 °C) -> tek değer verilmedi.
+   * Damar kesiti için bir VARSAYILAN gerekiyordu (kesit alanı boş bırakılamaz);
+   * en yaygın ölçü olan 0,34 mm² ≈ 22 AWG seçildi ve notta belirtildi.
+   *
+   * EKRAN: ekranlı türevde kalaylı bakır örgü + drenaj teli yaygındır; ekran
+   * TEK NOKTADAN topraklanır (iki uçtan topraklama toprak döngüsü üretir,
+   * Kural Denetimi bunu ayrıca bildirir).
+   */
+  const DIN47100_COLORS = [
+    'WH', 'BN', 'GN', 'YE', 'GY', 'PK', 'BU', 'RD', 'BK', 'VT', 'GY/PK', 'RD/BU'
+  ];
+
+  function buildControlCables() {
+    const out = [];
+    [2, 3, 4, 6, 8, 12].forEach(function (n) {
+      [true, false].forEach(function (shielded) {
+        const conductors = [];
+        for (let i = 0; i < n; i++) {
+          /* Damar işlevi kabloya değil PROJEYE aittir (bu bir kontrol kablosudur,
+           * sinyali kullanıcı atar); bu yüzden yalnızca sıra numarası yazılır. */
+          conductors.push(cd(i + 1, parseColor(DIN47100_COLORS[i]), 'Damar ' + (i + 1)));
+        }
+        out.push({
+          id: 'control-' + n + 'c-din47100' + (shielded ? '-sh' : ''),
+          name: 'Kontrol Kablosu ' + n + ' Damar (DIN 47100 renk sırası)' +
+            (shielded ? ' — Örgü Ekranlı' : ' — Ekransız'),
+          category: 'power',
+          standard: 'DIN 47100 damar renk sırası; kablo yapısı: ' +
+            (shielded ? 'ekranlı esnek kontrol kablosu (LiYCY tipi)' : 'esnek kontrol kablosu (LiYY tipi)'),
+          manufacturerExamples: ['Lapp UNITRONIC LiYY / LiYCY', 'Helukabel', 'Igus chainflex', 'Belden'],
+          partPattern: (shielded ? 'LiYCY ' : 'LiYY ') + n + ' × 0,34',
+          conductorCount: n,
+          conductors: conductors,
+          pairs: [],
+          twisted: false,
+          shielded: shielded,
+          shieldType: shielded ? 'braid' : null,
+          impedanceOhm: null,
+          odMm: null,
+          awg: '22',
+          temperatureC: null,
+          voltageV: null,
+          jacketColor: 'GY',
+          jacketMaterial: 'PVC',
+          schemaType: shielded ? 'shielded-multicore' : 'multicore',
+          wirespecTypeId: null,
+          note: 'Damar renkleri DIN 47100 sırasındadır (1 beyaz, 2 kahverengi, 3 yeşil, ' +
+            '4 sarı, 5 gri, 6 pembe, 7 mavi, 8 kırmızı, 9 siyah, 10 mor, 11 gri/pembe, ' +
+            '12 kırmızı/mavi). Damarlar bükümlü DEĞİLDİR, çift tanımı yoktur. ' +
+            (shielded
+              ? 'Ekran kalaylı bakır örgü + drenaj telidir ve TEK NOKTADAN topraklanır. '
+              : 'Ekransız türev EMI\'ye açıktır; sürücü / motor yakınında ekranlı türevi seçin. ') +
+            'Damar kesiti siparişte seçilir; varsayılan 0,34 mm² ≈ 22 AWG verilmiştir. ' +
+            'Dış çap kesite ve damar sayısına, gerilim ve sıcaklık sınıfı da kılıf ' +
+            'bileşimine bağlı olduğundan null bırakıldı — üretici veri sayfasından girin.'
+        });
+      });
+    });
+    return out;
+  }
+
   /* ================= 5) Normalleştirme ================= */
 
   const CATEGORY_IDS = CATEGORIES.map((c) => c.id);
@@ -679,7 +992,7 @@
   }
 
   const CATALOG = []
-    .concat(RAW_DATA, buildM27500(), RAW_COAX, RAW_POWER)
+    .concat(RAW_DATA, RAW_DATABUS, buildM27500(), RAW_COAX, RAW_POWER, buildControlCables())
     .map(normalize);
 
   const BY_ID = {};

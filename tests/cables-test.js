@@ -257,7 +257,11 @@ t('M27500 ailesi 2/3/4 damar, ekranlı ve ekransız', () => {
     eq(un.shielded, false);
     eq(sh.standard.indexOf('MIL-DTL-27500'), 0, 'standart alanı M27500 ile başlamalı:');
   });
-  eq(HCables.byCategory('mil').length, 9, 'MIL kategorisi kayıt sayısı (6 × M27500 + 3 koaksiyel):');
+  /* Alt sınır sınaması, TAM SAYI DEĞİL: bu satır eskiden kütüphanenin o günkü
+   * büyüklüğünü donduruyordu ve MIL kategorisine yeni kayıt eklemeyi imkânsız
+   * kılıyordu — testin işi kaydı korumak, büyümeyi yasaklamak değil. Kayıp
+   * yine yakalanır (sayı düşerse kırılır), ekleme serbest kalır. */
+  ok(HCables.byCategory('mil').length >= 9, 'MIL kategorisinden kayıt kaybolmuş');
 });
 t('MIL koaksiyel kayıtları empedans ve iç damar taşır', () => {
   [['rg58', 50, 4.95], ['rg316', 50, 2.49], ['rg179', 75, 2.54]].forEach(([id, z, od]) => {
@@ -326,7 +330,7 @@ t('findById bilinen kaydı bulur, bilinmeyende null döner', () => {
 t('search anlamlı sonuç verir, bilinmeyende boş döner', () => {
   ok(HCables.search('usb').length >= 2, 'USB araması az sonuç verdi');
   ok(HCables.search('cat6').length >= 2, 'Cat6 araması az sonuç verdi');
-  ok(HCables.search('M27500').length === 6, 'M27500 araması 6 kayıt vermeli');
+  ok(HCables.search('M27500').length >= 6, 'M27500 araması kayıt kaybetmiş');
   ok(HCables.search('profibus').length >= 1, 'PROFIBUS bulunamadı');
   ok(HCables.search('koaksiyel').length >= 3, 'koaksiyel araması az sonuç verdi');
   eq(HCables.search('zzz-boyle-bir-kablo-yok').length, 0, 'bilinmeyen arama sonuç verdi:');
