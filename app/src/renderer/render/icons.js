@@ -104,6 +104,13 @@
     // Parça numarası: hedef çemberi (kataloğa "nişan alma")
     partNo: '<circle cx="10" cy="10" r="7.2" /><circle cx="10" cy="10" r="2.6" />' +
       P('M10 1.4v3.2') + P('M10 15.4v3.2') + P('M1.4 10h3.2') + P('M15.4 10h3.2'),
+    // Kablo adı: hattın üstünde duran ad kutusu (içinde yazı satırı)
+    wireLabel: P('M2 14.5c4 0 4-4.5 8-4.5s4 4.5 8 4.5') +
+      '<rect x="5.5" y="3" width="9" height="5.4" rx="1.2" />' + P('M7.6 5.7h4.8'),
+    // Kablo numarası: kılavuz çizgisiyle bağlanmış balon (teknik resimdeki
+    // konum numarası); içindeki eğik çizgi "sayı" yerine geçer
+    balloonNo: '<circle cx="12.8" cy="7.2" r="4.6" />' + P('M11.6 9.2l2.4-4') +
+      P('M8.2 7.2H2.5') + P('M2 14.5c4 0 4-3 8-3'),
     // Kaplama: içinden geçen damarları saran makaron / örgü
     covering: '<rect x="2" y="6.5" width="16" height="7" rx="3.5" />' +
       P('M6 6.5v7') + P('M10 6.5v7') + P('M14 6.5v7'),

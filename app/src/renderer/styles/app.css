@@ -401,6 +401,9 @@ button { font-family: inherit; }
 .wire-label-bg { fill: var(--bg-canvas); opacity: 0.9; stroke: var(--border); stroke-width: 0.7; }
 .wire-label { font-size: 9.5px; fill: var(--fg); font-weight: 600; }
 .wire-dim-text { font-size: 8px; fill: var(--fg-faint); }
+/* "Kablo Adlarını Göster" kapalıyken ölçü satırı adın yerine, kutunun İÇİNE
+ * çıkar: orada tek bilgi odur, ad altındaki soluk yan satır tonunda kalamaz. */
+.wire-dim-solo { font-size: 8.5px; fill: var(--fg-muted); }
 .balloon-circle { fill: var(--bg-canvas); stroke: var(--balloon); stroke-width: 1.3; }
 .balloon-text { font-size: 9px; fill: var(--balloon); font-weight: 700; }
 

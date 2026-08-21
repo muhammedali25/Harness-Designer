@@ -19,6 +19,12 @@
       id: 'd38999-3-plug', name: 'MIL-DTL-38999 Seri III Fiş', family: 'MIL-DTL-38999 III',
       manufacturer: 'Amphenol / ITT Cannon / Souriau', partPattern: 'D38999/26W__ __',
       symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      /* insertFamily: kavite düzeni tablosunun anahtarı (bkz. data/inserts.js).
+       * D38999 Seri I–IV MIL-STD-1560 düzenlerini kullanır; bu, şartnamenin
+       * kendi tanımıdır. Diğer dairesel aileler (26482 -> MIL-STD-1669,
+       * 5015 -> MIL-STD-1651) BAŞKA düzen tablolarına dayandığı için onlara
+       * bilerek yazılmamıştır. */
+      insertFamily: '38999',
       shell: { present: true, style: 'MIL-DTL-38999 Seri III', material: 'Alüminyum', finish: 'Kadmiyum/Nikel (W)', keying: 'N', groundable: true },
       numbering: { scheme: 'alphaMil', order: 'ring-cw' },
       defaultBoot: 'straight', defaultBackshell: 'emi-band',
@@ -29,6 +35,7 @@
       id: 'd38999-3-recep', name: 'MIL-DTL-38999 Seri III Priz', family: 'MIL-DTL-38999 III',
       manufacturer: 'Amphenol / ITT Cannon / Souriau', partPattern: 'D38999/24W__ __',
       symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
+      insertFamily: '38999',
       shell: { present: true, style: 'MIL-DTL-38999 Seri III', material: 'Alüminyum', finish: 'Kadmiyum/Nikel (W)', keying: 'N', groundable: true },
       numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
       defaultBoot: 'none', defaultBackshell: 'none',
@@ -39,6 +46,7 @@
       id: 'd38999-1-plug', name: 'MIL-DTL-38999 Seri I Fiş', family: 'MIL-DTL-38999 I',
       manufacturer: 'Amphenol / Glenair', partPattern: 'D38999/20W__ __',
       symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
+      insertFamily: '38999',
       shell: { present: true, style: 'MIL-DTL-38999 Seri I', material: 'Alüminyum', finish: 'Kadmiyum (W)', keying: 'N', groundable: true },
       numbering: { scheme: 'alphaMil', order: 'ring-cw' },
       defaultBoot: 'straight', defaultBackshell: 'straight',

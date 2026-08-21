@@ -12,7 +12,7 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.11.2</span>
+      <span class="ver" id="brandVer">v2.12.0</span>
     </div>
 
     <div class="meta-fields">
@@ -112,8 +112,9 @@
                sağ alt köşesinde, tek tıkla erişilebilen ikon düğmeleridir.
                Anahtar düğmelerini app.js buildViewBar() HDiagram.VIEW_BAR
                listesinden üretir; çubuğa sığmayanlar (Izgara, Yapıştır,
-               Ölçüler, Pin Numaraları) sondaki taşma düğmesiyle açılan alt
-               bardaki "Görünüm" panelinde kalır. "Ekrana Sığdır" statiktir,
+               Ölçüler, Pin Numaraları, Netleri Vurgula, Eleman ID'leri)
+               sondaki taşma düğmesiyle açılan alt bardaki "Görünüm" panelinde
+               kalır — hiçbir anahtar erişilemez olmaz. "Ekrana Sığdır" statiktir,
                çünkü app.js açılışta #btnZoomFit'i doğrudan bağlıyor. -->
           <div class="view-bar" id="viewBar" role="toolbar" aria-label="Blok şema görünüm anahtarları">
             <button id="btnZoomFit" class="vb-btn" type="button" data-icon="fit" aria-label="Ekrana Sığdır">
@@ -241,6 +242,12 @@
         <label>Ölçek <input id="metaScale" type="text" placeholder="ör. YOK" /></label>
         <label>CAGE Kodu <input id="metaCageCode" type="text" /></label>
         <label>Gizlilik Derecesi <input id="metaClassification" type="text" /></label>
+        <!-- Formboard 1:1 olduğu için onlarca yaprak eder; gözden geçirme
+             çıktısını boğmasın diye varsayılanı kapalıdır, tezgâha inerken
+             açılır. -->
+        <label class="meta-check" title="1:1 üretim şablonu yaprakları PDF'e eklenir. Gerçek ölçekli olduğu için belge onlarca yaprak uzar; imalata inerken açın.">
+          <input id="metaIncludeFormboard" type="checkbox" /> Formboard (1:1 üretim şablonu) yapraklarını PDF'e ekle
+        </label>
         <label>Uzunluk Toleransı <input id="metaLengthTolerance" type="text" placeholder="ör. ±10" /></label>
       </div>
 
@@ -280,6 +287,9 @@
 <!-- Kablo tipi kural katmanı: schema.js'ten SONRA (CABLE_TYPES'ı okur),
      ui/inspector.js'ten ÖNCE gelmelidir. -->
 <script src="core/wirerules.js"></script>
+<!-- Kesim uzunluğu: schema.js'ten SONRA (cutParams / breakoutMm alanlarını
+     okur), ui/bom.js'ten ÖNCE gelmelidir (Kesim Listesi bölümünü o besler). -->
+<script src="core/cutlength.js"></script>
 <script src="core/numbering.js"></script>
 <script src="render/icons.js"></script>
 <script src="render/symbols.js"></script>
@@ -295,6 +305,9 @@
      kurulumu, uç sınıflandırması) üzerine kuruludur; ikisinden SONRA gelmeli. -->
 <script src="core/cirris.js"></script>
 <script src="core/mass.js"></script>
+<!-- Revizyon karşılaştırma: saf mantık, iki proje durumunu karşılaştırır.
+     Bağımlılığı yok; şemadan sonra gelmesi yeterli. -->
+<script src="core/diffproject.js"></script>
 <script src="core/history.js"></script>
 <script src="core/theme.js"></script>
 <script src="core/demo.js"></script>
@@ -302,6 +315,9 @@
 <script src="ui/inspector.js"></script>
 <script src="render/face.js"></script>
 <script src="render/assembly.js"></script>
+<!-- Formboard (1:1 üretim şablonu): kendi gerçek-ölçek yerleşimini kurar,
+     pdf-template.js onu yaprak olarak ekler; o yüzden ondan ÖNCE gelmeli. -->
+<script src="render/formboard.js"></script>
 <script src="render/wiredrawing.js"></script>
 <script src="ui/faces.js"></script>
 <script src="ui/crimp.js"></script>

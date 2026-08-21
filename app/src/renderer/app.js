@@ -231,7 +231,22 @@
     projectManager: ['metaProjectManager']
   };
 
+  /* Onay kutusu META_FIELD_MAP'e girmez: o harita `.value` okuyan metin
+   * kutuları içindir, onay kutusunda `.checked` okunur. */
+  function bindFormboardToggle() {
+    const box = document.getElementById('metaIncludeFormboard');
+    if (!box) return;
+    box.addEventListener('change', () => {
+      currentState.meta.includeFormboard = !!box.checked;
+      onEdit('antet');
+      setStatus(box.checked
+        ? 'Formboard yaprakları PDF\'e eklenecek — belge gerçek ölçek nedeniyle uzayacaktır.'
+        : 'Formboard yaprakları PDF\'e eklenmeyecek.');
+    });
+  }
+
   function bindMetaFields() {
+    bindFormboardToggle();
     Object.keys(META_FIELD_MAP).forEach((key) => {
       META_FIELD_MAP[key].forEach((elId) => {
         const input = document.getElementById(elId);
@@ -257,6 +272,8 @@
         if (input) input.value = currentState.meta[key] || '';
       });
     });
+    const fb = document.getElementById('metaIncludeFormboard');
+    if (fb) fb.checked = !!currentState.meta.includeFormboard;
   }
 
   function renderRevisionEditor() {
@@ -732,7 +749,8 @@
     });
 
     /* Taşma düğmesi: çubuğa girmeyen anahtarlar (Izgara, Yapıştır, Ölçüler,
-     * Pin Numaraları) alt bardaki panelde durur; bu düğme onu açar. */
+     * Pin Numaraları, Netleri Vurgula, Eleman ID'leri) alt bardaki panelde
+     * durur; bu düğme onu açar. Çubuk kısa, panel eksiksizdir. */
     const sep = document.createElement('span');
     sep.className = 'vb-sep';
     sep.dataset.generated = '1';

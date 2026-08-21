@@ -1,6 +1,6 @@
 # Devam Notu — Harness Designer
 
-Son durum: **v2.11.2**, etiket `v2.11.2`. Çalışma ağacı temiz, **898 test geçiyor** (22 paket).
+Son durum: **v2.12.0**, etiket `v2.12.0`. Çalışma ağacı temiz, **1181 test geçiyor** (26 paket).
 
 **GitHub:** https://github.com/muhammedali25/harness-designer (public, `origin/master`).
 `gh` bu makinede **yok** (eski nottaki `%LOCALAPPDATA%\gh-cli\bin\gh.exe` artık duruyor değil).
@@ -11,12 +11,12 @@ Push düz `git` ile yapılıyor; kimlik doğrulama Git Credential Manager üzeri
 | Yol | İçerik |
 |---|---|
 | `app/` | Uygulama (Electron). Build adımı yok; düz script dosyaları, her biri IIFE + tek `window.H*` global'i |
-| `app/src/renderer/core/` | version, schema, wirerules, migrate, numbering, derive, drc, cirris, mass, history, theme, demo |
+| `app/src/renderer/core/` | version, schema, wirerules, cutlength, migrate, numbering, derive, drc, cirris, mass, diffproject, history, theme, demo |
 | `app/src/renderer/data/` | colors, contacts, crimpspec, library, inserts, wirespec, cables, teststd |
-| `app/src/renderer/render/` | icons, symbols, face, assembly, wiredrawing |
+| `app/src/renderer/render/` | icons, symbols, face, assembly, formboard, wiredrawing |
 | `app/src/renderer/ui/` | diagram, inspector, faces, crimp, drc, notes, bom, testplan, cirris |
-| `tests/` | 22 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
-| `versions/v1.1.0 … v2.11.2` | Her sürümün tam kaynak kopyası |
+| `tests/` | 26 paket, `node tests/run-all.js` veya `app/` içinden `npm test` |
+| `versions/v1.1.0 … v2.12.0` | Her sürümün tam kaynak kopyası |
 | `app/build-v2111/` | Derlenmiş exe'ler: portable (`Harness Designer 2.11.1.exe`) + NSIS kurulum, ~69 MB. Eski sürümler `build-v2110/`, `build-v2100/`, `build-v290/`, `build-v280/`, `build-v270/`, `build-v260/`, `build-v250/`. Hepsi gitignore'da |
 
 **Script yükleme sırası `index.html`'de önemlidir**: `data/colors.js` ve `data/contacts.js` → `core/schema.js`; `data/wirespec.js` → `data/cables.js`; `data/teststd.js` → `core/derive.js`.
@@ -177,6 +177,29 @@ bükümlü çift, 7 net. **DRC 0/0/0.** Üretici betiği
 `scratchpad/make-harness.js` (repo dışında). Örnek projeden farkı: sinyal adı
 net boyunca değişmiyor, splice akım dengesi tutuyor, her bağlı pinde kontak
 boyutu + parça no + alet dolu (HContacts tablosundan), boşta terminal yok.
+
+## v2.12.0'de tamamlananlar
+
+"Kablaj tasarlasan/test etsen neyi eklerdin" listesinin sekiz maddesinin tamamı.
+Altı paralel alt ajan. Ayrıntı CHANGELOG'da.
+
+- **Kesim uzunluğu** + **segment bazlı uzunluk** (parça birincil, tel boyu türev)
+- **Formboard 1:1** (varsayılan KAPALI — 42 yaprak eder, antetten açılır)
+- **Kavite ↔ kontak boyutu** denetimi + **kütle / demet çapı**
+- **Cirris adaptör / nokta haritası** + **gömülü bileşen test parametreleri**
+- **Revizyon karşılaştırma** (`core/diffproject.js`)
+- **Kablo adı / numarası anahtarları**; Netleri Vurgula çubuktan indi ve seçimle
+  kalıcı vurgu kazandı
+
+**ÖNEMLİ — alt ajan limiti:** dört ajan aylık harcama limitine takılıp TEST
+aşamasında yarıda kaldı. Kaynak işleri tamdı, tek kırık paket vardı (3 test) ve
+devralınıp bitirildi. Bu senaryo DEVAM.md'nin "bilinen tuzaklar" bölümünde zaten
+yazılıydı; doğrulandı. Devralırken önce `node --check` ile tüm dosyaları tara,
+sonra `node tests/run-all.js` ile hangi paketin kırık olduğunu bul — hasar
+genelde sanıldığından küçük.
+
+**Devralma sırasında bulunan gerçek hata:** formboard PDF'e koşulsuz giriyordu ve
+11 sayfalık belgeyi 53 sayfaya çıkarıyordu. Varsayılan kapalıya çevrildi.
 
 ## Sıradaki işler
 

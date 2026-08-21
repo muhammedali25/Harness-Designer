@@ -5,6 +5,122 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.12.0] - 2026-08-21 — Kesim uzunluğu, segment modeli, formboard, kavite/kütle, Cirris adaptör haritası, revizyon farkı ve kablo etiketi anahtarları
+
+Kullanıcının "kablaj tasarlasan / test etsen neyi eklerdin" sorusuna verilen sekiz
+maddelik listenin tamamı bu sürümde. Altı paralel alt ajanla yapıldı; dosya
+sahipliği önceden ayrıldığı için çakışma olmadı.
+
+**Alt ajanların dördü aylık harcama limitine takılıp test aşamasında yarıda
+kaldı.** Kaynak işleri tamamdı; devralınıp bitirildi (aşağıda "Devralma" başlığı).
+
+### Blok şema: kablo etiketi anahtarları (`ui/diagram.js`)
+- **Kablo Adlarını Göster** (**A**) ve **Kablo Numaralarını Göster** (**B**) — ikisi de
+  kapatılabilir, varsayılan açık.
+- Kırmızı numara **süs değil, atıf**: aynı sayı blok şema balonunda, wiring
+  diagram balonunda ve PDF'teki Bağlantı Listesi'nin `#` sütununda geçiyor.
+  Üstelik PDF'in blok şema yaprağı canlı kanvastan kopyalanıyor; varsayılanı
+  kapatmak, numarasız bir çizimle numaralı bir listeyi aynı belgede basmak
+  olurdu. Bu yüzden varsayılan açık, kapatma tek tuş.
+- Ad kapalı + ölçü açıkken ölçü satırı adın **yerine** kutunun içine yükselir;
+  ikisi de kapalıysa kutu ve kılavuz çizgisi hiç çizilmez. Kapalı anahtar
+  **yer de ayırmaz** (yoksa şema sebepsiz seyrek kalırdı).
+- **Netleri Vurgula** çubuktan indirildi (panelde ve **N** tuşunda duruyor) ve
+  işlevsel hâle getirildi: vurgu yalnız fareyle çalıştığı için fare kablodan
+  ayrılınca kayboluyordu; artık bir kablo/terminal/demet noktası seçmek neti
+  **kalıcı** vurguluyor. Konektör seçimi kapsam dışı — bir konektör onlarca nete
+  dokunur, tüm şemayı boyardı.
+- Yer açmak için `Eleman ID'leri` de çubuktan indirildi (panelde, **I** tuşunda).
+
+### Uzunluk modeli (`core/schema.js`, `core/cutlength.js` — yeni)
+**Segment bazlı uzunluk.** Demet parçası artık birincil veri, tel boyu ondan
+türüyor. Parça kimliği `render/assembly.js` `buildGraph()` ile **birebir aynı
+ölçüt** (yönsüz varlık çifti) — aynı fiziksel gerçeği iki dosya aynı anahtarla
+adlandırıyor. Bir parçadan geçen 12 telin boyu ayrışıyorsa artık görünür oluyor;
+eskiden biri yanlış girilse fark edilmiyordu.
+
+Geriye dönük uyum: `lengthMode` varsayılanı `'manual'`, açılışta dönüşüm yok
+(`migrate.js`'e dokunulmadı), tutarsızlık veriyi değiştirmiyor — denetçide
+bildiriliyor. Parça kipinde `wire.lengthMm` türetilen boyun yansıması olarak
+yazılmaya devam ediyor (v2.7.0'da `wire.twisted` için kurulan desenin aynısı);
+sayesinde BOM, montaj çizimi, DRC, Cirris ve PDF hiç değişmeden çalışıyor.
+
+**Kesim uzunluğu:** `kesim = güzergâh + uç A payı + uç B payı + servis kıvrımı`.
+Çift saymayı engelleyen ölçü sözleşmesi açıkça yazıldı: güzergâh boyu konektörün
+**arka yüzünden** ölçülür, arkadan kontağa kadarki mesafe `breakoutMm` olarak uç
+payına girer. **Servis kıvrımı, pabuç namlu boyu, ek noktası ve eleman bacağı
+payları varsayılansız (null)** — IPC/WHMA-A-620 işçilik kriteri verir, ölçü
+vermez; uydurulmadı. Pay boşken kesim boyu üretilmez, satır yine basılıp gerekçe
+yazılır. Çıktı: BOM sekmesinde **Kesim Listesi** + düzenlenebilir pay paneli, CSV
+dahil. Paylar proje dosyasıyla taşınır (imalat evrakının parçası).
+
+### Formboard — 1:1 üretim şablonu (`render/formboard.js` — yeni)
+Gerçek ölçekli, tahtaya çakılabilir şablon. Montaj çiziminin tersi: o ölçeksizdir
+ve sayfaya sığsın diye sıkıştırır, formboard 1:1'dir. Sayfaya bölme (tiling),
+hizalama işaretleri ve ölçek doğrulama cetveli içerir; sayfalayıcının küçültme
+adımı bu yaprakları `pdf-noscale` işaretiyle atlar — 1:1 olmalarının anlamı budur.
+
+**VARSAYILAN KAPALI.** W-2201 örneğinde 42 yaprak ediyor ve 11 sayfalık belgeyi
+53'e çıkarıyordu; gözden geçirme çıktısını kullanılamaz hâle getirir. Antet
+penceresindeki anahtarla açılır (`meta.includeFormboard`), tezgâha inerken.
+
+### Kavite ↔ kontak boyutu ve kütle / çap (`data/inserts.js`, `core/mass.js`)
+Kavitenin kabul ettiği kontak boyutu modellendi; uyuşmayan atama DRC'de
+bildiriliyor ve konektör yüz diyagramında göze çarpıyor. Veri bulunmayan
+insert düzenlerinde denetim **karar vermiyor** (bulgu üretmiyor) — uydurma
+düzen eklenmedi.
+
+Kütle: mekanizma kuruldu, veri uydurulmadı. Tel kütlesi kesitten hesaplanıyor;
+konektör/kontak/aksesuar kütleleri `null` ve rapor "bilinen kütle + N kalem
+bilinmiyor" diyor — bilinmeyen sıfır sayılmıyor. Demet çapı tel çaplarından
+kestiriliyor, kaplama hesaba katılıyor.
+
+### Cirris: adaptör haritası ve gömülü bileşen testi (`core/cirris.js`, `ui/cirris.js`)
+Cihaz konektör adıyla değil kendi nokta numarasıyla çalışır. Her konektör bir
+adaptöre atanıyor, her pin bir nokta numarası alıyor; otomatik numaralandırma
+çakışmasız ve deterministik, elle değiştirilebiliyor ve elle atama korunuyor.
+Çakışma, eksik pin ve kapasite aşımı bildiriliyor.
+
+Gömülü bileşen test parametreleri (`component.test`): diyot yönü ve ileri
+gerilimi, direnç değeri ve toleransı. Bunlar tanımlanmadan cihaz o bağlantıyı
+kopuk sayıp her koşumda hata verir. **Değerler uydurulmadı** — eleman veri
+sayfasından girilir; parametresi boş bileşen için tabloda açık uyarı var.
+
+Cihaza özgü dosya biçimi **hâlâ yok**: hangi Cirris cihazı ve yazılım sürümü
+kullanılacağı bildirilmedi, import biçimini varsaymak "uydurma veri yok"
+kuralına aykırı olurdu.
+
+### Revizyon karşılaştırma (`core/diffproject.js` — yeni)
+İki proje durumunu karşılaştırır: eklenen/silinen/değişen konektör, pin, tel,
+düğüm, terminal, eleman; ve üretimi etkileyen alan değişiklikleri (boy, AWG,
+renk, sinyal adı, parça no, kontak boyutu). Çıktı üretime yönelik: hangi
+konektör açılacak, hangi tel değişecek, hangi kontak yeniden kıvrılacak.
+Konum (x/y) değişikliği üretimi etkilemediği için ayrı ve bastırılabilir
+kategoride.
+
+### Devralma (alt ajanlar limite takıldıktan sonra)
+Dört ajan test aşamasında yarıda kaldı. Devralınıp tamamlananlar:
+- `cirris-test.js`'te 3 test düşüyordu: nokta alanları `type=number && min=1`
+  ölçütüyle aranıyordu, sayfaya bileşen parametreleri eklenince o ölçüt
+  parametre kutularını da yakaladı ve sayım şişti. Nokta alanlarına
+  `data-point-input` bildirimi eklendi, denetim ondan yapılıyor.
+- `index.html` script satırları eklendi: `core/cutlength.js` (schema'dan sonra,
+  bom'dan önce), `render/formboard.js` (pdf-template'ten önce),
+  `core/diffproject.js`.
+- `ui/diagram.js` `isRouteUndefined()`: `'segment'` kipindeki teller boş `route`
+  yüzünden "tanımsız güzergâh" sayılıp kesikli çiziliyordu. Tek parçadan geçen
+  telin rotası haklı olarak boştur; boy zaten ayrıca denetleniyor.
+- Formboard'un varsayılan kapalı hâle getirilmesi ve antet anahtarı.
+
+### Testler
+22 paket / 898 test → **26 paket / 1181 test.**
+Yeni paketler: `cutlength-test.js` (47), `cavity-mass-test.js` (61),
+`formboard-test.js` (30), `diffproject-test.js` (30).
+Büyüyenler: `viewsearch` 83 → 106, `cirris` 63 → 138, `model` 74 → 81,
+`assembly` 63 → 64, `pdf` 34 → 43.
+
+---
+
 ## [2.11.2] - 2026-08-21 — Ekran sonlandırma kuralı gerçek yöntemleri tanıyor
 
 `shield-not-terminated` kuralı yalnız ekranlı kablonun **kendi ucuna** bakıyordu:

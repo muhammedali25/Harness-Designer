@@ -54,14 +54,48 @@ function drawnRefs(res) {
 /* --- Eşleşme yüzü denetimi ---------------------------------------------
  * Çizilen her konektör / terminal sembolü, arka (kablo) tarafını ve eşleşme
  * yüzünü data-rear / data-face ile bildirir. Fiziksel kural: demet YALNIZCA
- * arka taraftan bağlanır; eşleşme yüzü (pin yüzü) serbest kalır. */
+ * arka taraftan bağlanır; eşleşme yüzü (pin yüzü) serbest kalır.
+ *
+ * v2.12.0: sembol YATAY ya da DİK durabilir (gövdeden yukarı / aşağı çıkan
+ * dik sap). data-axis bunu bildirir; dik sembolde arka uç ile eşleşme yüzü
+ * aynı x'te, farklı y'dedir (data-rear-y / data-face-y). Denetim ekseni
+ * `axisOf` ile seçilir — kural iki eksende de AYNI sıkılıkta uygulanır. */
 function symbolsOf(svg) {
-  return (svg.match(/<g class="as-sym"[^>]*>/g) || []).map((tag) => ({
-    ref: /data-ref="([^"]*)"/.exec(tag)[1],
-    rear: parseFloat(/data-rear="([^"]*)"/.exec(tag)[1]),
-    face: parseFloat(/data-face="([^"]*)"/.exec(tag)[1]),
-    y: parseFloat(/data-y="([^"]*)"/.exec(tag)[1])
-  }));
+  const numOf = (tag, name) => {
+    const m = new RegExp(name + '="([^"]*)"').exec(tag);
+    return m ? parseFloat(m[1]) : null;
+  };
+  return (svg.match(/<g class="as-sym"[^>]*>/g) || []).map((tag) => {
+    const ax = /data-axis="([^"]*)"/.exec(tag);
+    const y = numOf(tag, 'data-y');
+    const ry = numOf(tag, 'data-rear-y'), fy = numOf(tag, 'data-face-y');
+    return {
+      ref: /data-ref="([^"]*)"/.exec(tag)[1],
+      rear: numOf(tag, 'data-rear'),
+      face: numOf(tag, 'data-face'),
+      y,
+      axis: ax ? ax[1] : 'h',
+      rearY: ry != null ? ry : y,
+      faceY: fy != null ? fy : y
+    };
+  });
+}
+/* Sembolün ekseni: hangi koordinat "hat boyu", hangisi "hizada mı" ölçüsüdür.
+ *   on(p)    : nokta sembolün hizasında mı
+ *   at(p)    : noktanın eksen üzerindeki konumu
+ *   rear     : arka ucun eksen konumu
+ *   beyond   : eşleşme yüzünün arka uca göre yönü (+1 / -1) */
+function axisOf(s) {
+  if (s.axis === 'v') {
+    return {
+      on: (p) => Math.abs(p.x - s.rear) <= 2, at: (p) => p.y,
+      rear: s.rearY, beyond: s.faceY > s.rearY ? 1 : -1, ad: 'y'
+    };
+  }
+  return {
+    on: (p) => Math.abs(p.y - s.y) <= 2, at: (p) => p.x,
+    rear: s.rear, beyond: s.face > s.rear ? 1 : -1, ad: 'x'
+  };
 }
 /* Çizilmiş demet parçalarının (düz ve eğri) uç noktaları */
 function bundleEnds(svg) {
@@ -75,25 +109,48 @@ function bundleEnds(svg) {
   }
   return out;
 }
-/* Bir sembolün hizasındaki demet uçları (aynı y kuşağında olanlar) */
+/* Bir sembolün hizasındaki demet uçları (yatayda aynı y, dikte aynı x) */
 function endsAt(svg, sym) {
-  return bundleEnds(svg).filter((p) => Math.abs(p.y - sym.y) <= 2);
+  const A = axisOf(sym);
+  return bundleEnds(svg).filter(A.on);
 }
 /* Eşleşme yüzü tarafından bağlanan demet uçları — hepsi kural ihlalidir. */
 function faceViolations(svg) {
   const ends = bundleEnds(svg), bad = [];
   symbolsOf(svg).forEach((s) => {
-    const faceRight = s.face > s.rear;
+    const A = axisOf(s);
     ends.forEach((p) => {
-      if (Math.abs(p.y - s.y) > 2) return;
-      if (faceRight ? p.x > s.rear + 0.6 : p.x < s.rear - 0.6) {
-        bad.push(s.ref + ' eşleşme yüzünde demet ucu x=' + p.x + ' (arka=' + s.rear + ')');
+      if (!A.on(p)) return;
+      const v = A.at(p);
+      if (A.beyond > 0 ? v > A.rear + 0.6 : v < A.rear - 0.6) {
+        bad.push(s.ref + ' eşleşme yüzünde demet ucu ' + A.ad + '=' + v + ' (arka=' + A.rear + ')');
       }
     });
   });
   return bad;
 }
 const symOf = (svg, ref) => symbolsOf(svg).find((s) => s.ref === ref);
+/* Bir sembolün arka ucundan demet gerçekten çıkıyor mu + ihlal yok mu */
+function checkRearOnly(svg, ref, enAz) {
+  const s = symOf(svg, ref);
+  ok(s, ref + ' çizimde yok');
+  const A = axisOf(s);
+  const near = endsAt(svg, s);
+  ok(near.length >= (enAz || 1), ref + ' hizasında demet ucu yok');
+  near.forEach((p) => {
+    const v = A.at(p);
+    ok(A.beyond > 0 ? v <= A.rear + 0.6 : v >= A.rear - 0.6,
+      ref + ' eşleşme yüzünden demet çıkıyor: ' + A.ad + '=' + v + ' arka=' + A.rear);
+  });
+  return s;
+}
+/* Gövdenin iki ucu: sola bakan (kök) ve sağa bakan en uzak yatay sembol */
+function trunkEnds(svg) {
+  const syms = symbolsOf(svg).filter((s) => s.axis !== 'v');
+  const sol = syms.filter((s) => s.face < s.rear).sort((a, b) => a.face - b.face)[0];
+  const sag = syms.filter((s) => s.face > s.rear).sort((a, b) => b.face - a.face)[0];
+  return { sol, sag };
+}
 
 /* HUB → J2 → {J3, J4}: J2 ağaçta ARA düğümdür (bildirilen hatanın kaynağı). */
 function midConnectorProject() {
@@ -205,12 +262,26 @@ t('damar sayıları parçadan parçaya değişir', () => {
   const counts = Object.keys(load).map((k) => load[k].count);
   ok(Math.max.apply(null, counts) > Math.min.apply(null, counts), 'tüm parçalar aynı damar sayısında');
 });
-t('en yüklü parça kökten çıkar (ana demet)', () => {
+/* GÜNCELLENDİ (v2.12.0 — ana hat kuralı): bu test eskiden "en yüklü parça
+ * KÖKTEN çıkar" diyordu. Ölçütü doğru kılan şey eski kök kuralıydı: kök EN ÇOK
+ * BAĞLANTILI konektördü, yani demetin göbeğiydi ve ana demet doğal olarak
+ * oradan çıkıyordu. Artık kök, gövdenin BİR UCUDUR (en uzun koşunun sol ucu);
+ * bir uçtan çıkan parçanın en yüklü parça olması diye bir kural yoktur ve
+ * olmamalıdır — 30 pinli konektör hattın ortasında da durabilir.
+ * Ölçüt, hâlâ geçerli olan asıl güvenceye çevrildi: her parçanın damar sayısı
+ * YALNIZ kendi kenarındaki kablo sayısıdır (v2.11.0 model kuralı), yani hiçbir
+ * kablo başka bir parçadan geçirilerek yükünü şişirmez. */
+t('parça yükü yalnız kendi kenarının kablolarıdır (yük şişmesi yok)', () => {
   const { g, tree } = treeOf(demo);
   const load = HAssembly.loadSegments(demo, g, tree);
-  const rootKids = tree.children[tree.rootKey].map((c) => load[c.key].count);
-  const all = Object.keys(load).map((k) => load[k].count);
-  eq(Math.max.apply(null, rootKids), Math.max.apply(null, all), 'en yüklü parça kökten çıkmıyor');
+  let toplam = 0;
+  Object.keys(load).forEach((k) => {
+    const e = load[k].edge;
+    if (!e) return;                       /* sap: konektörde biten tüm kablolar */
+    eq(load[k].count, e.wires.length, k + ' parçasının damar sayısı');
+    toplam += load[k].count;
+  });
+  eq(toplam, demo.wires.length, 'damar toplamı kablo sayısına eşit olmalı');
 });
 t('kalınlık damar sayısıyla artar, tek damar demet değildir', () => {
   eq(HAssembly.halfWidth(1), 0, 'tek damar demet olarak çizilmemeli');
@@ -220,9 +291,16 @@ t('kalınlık damar sayısıyla artar, tek damar demet değildir', () => {
 t('uç parçası yalnızca o uca giden kabloları taşır', () => {
   const { g, tree } = treeOf(demo);
   const load = HAssembly.loadSegments(demo, g, tree);
-  const e1Key = Object.keys(load).find((k) => k.indexOf('terminal') === 0);
-  ok(e1Key, 'terminale giden parça yok');
-  eq(load[e1Key].count, 1, 'halka uca giden parçada 1 damar olmalı');
+  /* E1 halka ucu artık gövdenin SOL ucu (kök) olabiliyor; o zaman parça, E1'in
+   * anahtarında değil KOMŞUSUNUN anahtarında durur. Bu yüzden derecesi 1 olan
+   * varlığın TEK KENARI aranır ve o kenarın parçası ölçülür. */
+  const uc = g.nodes.find((k) => (g.adj[k] || []).length === 1);
+  ok(uc, 'tek dallı uç yok — test anlamsız olurdu');
+  const kenar = g.edges[g.adj[uc][0]];
+  const anahtar = Object.keys(load).find((k) => load[k].edge === kenar);
+  ok(anahtar, 'tek dallı uca giden parça çizilmemiş');
+  eq(load[anahtar].count, kenar.wires.length, 'uç parçası fazladan damar taşıyor');
+  eq(load[anahtar].count, 1, 'tek dallı uca giden parçada 1 damar olmalı');
 });
 
 console.log('\n=== Ağaç yolu (kablo yönlendirme) ===');
@@ -365,14 +443,58 @@ t('dallar çakışmayan şeritlere yerleşir', () => {
   }
   const { tree } = treeOf(s);
   const lay = HAssembly.layoutTree(tree, 0);
-  const ys = Object.keys(lay.y).filter((k) => k !== tree.rootKey).map((k) => lay.y[k]);
+  /* ANA HAT (gövde) düğümleri tanım gereği aynı hatta, baseY'dedir; şerit
+   * denetimi gövde DIŞINDAKİ dallar içindir. */
+  const dal = Object.keys(lay.y).filter((k) => lay.mainPath.indexOf(k) < 0);
+  const ys = dal.map((k) => lay.y[k]);
+  ok(ys.length >= 4, 'denetlenecek dal yok');
   eq(new Set(ys).size, ys.length, 'iki dal aynı y konumunda');
+  ys.forEach((v) => ok(Math.abs(v - 0) > 1, 'dal ana hattın üzerine düşmüş'));
 });
-t('kök en çok bağlantılı konektör seçilir', () => {
+
+/* GÜNCELLENDİ (v2.12.0): eski ölçüt "kök = EN ÇOK BAĞLANTILI konektör" idi ve
+ * kullanıcının bildirdiği yerleşim bozukluğunun kaynağı tam olarak buydu —
+ * çizimdeki x konumu köke uzaklıktır, bir yıldızın merkezinden ölçülen
+ * uzaklık ise hep küçüktür; öğeler sayfanın orta bandında birikiyordu.
+ * Yeni ölçüt: kök, demetin EN UZUN KOŞUSUNUN bir ucudur. */
+t('kök, demetin en uzun koşusunun ucudur (ana hat kuralı)', () => {
   const g = HAssembly.buildGraph(demo);
-  const root = HAssembly.pickRoot(demo, g, g.nodes);
-  const e = HSchema.findEntity(demo, root.split(':')[0], root.slice(root.indexOf(':') + 1));
-  eq(e.refDes, 'J1');
+  const tr = HAssembly.pickTrunk(demo, g, g.nodes);
+  ok(tr && tr.path.length >= 2, 'ana hat bulunamadı');
+  eq(tr.path[0], tr.root, 'ana hat kökten başlamalı');
+  eq(tr.path[tr.path.length - 1], tr.far, 'ana hat uzak uçta bitmeli');
+  eq(HAssembly.pickRoot(demo, g, g.nodes), tr.root, 'pickRoot ana hattın kökünü vermeli');
+
+  /* Seçilen koşu gerçekten en uzunu mu? Hiçbir düğüm çiftinin arası daha
+   * fazla adım olmamalı. */
+  const uzaklik = (a, b) => {
+    const d = { [a]: 0 };
+    const q = [a];
+    while (q.length) {
+      const c = q.shift();
+      if (c === b) return d[c];
+      (g.adj[c] || []).forEach((eid) => {
+        const e = g.edges[eid];
+        const o = e.a === c ? e.b : e.a;
+        if (d[o] === undefined) { d[o] = d[c] + 1; q.push(o); }
+      });
+    }
+    return -1;
+  };
+  const secilen = tr.path.length - 1;
+  g.nodes.forEach((a) => g.nodes.forEach((b) => {
+    if (a !== b) ok(uzaklik(a, b) <= secilen, a + '—' + b + ' ana hattan uzun');
+  }));
+  ok(secilen >= 4, 'örnek projede gövde en az 4 parça olmalıydı: ' + secilen);
+});
+
+t('ana hat seçimi ve çizim deterministiktir', () => {
+  const g = HAssembly.buildGraph(demo);
+  deq(HAssembly.pickTrunk(demo, g, g.nodes).path,
+    HAssembly.pickTrunk(demo, g, g.nodes).path, 'aynı grafta iki ayrı ana hat');
+  /* Kimlikler her kurulumda yeniden üretilir; çizim onlara BAĞLI OLMAMALIDIR. */
+  eq(HAssembly.build(HDemo.build()).svg, HAssembly.build(HDemo.build()).svg,
+    'aynı proje iki ayrı çizim verdi');
 });
 t('konektör yoksa da kök seçilebilir', () => {
   const s = HSchema.createEmpty();
@@ -407,20 +529,26 @@ t('örnek projede hiçbir konektörün eşleşme yüzünden demet çıkmaz', () 
   ok(symbolsOf(res.svg).length >= 4, 'denetlenecek sembol bulunamadı');
 });
 
-t('kök konektörün TÜM parçaları arka taraftan çıkar', () => {
-  const j1 = symOf(res.svg, 'J1');
-  ok(j1, 'kök konektör çizimde yok');
-  ok(j1.face < j1.rear, 'kökün eşleşme yüzü solda olmalı');
-  const near = endsAt(res.svg, j1);
-  ok(near.length >= 2, 'kök hizasında demet ucu yok');
-  near.forEach((p) => ok(p.x >= j1.rear - 0.6,
-    'kök konektörün eşleşme yüzünden demet çıkıyor: x=' + p.x + ' < arka=' + j1.rear));
+/* GÜNCELLENDİ (v2.12.0): eskiden ölçüm 'J1' üzerinde yapılıyordu, çünkü kök
+ * hep en çok bağlantılı konektördü. Kural DEĞİŞMEDİ, yalnız hangi varlığın
+ * gövdenin ucu olduğu artık projeden okunuyor: gövdenin İKİ ucu da DIŞA bakar
+ * (soldaki sola, sağdaki sağa) ve ikisinde de demet YALNIZ arkadan çıkar. */
+t('gövdenin iki ucu dışa bakar ve tüm parçaları arka taraftan çıkar', () => {
+  const uc = trunkEnds(res.svg);
+  ok(uc.sol, 'gövdenin sola bakan ucu yok');
+  ok(uc.sag, 'gövdenin sağa bakan ucu yok');
+  ok(uc.sol.ref !== uc.sag.ref, 'iki uç aynı varlık');
+  ok(uc.sol.face < uc.sol.rear, 'sol ucun eşleşme yüzü solda olmalı');
+  ok(uc.sag.face > uc.sag.rear, 'sağ ucun eşleşme yüzü sağda olmalı');
+  ok(uc.sag.rear > uc.sol.rear + 200, 'iki uç birbirine çok yakın (gövde yayılmamış)');
+  checkRearOnly(res.svg, uc.sol.ref, 1);
+  checkRearOnly(res.svg, uc.sag.ref, 1);
 });
 
 t('uç konektörde kablo yalnızca arkadan girer', () => {
   const j2 = symOf(res.svg, 'J2');
-  ok(j2 && j2.face > j2.rear, 'uç konektörün eşleşme yüzü sağda olmalı');
-  endsAt(res.svg, j2).forEach((p) => ok(p.x <= j2.rear + 0.6, 'uçtan sağa demet çıkıyor'));
+  ok(j2, 'J2 çizimde yok');
+  checkRearOnly(res.svg, 'J2', 1);
 });
 
 t('ARA konumdaki konektörde de kural geçerli', () => {
@@ -431,12 +559,9 @@ t('ARA konumdaki konektörde de kural geçerli', () => {
   ok(midKey, 'kurgu ara konumda konektör üretmiyor — test anlamsız olurdu');
   const r = HAssembly.build(s);
   deq(faceViolations(r.svg), []);
-  const j2 = symOf(r.svg, 'J2');
-  ok(j2, 'ara konektör çizilmemiş');
-  const near = endsAt(r.svg, j2);
-  ok(near.length >= 1, 'ara konektöre bağlanan demet yok');
-  near.forEach((p) => ok(p.x <= j2.rear + 0.6,
-    'ara konektörün eşleşme yüzünden demet çıkıyor: x=' + p.x + ' > arka=' + j2.rear));
+  /* Ara konektör dik de durabilir; denetim ekseni sembolün kendi bildirdiği
+   * eksendir (data-axis), ama kural aynıdır: demet yalnız arkadan. */
+  checkRearOnly(r.svg, 'J2', 1);
 });
 
 t('ara konektör demetin üstünde/altında ayrı şeritte gösterilir', () => {
@@ -526,23 +651,38 @@ t('her konektör sembolü ara konumda kuralı korur', () => {
   });
 });
 
+/* GÜNCELLENDİ (v2.12.0 — kurgu): eski kurgu E1 halka ucunu ÜÇ düğümün merkezi
+ * yapıyordu ve eski kural (en çok bağlantılı = kök) onu köke taşıyordu. Yeni
+ * kuralda bir yıldızın MERKEZİ hiçbir zaman gövdenin ucu olamaz — gövde en uzun
+ * koşudur ve o koşu merkezden GEÇER. Kurgu, terminalin gerçekten gövdenin ucu
+ * olduğu bir zincire çevrildi; sınanan kural (kök terminalde halka ucu dışa
+ * bakar, kablo yalnız kıvırma namlusundan çıkar) aynen korunuyor.
+ * Merkezdeki terminalin sapa alınması ayrı bir testte ('ara terminalde kablo
+ * yalnızca kıvırma namlusundan girer') zaten denetleniyor. */
 t('kök TERMİNAL ise de uç serbest, kablolar namludan çıkar', () => {
   const s = HSchema.createEmpty();
   const e1 = HSchema.addTerminal(s, { refDes: 'E1', type: 'ring' });
-  ['SP1', 'SP2', 'BP1'].forEach((ref, i) => {
-    const nd = HSchema.addNode(s, { refDes: ref, type: i === 2 ? 'breakout' : 'splice' });
-    HSchema.addWire(s, {
-      endA: { kind: 'terminal', refId: e1.id },
-      endB: { kind: 'node', refId: nd.id }, lengthMm: 100 + i * 20
-    });
+  const nodes = ['SP1', 'SP2', 'BP1'].map((ref, i) =>
+    HSchema.addNode(s, { refDes: ref, type: i === 2 ? 'breakout' : 'splice' }));
+  HSchema.addWire(s, {
+    endA: { kind: 'terminal', refId: e1.id },
+    endB: { kind: 'node', refId: nodes[0].id }, lengthMm: 100
   });
+  for (let i = 0; i < nodes.length - 1; i++) {
+    HSchema.addWire(s, {
+      endA: { kind: 'node', refId: nodes[i].id },
+      endB: { kind: 'node', refId: nodes[i + 1].id }, lengthMm: 120 + i * 20
+    });
+  }
   const { g, tree } = treeOf(s);
   eq(HAssembly.pickRoot(s, g, g.nodes), tree.rootKey);
-  ok(tree.rootKey.indexOf('terminal') === 0, 'kurgu kök olarak terminal seçtirmiyor');
+  ok(tree.rootKey.indexOf('terminal') === 0,
+    'kurgu kök olarak terminal seçtirmiyor: ' + tree.rootKey);
   const r = HAssembly.build(s);
   deq(faceViolations(r.svg), []);
   const t1 = symOf(r.svg, 'E1');
   ok(t1.face < t1.rear, 'kök terminalin halka ucu solda (demetten uzakta) olmalı');
+  checkRearOnly(r.svg, 'E1', 1);
 });
 
 t('yıldız ve kopuk demetlerde de ihlal yok', () => {
@@ -695,18 +835,35 @@ function twoBranchProject(lenA, lenB) {
   return s;
 }
 
-t('çizimde 450 mm\'lik dal, 290 mm\'likten daha ileride biter', () => {
+/* GÜNCELLENDİ (v2.12.0 — ÖLÇÜM YERİ, ölçüt değil): JA—HUB—JB üç düğümlü bir
+ * ZİNCİRDİR; ana hat kuralıyla artık gerçekten zincir olarak çizilir (JA solda,
+ * HUB ortada dik sapta, JB sağda) — eskiden HUB kök olduğu için iki dal
+ * kardeşti ve karşılaştırma sembol konumları üzerinden yapılıyordu.
+ * Ölçüt AYNI ve daha keskin: iki parçanın ÇİZİLEN GENİŞLİĞİ doğrudan ölçülür.
+ * Sembol payı telafisi de böyle sınanmaya devam eder — JB'nin kalın EMI
+ * backshell'i + kalıplı buşonu payı yutuyor olsaydı 450 mm'lik koşu 290 mm'lik
+ * koşudan geniş çıkmazdı (hatanın ilk hâli tam olarak buydu). */
+t('çizimde 450 mm\'lik parça, 290 mm\'likten daha geniş çizilir', () => {
   const r = HAssembly.build(twoBranchProject(290, 450));
-  const ja = symOf(r.svg, 'JA'), jb = symOf(r.svg, 'JB');
-  ok(ja && jb, 'dal konektörleri çizilmemiş');
-  ok(jb.rear > ja.rear + 10,
-    '450 mm dal (x=' + jb.rear + ') 290 mm dalı (x=' + ja.rear + ') geçmiyor');
+  const runs = runsAtY(r.svg, 300).sort((a, b) => a.x1 - b.x1);
+  eq(runs.length, 2, 'ana hatta iki koşu olmalı');
+  ok(runs[1].w > runs[0].w + 20,
+    '450 mm koşusu (' + runs[1].w + ' px) 290 mm koşusundan (' + runs[0].w + ' px) geniş değil');
+  const rows = segRows(r.svg).filter((x) => !x.stub && !x.ret).sort((a, b) => a.mm - b.mm);
+  deq(rows.map((x) => x.mm), [290, 450]);
+  ok(rows[1].px > rows[0].px, 'bildirilen çizim genişliği boy sırasını izlemiyor');
 });
 t('boy sırası değişince çizim sırası da değişir (kırpma kalmadı)', () => {
   const r = HAssembly.build(twoBranchProject(450, 290));
-  const ja = symOf(r.svg, 'JA'), jb = symOf(r.svg, 'JB');
-  ok(ja.rear > jb.rear + 10,
-    'boylar takas edilince çizim sırası dönmüyor: JA=' + ja.rear + ' JB=' + jb.rear);
+  const runs = runsAtY(r.svg, 300).sort((a, b) => a.x1 - b.x1);
+  eq(runs.length, 2, 'ana hatta iki koşu olmalı');
+  ok(runs[0].w > runs[1].w + 20,
+    'boylar takas edilince koşu genişlikleri dönmüyor: ' + runs[0].w + ' / ' + runs[1].w);
+  /* Ortadaki konektör de kaymalı: 450 mm önce gelince dallanma noktası sağa gider. */
+  const duz = symOf(HAssembly.build(twoBranchProject(290, 450)).svg, 'HUB');
+  const ters = symOf(r.svg, 'HUB');
+  ok(ters.rear > duz.rear + 20,
+    'hat üstündeki konektör boy sırasıyla kaymıyor: ' + duz.rear + ' / ' + ters.rear);
 });
 t('çizimdeki ölçü METNİ gerçek mm değerini gösterir', () => {
   const r = HAssembly.build(twoBranchProject(290, 450));
@@ -736,14 +893,20 @@ t('notlar numaralı ve kısa', () => {
 });
 
 t('zincirde çizilen koşu genişlikleri gerçek boy sırasını izler', () => {
-  /* K0→K1→K2→K3 boyları karışık (300, 120, 500). K0'a iki halka uç eklenir ki
-   * kök K0 olsun ve zincirin tamamı ana hatta (baseY=300) kalsın; saplar ile
-   * uç dalları başka şeritlerde olduğu için ölçüme girmez. */
-  const lens = [300, 120, 500];
+  /* K0→K1→K2→K3 boyları karışık (300, 120, 500). K0'a iki halka uç eklenir;
+   * ana hat kuralıyla gövde bunlardan UZUN olanından (900 mm, EK1) başlayıp
+   * zincirin sonuna (K3) kadar gider — dört parçanın dördü de ana hatta
+   * (baseY=300) çizilir ve ölçüme girer. Ara konektörler dik sapla asılı
+   * olduğu için yatay koşuyu kesmezler.
+   *
+   * GÜNCELLENDİ (v2.12.0): eskiden kök K0 idi ve ana hatta yalnız 3 koşu
+   * vardı; 900 mm'lik dal başka bir şeritte kalıyordu. Ölçüt aynı, kapsam
+   * bir parça daha geniş. */
+  const zincir = [300, 120, 500];
   const s = HSchema.createEmpty();
   const items = [];
   for (let i = 0; i < 4; i++) items.push(HSchema.addConnector(s, { refDes: 'K' + i, pinCount: 4 }));
-  lens.forEach((L, i) => {
+  zincir.forEach((L, i) => {
     HSchema.addWire(s, {
       endA: { kind: 'connector', refId: items[i].id, pinId: HSchema.signalPins(items[i])[1].id },
       endB: { kind: 'connector', refId: items[i + 1].id, pinId: HSchema.signalPins(items[i + 1])[0].id },
@@ -757,12 +920,28 @@ t('zincirde çizilen koşu genişlikleri gerçek boy sırasını izler', () => {
       endB: { kind: 'terminal', refId: e.id }, lengthMm: L
     });
   });
+  /* Ana hat: K3 (500) — K2 (120) — K1 (300) — K0 (900) — EK1 */
   const r = HAssembly.build(s);
   const runs = runsAtY(r.svg, 300).sort((a, b) => a.x1 - b.x1);
-  eq(runs.length, 3, 'ana hatta 3 koşu olmalı');
-  ok(runs[1].w < runs[0].w, '120 mm parça 300 mm parçadan uzun çizilmiş');
-  ok(runs[2].w > runs[0].w, '500 mm parça 300 mm parçadan kısa çizilmiş');
-  checkMonotone(lens, runs.map((x) => x.w), 'zincir koşu genişlikleri:');
+  eq(runs.length, 4, 'ana hatta 4 koşu olmalı');
+
+  /* Hangi koşunun hangi boya ait olduğu ana hattın YÖNÜNE bağlıdır; eşleme
+   * parçanın kendi bildiriminden (data-len / data-draw) yapılır. Bildirimin
+   * çizilen geometriyle tuttuğu ayrıca doğrulanır — bildirim tek başına
+   * kanıt sayılmaz. */
+  const px = {};
+  segRows(r.svg).filter((x) => !x.stub && !x.ret).forEach((x) => { px[x.mm] = x.px; });
+  const lens = [900, 500, 300, 120, 60];
+  lens.forEach((L) => ok(px[L] != null, L + ' mm parçası çizimde yok'));
+  const yuvarla = (v) => Math.round(v * 10) / 10;
+  deq(runs.map((x) => yuvarla(x.w)).sort((a, b) => a - b),
+    [900, 500, 300, 120].map((L) => yuvarla(px[L])).sort((a, b) => a - b),
+    'ana hat koşu genişlikleri bildirimle uyuşmuyor');
+
+  ok(px[120] < px[300], '120 mm parça 300 mm parçadan uzun çizilmiş');
+  ok(px[500] > px[300], '500 mm parça 300 mm parçadan kısa çizilmiş');
+  ok(px[900] > px[500], '900 mm parça 500 mm parçadan kısa çizilmiş');
+  checkMonotone(lens, lens.map((L) => px[L]), 'zincir koşu genişlikleri:');
 });
 
 t('ölçek AYRI DEMETLER arasında da ortaktır', () => {
@@ -809,9 +988,17 @@ t('uç uca çizim: aşırı oran farkında bile taşma / çökme yok', () => {
   ok(!/NaN|undefined/.test(r.svg), 'çizimde NaN var');
   const vb = /viewBox="([^"]+)"/.exec(r.svg)[1].split(' ').map(Number);
   ok(vb[2] > 0 && vb[2] <= 1800, 'tuval genişliği sınırı aşıldı: ' + vb[2]);
-  const order = ['E4', 'E0', 'E1', 'E2', 'E3'].map((ref) => symOf(r.svg, ref).rear);
-  for (let i = 1; i < order.length; i++) {
-    ok(order[i] > order[i - 1], 'yıldız dallarında boy sırası bozuk: ' + JSON.stringify(order));
+  /* GÜNCELLENDİ (v2.12.0): eskiden sıra, dalların SEMBOL KONUMUNDAN okunuyordu
+   * — bu yalnız hepsi aynı kökten çıkarken anlamlıydı. Yıldızın iki uzun dalı
+   * artık gövdeyi kuruyor ve gövdenin SOL ucu solda başlıyor; konum sırası
+   * doğal olarak farklı. Ölçüt yerleşimden bağımsız asıl garantiye çevrildi:
+   * ÇİZİLEN GENİŞLİK (data-draw) gerçek boy (data-len) sırasını izler. */
+  const rows = segRows(r.svg).filter((x) => !x.stub && !x.ret).sort((a, b) => a.mm - b.mm);
+  eq(rows.length, 5, 'yıldızın beş dalı da ölçülendirilmeli');
+  deq(rows.map((x) => x.mm), [0, 10, 50, 500, 5000]);
+  for (let i = 1; i < rows.length; i++) {
+    ok(rows[i].px > rows[i - 1].px, 'yıldız dallarında boy sırası bozuk: ' +
+      JSON.stringify(rows.map((x) => x.mm + 'mm=' + x.px + 'px')));
   }
 });
 

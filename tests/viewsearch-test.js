@@ -425,7 +425,8 @@ t('Büyük projede sonuç sayısı grup başına sınırlanır', () => {
 console.log('\n--- Görünüm anahtarları: tanım ve varsayılanlar ---');
 
 const REQUIRED_OPTS = ['highlightNets', 'dashUndefinedRoutes', 'showPartNumbers',
-  'showCoverings', 'showComponentIds', 'showWarnings', 'showLengths', 'showPinNumbers'];
+  'showCoverings', 'showComponentIds', 'showWarnings', 'showLengths', 'showPinNumbers',
+  'showWireNames', 'showWireNumbers'];
 
 t('İstenen anahtarların hepsi tanımlı', () => {
   const ids = HDiagram.VIEW_OPTIONS.map((o) => o.id);
@@ -468,6 +469,8 @@ t('Bugün çizilen bilgiler açık, yeni bilgiler kapalı gelir', () => {
   eq(sb.HDiagram.getViewOption('showPartNumbers'), true);
   eq(sb.HDiagram.getViewOption('showLengths'), true);
   eq(sb.HDiagram.getViewOption('showPinNumbers'), true);
+  eq(sb.HDiagram.getViewOption('showWireNames'), true);
+  eq(sb.HDiagram.getViewOption('showWireNumbers'), true);
   eq(sb.HDiagram.getViewOption('showWarnings'), false);
   eq(sb.HDiagram.getViewOption('showCoverings'), false);
   eq(sb.HDiagram.getViewOption('highlightNets'), false);
@@ -1046,6 +1049,301 @@ t('Hedef anahtarı proje verisine yazılmaz (yalnızca localStorage)', () => {
   eq(JSON.parse(store['harness_viewopts_v1']).showDestinations, true);
 });
 
+/* ================= Kablo adı ve kablo numarası anahtarları =================
+ *
+ * Kullanıcı isteği: "kabloların yanında kırmızı numara olmasına gerek yok,
+ * olacaksa bile bunları da kapatabilmeliyim. bir de kablo isimlerini de
+ * kapatabilmeliyim."
+ *
+ * · showWireNames  — ad kutusu (varsayılan AÇIK, bugünkü davranış)
+ * · showWireNumbers — kırmızı balon numarası (varsayılan AÇIK, çünkü bu sayı
+ *   PDF Bağlantı Listesi'nin "#" sütunuyla ve wiring diagram balonuyla AYNI
+ *   sayıdır; süs değil atıftır. Kapatmak tek tuş, tercih kalıcı.)
+ *
+ * İKİSİNİN İLİŞKİSİ: ad kapalı + ölçü açık ise ölçü satırı adın YERİNE,
+ * kutunun içine yazılır (wire-dim-solo). Böylece anahtarlar bağımsız kalır ve
+ * ölçü, hattın üstünde boşlukta yüzen bir yazıya dönüşmez.
+ */
+console.log('\n--- Kablo adı ve kablo numarası anahtarları ---');
+
+const nameCount = (s) => (s.match(/class="wire-label"/g) || []).length;
+const boxCount = (s) => (s.match(/wire-label-bg/g) || []).length;
+const dimCount = (s) => (s.match(/wire-dim-text/g) || []).length;
+const soloCount = (s) => (s.match(/wire-dim-solo/g) || []).length;
+const balloonCount = (s) => (s.match(/balloon-circle/g) || []).length;
+
+/* Serileştirilmiş ağaçtan bir öğenin sayısal niteliğini okur. */
+function attrOf(svg, cls, attr) {
+  const m = svg.match(new RegExp('<(?:text|rect) class="' + cls + '"[^>]*\\b' + attr + '="([-\\d.]+)"'));
+  return m ? Number(m[1]) : null;
+}
+
+t('Yeni anahtarlar tanımlı, varsayılanları AÇIK ve Etiketler grubunda', () => {
+  const byId = {};
+  HDiagram.VIEW_OPTIONS.forEach((o) => { byId[o.id] = o; });
+  ['showWireNames', 'showWireNumbers'].forEach((id) => {
+    ok(byId[id], id + ' anahtarı yok');
+    eq(byId[id].def, true, id + ' varsayılanı açık olmalı (bugünkü davranış)');
+    eq(byId[id].group, 'Etiketler', id + ' grubu');
+    ok(byId[id].hint.length > 10, id + ' açıklaması yok');
+    eq(makeSandbox().HDiagram.getViewOption(id), true, id + ' temiz kurulumda açık gelmeli');
+  });
+  eq(byId.showWireNames.key, 'A');
+  eq(byId.showWireNumbers.key, 'B');
+});
+
+t('Kablo Numaralarını Göster: kapalıyken balon YOK, açıkken VAR', () => {
+  const c = makeCanvas({});
+  c.setState(pnState());
+  const on = c.draw();
+  eq(balloonCount(on), 1, 'açıkken balon çizilmeli');
+  ok(on.indexOf('balloon-text') >= 0, 'balon sayısı yazılmamış');
+
+  c.sb.HDiagram.setViewOption('showWireNumbers', false);
+  const off = c.draw();
+  ok(on !== off, 'numara anahtarı çizimi değiştirmedi');
+  eq(balloonCount(off), 0, 'kapalıyken balon çizilmemeli');
+  ok(off.indexOf('balloon-text') < 0, 'balon metni kalmış');
+  /* Ad ve ölçü etkilenmez */
+  eq(nameCount(off), 1, 'numara kapanınca ad da kaybolmuş');
+  eq(dimCount(off), 1, 'numara kapanınca ölçü de kaybolmuş');
+});
+
+t('Kablo Adlarını Göster: kapalıyken ad metni YOK', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  c.setState(s);
+  const label = HSchema.computeWireLabel(s, s.wires[0]);
+  ok(label && label.length > 1, 'kablo adı boş');
+
+  const on = c.draw();
+  eq(nameCount(on), 1, 'açıkken ad çizilmeli');
+  ok(on.indexOf('>' + label + '<') >= 0, 'ad metni yazılmamış');
+
+  c.sb.HDiagram.setViewOption('showWireNames', false);
+  const off = c.draw();
+  ok(on !== off, 'ad anahtarı çizimi değiştirmedi');
+  eq(nameCount(off), 0, 'kapalıyken ad metni çizilmemeli');
+  ok(off.indexOf('>' + label + '<') < 0, 'ad metni hâlâ ağaçta');
+  /* Bilgi kaybolmaz: ad, hattın ipucunda (<title>) durur. */
+  ok(off.indexOf(label) >= 0, 'ad ipucundan da silinmiş');
+});
+
+t('Ad kapalı + ölçü açık: ölçü satırı adın YERİNE, kutunun içine çıkar', () => {
+  const c = makeCanvas({});
+  c.setState(pnState());
+  c.sb.HDiagram.setViewOption('showWireNames', false);
+  const svg = c.draw();
+
+  eq(nameCount(svg), 0, 'ad çizilmiş');
+  eq(dimCount(svg), 1, 'ölçü satırı kaybolmuş — ad kapalıyken tek bilgi odur');
+  eq(soloCount(svg), 1, 'ölçü satırı yükseltilmemiş (wire-dim-solo yok)');
+  eq(boxCount(svg), 1, 'kutu kaldırılmış — ölçü hattın üstünde boşta kalır');
+
+  /* Ölçü metni kutunun İÇİNDE: rect y .. y+14 aralığında. */
+  const boxY = attrOf(svg, 'wire-label-bg', 'y');
+  const dimY = attrOf(svg, 'wire-dim-text wire-dim-solo', 'y');
+  ok(boxY != null && dimY != null, 'konum okunamadı');
+  ok(dimY > boxY && dimY < boxY + 14, 'ölçü kutunun içinde değil: kutu=' + boxY + ' ölçü=' + dimY);
+});
+
+t('Ad açık + ölçü açık: ölçü satırı eskisi gibi kutunun ALTINDA', () => {
+  const c = makeCanvas({});
+  c.setState(pnState());
+  const svg = c.draw();
+  eq(soloCount(svg), 0, 'ad açıkken ölçü yükseltilmemeli');
+  const boxY = attrOf(svg, 'wire-label-bg', 'y');
+  const dimY = attrOf(svg, 'wire-dim-text', 'y');
+  ok(dimY > boxY + 14, 'ölçü satırı kutunun altında değil');
+});
+
+t('Ad kapalı + ölçü kapalı: kutu hiç çizilmez, balon durur', () => {
+  const c = makeCanvas({});
+  c.setState(pnState());
+  c.sb.HDiagram.setViewOption('showWireNames', false);
+  c.sb.HDiagram.setViewOption('showLengths', false);
+  const svg = c.draw();
+  eq(nameCount(svg), 0);
+  eq(dimCount(svg), 0);
+  eq(boxCount(svg), 0, 'boş etiket kutusu çizilmiş');
+  eq(balloonCount(svg), 1, 'numara anahtarı açıkken balon durmalı');
+  ok(svg.indexOf('wire-line') >= 0, 'kablonun kendisi kaybolmuş');
+});
+
+t('Üçü de kapalı: kabloda hiçbir etiket öğesi kalmaz', () => {
+  const c = makeCanvas({});
+  c.setState(pnState());
+  ['showWireNames', 'showLengths', 'showWireNumbers'].forEach((id) => {
+    c.sb.HDiagram.setViewOption(id, false);
+  });
+  const svg = c.draw();
+  eq(nameCount(svg) + dimCount(svg) + boxCount(svg) + balloonCount(svg), 0, 'etiket artığı kalmış');
+  ok(svg.indexOf('wire-line') >= 0, 'kablo çizilmemiş');
+  ok(svg.indexOf('wire-label-leader') < 0, 'hiçbir şeye gitmeyen kılavuz çizgisi çizilmiş');
+});
+
+t('Kapalı anahtar YER DE AYIRMAZ (plan dikdörtgeni daralır)', () => {
+  const s = pnState();
+  const id = s.wires[0].id;
+  const full = HDiagram.planWireLabels(s, {});
+  const noName = HDiagram.planWireLabels(s, { showWireNames: false });
+  const bare = HDiagram.planWireLabels(s, {
+    showWireNames: false, showLengths: false, showWireNumbers: false
+  });
+
+  eq(full[id].withName, true);
+  ok(noName[id].boxW < full[id].boxW || noName[id].withName === false, 'ad kapalı plana yansımadı');
+  eq(noName[id].withName, false);
+  eq(noName[id].withDim, true, 'ad kapalıyken ölçü kutuya yerleşmeli');
+  eq(bare[id].boxW, 0, 'kutu genişliği sıfırlanmadı');
+  eq(bare[id].rect.w, 0, 'görünmeyen etiket için yer ayrılmış');
+  ok(bare[id].rect.w < full[id].rect.w);
+});
+
+t('Numara kapalıyken plan balon payını ayırmaz', () => {
+  const s = pnState();
+  const id = s.wires[0].id;
+  const withNo = HDiagram.planWireLabels(s, {});
+  const noNo = HDiagram.planWireLabels(s, { showWireNumbers: false });
+  eq(withNo[id].rect.w - noNo[id].rect.w, 24, 'balon payı (24) düşülmedi');
+});
+
+t('Balon sayısı Bağlantı Listesi sırasıyla aynıdır (1..N)', () => {
+  const c = makeCanvas({});
+  const s = HSchema.createEmpty();
+  const a = conn(s, 'J1', 4);
+  const b = conn(s, 'J2', 4);
+  b.x = 600;
+  wire(s, a, 0, b, 0); wire(s, a, 1, b, 1); wire(s, a, 2, b, 2);
+  c.setState(s);
+  const svg = c.draw();
+  eq(balloonCount(svg), 3, 'her kablo bir balon almalı');
+  const nums = (svg.match(/class="balloon-text"[^>]*>(\d+)</g) || [])
+    .map((m) => Number(m.match(/>(\d+)</)[1])).sort((x, y) => x - y);
+  eq(nums.join(','), '1,2,3', 'balon numaraları kablo sırasıyla eşleşmiyor');
+});
+
+t('Ad kapalıyken paralel damarların etiketleri yine çakışmıyor', () => {
+  const { state } = cat6State();
+  const plan = HDiagram.planWireLabels(state, { showWireNames: false });
+  eq(overlapPairs(plan), 0, 'ad kapalıyken etiketler çakıştı');
+  Object.keys(plan).forEach((k) => {
+    eq(plan[k].withName, false);
+    ok(plan[k].boxW > 0, 'ölçü açıkken kutu genişliği sıfır olmamalı');
+  });
+});
+
+t('Yeni anahtarlar proje verisine yazılmaz (yalnızca localStorage)', () => {
+  const store = {};
+  const c = makeCanvas(store);
+  const s = pnState();
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('showWireNames', false);
+  c.sb.HDiagram.setViewOption('showWireNumbers', false);
+  c.draw();
+  eq(JSON.stringify(s).indexOf('showWireNames'), -1, 'anahtar proje durumuna sızmış');
+  eq(JSON.stringify(s).indexOf('showWireNumbers'), -1, 'anahtar proje durumuna sızmış');
+  const saved = JSON.parse(store['harness_viewopts_v1']);
+  eq(saved.showWireNames, false);
+  eq(saved.showWireNumbers, false);
+});
+
+t('Tercih yeniden açılışta korunur', () => {
+  const store = {};
+  const a = makeSandbox(store);
+  a.HDiagram.setViewOption('showWireNumbers', false);
+  const b = makeSandbox(store);
+  eq(b.HDiagram.getViewOption('showWireNumbers'), false);
+  eq(b.HDiagram.getViewOption('showWireNames'), true, 'dokunulmayan anahtar varsayılanında kalmalı');
+});
+
+/* ================= Net vurgusu: seçili öğe =================
+ *
+ * v2.9.0'da vurgu YALNIZCA fareyle çalışıyordu; fare kablodan ayrılınca
+ * kayboluyordu, yani vurguya bakarken şemayı gezmek mümkün değildi. Artık tek
+ * bir kablo / terminal / demet noktası seçmek de neti vurguluyor.
+ */
+console.log('\n--- Net vurgusu: seçili öğenin neti ---');
+
+/* Vurgu DOM sınıflarıyla uygulanır; sahte DOM'da svg kökündeki 'net-focus'
+ * işareti gözlemlenebilir tek iz. */
+const focused = (c) => !!c.svg.classes['net-focus'];
+
+t('Anahtar kapalıyken seçim net vurgusu açmaz', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  c.setState(s);
+  c.sb.HDiagram.setSelection({ type: 'wire', id: s.wires[0].id });
+  ok(!focused(c), 'anahtar kapalıyken vurgu açıldı');
+});
+
+t('Anahtar açıkken seçili kablonun neti vurgulanır', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('highlightNets', true);
+  c.sb.HDiagram.setSelection({ type: 'wire', id: s.wires[0].id });
+  ok(focused(c), 'seçili kablonun neti vurgulanmadı');
+});
+
+t('Seçim kalkınca vurgu da kalkar', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('highlightNets', true);
+  c.sb.HDiagram.setSelection({ type: 'wire', id: s.wires[0].id });
+  ok(focused(c), 'ön koşul: vurgu açık olmalı');
+  c.sb.HDiagram.setSelections([]);
+  ok(!focused(c), 'seçim kalktı ama vurgu kaldı');
+});
+
+t('Anahtar kapatılınca duran vurgu temizlenir', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('highlightNets', true);
+  c.sb.HDiagram.setSelection({ type: 'wire', id: s.wires[0].id });
+  ok(focused(c), 'ön koşul');
+  c.sb.HDiagram.setViewOption('highlightNets', false);
+  ok(!focused(c), 'anahtar kapandı ama vurgu kaldı');
+});
+
+t('Konektör seçimi net vurgusu açmaz (tüm şemayı boyardı)', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('highlightNets', true);
+  c.sb.HDiagram.setSelection({ type: 'connector', id: s.connectors[0].id });
+  ok(!focused(c), 'konektör seçimi tüm neti vurguladı');
+});
+
+t('Terminal seçimi netini vurgular', () => {
+  const c = makeCanvas({});
+  const s = HSchema.createEmpty();
+  const j1 = c.sb.HSchema.addConnector(s, { refDes: 'J1', pinCount: 2 });
+  const e1 = c.sb.HSchema.addTerminal(s, { refDes: 'E1', type: 'ring' });
+  c.sb.HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: j1.id, pinId: c.sb.HSchema.signalPins(j1)[0].id },
+    endB: { kind: 'terminal', refId: e1.id }
+  });
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('highlightNets', true);
+  c.sb.HDiagram.setSelection({ type: 'terminal', id: e1.id });
+  ok(focused(c), 'terminal seçiminde net vurgulanmadı');
+});
+
+t('Çoklu seçimde vurgu açılmaz', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  wire(s, s.connectors[0], 1, s.connectors[1], 1);
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('highlightNets', true);
+  c.sb.HDiagram.setSelections([
+    { type: 'wire', id: s.wires[0].id }, { type: 'wire', id: s.wires[1].id }
+  ]);
+  ok(!focused(c), 'çoklu seçimde vurgu açıldı');
+});
+
 /* ================= Görünüm çubuğu ve kısayollar ================= */
 
 console.log('\n--- Görünüm çubuğu: sıra, simge ve kısayol harfleri ---');
@@ -1075,8 +1373,14 @@ t('Kısayol harfleri mevcut çıplak tuşlarla çakışmaz', () => {
 
 t('VIEW_BAR istenen sırayı ve düğme takımını verir', () => {
   const ids = HDiagram.VIEW_BAR.map((o) => o.id);
-  eq(ids.join(','), ['highlightNets', 'dashUndefinedRoutes', 'showPartNumbers',
-    'showCoverings', 'showDestinations', 'showComponentIds', 'showWarnings'].join(','));
+  eq(ids.join(','), ['showWireNames', 'showWireNumbers', 'dashUndefinedRoutes',
+    'showPartNumbers', 'showCoverings', 'showDestinations', 'showWarnings'].join(','));
+});
+
+/* Çubuk dokuz düğmeyi (Ekrana Sığdır + anahtarlar + taşma) geçerse kanvası
+ * kapatmaya başlıyor; bu yüzden anahtar sayısı yedide tutulur. */
+t('Çubuk yedi anahtarı geçmez', () => {
+  ok(HDiagram.VIEW_BAR.length <= 7, 'çubukta ' + HDiagram.VIEW_BAR.length + ' anahtar var');
 });
 
 t('Çubuktaki her anahtarın simgesi ve kısayolu var, simge sette tanımlı', () => {
@@ -1090,10 +1394,29 @@ t('Çubuktaki her anahtarın simgesi ve kısayolu var, simge sette tanımlı', (
 
 t('Çubuğa girmeyen anahtarlar panelden erişilebilir kalır', () => {
   const barIds = HDiagram.VIEW_BAR.map((o) => o.id);
-  ['showGrid', 'snapToGrid', 'showLengths', 'showPinNumbers'].forEach((id) => {
+  ['showGrid', 'snapToGrid', 'showLengths', 'showPinNumbers',
+    'highlightNets', 'showComponentIds'].forEach((id) => {
     ok(barIds.indexOf(id) < 0, id + ' çubukta olmamalı');
     ok(HDiagram.VIEW_OPTIONS.some((o) => o.id === id), id + ' panelde de yok');
   });
+});
+
+/* Netleri Vurgula çubuktan İNDİRİLDİ, silinmedi: özelliği yok etmek geri
+ * alınamaz, çubuktan indirmek geri alınabilir bir karardır. */
+t('Netleri Vurgula çubukta değil ama panelde ve kısayolda duruyor', () => {
+  const opt = HDiagram.VIEW_OPTIONS.find((o) => o.id === 'highlightNets');
+  ok(opt, 'highlightNets VIEW_OPTIONS\'tan silinmiş');
+  ok(!HDiagram.VIEW_BAR.some((o) => o.id === 'highlightNets'), 'hâlâ çubukta');
+  eq(opt.key, 'N', 'kısayolu kaybolmuş');
+  eq(opt.def, false);
+  ok(opt.group && opt.hint.length > 10, 'panel bilgisi eksik');
+});
+
+t('Netleri Vurgula anahtarı hâlâ çalışıyor (aç / kapa)', () => {
+  const sb = makeSandbox({});
+  eq(sb.HDiagram.toggleViewOption('highlightNets'), true);
+  eq(sb.HDiagram.getViewOption('highlightNets'), true);
+  eq(sb.HDiagram.toggleViewOption('highlightNets'), false);
 });
 
 t('DRC imzası elektriksel alan değişince değişir (rozet önbelleği bayatlamaz)', () => {

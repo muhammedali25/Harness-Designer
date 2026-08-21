@@ -20,9 +20,33 @@
  * KAYIT ALANLARI
  *   contacts  kavite (kontak) sayısı
  *   sizes     { kontakBoyutu: adet }  — bilinmiyorsa null
+ *   cavities  { kaviteEtiketi: kontakBoyutu } — KAVİTE BAZINDA boyut haritası;
+ *             yalnızca üretici/standart gösteriminden BİREBİR bilinen düzenlerde
+ *             doldurulur, aksi halde alan hiç bulunmaz (bkz. aşağıdaki not)
  *   rows      sıra dağılımı (sıra tabanlı yerleşimlerde), yoksa null
  *   source    kaydın dayandığı kaynak
  *   note      ek açıklama / doğrulama uyarısı
+ *   sizesVerified  (isteğe bağlı) kavite BOYUTU dağılımı ayrıca doğrulanmış mı?
+ *             Yazılmamışsa `verified` alanı geçerlidir.
+ *
+ * KAVİTE BOYUTU — NE ZAMAN KARAR VERİLİR, NE ZAMAN VERİLMEZ
+ *   MIL-DTL-38999 gibi ailelerde tek bir insert düzeninde FARKLI boyutlarda
+ *   kaviteler karışık bulunabilir (ör. 4 adet #16 + 12 adet #22D). Bu tabloda
+ *   bir kavitenin hangi boyutu kabul ettiği ANCAK şu iki durumda bilinir:
+ *
+ *     1) Düzen TEK BOYUTLUDUR (sizes tek anahtarlı ve adedi kavite sayısına
+ *        eşittir) -> her kavite o boyutu kabul eder. Bu bir çıkarımdır, veri
+ *        uydurması değildir: düzende başka boyut yoktur.
+ *     2) Kayıtta `cavities` haritası vardır -> o etiketin boyutu haritadan
+ *        okunur.
+ *
+ *   Bunların dışında (karışık boyutlu ama haritası olmayan düzen, sizes null,
+ *   doğrulanmamış boyut dağılımı) kavite boyutu BİLİNMİYOR sayılır; sorgular
+ *   `known: false` ve Türkçe bir gerekçe döndürür. Denetim (core/drc.js) bu
+ *   durumda BULGU ÜRETMEZ — eksik veriden karar çıkarılmaz.
+ *
+ *   `sizes` anahtarı 'özel' olan kaviteler (kombine-D koaksiyel / güç yuvası)
+ *   bir MIL kontak boyutu belirtmez; bu kaviteler de "bilinmiyor" sayılır.
  */
 (function () {
   /* ================= Aileler ================= */
@@ -153,6 +177,17 @@
       /* Kombine (combo-D): sinyal + güç / koaksiyel kaviteler bir arada */
       'DB-13W3': {
         contacts: 13, sizes: { '20': 10, 'özel': 3 }, rows: null, verified: true, source: SCOMBO,
+        /* KAVİTE HARİTASI — kaynak: kombine-D gösteriminin kendisi. 13W3'te
+         * sinyal kaviteleri 1…10 diye NUMARALANIR, özel (koaksiyel/güç)
+         * kaviteleri ise A1, A2, A3 diye HARFLENİR; bu ayrım gösterimin
+         * tanımıdır ve tüm üreticilerde aynıdır. Özel kavitenin kontağı
+         * (koaksiyel ya da #8 güç) uygulamaya göre değiştiği için 'özel'
+         * bırakılmıştır — o kavitelerde boyut kararı VERİLMEZ. */
+        cavities: {
+          '1': '20', '2': '20', '3': '20', '4': '20', '5': '20',
+          '6': '20', '7': '20', '8': '20', '9': '20', '10': '20',
+          'A1': 'özel', 'A2': 'özel', 'A3': 'özel'
+        },
         note: '10 sinyal + 3 koaksiyel/güç kavitesi; DB kabuk. Özel kavite kontağı (koaksiyel veya #8 güç) uygulamaya göre seçilir'
       },
       '24W7': {
@@ -254,6 +289,187 @@
     return Object.keys(rec.sizes).map((k) => ({ size: k, count: rec.sizes[k] }));
   }
 
+  /* ================= Kavite boyutu =================
+   *
+   * Karar kuralları için dosya başındaki "KAVİTE BOYUTU" notuna bakınız.
+   * Buradaki fonksiyonların TAMAMI, bilgi kesin değilse `known: false` döner;
+   * hiçbiri eksik veriden boyut TÜRETMEZ.
+   */
+
+  /* MIL kontak boyutu belirtmeyen kavite (kombine-D koaksiyel / güç yuvası) */
+  const SPECIAL_SIZE = 'özel';
+
+  /* '#22D', ' 22d ', 'Size 20' -> '22D' / '20'. Karşılaştırma bunun üstünden. */
+  function normSize(v) {
+    if (v == null) return '';
+    let s = String(v).trim().replace(/^#/, '').replace(/^size\s+/i, '');
+    if (!s) return '';
+    if (s.toLocaleLowerCase('tr') === SPECIAL_SIZE) return SPECIAL_SIZE;
+    return s.toUpperCase();
+  }
+
+  /* Kavite etiketi karşılaştırması ('a1' ile 'A1' aynı kavitedir). */
+  function normCavityLabel(v) {
+    return v == null ? '' : String(v).trim().toUpperCase();
+  }
+
+  /* Kayıttaki boyut dağılımına güvenilir mi? sizesVerified yazılmamışsa
+   * kaydın genel `verified` değeri geçerlidir. */
+  function sizesVerifiedOf(rec) {
+    if (!rec) return false;
+    return rec.sizesVerified != null ? !!rec.sizesVerified : !!rec.verified;
+  }
+
+  /* Düzen tek boyutlu mu? Öyleyse o boyut, değilse null.
+   * Tek anahtar VE adedi kavite sayısına eşit olmalıdır; aksi halde tabloda
+   * sayılmamış başka boyutta kaviteler olabilir. */
+  function uniformSizeOf(rec) {
+    if (!rec || !rec.sizes) return null;
+    const keys = Object.keys(rec.sizes);
+    if (keys.length !== 1) return null;
+    if (rec.sizes[keys[0]] !== rec.contacts) return null;
+    const s = normSize(keys[0]);
+    return s === SPECIAL_SIZE ? null : s;
+  }
+
+  /* Bir kavitenin kabul ettiği kontak boyutu.
+   *   { size, known, reason, source }
+   * known=false ise `size` null'dır ve `reason` Türkçe gerekçedir. */
+  function cavitySizeIn(rec, label) {
+    if (!rec) return { size: null, known: false, reason: 'insert düzeni çözülemedi', source: '' };
+    if (!rec.sizes) {
+      return { size: null, known: false, source: '',
+        reason: 'bu düzen için kavite boyutu tanımlı değil' };
+    }
+    if (!sizesVerifiedOf(rec)) {
+      return { size: null, known: false, source: '',
+        reason: 'düzenin kontak boyutu dağılımı doğrulanmamış (' + rec.code + ')' };
+    }
+    const lbl = normCavityLabel(label);
+    if (rec.cavities && lbl) {
+      const keys = Object.keys(rec.cavities);
+      for (let i = 0; i < keys.length; i++) {
+        if (normCavityLabel(keys[i]) !== lbl) continue;
+        const s = normSize(rec.cavities[keys[i]]);
+        if (s === SPECIAL_SIZE) {
+          return { size: null, known: false, source: 'kavite haritası',
+            reason: 'özel kavite (koaksiyel / güç); kontak boyutu uygulamaya göre seçilir' };
+        }
+        return { size: s, known: true, reason: '', source: 'kavite haritası' };
+      }
+    }
+    const uni = uniformSizeOf(rec);
+    if (uni) return { size: uni, known: true, reason: '', source: 'tek boyutlu düzen' };
+    if (rec.cavities) {
+      return { size: null, known: false, source: '',
+        reason: 'kavite ' + (label || '?') + ' düzenin kavite haritasında yok' };
+    }
+    return { size: null, known: false, source: '',
+      reason: 'karışık boyutlu düzen (' + rec.code + '); kavite haritası tanımlı değil' };
+  }
+
+  /* Düzen bu kontak boyutunu HİÇ içeriyor mu?  true | false | null(bilinmiyor)
+   * Kavite bazında karar veremesek bile "bu boyut bu insertte yok" kararı
+   * yalnızca `sizes` ile verilebilir. */
+  function acceptsSizeIn(rec, size) {
+    if (!rec || !rec.sizes || !sizesVerifiedOf(rec)) return null;
+    const want = normSize(size);
+    if (!want) return null;
+    const keys = Object.keys(rec.sizes).map(normSize);
+    if (keys.indexOf(want) >= 0) return true;
+    /* 'özel' kavitenin kontağı bilinmiyor; onun boyutu olabilir -> karar yok. */
+    if (keys.indexOf(SPECIAL_SIZE) >= 0) return null;
+    return false;
+  }
+
+  /* Düzende bu boyuttan kaç kavite var? Bilinmiyorsa null. */
+  function sizeCapacityIn(rec, size) {
+    if (!rec || !rec.sizes || !sizesVerifiedOf(rec)) return null;
+    const want = normSize(size);
+    const keys = Object.keys(rec.sizes);
+    for (let i = 0; i < keys.length; i++) {
+      if (normSize(keys[i]) === want) return rec.sizes[keys[i]];
+    }
+    return null;
+  }
+
+  /* Aile + düzen kodu ile dışarıya açılan sarmalayıcılar */
+  function cavitySize(family, code, label) { return cavitySizeIn(lookup(family, code), label); }
+  function acceptsSize(family, code, size) { return acceptsSizeIn(lookup(family, code), size); }
+  function sizeCapacity(family, code, size) { return sizeCapacityIn(lookup(family, code), size); }
+
+  /* Konektörün BİR pini için kavite boyutu. rec verilmezse forConnector ile
+   * çözülür (döngüde her pin için yeniden çözmemek için dışarıdan verilebilir). */
+  function pinCavitySize(conn, pin, rec) {
+    const r = rec !== undefined ? rec : forConnector(conn);
+    const label = (pin && (pin.cavity || pin.num)) || '';
+    return cavitySizeIn(r, label);
+  }
+
+  /* Konektörün tamamı için kavite boyutu raporu — hem denetim (core/drc.js)
+   * hem yüz diyagramı (ui/faces.js) bu tek girişi kullanır.
+   *
+   *   arrangement   çözülen düzen kaydı (yoksa null)
+   *   decidable     düzen çözüldü VE boyut dağılımı doğrulanmış mı
+   *   reason        decidable=false ise Türkçe gerekçe
+   *   pins[]        { pin, num, expected, expectedKnown, expectedReason,
+   *                   actual, status }
+   *                 status: 'ok' | 'mismatch' | 'not-in-insert' |
+   *                         'unknown-cavity' | 'no-contact-size'
+   *   capacity[]    { size, have, used }  yalnızca AŞIM olanlar
+   */
+  function connectorSizeReport(conn) {
+    const out = {
+      arrangement: null, family: null, code: null,
+      decidable: false, reason: 'insert düzeni çözülemedi',
+      pins: [], mismatches: [], capacity: []
+    };
+    if (!conn) return out;
+
+    const rec = forConnector(conn);
+    out.arrangement = rec;
+    if (rec) {
+      out.family = rec.family;
+      out.code = rec.code;
+      if (!rec.sizes) out.reason = 'bu düzen için kavite boyutu tanımlı değil';
+      else if (!sizesVerifiedOf(rec)) out.reason = 'düzenin kontak boyutu dağılımı doğrulanmamış';
+      else { out.decidable = true; out.reason = ''; }
+    }
+
+    const pins = (Array.isArray(conn.pins) ? conn.pins : []).filter((p) => p && !p.isShell);
+    const usedBySize = {};
+
+    pins.forEach((p) => {
+      const exp = cavitySizeIn(rec, p.cavity || p.num);
+      const actual = normSize(p.contactSize);
+      let status;
+      if (!actual) status = 'no-contact-size';
+      else if (exp.known) status = (exp.size === actual) ? 'ok' : 'mismatch';
+      else if (acceptsSizeIn(rec, actual) === false) status = 'not-in-insert';
+      else status = 'unknown-cavity';
+
+      const row = {
+        pin: p, pinId: p.id, num: p.num || '',
+        expected: exp.size, expectedKnown: exp.known, expectedReason: exp.reason,
+        expectedSource: exp.source, actual: actual || null, status: status
+      };
+      out.pins.push(row);
+      if (status === 'mismatch' || status === 'not-in-insert') out.mismatches.push(row);
+      if (actual) usedBySize[actual] = (usedBySize[actual] || 0) + 1;
+    });
+
+    /* Kapasite: karışık düzende "bu boyuttan insertte olduğundan fazla kavite
+     * kullanılmış" durumu, kavite haritası olmasa bile yakalanabilir. */
+    Object.keys(usedBySize).forEach((size) => {
+      const have = sizeCapacityIn(rec, size);
+      if (have == null) return;
+      if (usedBySize[size] <= have) return;
+      out.capacity.push({ size: size, have: have, used: usedBySize[size] });
+    });
+
+    return out;
+  }
+
   /* Verilen kavite sayısına uyan düzen kodları */
   function byContactCount(family, n) {
     const fam = normFamily(family);
@@ -292,13 +508,28 @@
     return conn.pins.filter((p) => !p.isShell).length;
   }
 
+  /* Düzen kodu kabuk boyutuyla başlıyor mu? ('15-35' -> kabuk 15)
+   * Yalnızca "<sayı>-<sayı>" biçimli kodlar için anlamlıdır; Micro-D / D-Sub
+   * kodları kabuk boyutu taşımaz, onlarda karar verilmez (null). */
+  function codeShellSize(code) {
+    const m = /^(\d+)-/.exec(String(code || ''));
+    return m ? m[1] : null;
+  }
+
   /* Konektöre karşılık gelen düzen kaydı.
    *   1) Konektörde düzen kodu yazılıysa doğrudan onunla,
    *   2) yoksa kabuk boyutu + kavite sayısıyla eşleştirerek bulunur.
-   * Tek bir aday kalmıyorsa null döner (yanlış eşleşme yerine boş sonuç). */
+   * Tek bir aday kalmıyorsa null döner (yanlış eşleşme yerine boş sonuç).
+   *
+   * KABUK BOYUTU ELEMESİ ADAY SAYISINDAN BAĞIMSIZDIR: eskiden bu süzgeç
+   * yalnızca birden çok aday varken uygulanıyordu ve kabuk 13'lük 6 pinli bir
+   * D38999, tek aday olduğu için kabuk 9'un '9-35' düzenine eşleşiyordu.
+   * Yanlış düzen, yanlış kavite boyutu ve yanlış alarm demektir. */
   function forConnector(conn, family) {
     const fam = normFamily(family) || familyOf(conn);
     if (!fam || !conn) return null;
+
+    const shellSize = conn.shell && conn.shell.size ? String(conn.shell.size).trim() : '';
 
     const code = codeOf(conn, fam);
     if (code) {
@@ -311,10 +542,12 @@
     let cands = byContactCount(fam, n);
     if (!cands.length) return null;
 
-    const size = conn.shell && conn.shell.size ? String(conn.shell.size).trim() : '';
-    if (size && cands.length > 1) {
-      const bySize = cands.filter((c) => c.indexOf(size + '-') === 0);
-      if (bySize.length) cands = bySize;
+    if (shellSize) {
+      cands = cands.filter((c) => {
+        const cs = codeShellSize(c);
+        return cs === null || cs === shellSize;
+      });
+      if (!cands.length) return null;
     }
     /* Doğrulanmış kayıt varsa onu tercih et */
     if (cands.length > 1) {
@@ -337,8 +570,12 @@
   }
 
   window.HInserts = {
-    ARRANGEMENTS, FAMILIES, FAMILY_ALIASES, CODE_ALIASES, LAYOUT_FAMILY,
+    ARRANGEMENTS, FAMILIES, FAMILY_ALIASES, CODE_ALIASES, LAYOUT_FAMILY, SPECIAL_SIZE,
     lookup, list, entries, families, contactsOf, sizeGroups, byContactCount,
-    familyOf, codeOf, forConnector, label, normFamily, normCode
+    familyOf, codeOf, forConnector, label, normFamily, normCode,
+    /* Kavite boyutu */
+    normSize, uniformSizeOf, sizesVerifiedOf,
+    cavitySize, cavitySizeIn, acceptsSize, acceptsSizeIn,
+    sizeCapacity, sizeCapacityIn, pinCavitySize, connectorSizeReport
   };
 })();

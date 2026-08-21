@@ -100,8 +100,11 @@
    * Kanvasın sağ altındaki hızlı erişim çubuğu (app.js buildViewBar) aynı
    * listeden üretilir; ORADA yer alacak anahtarlar 'bar' sırası, 'icon' simge
    * adı ve 'key' tek harflik kısayol taşır. Çubuğa girmeyenler (Izgara,
-   * Yapıştır, Ölçüler, Pin Numaraları) yalnızca panelden erişilir — çubuk
-   * dokuz düğmeyi geçerse kanvası kapatmaya başlıyor.
+   * Yapıştır, Ölçüler, Pin Numaraları, Netleri Vurgula, Eleman ID'leri)
+   * yalnızca panelden erişilir — çubuk dokuz düğmeyi geçerse kanvası
+   * kapatmaya başlıyor. Çubuk kotası doluyken yeni anahtar eklemek, eskisini
+   * çıkarmayı gerektirir; ÇIKARILAN ANAHTAR SİLİNMEZ, yalnızca panele iner
+   * (kısayolu da çalışmaya devam eder).
    *
    * KISAYOL HARFLERİ: tümü tek harf ve BENZERSİZ; mevcut kısayollarla
    * çakışmazlar (uygulama menüsündeki accelerator'ların hepsi Ctrl'lü ya da
@@ -119,29 +122,51 @@
       id: 'snapToGrid', tr: 'Izgaraya Yapıştır', short: 'Yapıştır', group: 'Kanvas', canvas: true,
       def: true, hint: 'Taşınan öğeler ızgara adımlarına oturur.'
     },
+    /* Net vurgusu ÇUBUKTAN İNDİRİLDİ (v2.9.0'da bar: 1 idi): yalnızca fareyle
+     * üstüne gelindiğinde çalıştığı için tek tıklık bir anahtara değmiyordu.
+     * Özellik silinmedi — panelde ve N kısayolunda duruyor, ayrıca artık
+     * SEÇİLİ öğenin netini de vurguluyor (bkz. selectionNet). */
     {
       id: 'highlightNets', tr: 'Netleri Vurgula', short: 'Net', group: 'Vurgulama',
-      bar: 1, icon: 'net', key: 'N',
-      def: false, hint: 'Fare bir kablonun veya pinin üstüne gelince aynı nete bağlı tüm kablolar vurgulanır.'
+      icon: 'net', key: 'N',
+      def: false, hint: 'Seçtiğiniz kablonun / noktanın ve farenin üstünde durduğu ucun neti vurgulanır, geri kalan kablolar soluklaşır.'
     },
     {
       id: 'dashUndefinedRoutes', tr: 'Tanımsız Güzergâhları Kesikli Göster', short: 'Tanımsız',
-      group: 'Kablo Gösterimi', bar: 2, icon: 'dashed', key: 'U',
+      group: 'Kablo Gösterimi', bar: 3, icon: 'dashed', key: 'U',
       def: false, hint: 'Uzunluğu girilmemiş veya güzergâhı tanımlanmamış kablolar kesikli çizilir.'
     },
     {
       id: 'showCoverings', tr: 'Kaplamaları Göster', short: 'Kaplama', group: 'Kablo Gösterimi',
-      bar: 4, icon: 'covering', key: 'C',
+      bar: 5, icon: 'covering', key: 'C',
       def: false, hint: 'Kablo kılıfı / örgü / makaron ve ortak ekran kaplamaları kanvasta çizilir.'
     },
     {
       id: 'showPartNumbers', tr: 'Parça Numaralarını Göster', short: 'P/N', group: 'Etiketler',
-      bar: 3, icon: 'partNo', key: 'P',
+      bar: 4, icon: 'partNo', key: 'P',
       def: true, hint: 'Konektör, terminal, nokta ve elemanlarda üretici parça numarası ile EHSİM stok numarası görünür.'
+    },
+    /* Kablo adı, ölçü satırı ve balon numarası aynı etiketin üç katmanıdır;
+     * panelde de çubukta da bu sırayla dururlar (üst satır → alt satır → balon). */
+    {
+      id: 'showWireNames', tr: 'Kablo Adlarını Göster', short: 'Kablo Adı', group: 'Etiketler',
+      bar: 1, icon: 'wireLabel', key: 'A',
+      def: true, hint: 'Kablonun üstündeki ad kutusu (hesaplanan bağlantı adı) çizilir.'
     },
     {
       id: 'showLengths', tr: 'Uzunlukları Göster', short: 'Ölçü', group: 'Etiketler',
-      def: true, hint: 'Kablo etiketinin altındaki uzunluk / AWG / renk satırı gösterilir.'
+      def: true, hint: 'Kablo etiketinin altındaki uzunluk / AWG / renk satırı gösterilir. Ad kapalıyken bu satır adın yerine çıkar.'
+    },
+    /* Balon numarası VARSAYILAN AÇIK bırakıldı, çünkü süs değil ATIFTIR:
+     * aynı sayı PDF'teki Bağlantı Listesi'nin "#" sütununda ve wiring diagram
+     * balonunda da yazıyor (üçü de kablonun proje içindeki sırası). PDF'in blok
+     * şema yaprağı kanvas SVG'sinin kopyasıdır; varsayılanı kapatmak, numarasız
+     * bir çizimle numaralı bir liste basmak olurdu. Rahatsız eden kullanıcı tek
+     * tuşla (B) kapatır, tercih localStorage'da kalıcıdır. */
+    {
+      id: 'showWireNumbers', tr: 'Kablo Numaralarını Göster', short: 'Numara', group: 'Etiketler',
+      bar: 2, icon: 'balloonNo', key: 'B',
+      def: true, hint: 'Kablo etiketinin yanındaki kırmızı balon numarası çizilir; bu sayı Bağlantı Listesi\'ndeki "#" sütunuyla aynıdır.'
     },
     {
       id: 'showPinNumbers', tr: 'Pin Numaralarını Göster', short: 'Pin', group: 'Etiketler',
@@ -152,12 +177,15 @@
      * projelerde kutuların içini doldurur. */
     {
       id: 'showDestinations', tr: 'Hedefleri Göster', short: 'Hedef', group: 'Etiketler',
-      bar: 5, icon: 'destination', key: 'D',
+      bar: 6, icon: 'destination', key: 'D',
       def: false, hint: 'Her uca bağlı kablonun karşı ucu, pinin yanında kısa biçimde yazılır (ör. → J2-5).'
     },
+    /* Eleman ID'si de çubuktan indirildi: hata ayıklama / dış veri eşleştirme
+     * aracı, günlük çizim işinde çevrilmiyor. Kısayolu (I) ve paneldeki yeri
+     * duruyor. */
     {
       id: 'showComponentIds', tr: 'Eleman ID\'lerini Göster', short: 'ID', group: 'Etiketler',
-      bar: 6, icon: 'hash', key: 'I',
+      icon: 'hash', key: 'I',
       def: false, hint: 'Ref Des yanında öğenin iç kimliği (id) görünür — hata ayıklama ve dış veri eşleştirmesi için.'
     },
     {
@@ -228,7 +256,7 @@
     if (viewOpts[id] === next) return true;
     viewOpts[id] = next;
     saveViewOptions();
-    if (id === 'highlightNets' && !next) clearNetHighlight();
+    if (id === 'highlightNets' && !next) clearAllNetHighlight();
     applyCanvasViewOptions();
     render();
     notifyViewOption(id, next);
@@ -267,6 +295,8 @@
   let searchKeys = null;
   /* Fare ile vurgulanan net: { wires: Set, ends: Set } */
   let hoverNet = null;
+  /* Seçimden gelen net — fare kanvastan çekilince kaybolmaz (bkz. selectionNet). */
+  let pinnedNet = null;
 
   /* ================= Yardımcılar ================= */
 
@@ -1486,38 +1516,59 @@
     /* Etiket — konumu planWireLabels tarafından çakışmasız seçilir (bkz. o
        bölümdeki tasarım notu). Plan yoksa (eski çağrı yolu) eğrinin ortası. */
     const label = HSchema.computeWireLabel(state, w);
-    const p = plan || {
-      x: bezierAt(a, c1, c2, b, 0.5).x, y: bezierAt(a, c1, c2, b, 0.5).y,
-      boxW: Math.max(34, label.length * 6.1 + 10), withDim: getViewOption('showLengths')
-    };
+    const showName = getViewOption('showWireNames');
+    const p = plan || (function () {
+      const m = bezierAt(a, c1, c2, b, 0.5);
+      const dimOn = getViewOption('showLengths') && !!dimTxt;
+      return {
+        x: m.x, y: m.y, withName: showName, withDim: dimOn,
+        boxW: showName ? labelBoxW(label) : (dimOn ? labelBoxW(dimTxt) : 0)
+      };
+    })();
     const mid = { x: p.x, y: p.y };
     const boxW = p.boxW;
+    /* Plan alanı yoksa (dışarıdan gelen eski plan nesnesi) ad çizilir. */
+    const withName = p.withName !== false;
+    const withDim = !!p.withDim && !!dimTxt;
+    const hasBox = withName || withDim;
 
     /* Etiket çakışma yüzünden hattan uzaklaştıysa ince bir bağlantı çizgisiyle
      * kendi kablosuna bağlanır; yoksa hangi etiketin hangi kabloya ait olduğu
-     * kalabalıkta okunmaz. */
-    if (p.dy) {
+     * kalabalıkta okunmaz. Kutu hiç çizilmiyorsa kılavuz çizgisi de çizilmez:
+     * hiçbir şeye gitmeyen çizgi kırık çizim gibi durur. */
+    if (p.dy && hasBox) {
       const anchorY = mid.y - p.dy;
-      const boxEdge = p.dy > 0 ? (mid.y - 17) : (mid.y + (p.withDim ? 16 : -3));
+      const boxEdge = p.dy > 0 ? (mid.y - 17) : (mid.y + (withName && withDim ? 16 : -3));
       el('path', {
         d: 'M ' + mid.x + ' ' + anchorY + ' L ' + mid.x + ' ' + boxEdge,
         class: 'wire-label-leader'
       }, g).style.pointerEvents = 'none';
     }
 
-    el('rect', { x: mid.x - boxW / 2, y: mid.y - 17, width: boxW, height: 14, rx: 3, class: 'wire-label-bg' }, g)
-      .style.pointerEvents = 'none';
-    const lt = el('text', {
-      x: mid.x, y: mid.y - 6.5, 'text-anchor': 'middle',
-      class: 'wire-label' + (isSearchHit('wire', w.id) ? ' search-hit-text' : '')
-    }, g);
-    lt.textContent = label;
-    lt.style.pointerEvents = 'none';
+    /* Ad kutusu. Ad kapalı ama ölçü açıksa kutu KALIR ve içine ölçü satırı
+     * yazılır (aşağıda): ölçü, adın bıraktığı yere yükselir. Böylece iki
+     * anahtar birbirinden bağımsız çalışır ve "adsız ama ölçülü" kablo, hattın
+     * üstünde boşlukta yüzen bir yazı olmaz. İkisi de kapalıysa kutu yok. */
+    if (hasBox) {
+      el('rect', { x: mid.x - boxW / 2, y: mid.y - 17, width: boxW, height: 14, rx: 3, class: 'wire-label-bg' }, g)
+        .style.pointerEvents = 'none';
+    }
+    if (withName) {
+      const lt = el('text', {
+        x: mid.x, y: mid.y - 6.5, 'text-anchor': 'middle',
+        class: 'wire-label' + (isSearchHit('wire', w.id) ? ' search-hit-text' : '')
+      }, g);
+      lt.textContent = label;
+      lt.style.pointerEvents = 'none';
+    }
 
     /* Ölçü satırı: uzunluk | AWG | renk. Kalabalıkta plan bu satırı kapatır;
        bilgi kaybolmaz, hattın ipucunda (<title>) durur. */
-    if (p.withDim && dimTxt) {
-      const dim = el('text', { x: mid.x, y: mid.y + 13, class: 'wire-dim-text', 'text-anchor': 'middle' }, g);
+    if (withDim) {
+      const dim = el('text', {
+        x: mid.x, y: withName ? (mid.y + 13) : (mid.y - 6.5),
+        class: 'wire-dim-text' + (withName ? '' : ' wire-dim-solo'), 'text-anchor': 'middle'
+      }, g);
       dim.textContent = dimTxt;
       dim.style.pointerEvents = 'none';
     }
@@ -1531,13 +1582,17 @@
       cvt.style.pointerEvents = 'none';
     }
 
-    /* Balon numarası */
-    const bx = mid.x + boxW / 2 + 13;
-    const by = mid.y - 10;
-    el('circle', { cx: bx, cy: by, r: 8.5, class: 'balloon-circle' }, g).style.pointerEvents = 'none';
-    const bt = el('text', { x: bx, y: by + 3.4, class: 'balloon-text', 'text-anchor': 'middle' }, g);
-    bt.textContent = index + 1;
-    bt.style.pointerEvents = 'none';
+    /* Balon numarası — kablonun proje içindeki SIRASI. Aynı sayı wiring
+     * diagram balonunda ve PDF Bağlantı Listesi'nin "#" sütununda da yazar;
+     * üç yaprağı birbirine bağlayan atıf budur. Anahtarla kapatılabilir. */
+    if (getViewOption('showWireNumbers')) {
+      const bx = mid.x + boxW / 2 + 13;
+      const by = mid.y - 10;
+      el('circle', { cx: bx, cy: by, r: 8.5, class: 'balloon-circle' }, g).style.pointerEvents = 'none';
+      const bt = el('text', { x: bx, y: by + 3.4, class: 'balloon-text', 'text-anchor': 'middle' }, g);
+      bt.textContent = index + 1;
+      bt.style.pointerEvents = 'none';
+    }
 
     /* Uyarı rozeti (DRC) */
     if (warnMapThisFrame) drawWarnBadge(g, mid.x - boxW / 2 - 12, mid.y - 10, warnOf('wire', w.id));
@@ -1651,28 +1706,66 @@
     return netCache;
   }
 
+  /* Vurgulanan net: fare her zaman önceliklidir, fare bir yerde değilse seçim
+   * devam eder. İkisi de yoksa vurgu kapalıdır. */
+  function activeNet() {
+    return hoverNet || pinnedNet;
+  }
+
   /* Vurguyu DOM sınıflarıyla uygular; yeniden çizim yapmaz (fare hareketinde
    * her karede tam render pahalıdır). */
   function applyNetHighlight() {
     if (!svg) return;
-    const on = !!(hoverNet && hoverNet.wires && hoverNet.wires.size);
+    const net = activeNet();
+    const on = !!(net && net.wires && net.wires.size);
     svg.classList.toggle('net-focus', on);
     const groups = wiresEl ? wiresEl.querySelectorAll('g.wire-group') : [];
     Array.prototype.forEach.call(groups, (g) => {
-      const hit = on && hoverNet.wires.has(g.getAttribute('data-id'));
+      const hit = on && net.wires.has(g.getAttribute('data-id'));
       g.classList.toggle('net-hi', !!hit);
       g.classList.toggle('net-dim', on && !hit);
     });
     const dots = entsEl ? entsEl.querySelectorAll('.pin-dot[data-end]') : [];
     Array.prototype.forEach.call(dots, (d) => {
-      d.classList.toggle('net-hi', on && hoverNet.ends.has(d.getAttribute('data-end')));
+      d.classList.toggle('net-hi', on && net.ends.has(d.getAttribute('data-end')));
     });
   }
 
+  /* Fare vurgusunu bırakır; seçimden gelen vurgu varsa ONA düşer. */
   function clearNetHighlight() {
     if (!hoverNet) return;
     hoverNet = null;
     applyNetHighlight();
+  }
+
+  /* Her iki kaynağı da kapatır (anahtar kapatıldığında). */
+  function clearAllNetHighlight() {
+    hoverNet = null;
+    pinnedNet = null;
+    applyNetHighlight();
+  }
+
+  /* SEÇİMDEN gelen net. v2.9.0'da vurgu yalnızca fareyle çalışıyordu: fare
+   * kablodan ayrılır ayrılmaz kayboluyordu, yani vurguya bakarken şemayı
+   * gezmek imkânsızdı — anahtarın "işe yaramaz" görünmesinin asıl nedeni
+   * buydu. Artık tek bir kablo / terminal / demet noktası seçmek neti kalıcı
+   * olarak vurguluyor.
+   *
+   * Yalnız TEK öğe seçiliyken çalışır; konektör seçimi kapsam dışıdır, çünkü
+   * bir konektör onlarca nete dokunur ve vurgu tüm şemayı boyardı. */
+  function selectionNet(state) {
+    if (!getViewOption('highlightNets')) return null;
+    if (selections.length !== 1) return null;
+    const sel = selections[0];
+    const info = netsOf(state);
+    if (sel.type === 'wire') {
+      const netId = info.byWire[sel.id];
+      return (netId && info.nets[netId]) || null;
+    }
+    if (sel.type === 'terminal' || sel.type === 'node') {
+      return info.nets[info.find(sel.type + ':' + sel.id + ':')] || null;
+    }
+    return null;
   }
 
   /* Bir kablo ya da uç için neti bulur ve vurgular. */
@@ -1821,6 +1914,12 @@
     const len = Number(w.lengthMm);
     if (!(len > 0)) return true;
     const hasRoute = Array.isArray(w.route) && w.route.length > 0;
+    /* 'segment' kipinde boy, telin geçtiği demet parçalarından TÜRETİLİR ve
+     * yolun ara noktası olmayabilir: iki varlık arasında doğrudan giden tel
+     * tek parçadan geçer, `route` haklı olarak boştur. Bu kip boş rota
+     * yüzünden "tanımsız güzergâh" sayılırsa, boyu düzgün türetilmiş teller
+     * kesikli çizilirdi. Boy zaten yukarıda denetleniyor. */
+    if (w.lengthMode === 'segment') return false;
     if (w.lengthMode && w.lengthMode !== 'manual' && !hasRoute) return true;
     return false;
   }
@@ -1846,7 +1945,8 @@
    */
 
   const LABEL_H_FULL = 32;        /* etiket + ölçü satırı yüksekliği */
-  const LABEL_H_SLIM = 16;        /* yalnız etiket */
+  const LABEL_H_SLIM = 16;        /* tek satır (ad ya da ölçü) */
+  const LABEL_H_NONE = 18;        /* ad ve ölçü kapalı: yalnız balon numarası */
   const LABEL_BALLOON_W = 24;     /* sağdaki balon numarası için ek genişlik */
   const LABEL_T_CANDS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82, 0.12, 0.88];
   /* Dikey adaylar merkezden dışa doğru genişler: 0, ∓34, ∓68 … ∓340.
@@ -1860,6 +1960,19 @@
   /* Bu sayının üstünde kablo varsa yerleştirme kapatılır (etiketler eski
    * kademeli yönteme düşer); amaç çok büyük projelerde kare süresini korumak. */
   const LABEL_PLAN_MAX_WIRES = 400;
+
+  /* Etiket kutusunun genişliği yazılan metne bağlıdır. Ad kapalıyken kutuya
+   * ölçü satırı yerleştiği için aynı hesap onun metniyle de çağrılır. */
+  function labelBoxW(text) {
+    return Math.max(34, String(text == null ? '' : text).length * 6.1 + 10);
+  }
+
+  /* Etiketin kaç satır tuttuğu, hangi anahtarların açık olduğuna bağlıdır. */
+  function labelH(withName, withDim) {
+    const lines = (withName ? 1 : 0) + (withDim ? 1 : 0);
+    if (lines >= 2) return LABEL_H_FULL;
+    return lines === 1 ? LABEL_H_SLIM : LABEL_H_NONE;
+  }
 
   /* ---- Dikdörtgen uzamsal dizini ----
    * Aday konumların her biri için TÜM yerleşmiş etiketleri taramak, 160
@@ -1957,10 +2070,16 @@
   }
 
   /* Saf geometri — DOM'a dokunmaz, test edilebilir.
-   * Dönen: { wireId: { x, y, boxW, withDim, rect, t, dy } } */
+   * Dönen: { wireId: { x, y, boxW, withName, withDim, rect, t, dy } }
+   *
+   * Kapalı anahtar yalnızca çizimi değil YER AYIRMAYI da kapatır: kablo adı
+   * kapalıyken görünmeyen bir kutu için hâlâ boşluk bırakılsaydı şema sebepsiz
+   * seyrek kalır, etiketler birbirinden kaçmaya devam ederdi. */
   function planWireLabels(state, opts) {
     opts = opts || {};
     const wantDim = opts.showLengths !== false;
+    const wantName = opts.showWireNames !== false;
+    const balloonW = opts.showWireNumbers === false ? 0 : LABEL_BALLOON_W;
     const wires = (state && state.wires) || [];
     const plan = {};
     if (!wires.length) return plan;
@@ -1980,7 +2099,10 @@
     wires.forEach((w, index) => {
       const label = HSchema.computeWireLabel(state, w);
       const dim = wireDimText(state, w);
-      const boxW = Math.max(34, String(label).length * 6.1 + 10);
+      const dimOn = wantDim && !!dim;
+      /* Kutuya ne yazılacaksa genişliği o belirler: ad açıksa ad, ad kapalı
+       * ama ölçü açıksa ölçü satırı (drawWire onu adın yerine yazar). */
+      const boxW = wantName ? labelBoxW(label) : (dimOn ? labelBoxW(dim) : 0);
       const geom = wireGeom(state, w);
 
       if (simple) {
@@ -1988,13 +2110,15 @@
         const t = 0.5 + ((index % 3) - 1) * 0.13;
         const p = geomPointAt(geom, t);
         plan[w.id] = {
-          x: p.x, y: p.y, boxW: boxW, withDim: wantDim && !!dim, t: t, dy: 0,
-          rect: { x: p.x - boxW / 2, y: p.y - 18, w: boxW + LABEL_BALLOON_W, h: LABEL_H_FULL }
+          x: p.x, y: p.y, boxW: boxW, withName: wantName, withDim: dimOn, t: t, dy: 0,
+          rect: { x: p.x - boxW / 2, y: p.y - 18, w: boxW + balloonW, h: labelH(wantName, dimOn) }
         };
         return;
       }
 
-      const best = bestSlot(geom, boxW, (wantDim && !!dim), placed, obstacles);
+      const best = bestSlot(geom, {
+        boxW: boxW, withName: wantName, withDim: dimOn, balloonW: balloonW
+      }, placed, obstacles);
       best.wireId = w.id;
       placed.add(best.rect);
       plan[w.id] = best;
@@ -2010,7 +2134,9 @@
         if (!cur || cur.cost === 0) return;
         placed.remove(cur.rect);
         const dim = wireDimText(state, w);
-        const retry = bestSlot(wireGeom(state, w), cur.boxW, (wantDim && !!dim), placed, obstacles);
+        const retry = bestSlot(wireGeom(state, w), {
+          boxW: cur.boxW, withName: wantName, withDim: wantDim && !!dim, balloonW: balloonW
+        }, placed, obstacles);
         const keep = retry.cost < cur.cost ? retry : cur;
         keep.wireId = w.id;
         placed.add(keep.rect);
@@ -2023,25 +2149,34 @@
 
   /* Bir etiket için en iyi yuvayı bulur: çakışmayan İLK aday, yoksa en az
    * çakışan aday. Adaylar tercih sırasındadır (yol ortası ve ölçü satırı
-   * açık olan başta), böylece basit projede görünüm hiç değişmez. */
-  function bestSlot(geom, boxW, allowDim, placed, obstacles) {
+   * açık olan başta), böylece basit projede görünüm hiç değişmez.
+   *
+   * spec: { boxW, withName, withDim, balloonW } */
+  function bestSlot(geom, spec, placed, obstacles) {
     let best = null;
-    const dimModes = allowDim ? [true, false] : [false];
+    const boxW = spec.boxW;
+    /* Kalabalıkta ölçü satırı feda edilebilir — AMA yalnızca ad çiziliyorsa.
+     * Ad kapalıyken ölçü, kutuda kalan tek bilgidir; onu da atmak kabloyu
+     * tümüyle etiketsiz bırakırdı. */
+    const dimModes = (spec.withDim && spec.withName) ? [true, false] : [!!spec.withDim];
 
     for (let dm = 0; dm < dimModes.length && (!best || best.cost > 0); dm++) {
       const withDim = dimModes[dm];
-      const h = withDim ? LABEL_H_FULL : LABEL_H_SLIM;
+      const h = labelH(spec.withName, withDim);
       for (let ti = 0; ti < LABEL_T_CANDS.length && (!best || best.cost > 0); ti++) {
         const t = LABEL_T_CANDS[ti];
         const p = geomPointAt(geom, t);
         for (let di = 0; di < LABEL_DY_CANDS.length; di++) {
           const dy = LABEL_DY_CANDS[di];
-          const rect = { x: p.x - boxW / 2, y: p.y - 18 + dy, w: boxW + LABEL_BALLOON_W, h: h };
+          const rect = { x: p.x - boxW / 2, y: p.y - 18 + dy, w: boxW + spec.balloonW, h: h };
           /* Varlık kutusuyla çakışma daha ucuz sayılır: etiketin kaybolmasındansa
              konektörün köşesine yaklaşması yeğdir. */
           const cost = placed.cost(rect, 1) + obstacles.cost(rect, 0.35);
           if (!best || cost < best.cost) {
-            best = { cost: cost, x: p.x, y: p.y + dy, boxW: boxW, withDim: withDim, t: t, dy: dy, rect: rect };
+            best = {
+              cost: cost, x: p.x, y: p.y + dy, boxW: boxW,
+              withName: !!spec.withName, withDim: withDim, t: t, dy: dy, rect: rect
+            };
           }
           if (cost === 0) break;
         }
@@ -2310,7 +2445,11 @@
     /* Kare başına bir kez kurulan yardımcı veriler */
     netCache = null;
     warnMapThisFrame = getViewOption('showWarnings') ? warningMap(state) : null;
-    const labelPlan = planWireLabels(state, { showLengths: getViewOption('showLengths') });
+    const labelPlan = planWireLabels(state, {
+      showLengths: getViewOption('showLengths'),
+      showWireNames: getViewOption('showWireNames'),
+      showWireNumbers: getViewOption('showWireNumbers')
+    });
 
     state.wires.forEach((w, i) => drawWire(state, w, i, labelPlan[w.id]));
     state.nodes.forEach((n) => drawNode(state, n));
@@ -2319,8 +2458,13 @@
     state.connectors.forEach((c) => drawConnector(state, c));
 
     /* Çizim yenilendiği için vurgu sınıfları kayboldu; net vurgusu duruyorsa
-     * yeni düğümlere yeniden uygulanır. */
-    if (hoverNet) applyNetHighlight();
+     * yeni düğümlere yeniden uygulanır. Seçim de bu kareye göre tazelenir:
+     * renderSvg her seçim değişikliğinde çalışır (setSelections -> render). */
+    pinnedNet = selectionNet(state);
+    /* Vurgu YOKSA da bir kez geçilir: önceki karede açık kalan 'net-focus'
+     * işaretini yalnızca applyNetHighlight kaldırabilir. Hiçbir vurgu yokken
+     * ve işaret de kapalıyken hiç dolaşılmaz (sürüklerken kare maliyeti). */
+    if (activeNet() || (svg.classList && svg.classList.contains('net-focus'))) applyNetHighlight();
 
     const cancelBtn = document.getElementById('btnCancelWire');
     if (cancelBtn) cancelBtn.style.display = pendingFrom ? 'inline-flex' : 'none';

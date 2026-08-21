@@ -849,6 +849,16 @@
       field('Yalıtım', textInput(t.insulation, (v) => { t.insulation = v; onEdit('ins'); }, 'PIDG / yalıtımsız'))
     ));
     s2.body.appendChild(field('Kıvırma Aleti (Crimp Tool)', textInput(t.crimpTool, (v) => { t.crimpTool = v; onEdit('tool'); }, 'ör. M22520/5-01')));
+    /* Kesim uzunluğu payı: pabucun namlusunda tüketilen boy. Doluysa proje
+       düzeyindeki genel terminal payını EZER (parça bazlı veri daha doğrudur). */
+    s2.body.appendChild(field('Soyma Boyu (mm)',
+      numInput(t.stripLengthMm == null ? '' : t.stripLengthMm, (v) => {
+        t.stripLengthMm = v === '' ? null : (Number(v) || 0);
+        onEdit('strip');
+      }, { min: 0, step: 1 }),
+      'Kesim uzunluğu hesabında bu ucun payıdır. Boş bırakılırsa Kesim Listesi ' +
+      'sayfasındaki genel terminal payı kullanılır; o da boşsa kesim boyu üretilmez. ' +
+      'Değer terminalin veri sayfasındaki namlu boyundan girilmelidir.'));
     s2.body.appendChild(field('Not', textArea(t.note, (v) => { t.note = v; onEdit('note'); })));
     box.appendChild(s2);
   }
@@ -1086,33 +1096,9 @@
     const awgNode = fmode('awg') === 'derived'
       ? lockedInput(w.cableId && HSchema.wireAwg(state, w) ? 'AWG ' + HSchema.wireAwg(state, w) : '—', fwhy('awg'))
       : selectInput(HSchema.AWG_OPTIONS, w.awg, (v) => { w.awg = v; onEdit('awg'); HDiagram.renderSvg(); });
-    s1.body.appendChild(row(
-      field('AWG', awgNode, fmode('awg') === 'derived' ? fwhy('awg') : null),
-      field('Uzunluk (mm)', numInput(w.lengthMm, (v) => { w.lengthMm = Number(v) || 0; onEdit('uzunluk'); HDiagram.renderSvg(); }))
-    ));
-    /* --- Takım uzunluğu ---
-     * Hazır kablaj takımında tüm damarlar aynı kablodan çıkar ve aynı boyda
-     * kesilir. Damarları tek tek girmemek için buradan hepsi birlikte
-     * değiştirilir; değer kablo kaydına da (cable.lengthMm) yazılır.
-     * numCommit kullanılır: her tuş vuruşunda değil, Enter / odak kaybında uygulanır. */
-    const asmCable = w.cableId ? HSchema.findCable(state, w.cableId) : null;
-    if (asmCable) {
-      const sibs = state.wires.filter((x) => x.cableId === asmCable.id);
-      if (sibs.length > 1) {
-        const lens = sibs.map((x) => Number(x.lengthMm) || 0);
-        const uniform = lens.every((v) => v === lens[0]);
-        s1.body.appendChild(field('Takım Uzunluğu (mm)',
-          numCommit(uniform ? lens[0] : '', (v) => {
-            const n = Number(v);
-            if (!(n > 0)) return;
-            if (window.HCables && HCables.setAssemblyLength) HCables.setAssemblyLength(state, asmCable.id, n);
-            else { sibs.forEach((x) => { x.lengthMm = Math.round(n); }); asmCable.lengthMm = Math.round(n); }
-            onChange('takim-uzunluk');
-          }, { min: 1, step: 10 }),
-          asmCable.refDes + ' kablosundaki ' + sibs.length + ' damarın tamamına ve kablo kaydına birlikte yazılır.' +
-          (uniform ? '' : ' (Şu an damarların uzunlukları farklı.)')));
-      }
-    }
+    s1.body.appendChild(field('AWG', awgNode, fmode('awg') === 'derived' ? fwhy('awg') : null));
+    /* Uzunluk ARTIK ayrı bir bölümdedir (bkz. buildWireLengthSection): boy
+       telin değil, telin geçtiği demet parçasının özelliğidir. */
 
     /* AWG'ye uygun kontak boyutu önerisi */
     const sugSize = HContacts.suggestSize(HSchema.wireAwg(state, w));
@@ -1199,6 +1185,9 @@
     }
     box.appendChild(s1);
 
+    /* -- Uzunluk ve demet parçaları -- */
+    box.appendChild(buildWireLengthSection(state, w));
+
     /* -- Damar grubu (eski "Bükümlü (twisted)" onay kutusunun yerine) -- */
     box.appendChild(buildWireGroupSection(state, w));
 
@@ -1226,6 +1215,226 @@
     const s4 = section('Montaj Notu', { collapsed: true });
     s4.body.appendChild(textArea(w.notes, (v) => { w.notes = v; onEdit('note'); }, 'Bu bağlantıya özel montaj talimatı...'));
     box.appendChild(s4);
+  }
+
+  /* ================= Uzunluk ve demet parçaları =================
+   *
+   * Boy, telin değil DEMET PARÇASININ özelliğidir: J1–BP1 arası 260 mm ise
+   * oradan geçen bütün teller o boyu paylaşır. Bu bölüm iki kipi de sunar:
+   *
+   *   Elle    (manual)  — eski davranış, hiç değişmedi. VARSAYILAN budur;
+   *                       mevcut projelerin girilmiş boyları olduğu gibi kalır.
+   *   Parça   (segment) — boy, telin geçtiği parçaların toplamıdır.
+   *
+   * Kip değişimi ve parça üretimi KULLANICI EYLEMİDİR; açılışta hiçbir
+   * dönüşüm yapılmaz (bkz. core/schema.js karar notu ve CHANGELOG [2.11.0]).
+   */
+
+  /* Bir parça ucunun kısa adı (J1 / BP1 / SP2…). */
+  function refShortLabel(state, ref) {
+    if (!ref) return '?';
+    const e = HSchema.findEntity(state, ref.kind, ref.refId);
+    return e && e.refDes ? e.refDes : '?';
+  }
+
+  function segStepTitle(state, step) {
+    return refShortLabel(state, step.fromRef) + ' — ' + refShortLabel(state, step.toRef);
+  }
+
+  /* Telin geçtiği parçaların çizelgesi. Buradaki boy düzenlemesi PARÇAYA
+     yazılır; aynı parçadan geçen bütün tellerin boyu birlikte değişir. */
+  function segmentTable(state, w, path) {
+    const table = document.createElement('table');
+    table.className = 'pin-table';
+    const thead = document.createElement('tr');
+    ['Parça', 'Arası', 'Boy (mm)', 'Paylaşan'].forEach((t) => {
+      const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
+    });
+    table.appendChild(thead);
+
+    path.forEach((step) => {
+      const tr = document.createElement('tr');
+      const tdRef = document.createElement('td');
+      tdRef.textContent = step.segment ? step.segment.refDes : '— tanımsız —';
+      const tdBetween = document.createElement('td');
+      tdBetween.textContent = segStepTitle(state, step);
+      const tdLen = document.createElement('td');
+      if (step.segment) {
+        const inp = numInput(step.segment.lengthMm, (v) => {
+          step.segment.lengthMm = Number(v) || 0;
+          /* Parça boyu değişti: ondan beslenen BÜTÜN tellerin boyu tazelenir. */
+          HSchema.syncWireLengths(state);
+          onEdit('parca-boy');
+          if (window.HDiagram && HDiagram.renderSvg) HDiagram.renderSvg();
+        }, { min: 0, step: 5 });
+        tdLen.appendChild(inp);
+      } else {
+        tdLen.textContent = '—';
+      }
+      const tdShare = document.createElement('td');
+      tdShare.textContent = step.segment
+        ? String(HSchema.wiresOnSegment(state, step.segment).length) + ' tel'
+        : '—';
+      tr.appendChild(tdRef); tr.appendChild(tdBetween); tr.appendChild(tdLen); tr.appendChild(tdShare);
+      table.appendChild(tr);
+    });
+    return table;
+  }
+
+  /* Ara nokta (route) düzenleyici: telin hangi demet noktalarından geçtiği.
+     Uçlar burada yer almaz; yalnızca ARADAKİ noktalar sıralanır. */
+  function routeEditor(state, w) {
+    const wrap = h('div', 'route-editor');
+    const route = Array.isArray(w.route) ? w.route : (w.route = []);
+
+    const commit = (tag) => {
+      HSchema.refreshWireLength(state, w);
+      onChange(tag);
+    };
+
+    route.forEach((id, idx) => {
+      const e = HSchema.findEntity(state, 'node', id) ||
+        HSchema.findEntity(state, 'connector', id) ||
+        HSchema.findEntity(state, 'terminal', id) ||
+        HSchema.findEntity(state, 'component', id);
+      const line = h('div', 'chk-row');
+      line.appendChild(h('span', null, (idx + 1) + '. ' + (e ? e.refDes : '— bulunamayan öğe —')));
+      if (idx > 0) {
+        line.appendChild(miniButton('↑', () => {
+          const t = route[idx - 1]; route[idx - 1] = route[idx]; route[idx] = t;
+          commit('ara-nokta-sirala');
+        }, { title: 'Yukarı taşı' }));
+      }
+      line.appendChild(miniButton('✕', () => {
+        w.route = route.filter((x, i) => i !== idx);
+        commit('ara-nokta-sil');
+      }, { title: 'Ara noktayı çıkar' }));
+      wrap.appendChild(line);
+    });
+
+    const endIds = [w.endA && w.endA.refId, w.endB && w.endB.refId];
+    const candidates = (state.nodes || []).filter((n) => endIds.indexOf(n.id) < 0 && route.indexOf(n.id) < 0);
+    const opts = [{ id: '', tr: '— ara nokta ekle —' }].concat(
+      candidates.map((n) => ({ id: n.id, tr: n.refDes + ' · ' + HSchema.labelOf(HSchema.NODE_TYPES, n.type) })));
+    wrap.appendChild(selectInput(opts, '', (v) => {
+      if (!v) return;
+      route.push(v);
+      commit('ara-nokta-ekle');
+    }));
+    return wrap;
+  }
+
+  function buildWireLengthSection(state, w) {
+    const segMode = HSchema.isSegmentMode(w);
+    const path = HSchema.wireSegmentPath(state, w);
+    const sum = HSchema.segmentLengthSum(state, w);
+    const sec = section('Uzunluk', { badge: segMode ? 'PARÇA' : 'ELLE' });
+
+    sec.body.appendChild(field('Uzunluk Kaynağı', selectInput([
+      { id: 'manual', tr: 'Elle girilen boy' },
+      { id: 'segment', tr: 'Demet parçalarından türet' }
+    ], segMode ? 'segment' : 'manual', (v) => {
+      const res = HSchema.setWireLengthMode(state, w, v);
+      onChange('uzunluk-kip');
+      if (res.reason) toast(res.reason, 'warn');
+      else if (v === 'segment') toast('Boy demet parçalarından türetiliyor: ' + res.derivedMm + ' mm.');
+    }), 'Boy aslında telin değil, telin geçtiği demet parçasının özelliğidir. ' +
+      'Parça kipinde aynı parçadan geçen bütün teller tek bir boyu paylaşır.'));
+
+    if (segMode) {
+      sec.body.appendChild(field('Uzunluk (mm)',
+        lockedInput(w.lengthMm, 'Demet parçalarından türetildi; parçanın boyunu aşağıdaki çizelgeden değiştirin.'),
+        sum != null
+          ? 'Geçtiği ' + path.length + ' parçanın toplamı.'
+          : 'Parça toplamı hesaplanamadı; son bilinen değer korunuyor.'));
+    } else {
+      sec.body.appendChild(field('Uzunluk (mm)', numInput(w.lengthMm, (v) => {
+        w.lengthMm = Number(v) || 0;
+        onEdit('uzunluk');
+        if (window.HDiagram && HDiagram.renderSvg) HDiagram.renderSvg();
+      })));
+    }
+
+    /* --- Takım uzunluğu ---
+     * Hazır kablaj takımında tüm damarlar aynı kablodan çıkar ve aynı boyda
+     * kesilir. Damarları tek tek girmemek için buradan hepsi birlikte
+     * değiştirilir; değer kablo kaydına da (cable.lengthMm) yazılır.
+     * numCommit kullanılır: her tuş vuruşunda değil, Enter / odak kaybında uygulanır. */
+    const asmCable = w.cableId ? HSchema.findCable(state, w.cableId) : null;
+    if (asmCable && !segMode) {
+      const sibs = state.wires.filter((x) => x.cableId === asmCable.id);
+      if (sibs.length > 1) {
+        const lens = sibs.map((x) => Number(x.lengthMm) || 0);
+        const uniform = lens.every((v) => v === lens[0]);
+        sec.body.appendChild(field('Takım Uzunluğu (mm)',
+          numCommit(uniform ? lens[0] : '', (v) => {
+            const n = Number(v);
+            if (!(n > 0)) return;
+            if (window.HCables && HCables.setAssemblyLength) HCables.setAssemblyLength(state, asmCable.id, n);
+            else { sibs.forEach((x) => { x.lengthMm = Math.round(n); }); asmCable.lengthMm = Math.round(n); }
+            onChange('takim-uzunluk');
+          }, { min: 1, step: 10 }),
+          asmCable.refDes + ' kablosundaki ' + sibs.length + ' damarın tamamına ve kablo kaydına birlikte yazılır.' +
+          (uniform ? '' : ' (Şu an damarların uzunlukları farklı.)')));
+      }
+    }
+
+    /* --- Geçtiği demet parçaları --- */
+    if (path.length) {
+      sec.body.appendChild(h('div', 'fld-hint',
+        'Telin yolu: ' + [refShortLabel(state, HSchema.wirePathRefs(state, w)[0])]
+          .concat(path.map((st) => refShortLabel(state, st.toRef))).join(' → ')));
+      sec.body.appendChild(segmentTable(state, w, path));
+      sec.body.appendChild(h('div', 'fld-hint',
+        'Buradaki boy PARÇAYA yazılır; aynı parçadan geçen bütün tellerin boyu birlikte değişir.'));
+    }
+
+    const missing = path.filter((st) => !st.segment).length;
+    if (missing) {
+      sec.body.appendChild(miniButton('Bu Yolun Demet Parçalarını Oluştur', () => {
+        const rep = HSchema.syncSegments(state);
+        HSchema.syncWireLengths(state);
+        onChange('parca-uret');
+        toast(rep.created.length + ' demet parçası oluşturuldu. Boylar mevcut tel boylarından tohumlandı; ' +
+          'çok parçalı yollarda boy 0 bırakıldı ve elle girilmelidir.', rep.created.length ? null : 'warn');
+      }, { title: 'Diyagramdaki bütün tel uçlarından eksik demet parçalarını üretir. Var olan parçalara dokunmaz.' }));
+    }
+
+    /* --- Ara noktalar (route) --- */
+    if ((state.nodes || []).length) {
+      const rsec = h('div', 'route-block');
+      rsec.appendChild(h('div', 'fld-hint',
+        'Tel birden çok parçadan geçiyorsa (J1 → BP1 → J2) aradaki noktaları buraya ekleyin; ' +
+        'boy o parçaların toplamı olur.'));
+      rsec.appendChild(routeEditor(state, w));
+      sec.body.appendChild(field('Geçtiği Ara Noktalar', rsec));
+    }
+
+    /* --- Tutarlılık (DENETÇİ raporu; DRC'ye girmez) --- */
+    HSchema.lengthIssues(state, w).forEach((iss) => {
+      sec.body.appendChild(infoChip('⚠ ' + iss.tr, 'warn'));
+    });
+
+    /* --- Kesim boyu önizlemesi ---
+     * core/cutlength.js yüklü değilse bölüm sessizce atlanır (index.html
+     * script satırı başka bir dosyanın sorumluluğunda). */
+    if (window.HCutLength && HCutLength.forWire) {
+      const cut = HCutLength.forWire(state, w, null);
+      if (cut.cutMm !== null) {
+        sec.body.appendChild(infoChip(
+          '✂ Kesim boyu: ' + cut.cutMm + ' mm  =  güzergâh ' + cut.routeMm +
+          ' + uç payları ' + cut.allowanceMm +
+          (cut.serviceApplied ? ' + servis kıvrımı ' + cut.serviceMm : ' (servis kıvrımı uygulanmadı)'),
+          'computed'));
+      } else {
+        sec.body.appendChild(infoChip(
+          '✂ Kesim boyu hesaplanamadı — ' + (cut.missing.join(' ') || 'eksik veri.'), 'info'));
+      }
+      sec.body.appendChild(h('div', 'fld-hint',
+        'Paylar ve kaynakları Malzeme Listesi sayfasındaki Kesim Listesi bölümünde düzenlenir.'));
+    }
+
+    return sec;
   }
 
   /* ================= Damar grupları (bükümlü çift / üçlü / demet) =================
@@ -1470,15 +1679,20 @@
       toast(n + ' kablonun kesiti AWG' + v + ' yapıldı.' + skipNote(skip), skip ? 'warn' : null);
     }), awgCommon == null ? 'Seçili kablolarda farklı değerler var.' : 'Şu an hepsi: AWG' + awgCommon));
 
-    /* Uzunluk */
+    /* Uzunluk — DEMET PARÇASI kipindeki teller ATLANIR: onların boyu parçadan
+       türetilir, elle yazılan değer ilk tazelemede geri alınırdı. */
     const lenCommon = common((w) => w.lengthMm);
+    const segCount = wires.filter((w) => HSchema.isSegmentMode(w)).length;
     sec.body.appendChild(field('Uzunluk (mm)', numInput(lenCommon == null ? '' : lenCommon, (v) => {
       if (v === '') return;
       const n = Number(v) || 0;
-      wires.forEach((w) => { w.lengthMm = n; });
+      let done = 0;
+      wires.forEach((w) => { if (!HSchema.isSegmentMode(w)) { w.lengthMm = n; done++; } });
       onEdit('toplu-uzunluk');
       HDiagram.renderSvg();
-    }), lenCommon == null ? 'Seçili kablolarda farklı uzunluklar var; girilen değer hepsine uygulanır.' : null));
+      if (segCount) toast(done + ' telin boyu değişti; ' + segCount + ' tel demet parçası kipinde olduğu için atlandı.', 'warn');
+    }), (lenCommon == null ? 'Seçili kablolarda farklı uzunluklar var; girilen değer hepsine uygulanır. ' : '') +
+      (segCount ? segCount + ' tel demet parçası kipinde — boyları parçadan türetildiği için değişmez.' : '')));
 
     /* Renk */
     const colCommon = common((w) => (HSchema.wireColor(state, w).base || '') + '/' + (HSchema.wireColor(state, w).stripe || ''));

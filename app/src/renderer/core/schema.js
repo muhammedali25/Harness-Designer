@@ -243,8 +243,20 @@
       shell: defaultShell(opts.shell),
       numbering: defaultNumbering(opts.numbering),
       accessories: defaultAccessories(opts),
+      /* Kesim uzunluğu payları — bkz. core/cutlength.js.
+         breakoutMm    : demet dallanma noktasından konektörün ARKASINA kadar
+                         olan mesafe; güzergâh boyuna DAHİL DEĞİLDİR.
+         stripLengthMm : kontak namlusunda tüketilen soyulmuş uç boyu. */
       breakoutMm: opts.breakoutMm != null ? opts.breakoutMm : 30,
       stripLengthMm: opts.stripLengthMm != null ? opts.stripLengthMm : 6,
+      /* Kütle (gram). null = BİLİNMİYOR — 0 ile karıştırılmamalıdır; kütle
+         raporu bilinmeyen parçayı toplama katmaz (bkz. core/mass.js). */
+      massG: opts.massG != null ? opts.massG : null,
+      /* Test adaptörü / nokta haritası. Cirris cihazı konektör adıyla değil
+         kendi adaptör-nokta numarasıyla çalışır; eşleme burada tutulur.
+         pointMap: { <pinId>: <cihaz nokta numarası> }. Bu alanı OKUYAN taraf
+         savunmacı olmalıdır: eski projelerde hiç bulunmaz. */
+      testAdapter: opts.testAdapter || { adapterId: '', pointMap: {} },
       x: opts.x != null ? opts.x : 100 + state.connectors.length * 60,
       y: opts.y != null ? opts.y : 100 + state.connectors.length * 40,
       pins: []
@@ -315,6 +327,11 @@
       awgRange: opts.awgRange || '',
       insulation: opts.insulation || '',
       crimpTool: opts.crimpTool || '',
+      /* Namluda tüketilen soyulmuş uç boyu (mm). null = BİLİNMİYOR; kesim
+         uzunluğu hesabı bu durumda proje düzeyindeki terminal payına düşer,
+         o da boşsa sayı ÜRETİLMEZ (bkz. core/cutlength.js). */
+      stripLengthMm: opts.stripLengthMm != null ? opts.stripLengthMm : null,
+      massG: opts.massG != null ? opts.massG : null,
       signal: opts.signal || '',
       note: opts.note || '',
       x: opts.x != null ? opts.x : 300,
@@ -336,6 +353,7 @@
       partNumber: opts.partNumber || '',
       ehsimStockNo: opts.ehsimStockNo || '',
       sleevePartNumber: opts.sleevePartNumber || '',
+      massG: opts.massG != null ? opts.massG : null,
       note: opts.note || '',
       x: opts.x != null ? opts.x : 400,
       y: opts.y != null ? opts.y : 300
@@ -357,6 +375,18 @@
       ehsimStockNo: opts.ehsimStockNo || '',
       manufacturer: opts.manufacturer || '',
       rating: opts.rating || '',
+      massG: opts.massG != null ? opts.massG : null,
+      /* Gömülü eleman TEST parametreleri. `value` / `rating` serbest metindir
+         ve cihaza girilebilecek sayısal bir beklenti taşımaz; test cihazı
+         tanımsız bir diyot/direnç bacağını kopuk ya da kaçak sayar. Bu blok
+         o beklentiyi sayısal ve ayrı tutar:
+           forwardV     diyot / LED ileri gerilimi (V)
+           expectedOhm  direnç / termistör beklenen değeri (Ω)
+           tolerancePct kabul toleransı (%)
+           note         ölçüm koşulu (ör. test akımı)
+         Varsayılanları BOŞTUR — değerler eleman veri sayfasından gelir,
+         uydurulmaz. Okuyan taraf savunmacı olmalıdır. */
+      test: opts.test || { forwardV: '', expectedOhm: '', tolerancePct: '', note: '' },
       note: opts.note || '',
       x: opts.x != null ? opts.x : 450,
       y: opts.y != null ? opts.y : 380,
@@ -422,8 +452,16 @@
          damarda boş kalır (bkz. core/wirerules.js alan kuralları). Eski
          projelerde bu alan hiç bulunmaz, okuyan taraf '' varsaymalıdır. */
       shieldTermination: opts.shieldTermination || '',
+      /* UZUNLUK KİPİ — bkz. dosya sonundaki "Demet parçası" bölümü.
+       *   'manual'  : lengthMm kullanıcının girdiği değerdir (VARSAYILAN).
+       *   'segment' : boy, telin geçtiği demet parçalarının TOPLAMIDIR;
+       *               lengthMm o toplamın yansımasıdır (wire.twisted deseni).
+       * Varsayılan bilerek 'manual'dır: mevcut projelerde parça tanımı yoktur
+       * ve boylar elle girilmiştir; açılışta kip değiştirilmez. */
       lengthMode: opts.lengthMode || 'manual',
       lengthMm: opts.lengthMm != null ? opts.lengthMm : 300,
+      /* Telin geçtiği ARA noktaların varlık kimlikleri, uçtan uca sırayla
+         (ör. J1 → [BP1] → J2). Uçlar burada YER ALMAZ. */
       route: opts.route || [],
       partNumber: opts.partNumber || '',
       ehsimStockNo: opts.ehsimStockNo || '',
@@ -454,6 +492,333 @@
     };
     state.segments.push(s);
     return s;
+  }
+
+  /* ================= Demet parçası (segment) tabanlı uzunluk ==================
+   *
+   * SORUN: bugüne kadar her telin boyu AYRI giriliyordu. Gerçekte boy telin
+   * değil, DEMET PARÇASININ özelliğidir: J1–BP1 arası 260 mm ise oradan geçen
+   * 12 telin hepsi o boyu paylaşır. 12 kez ayrı ayrı girilen değerden biri
+   * yanlış olduğunda hiçbir şey uyarmıyordu.
+   *
+   * MODEL
+   *   • Birincil veri DEMET PARÇASIDIR (state.segments): iki varlık arasındaki
+   *     fiziksel demet gövdesi ve onun boyu.
+   *   • Telin YOLU = uç A → route[] ara noktaları → uç B. Ardışık her ikili bir
+   *     demet parçasına düşer; telin boyu o parçaların TOPLAMIDIR.
+   *   • Parça kimliği YÖNSÜZDÜR: (J1,BP1) ile (BP1,J1) aynı parçadır. Bu,
+   *     render/assembly.js `buildGraph()` ile birebir aynı ölçüttür — orada da
+   *     aynı iki varlık arasındaki bütün teller tek kenarda toplanır. İki yer
+   *     aynı fiziksel gerçeği aynı anahtarla adlandırır.
+   *
+   * GERİYE DÖNÜK UYUM (KASITLI KARAR)
+   *   • Varsayılan kip 'manual'dır; mevcut projelerde parça yoktur ve elle
+   *     girilmiş boylar OLDUĞU GİBİ kalır.
+   *   • Açılışta hiçbir dönüşüm yapılmaz — `core/migrate.js`'e dokunulmadı.
+   *     Gerekçe CHANGELOG [2.11.0]'da: sessiz veri değişimi onaylı imalat
+   *     evrakını kullanıcı fark etmeden değiştirir ve geri alma yığınının
+   *     dışında kalır. Parça üretimi ve kip değişimi KULLANICI EYLEMİDİR.
+   *   • Kip 'segment' iken bile `wire.lengthMm` yazılmaya devam eder: türetilen
+   *     boyun YANSIMASI olur. Böylece boyu okuyan bütün eski tüketiciler
+   *     (BOM, montaj çizimi, DRC, Cirris, PDF) hiç değişmeden çalışır. Bu,
+   *     v2.7.0'da `wire.twisted` için kurulan desenin aynısıdır.
+   *   • Tutarsızlık (elle girilen boy ile parça toplamı uyuşmuyor) VERİYİ
+   *     DEĞİŞTİRMEZ; denetçide bildirilir (bkz. lengthIssues).
+   *
+   * 0 mm = "GİRİLMEDİ": parça boyu 0 olan bir demet fiziksel olarak yoktur.
+   * Bu yüzden 0, toplamı geçersiz kılar ve türetme sayı üretmez.
+   */
+
+  /* Uç / parça ucu anahtarı: 'connector:conn_x'. pinId KASITLA yok sayılır —
+     parça bir GÖVDE parçasıdır, pin bazlı değildir. */
+  function refKeyOf(ref) {
+    if (!ref || !ref.kind || !ref.refId) return '';
+    return ref.kind + ':' + ref.refId;
+  }
+
+  /* İki ucun sırasız parça anahtarı; aynı varlık ise geçersiz ('') döner. */
+  function segmentPairKey(a, b) {
+    const ka = refKeyOf(a), kb = refKeyOf(b);
+    if (!ka || !kb || ka === kb) return '';
+    return ka < kb ? ka + '|' + kb : kb + '|' + ka;
+  }
+
+  function segmentKey(seg) {
+    return seg ? segmentPairKey(seg.fromRef, seg.toRef) : '';
+  }
+
+  /* SAVUNMACI ERİŞİM: eski / elle düzenlenmiş dosyalarda dizi eksik olabilir. */
+  function segmentList(state) {
+    if (!state) return [];
+    if (!Array.isArray(state.segments)) state.segments = [];
+    return state.segments;
+  }
+
+  function findSegmentBetween(state, a, b) {
+    const key = segmentPairKey(a, b);
+    if (!key) return null;
+    return segmentList(state).find((s) => segmentKey(s) === key) || null;
+  }
+
+  /* Kanvasta yeri olan varlık türleri; kablo (cable) bir GÜZERGÂH noktası
+     değildir, bu yüzden burada aranmaz. */
+  const PLACED_KINDS = ['connector', 'terminal', 'node', 'component'];
+
+  /* route[] içindeki ham varlık kimliğini {kind, refId} biçimine çözer. */
+  function refOfEntityId(state, id) {
+    if (!id) return null;
+    for (let i = 0; i < PLACED_KINDS.length; i++) {
+      if (findEntity(state, PLACED_KINDS[i], id)) return { kind: PLACED_KINDS[i], refId: id };
+    }
+    return null;
+  }
+
+  /* Telin fiziksel yolu: [uç A, ...ara noktalar, uç B].
+     Var olmayan / ardışık tekrar eden noktalar sessizce atlanır (çökme yok). */
+  function wirePathRefs(state, wire) {
+    if (!wire) return [];
+    const out = [];
+    const push = (ref) => {
+      const k = refKeyOf(ref);
+      if (!k) return;
+      if (out.length && refKeyOf(out[out.length - 1]) === k) return;
+      out.push({ kind: ref.kind, refId: ref.refId });
+    };
+    if (wire.endA) push({ kind: wire.endA.kind, refId: wire.endA.refId });
+    (Array.isArray(wire.route) ? wire.route : []).forEach((id) => push(refOfEntityId(state, id)));
+    if (wire.endB) push({ kind: wire.endB.kind, refId: wire.endB.refId });
+    return out;
+  }
+
+  /* Telin geçtiği parçalar. Tanımlanmamış parça `segment: null` ile döner —
+     eksiklik gizlenmez, çağıran taraf görür. */
+  function wireSegmentPath(state, wire) {
+    const refs = wirePathRefs(state, wire);
+    const out = [];
+    for (let i = 0; i < refs.length - 1; i++) {
+      const a = refs[i], b = refs[i + 1];
+      out.push({
+        fromRef: a, toRef: b,
+        key: segmentPairKey(a, b),
+        segment: findSegmentBetween(state, a, b)
+      });
+    }
+    return out;
+  }
+
+  /* Parça toplamı. Parçalardan biri eksik ya da boyu girilmemişse (0) NULL
+     döner — eksik veriden sayı üretilmez. */
+  function segmentLengthSum(state, wire) {
+    const path = wireSegmentPath(state, wire);
+    if (!path.length) return null;
+    let sum = 0;
+    for (let i = 0; i < path.length; i++) {
+      const seg = path[i].segment;
+      if (!seg) return null;
+      const v = Number(seg.lengthMm);
+      if (!isFinite(v) || v <= 0) return null;
+      sum += v;
+    }
+    return sum;
+  }
+
+  function isSegmentMode(wire) {
+    return !!wire && wire.lengthMode === 'segment';
+  }
+
+  /* Telin GEÇERLİ boyu: parça kipinde türetilen toplam, yoksa girilen değer. */
+  function effectiveWireLength(state, wire) {
+    if (isSegmentMode(wire)) {
+      const sum = segmentLengthSum(state, wire);
+      if (sum != null) return sum;
+    }
+    const v = Number(wire && wire.lengthMm);
+    return isFinite(v) ? v : 0;
+  }
+
+  /* Türetilen boyu wire.lengthMm alanına YANSITIR (eski tüketiciler için).
+     Türetme yapılamıyorsa mevcut değere DOKUNULMAZ; kullanıcı verisi silinmez.
+     Dönen: değer değiştiyse true. */
+  function refreshWireLength(state, wire) {
+    if (!isSegmentMode(wire)) return false;
+    const sum = segmentLengthSum(state, wire);
+    if (sum == null) return false;
+    const rounded = Math.round(sum * 10) / 10;
+    if (Number(wire.lengthMm) === rounded) return false;
+    wire.lengthMm = rounded;
+    return true;
+  }
+
+  /* Parça boyu değişince ondan beslenen bütün tellerin boyunu tazeler.
+     Dönen: güncellenen tel sayısı. */
+  function syncWireLengths(state) {
+    let n = 0;
+    (state && Array.isArray(state.wires) ? state.wires : []).forEach((w) => {
+      if (refreshWireLength(state, w)) n++;
+    });
+    return n;
+  }
+
+  /* Uzunluk kipini değiştirir. Kip değişimi KULLANICI EYLEMİDİR ve geri alma
+     yığınına düşer; bu yüzden burada veri yazmaktan çekinilmez.
+     Dönen: { ok, mode, derivedMm, reason } */
+  function setWireLengthMode(state, wire, mode) {
+    if (!wire) return { ok: false, mode: 'manual', derivedMm: null, reason: 'Kablo bulunamadı.' };
+    if (mode !== 'segment' && mode !== 'manual') {
+      return { ok: false, mode: wire.lengthMode || 'manual', derivedMm: null, reason: 'Bilinmeyen uzunluk kipi: ' + mode };
+    }
+    if (mode === 'manual') {
+      wire.lengthMode = 'manual';
+      /* lengthMm son türetilen değerle kalır: kullanıcı elle düzenlemeye
+         mantıklı bir başlangıç değerinden devam eder, sıfırdan başlamaz. */
+      return { ok: true, mode: 'manual', derivedMm: null, reason: '' };
+    }
+    const sum = segmentLengthSum(state, wire);
+    wire.lengthMode = 'segment';
+    if (sum == null) {
+      return {
+        ok: true, mode: 'segment', derivedMm: null,
+        reason: 'Yolun demet parçaları eksik ya da boyları girilmemiş; girilen boy korunuyor.'
+      };
+    }
+    refreshWireLength(state, wire);
+    return { ok: true, mode: 'segment', derivedMm: wire.lengthMm, reason: '' };
+  }
+
+  /* Diyagramdaki tel uçlarından ADAY demet parçaları çıkarır.
+   * Ölçüt render/assembly.js `buildGraph()` ile aynıdır: aynı iki varlık
+   * arasındaki bütün teller TEK parçaya düşer. */
+  function segmentCandidates(state) {
+    const map = {};
+    (state && Array.isArray(state.wires) ? state.wires : []).forEach((w) => {
+      const path = wireSegmentPath(state, w);
+      path.forEach((step) => {
+        if (!step.key) return;
+        if (!map[step.key]) {
+          map[step.key] = {
+            key: step.key, fromRef: step.fromRef, toRef: step.toRef,
+            wires: [], directWires: [], segment: step.segment
+          };
+        }
+        map[step.key].wires.push(w);
+        /* Boyu TOHUMLAMAYA yalnız tek parçalı yoldan geçen teller yarar:
+           çok parçalı bir yolun toplam boyu parçalara bölünemez. */
+        if (path.length === 1) map[step.key].directWires.push(w);
+      });
+    });
+    return Object.keys(map).map((k) => map[k]);
+  }
+
+  /* Eksik demet parçalarını üretir. AÇILIŞTA ÇAĞRILMAZ — kullanıcı eylemidir.
+   *
+   * TOHUM BOYU: tek parçalı yoldan geçen tellerin elle girilmiş boylarının EN
+   * BÜYÜĞÜ alınır. Gerekçe: parça, üstünden geçen en uzun telden kısa olamaz;
+   * ayrıca montaj çizimi de (assembly.js) kenar boyunu aynı ölçütle seçer.
+   * Değerler ayrışıyorsa rapor bunu ayrıca bildirir — hangi telin yanlış
+   * girildiği ancak böyle görünür hale gelir.
+   *
+   * Dönen: { created:[], existing:[], details:[{ refDes, wireCount, seedMm,
+   *          minMm, maxMm, distinct, seeded }] } */
+  function syncSegments(state) {
+    const report = { created: [], existing: [], details: [] };
+    segmentCandidates(state).forEach((c) => {
+      const found = findSegmentBetween(state, c.fromRef, c.toRef);
+      if (found) { report.existing.push(found); return; }
+      const lens = c.directWires.map((w) => Number(w.lengthMm) || 0).filter((v) => v > 0);
+      const seed = lens.length ? Math.max.apply(null, lens) : 0;
+      const seg = addSegment(state, { fromRef: c.fromRef, toRef: c.toRef, lengthMm: seed });
+      report.created.push(seg);
+      report.details.push({
+        refDes: seg.refDes,
+        wireCount: c.wires.length,
+        seedMm: seed,
+        minMm: lens.length ? Math.min.apply(null, lens) : 0,
+        maxMm: lens.length ? Math.max.apply(null, lens) : 0,
+        distinct: lens.filter((v, i, a) => a.indexOf(v) === i).length,
+        seeded: lens.length > 0
+      });
+    });
+    return report;
+  }
+
+  /* Bir parçadan geçen bütün teller (parça boyunu kimlerin paylaştığı). */
+  function wiresOnSegment(state, seg) {
+    const key = segmentKey(seg);
+    if (!key) return [];
+    return (state && Array.isArray(state.wires) ? state.wires : []).filter((w) =>
+      wireSegmentPath(state, w).some((st) => st.key === key));
+  }
+
+  /* ---- Uzunluk tutarlılığı (DENETÇİ raporu) ----
+   *
+   * DRC'ye KASITLA girmez: burada bildirilen şey elektriksel bir kural ihlali
+   * değil, VERİ TUTARSIZLIĞIDIR — çözümü de aynı ekranda (denetçide) durur.
+   *
+   * Dönen: [{ id, severity, wireId, segRefDes, tr }] */
+  function lengthIssues(state, wire) {
+    const out = [];
+    if (!wire) return out;
+    const path = wireSegmentPath(state, wire);
+    const label = computeWireLabel(state, wire);
+
+    if (!path.length) {
+      if (isSegmentMode(wire)) {
+        out.push({
+          id: 'no-path', severity: 'warn', wireId: wire.id, segRefDes: '',
+          tr: 'Telin yolu çözümlenemedi (uçlar eksik ya da aynı varlık); parça toplamı hesaplanamaz.'
+        });
+      }
+      return out;
+    }
+
+    const missing = path.filter((st) => !st.segment);
+    const zero = path.filter((st) => st.segment && !(Number(st.segment.lengthMm) > 0));
+
+    if (isSegmentMode(wire)) {
+      if (missing.length) {
+        out.push({
+          id: 'segment-missing', severity: 'warn', wireId: wire.id, segRefDes: '',
+          tr: 'Bu tel demet parçası kipinde ama yolundaki ' + missing.length +
+            ' parça tanımlı değil; boy son bilinen değerde duruyor.'
+        });
+      }
+      zero.forEach((st) => {
+        out.push({
+          id: 'segment-zero', severity: 'warn', wireId: wire.id, segRefDes: st.segment.refDes,
+          tr: st.segment.refDes + ' parçasının boyu girilmemiş (0 mm); toplam hesaplanamıyor.'
+        });
+      });
+      return out;
+    }
+
+    /* Elle girilen boy — parça yolu tamsa toplamla karşılaştırılır. */
+    const sum = segmentLengthSum(state, wire);
+    if (sum == null) return out;
+    const manual = Number(wire.lengthMm) || 0;
+    const diff = Math.round((manual - sum) * 10) / 10;
+    if (diff !== 0) {
+      out.push({
+        id: 'mismatch', severity: 'warn', wireId: wire.id, segRefDes: '',
+        tr: label + ': elle girilen boy ' + manual + ' mm, geçtiği demet parçalarının toplamı ' +
+          sum + ' mm (fark ' + (diff > 0 ? '+' : '') + diff + ' mm). Veri değiştirilmedi.'
+      });
+    }
+    return out;
+  }
+
+  /* Projenin tamamı için uzunluk denetimi.
+     Dönen: { wireIssues:[…], unusedSegments:[…], zeroSegments:[…] } */
+  function lengthAudit(state) {
+    const wires = (state && Array.isArray(state.wires)) ? state.wires : [];
+    const wireIssues = [];
+    wires.forEach((w) => { lengthIssues(state, w).forEach((i) => wireIssues.push(i)); });
+
+    const used = {};
+    wires.forEach((w) => { wireSegmentPath(state, w).forEach((st) => { if (st.key) used[st.key] = true; }); });
+
+    const unusedSegments = segmentList(state).filter((s) => !used[segmentKey(s)]);
+    const zeroSegments = segmentList(state).filter((s) => !(Number(s.lengthMm) > 0));
+    return { wireIssues, unusedSegments, zeroSegments };
   }
 
   /* ================= Damar grupları (bükümlü çift / üçlü / demet) =================
@@ -1007,6 +1372,11 @@
         scale: 'YOK',
         cageCode: '',
         classification: 'HİZMETE ÖZEL',
+        /* PDF'e 1:1 formboard yapraklarını ekle. VARSAYILAN KAPALI: gerçek
+         * ölçekli şablon doğası gereği onlarca yaprak eder ve gözden geçirme
+         * amaçlı çıktıyı kullanılamaz hale getirir. Tezgâha inerken açılır.
+         * Proje verisidir: hangi belgenin şablon içerdiği teslim kararıdır. */
+        includeFormboard: false,
         pageNoText: '001 / 001',
         drawnBy: '',
         designerName: '',
@@ -1056,6 +1426,12 @@
       ],
       bom: [],
       testPlan: [],
+      /* Kesim uzunluğu payları — hesabı ve her payın KAYNAĞI core/cutlength.js
+       * dosyasının başında yazılıdır. Buradaki null değerler "BİLİNMİYOR"
+       * demektir, 0 demek değildir: kaynağı doğrulanmamış bir sayı uydurmak
+       * yerine ilgili pay hesaba katılmaz ve kesim boyu ÜRETİLMEZ.
+       * Proje dosyasıyla birlikte taşınır (imalat evrakının parçasıdır). */
+      cutParams: { serviceLoopMm: null, terminalMm: null, spliceMm: null, componentMm: null, freeEndMm: 0 },
       view: { zoom: 1, panX: 0, panY: 0, grid: true, snap: true, gridSize: 10 }
     };
   }
@@ -1072,6 +1448,11 @@
     placedEntities, wireColor, wireAwg,
     allRefDes, nextRefDes, refDesKey, refDesPrefixOf, isRefDesTaken, uniqueRefDes,
     setRefDes, refDesConflicts,
+    /* Demet parçası tabanlı uzunluk */
+    refKeyOf, segmentPairKey, segmentKey, segmentList, findSegmentBetween, refOfEntityId,
+    wirePathRefs, wireSegmentPath, segmentLengthSum, isSegmentMode, effectiveWireLength,
+    refreshWireLength, syncWireLengths, setWireLengthMode, segmentCandidates, syncSegments,
+    wiresOnSegment, lengthIssues, lengthAudit,
     wireGroupType, isTwistedGroupType, wireGroupList, addWireGroup, removeWireGroup,
     findWireGroup, groupsOfWire, validateWireGroup, wireGroupLabel,
     addWireToGroup, removeWireFromGroup, detachWiresFromGroups,

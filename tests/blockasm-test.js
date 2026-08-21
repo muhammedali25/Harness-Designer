@@ -96,16 +96,34 @@ const str = (tag, name) => {
   return m ? m[1] : null;
 };
 
+/* Sembolün sınır kutusu: data-box="x1 y1 x2 y2" */
+const boxOf = (tag) => {
+  const m = /data-box="([-\d. ]+)"/.exec(tag);
+  if (!m) return null;
+  const n = m[1].trim().split(/\s+/).map(Number);
+  return { x1: n[0], y1: n[1], x2: n[2], y2: n[3] };
+};
+
 function parseDrawing(svg) {
-  /* Konektör / terminal sembolleri (eşleşme yüzü kuralı olanlar) */
-  const syms = (svg.match(/<g class="as-sym"[^>]*>/g) || []).map((tag) => ({
-    ref: str(tag, 'data-ref'), kind: str(tag, 'data-kind'),
-    rear: num(tag, 'data-rear'), face: num(tag, 'data-face'), y: num(tag, 'data-y')
-  }));
+  /* Konektör / terminal sembolleri (eşleşme yüzü kuralı olanlar).
+   * v2.12.0: sembol YATAY ya da DİK durabilir (data-axis). Dik sembolde arka
+   * uç ile eşleşme yüzü aynı x'te, farklı y'dedir. */
+  const syms = (svg.match(/<g class="as-sym"[^>]*>/g) || []).map((tag) => {
+    const y = num(tag, 'data-y');
+    const ry = num(tag, 'data-rear-y'), fy = num(tag, 'data-face-y');
+    return {
+      ref: str(tag, 'data-ref'), kind: str(tag, 'data-kind'),
+      rear: num(tag, 'data-rear'), face: num(tag, 'data-face'), y,
+      axis: str(tag, 'data-axis') || 'h',
+      rearY: ry != null ? ry : y, faceY: fy != null ? fy : y,
+      box: boxOf(tag)
+    };
+  });
   /* Düğüm / hat üstü eleman (gerçek geçiş elemanları) */
   const parts = (svg.match(/<g class="as-part"[^>]*>/g) || []).map((tag) => ({
     ref: str(tag, 'data-ref'), kind: str(tag, 'data-kind'),
-    inX: num(tag, 'data-in'), outX: num(tag, 'data-out'), y: num(tag, 'data-y')
+    inX: num(tag, 'data-in'), outX: num(tag, 'data-out'), y: num(tag, 'data-y'),
+    box: boxOf(tag)
   }));
   /* Demet yolları: uç noktaları + hangi iki varlığı birleştirdikleri */
   const paths = [];
@@ -160,7 +178,8 @@ const same = (p, q) => Math.abs(p.x - q.x) <= NEAR_X && Math.abs(p.y - q.y) <= N
 function attachPoints(dw, ref) {
   const s = dw.syms.find((x) => x.ref === ref);
   if (s) {
-    const pts = [{ x: s.rear, y: s.y }];
+    /* Dik duran sembolde arka uç aynı x'te ama farklı y'dedir. */
+    const pts = [{ x: s.rear, y: s.axis === 'v' ? s.rearY : s.y }];
     const stub = dw.paths.filter((p) => p.stub && p.a === ref);
     if (stub.length) pts.push({ x: stub[0].p1.x, y: stub[0].p1.y });   /* sapın dallanma ucu */
     return pts;
@@ -187,16 +206,28 @@ function branchCount(dw, ref) {
   return { n, stubbed: !!(s && pts.length > 1) };
 }
 
+/* Sembolün denetim ekseni: yatayda x boyunca, dikte y boyunca ölçülür.
+ * Kural iki eksende de aynı sıkılıkta uygulanır (bkz. assembly-test axisOf). */
+function axisOf(s) {
+  if (s.axis === 'v') {
+    return { on: (p) => Math.abs(p.x - s.rear) <= 2, at: (p) => p.y,
+      rear: s.rearY, beyond: s.faceY > s.rearY ? 1 : -1, ad: 'y' };
+  }
+  return { on: (p) => Math.abs(p.y - s.y) <= 2, at: (p) => p.x,
+    rear: s.rear, beyond: s.face > s.rear ? 1 : -1, ad: 'x' };
+}
+
 /* Eşleşme yüzünden çıkan demet ucu (fiziksel kural ihlali) */
 function faceViolations(dw) {
   const bad = [];
   dw.syms.forEach((s) => {
-    const faceRight = s.face > s.rear;
+    const A = axisOf(s);
     dw.paths.forEach((p) => {
       [p.p1, p.p2].forEach((q) => {
-        if (Math.abs(q.y - s.y) > 2) return;
-        if (faceRight ? q.x > s.rear + 0.6 : q.x < s.rear - 0.6) {
-          bad.push(s.ref + ' eşleşme yüzünde demet ucu x=' + q.x);
+        if (!A.on(q)) return;
+        const v = A.at(q);
+        if (A.beyond > 0 ? v > A.rear + 0.6 : v < A.rear - 0.6) {
+          bad.push(s.ref + ' eşleşme yüzünde demet ucu ' + A.ad + '=' + v);
         }
       });
     });
@@ -304,11 +335,15 @@ function invariants(state, etiket) {
   if (dw.leaders.length !== dw.balloons.length) {
     sorun.push(E('kılavuz çizgisi ' + dw.leaders.length + ' ≠ balon ' + dw.balloons.length));
   }
+  /* Hedef, sembolün kendi bildirdiği SINIR KUTUSUDUR (data-box); dik duran
+   * sembolde kutu da diktir, uçları x değil y ekseninde ayrılır. */
+  const govdeler = dw.syms.concat(dw.parts).map((s) => s.box).filter(Boolean);
+  if (govdeler.length !== dw.syms.length + dw.parts.length) {
+    sorun.push(E('bazı semboller sınır kutusu bildirmiyor'));
+  }
   dw.leaders.forEach((L) => {
-    const hedef = dw.syms.map((s) => ({ lo: Math.min(s.rear, s.face), hi: Math.max(s.rear, s.face), y: s.y }))
-      .concat(dw.parts.map((p) => ({ lo: Math.min(p.inX, p.outX), hi: Math.max(p.inX, p.outX), y: p.y })));
-    const tut = hedef.some((h) =>
-      L.dot.x >= h.lo - 2 && L.dot.x <= h.hi + 2 && Math.abs(L.dot.y - h.y) <= 26);
+    const tut = govdeler.some((b) =>
+      L.dot.x >= b.x1 - 3 && L.dot.x <= b.x2 + 3 && L.dot.y >= b.y1 - 3 && L.dot.y <= b.y2 + 3);
     if (!tut) sorun.push(E('kılavuz çizgisinin ucu (' + L.dot.x + ',' + L.dot.y + ') hiçbir varlığın üzerinde değil'));
     if (L.len > 130) sorun.push(E('kılavuz çizgisi çok uzun: ' + L.len.toFixed(0) + ' px'));
   });
@@ -387,7 +422,15 @@ t('örnek projede grafın 10 kenarının 10\'u da çizilmiş (önce 7 idi)', () 
   eq(dm.dw.segs.filter((s) => !s.stub).length, 10, 'çizilen parça sayısı');
 });
 
-t('çevrimi kapatan üç parça artık çizimde: J2—BP1, SP1—GND1, D1—J3', () => {
+/* GÜNCELLENDİ (v2.12.0): bu üç kenar v2.11.0'da ÇİZİLMİYORDU; test onların
+ * çizildiğini ve geri dönüş şeridinde durduğunu sabitliyordu. Hangi kenarın
+ * geri dönüş olduğu ise KAPSAYAN AĞACIN seçimine bağlıdır ve ana hat kuralıyla
+ * ağaç değişti (SP1—GND1 artık gövdenin üzerinde). Sabitlenecek doğru
+ * değişmez, kenarın hangi şeritte çizildiği değil ŞUDUR:
+ *   (a) üç kenar da doğru boyuyla çizilir,
+ *   (b) geri dönüş parçası sayısı = kenar sayısı − (düğüm sayısı − 1),
+ *       yani çevrim sayısı kadar; ne eksik ne fazla. */
+t('çevrimi kapatan kenarlar çizimde: J2—BP1, SP1—GND1, D1—J3', () => {
   const key = (a, b) => [a, b].sort().join('~');
   const set = {};
   dm.dw.segs.filter((s) => !s.stub).forEach((s) => { set[key(s.a, s.b)] = s; });
@@ -395,8 +438,12 @@ t('çevrimi kapatan üç parça artık çizimde: J2—BP1, SP1—GND1, D1—J3',
     const s = set[key(a, b)];
     ok(s, a + '—' + b + ' parçası çizimde yok');
     eq(Number(s.len), L, a + '—' + b + ' boyu');
-    ok(s.ret, a + '—' + b + ' geri dönüş parçası olarak işaretlenmemiş');
   });
+  const kenar = Object.keys(dm.bm.edges).length;
+  const dugum = Object.keys(dm.bm.entities).length;
+  const geri = dm.dw.segs.filter((s) => !s.stub && s.ret).length;
+  eq(geri, kenar - (dugum - 1), 'geri dönüş parçası sayısı çevrim sayısına eşit değil');
+  ok(geri >= 1, 'örnek proje çevrimli olmalıydı');
 });
 
 t('diyodun İKİ UCU da çizimde bağlı', () => {
@@ -453,10 +500,11 @@ t('balonlar birbirine binmiyor', () => {
 
 t('her balonun kılavuz çizgisi var ve ucu gösterdiği parçanın üzerinde', () => {
   eq(dm.dw.leaders.length, dm.dw.balloons.length, 'kılavuz çizgisi sayısı');
-  const kutu = dm.dw.syms.map((s) => ({ ref: s.ref, lo: Math.min(s.rear, s.face), hi: Math.max(s.rear, s.face), y: s.y }))
-    .concat(dm.dw.parts.map((p) => ({ ref: p.ref, lo: Math.min(p.inX, p.outX), hi: Math.max(p.inX, p.outX), y: p.y })));
+  const kutu = dm.dw.syms.concat(dm.dw.parts).map((s) => ({ ref: s.ref, b: s.box }));
+  kutu.forEach((k) => ok(k.b, k.ref + ' sınır kutusu bildirmiyor'));
   dm.dw.leaders.forEach((L) => {
-    const h = kutu.find((k) => L.dot.x >= k.lo - 2 && L.dot.x <= k.hi + 2 && Math.abs(L.dot.y - k.y) <= 26);
+    const h = kutu.find((k) => L.dot.x >= k.b.x1 - 3 && L.dot.x <= k.b.x2 + 3 &&
+      L.dot.y >= k.b.y1 - 3 && L.dot.y <= k.b.y2 + 3);
     ok(h, 'kılavuz ucu (' + L.dot.x + ',' + L.dot.y + ') hiçbir varlığın üzerinde değil');
   });
 });
@@ -534,7 +582,15 @@ t('yıldız: kenar sayısı kadar parça, derece kadar dal', () => {
   const r = invariants(s, 'yıldız');
   deq(r.sorun, []);
   eq(r.dw.segs.filter((x) => !x.stub).length, 10);
-  eq(branchCount(r.dw, 'HUB').n, 10, 'HUB 10 dal vermeli');
+  /* GÜNCELLENDİ (v2.12.0): ana hat, yıldızın EN UZUN İKİ dalıdır (E8—HUB—E9);
+   * HUB artık hattın ortasında ve sapa alınmış durumda. Sapa alınmış varlıkta
+   * dallanma ARKADAKİ noktada olur ve oraya bir de sapın kendisi bağlanır,
+   * bu yüzden beklenen sayı derece + 1'dir (invariants zaten böyle sayıyor). */
+  const bc = branchCount(r.dw, 'HUB');
+  ok(bc.stubbed, 'HUB hattın ortasında olduğu için sapa alınmalıydı');
+  eq(bc.n, 11, 'HUB 10 dal + 1 sap vermeli');
+  const hubSym = r.dw.syms.find((x) => x.ref === 'HUB');
+  eq(hubSym.axis, 'v', 'gövde üstündeki ara konektör dik durmalı');
 });
 
 t('zincir: her ara konektör sapa alınır, uçlar serbest kalır', () => {
