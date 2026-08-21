@@ -135,6 +135,45 @@ t('eleman uçları tip tanımından gelir', () => {
   const r = HSchema.addComponent(s, { type: 'resistor' });
   eq(r.refDes, 'R1');
 });
+/* ----- Kablonun elle girilen birim kütlesi (g/m) -----
+ * Alanın TEK sözü şudur: doldurulmadıysa hiçbir iddia taşımaz. Varsayılanı 0
+ * yapmak "bu kablo ağırlıksız" demek olurdu ve core/mass.js'in bilinmeyen
+ * sayacı sessizce boşalırdı; bu testler o varsayılanı bekçiler. */
+t('yeni kabloda birim kütle varsayılanı null (sıfır DEĞİL)', () => {
+  const s = HSchema.createEmpty();
+  const w = HSchema.addWire(s, { endA: null, endB: null });
+  ok('massGPerM' in w, 'alan hiç oluşturulmamış');
+  eq(w.massGPerM, null, 'varsayılan bilinmiyor olmalı');
+  ok(w.massGPerM !== 0, '0 varsayılan yapılmış: "ağırlıksız kablo" iddiası');
+});
+t('birim kütle verilirse olduğu gibi saklanır', () => {
+  const s = HSchema.createEmpty();
+  eq(HSchema.addWire(s, { endA: null, endB: null, massGPerM: 11.4 }).massGPerM, 11.4);
+  /* 0 geçerli bir DEĞERDİR (iddia), null ise iddiasızlıktır — ikisi ayrı. */
+  eq(HSchema.addWire(s, { endA: null, endB: null, massGPerM: 0 }).massGPerM, 0);
+});
+t('eski proje dosyasında alan yoktur ve taşıma onu ÜRETMEZ', () => {
+  /* Karar: core/migrate.js kütle alanlarını doldurmaz (gerekçesi orada).
+     Bu test o kararı sabitler; birileri "eksik alanı tamamlayalım" diye
+     fill() listesine eklerse burada görünür. Asıl güvence ise çökmemektir:
+     alanı olmayan dosya sorunsuz açılmalıdır. */
+  const eski = {
+    schemaVersion: 2,
+    wires: [{ id: 'w1', endA: null, endB: null, awg: '22', lengthMm: 500, partNumber: 'RG-316' }]
+  };
+  const s = HMigrate.migrate(JSON.parse(JSON.stringify(eski)));
+  eq(s.wires.length, 1, 'kablo taşınmadı');
+  eq(s.wires[0].massGPerM, undefined, 'taşıma kütle alanı uydurmuş');
+  eq(s.wires[0].lengthMm, 500, 'mevcut alanlar bozulmuş');
+});
+t('taşıma daha önce girilmiş birim kütleyi KORUR', () => {
+  const s = HMigrate.migrate({
+    schemaVersion: 2,
+    wires: [{ id: 'w1', endA: null, endB: null, awg: '22', lengthMm: 500, massGPerM: 9.6 }]
+  });
+  eq(s.wires[0].massGPerM, 9.6, 'kullanıcının ölçümü taşımada kaybolmuş');
+});
+
 t('endpointInfo tüm tipleri çözer', () => {
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { refDes: 'J9', pinCount: 1 });

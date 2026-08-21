@@ -42,6 +42,59 @@
  * aktarma biçimini bilmeyi gerektirir. Kullanıcı bunu henüz bildirmedi;
  * biçimi varsaymak projenin "uydurma veri yok" kuralına aykırı olurdu.
  * Bu turda yalnızca CSV verilir, cihaza elle girilmek üzere.
+ *
+ * ============ ÇIKTININ ÖNÜNDEKİ İKİ FARKLI ŞEY ============
+ * CSV düğmesine basıldığında sırayla iki şey çalışır ve ikisi FARKLI işler
+ * görür — biri diğerinin yerine geçmez:
+ *
+ *   KAPI (core/exportgate.js — HExportGate.checkCirris) ENGELLER. Tasarım
+ *   ölçülemez ya da hatalıysa dosya HİÇ ÜRETİLMEZ; çıkış yolu düzeltmektir.
+ *   BETA AFİŞİ / ONAYI ise CAYDIRIR. Tasarım geçerli olsa bile bu özelliğin
+ *   çıktısı doğrulanmamıştır ve kullanıcı bunu bilerek almalıdır.
+ *
+ * Kapı ÖNCE gelir: bozuk bir tasarım için "beta olduğunu kabul ediyorum" diye
+ * sormanın anlamı yoktur, onaylasa bile ortada indirilmeye değer dosya yoktur.
+ *
+ * ============ BETA İŞARETLEMESİ — NEDEN ÜÇ AYRI YERDE? ============
+ *
+ * Bu sayfanın çıktısı bir TEST PROGRAMIDIR. Yanlış bir test programının
+ * maliyeti, yanlış bir çizimin maliyetinden farklıdır: çizim hatası imalatta
+ * göze çarpar, test programı hatası ise hatalı kablajı "GEÇTİ" diye ONAYLAR
+ * ve demet doğrulanmış sayılarak sahaya çıkar. Sessiz kalan tek hata türü
+ * budur, bu yüzden uyarı tek bir yerde durmaz — çıktının geçtiği HER kapıda
+ * tekrarlanır:
+ *
+ *   (1) SAYFA AFİŞİ (`betaBanner`) — sayfanın en üstünde, süzgeçten ve
+ *       tablolardan bağımsız, her koşulda. Kullanıcı sayfaya bakarken görür.
+ *   (2) İNDİRME ONAYI (`confirmBeta`) — dosya üretilmeden önce açık bir
+ *       onay. Afiş pasiftir, göz onu bir süre sonra görmez olur; onay ise
+ *       kullanıcıyı kararın içine sokar ve "görmedim" savunmasını kaldırır.
+ *   (3) DOSYANIN İÇİ + DOSYA ADI (`toCsv`, `csvFileName`) — EN ÖNEMLİSİ.
+ *       Dosya USB'ye kopyalanıp tezgâha götürüldüğünde ekrandaki afiş onunla
+ *       BİRLİKTE GELMEZ. Dosyayı tezgâhta açan operatör bu sayfayı hiç
+ *       görmemiş olabilir. Uyarı dosyanın kendisine yazılmazsa, çıktının
+ *       BETA olduğu bilgisi dosya bilgisayardan çıkar çıkmaz kaybolur.
+ *
+ * Metin TEK KAYNAKTAN gelir (aşağıdaki `BETA` sabiti) ve üç yol da onu
+ * kullanır. Ayrı ayrı yazılsaydı biri güncellenip diğerleri unutulurdu;
+ * o durumda dosyadaki uyarı ekrandakinden daha zayıf kalabilirdi.
+ *
+ * CSV'YE NİÇİN YORUM SATIRI OLARAK YAZILABİLDİ (biçim araştırması)
+ *   Bu CSV bir CİHAZ GİRDİ DOSYASI DEĞİLDİR — bkz. yukarıdaki başlık ve
+ *   core/cirris.js'in kendi uyarı bloğu: cihaza program dosyası üretilmiyor.
+ *   Dosya, Türkçe Excel yerel ayarı için üretilen bir İNSAN RAPORUDUR
+ *   (BOM + ';' ayraç + CRLF, ui/testplan.js ve ui/bom.js ile aynı kalıp) ve
+ *   `toCsv` ZATEN dosyanın başında '# ' ile başlayan parametre satırları
+ *   yazmaktadır. Yani serbest yorum satırı bu biçimin var olan bir parçasıdır;
+ *   uyarıyı başa eklemek hiçbir ayrıştırıcıyı bozmaz.
+ *   Cihazın içe aktarma biçimi bilinseydi bu güvenli OLMAYABİLİRDİ; o gün
+ *   geldiğinde (cihaz/sürüm bildirilip gerçek dosya çıktısı eklendiğinde)
+ *   uyarının o biçime nasıl gireceği YENİDEN kararlaştırılmalıdır — bu
+ *   satırlar oraya körlemesine taşınmamalıdır.
+ *   Buna rağmen uyarı AYRICA DOSYA ADINA da konur: dosya adı, dosya hiç
+ *   açılmadan (USB'de, e-posta ekinde, tezgâhtaki dosya listesinde) görünen
+ *   tek alandır ve yanlış dosyanın makineye yüklenmesini açılmadan önce
+ *   durdurabilir. İkisi birbirinin yedeğidir, alternatifi değil.
  */
 (function () {
   let container, getState, onEdit;
@@ -51,6 +104,37 @@
   let componentBox = null;
 
   const LS_KEY = 'hd.cirris.params';
+
+  /* ================= BETA uyarısı — TEK KAYNAK =================
+   *
+   * Afiş, indirme onayı ve CSV başlığı bu dört parçadan kurulur. Metin burada
+   * PARÇALI tutulur (tek bir uzun cümle değil), çünkü her yolun biçimi farklı:
+   * afiş tek satır akar, onay kutusu satır sonlarıyla ayrılır, CSV'de her
+   * parça ayrı bir yorum satırı olur. Tek bir birleşik metin tutulsaydı üç
+   * yerden biri onu kendince kırpar ve metinler ayrışırdı.
+   *
+   * Parçaların sırası bilinçlidir: ÖNCE ne olduğu (title), SONRA neden
+   * güvenilmeyeceği (why), SONRA yanlış giderse ne olacağı (risk), EN SONDA
+   * ne yapılması gerektiği (rule). Kullanıcı metni yarıda bıraksa bile ilk
+   * iki parça "bu çıktıya güvenme" demeye yeter.
+   *
+   * KISA TUTULMUŞTUR. Uzun uyarı okunmaz; okunmayan uyarı yoktur.
+   *
+   * METİNDE ÇİFT TIRNAK KULLANILMAZ. Sebep biçimseldir: CSV alanları çift
+   * tırnakla sarılır ve içerideki tırnak ikizlenerek kaçışlanır ("" olur).
+   * Metinde tırnak olsaydı dosyadaki uyarı, ekrandakinden FARKLI görünürdü —
+   * üç yolun aynı metni taşıdığını sınamak da imkânsızlaşırdı. Vurgu için
+   * tırnak yerine BÜYÜK HARF kullanılır.
+   */
+  const BETA = {
+    title: 'BETA — DOĞRULANMAMIŞ TEST ÇIKTISI',
+    why: 'Bu sayfanın ürettiği direnç limitleri, adaptör/nokta haritası ve bileşen test ' +
+      'parametreleri gerçek bir Cirris cihazında DOĞRULANMAMIŞTIR.',
+    risk: 'Hatalı bir test programı, hatalı kablajı GEÇTİ diye onaylar; demet doğrulanmış ' +
+      'sayılarak sahaya çıkar.',
+    rule: 'ÜRETİM TESTİNDE KULLANMAYIN. Her değer, cihaza girilmeden önce sorumlu mühendis ' +
+      'tarafından elle doğrulanmalıdır.'
+  };
 
   /* ================= Küçük yardımcılar ================= */
 
@@ -115,6 +199,25 @@
     const dec = (v) => (v == null ? '' : String(v).replace('.', ','));
     const lines = [];
     const pmap = pointIndex(res);
+
+    /* ---- BETA uyarısı: dosyanın MUTLAK BAŞINDA ----
+     *
+     * Parametrelerin bile ÜSTÜNDE durur, çünkü okuma sırası önem sırasıdır:
+     * dosyayı Excel'de açan kişinin göreceği ilk satır, sayılara güvenip
+     * güvenmeyeceğini söylemelidir. Parametreleri okuyup uyarıyı ıskalayan
+     * bir sıralama, uyarıyı hiç yazmamakla aynı kapıya çıkar.
+     *
+     * Çerçeve satırları göz içindir: '#' ile başlayan satırların hepsi aynı
+     * göründüğünden, uyarı blok olarak ayrılmazsa parametre listesinin bir
+     * satırı sanılır. */
+    const rule = '# ' + new Array(69).join('=');
+    lines.push(row([rule]));
+    lines.push(row(['# ' + BETA.title]));
+    lines.push(row(['# ' + BETA.why]));
+    lines.push(row(['# ' + BETA.risk]));
+    lines.push(row(['# ' + BETA.rule]));
+    lines.push(row([rule]));
+    lines.push('');
 
     /* Parametreler dosyanın başına yazılır: sayının hangi varsayımla üretildiği
      * dosyadan ayrılmasın. */
@@ -220,6 +323,183 @@
     });
 
     return '﻿' + lines.join('\r\n');
+  }
+
+  /* ================= BETA kapıları =================
+   *
+   * Afiş `warn-banner` sınıfını kullanır (kendi kutu stili icat edilmedi);
+   * `cirris-beta-banner` yalnızca rengi warn'dan danger'a çeker. Gerekçe:
+   * sayfada ZATEN bir warn-banner var ("kontak direnci payı girilmedi").
+   * İkisi aynı renkte olsaydı BETA uyarısı, düzeltilebilir bir eksiklik
+   * uyarısıyla aynı ağırlıkta görünürdü — oysa biri alan doldurunca kaybolur,
+   * diğeri özelliğin durumudur ve kaybolmaz.
+   */
+  function betaBanner() {
+    return h('div', 'warn-banner cirris-beta-banner',
+      '⚠ ' + BETA.title + ' — ' + BETA.why + ' ' + BETA.risk + ' ' + BETA.rule);
+  }
+
+  /* Dosya üretilmeden önceki onay. app.js'teki window.confirm kalıbıyla aynı.
+   *
+   * Metin "Emin misiniz?" DEĞİLDİR: boş bir soruya kullanıcı ne onayladığını
+   * bilmeden "evet" der ve onay bir tıklama gürültüsüne dönüşür. Burada soru,
+   * neyi kabul ettiğini açıkça söyledikten SONRA sorulur.
+   *
+   * confirm YOKSA DOSYA ÜRETİLMEZ (fail closed, core/exportgate.js ile aynı
+   * ilke). Onay alınamayan bir ortamda dosyayı yine de vermek, kapıyı hiç
+   * koymamakla aynı şeydir; sessizce onaysız indirmektense indirmemek yeğdir. */
+  function confirmBeta() {
+    if (typeof window.confirm !== 'function') return false;
+    return window.confirm(
+      BETA.title + '\n\n' +
+      BETA.why + '\n' +
+      BETA.risk + '\n\n' +
+      BETA.rule + '\n\n' +
+      'Bu dosyanın DOĞRULANMAMIŞ bir taslak olduğunu ve üretim testinde ' +
+      'kullanılmayacağını kabul ediyor musunuz?');
+  }
+
+  /* ================= Denetim kapısı kipi =================
+   *
+   * BETA işareti CAYDIRIR, kapı ENGELLER — ikisi farklı işler görür ve biri
+   * diğerinin yerine geçmez. Afiş "bu çıktıya güvenme" der; kapı, tasarımın
+   * kendisi ölçülemez durumdayken dosyanın hiç üretilmemesini sağlar.
+   *
+   * SIRA: önce KAPI, sonra BETA onayı. Bozuk ya da ölçülemez bir tasarım için
+   * "beta olduğunu kabul ediyorum" diye sormanın anlamı yoktur — kullanıcı
+   * onaylasa bile ortada indirilmeye değer bir dosya yoktur. Onay, ancak
+   * çıktının teknik olarak geçerli olduğu durumda anlamlı bir karardır.
+   *
+   * Kip app.js'teki showExportGate DESENİNİ izler (aynı .modal-* / .drc-*
+   * sınıfları, engel varken "indir" düğmesinin HİÇ OLMAMASI). Onu çağırmaz:
+   * app.js bu turda bu ajanın dosyası değildir ve showExportGate özeldir.
+   */
+
+  /* Bulgu odak hedefine gitme. app.js'teki focusGateTarget IIFE içinde
+   * kapalıdır; buradan erişilemez. Bu yüzden kullanıcının kendisinin
+   * tıklayacağı yollar kullanılır: sekme için HApp.switchTab, antet için
+   * antet düğmesine tıklamak. Kabuk davranışı böylece tek yerde kalır —
+   * app.js'in iç işleyişi buradan taklit edilmez. */
+  function goToFocus(focus) {
+    if (!focus) return;
+    if (focus.type === 'tab') {
+      if (window.HApp && HApp.switchTab) HApp.switchTab(focus.tab);
+      return;
+    }
+    if (focus.type === 'antet') {
+      const open = document.getElementById('btnAntet');
+      if (open && open.click) open.click();
+      const el = document.getElementById(focus.elId);
+      if (el && el.focus) el.focus();
+    }
+  }
+
+  /* Kapı raporunu gösterir.
+   *   engel varsa  : "İndir" düğmesi YOKTUR — çıkış yolu düzeltmektir.
+   *   yalnız uyarı : kullanıcı görüp devam edebilir; devam BETA onayına gider.
+   * onProceed yalnızca engel yokken çağrılabilir. */
+  function showCirrisGate(report, onProceed) {
+    const blocked = report.blockers.length > 0;
+
+    const overlay = h('div', 'modal-overlay');
+    const box = h('div', 'modal-box');
+    box.style.width = '640px';
+    overlay.appendChild(box);
+
+    box.appendChild(h('h2', null, blocked
+      ? 'Cirris test çıktısı üretilemez'
+      : 'Cirris test çıktısından önce'));
+
+    /* Giriş metni NİÇİN durdurulduğunu söyler. "3 engel var" tek başına bir
+     * bürokrasi cümlesidir; asıl anlaşılması gereken, bu dosyayı MAKİNENİN
+     * okuyup uygulayacağıdır. */
+    box.appendChild(h('div', 'gate-lead ' + (blocked ? 'sev-error' : 'sev-warning'),
+      blocked
+        ? report.blockers.length + ' engel giderilmeden test çıktısı üretilmez. ' +
+          'Bu dosyayı insan değil MAKİNE okur ve uygular: ölçülemeyen ya da hatalı bir ' +
+          'tasarımdan üretilen test programı, hatalı kablajı GEÇTİ diye onaylar.'
+        : 'Engel yok. Aşağıdaki ' + report.warnings.length + ' bulgu çıktıyı durdurmaz, ' +
+          'ancak değerleri cihaza girmeden önce gözden geçirilmelidir.'));
+
+    /* Test edilebilirlik bulguları AYRI ve ÖNCE: bu kapının asıl konusu odur.
+     * Diğer hatalarla aynı yığında dursalardı, "ağ ölçülemez" satırı bir
+     * kablo rengi hatasının arasında kaybolurdu. */
+    function section(title, list, sevCls) {
+      if (!list.length) return;
+      box.appendChild(h('div', 'modal-section-title', title + ' (' + list.length + ')'));
+      const group = h('div', 'drc-group ' + sevCls);
+      list.forEach((f) => {
+        const row = h('div', 'drc-item');
+        row.appendChild(h('div', 'drc-msg', f.message));
+        if (f.hint) row.appendChild(h('div', 'drc-hint', f.hint));
+        if (f.focus) {
+          const go = h('button', 'mini-btn',
+            f.focus.type === 'antet' ? 'Antette düzelt' : 'Denetime git');
+          go.addEventListener('click', () => { overlay.remove(); goToFocus(f.focus); });
+          row.appendChild(go);
+        }
+        group.appendChild(row);
+      });
+      box.appendChild(group);
+    }
+
+    const isTest = (f) => f.kind === 'testability';
+    section('Ölçülemez — test edilebilirlik engelleri',
+      report.blockers.filter(isTest), 'sev-error');
+    section('Diğer engeller — düzeltilmeden çıktı üretilmez',
+      report.blockers.filter((f) => !isTest(f)), 'sev-error');
+    section('Uyarılar — çıktıyı durdurmaz', report.warnings, 'sev-warning');
+
+    const actions = h('div', 'modal-actions');
+    const close = () => overlay.remove();
+
+    if (!blocked) {
+      const proceed = h('button', null, 'Devam Et');
+      proceed.addEventListener('click', () => { close(); onProceed(); });
+      actions.appendChild(proceed);
+    }
+    const cancel = h('button', 'btn-secondary', blocked ? 'Kapat' : 'Vazgeç');
+    cancel.addEventListener('click', close);
+    actions.appendChild(cancel);
+
+    box.appendChild(actions);
+    document.body.appendChild(overlay);
+    overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+    if (cancel.focus) cancel.focus();
+  }
+
+  /* Dosya adı da uyarı taşır: dosya açılmadan görünen tek alan budur.
+   * Ekleme, uzantıdan ÖNCE ve adın SONUNA gelir; baştaki resim numarası
+   * korunur, yoksa dosyalar ada göre sıralandığında hepsi "BETA_" altında
+   * toplanır ve resim numarasıyla arama yapılamaz hale gelir.
+   * Türkçe karakter KULLANILMAZ (DOGRULANMAMIS): dosya adı FAT32 biçimli bir
+   * USB üzerinden tezgâh bilgisayarına geçer ve orada bozulabilir. */
+  function csvFileName(state) {
+    const base = ((state && state.meta && state.meta.drawingNumber) || 'harness')
+      .replace(/[^a-z0-9\-_]+/gi, '_');
+    return base + '_Cirris_BETA_DOGRULANMAMIS.csv';
+  }
+
+  /* Dosyayı üreten TEK yol. Kapıdan geçtikten SONRA çağrılır; kendisi denetim
+   * yapmaz ama BETA onayını sorar — onay, dosyanın son adımıdır.
+   *
+   * İndirme mantığı bilerek tek bir işlevde toplanmıştır: ikinci bir
+   * `a.download` yolu açılırsa kapı ve onay atlanabilir hale gelir ve bu
+   * SESSİZ bir kırılma olur (core/exportgate.js'in buildAndSendPdf'i tek
+   * yerde tutmasıyla aynı gerekçe). */
+  function downloadCsv(state) {
+    /* Onay ALINMADAN dosya üretilmez. Blob ve URL onaydan SONRA kurulur:
+     * vazgeçilen bir indirmenin arkada nesne bırakmaması için. */
+    if (!confirmBeta()) {
+      if (window.HApp) HApp.toast('CSV indirilmedi.');
+      return;
+    }
+    const blob = new Blob([toCsv(state)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = csvFileName(state);
+    a.click();
+    if (window.HApp) HApp.toast('Cirris tablosu indirildi — BETA, doğrulanmamıştır.');
   }
 
   /* ================= Parametre alanları ================= */
@@ -867,6 +1147,12 @@
     container.innerHTML = '';
     if (!params) params = loadParams();
 
+    /* Afiş HER ŞEYDEN ÖNCE eklenir — başlığın bile üstünde. Panel içindeki
+     * hiçbir süzgeç, sekme ya da kısmi yenileme (refreshResults / refreshAdapters
+     * yalnız kendi kutularını temizler) bu düğüme dokunmaz; dolayısıyla sayfa
+     * durduğu sürece afiş de durur. */
+    container.appendChild(betaBanner());
+
     const header = h('div', 'panel-header');
     const left = h('div');
     left.appendChild(h('h2', null, 'Cirris Test'));
@@ -876,16 +1162,34 @@
     header.appendChild(left);
 
     const actions = h('div', 'panel-actions');
-    const csvBtn = h('button', 'tbtn', '⤓ CSV');
+    const csvBtn = h('button', 'tbtn', '⤓ CSV (BETA)');
     csvBtn.title = 'Nokta haritasını, bileşen parametrelerini, ağ tablosunu ve kullanılan ' +
-      'parametreleri CSV olarak indir';
+      'parametreleri CSV olarak indir. BETA: çıktı doğrulanmamıştır, üretim testinde ' +
+      'kullanılmamalıdır.';
+    /* İndirme sırası: 1) KAPI  2) BETA onayı  3) dosya.
+     * Gerekçeler `showCirrisGate` ve `confirmBeta` başlıklarında. */
     csvBtn.addEventListener('click', () => {
-      const blob = new Blob([toCsv(getState())], { type: 'text/csv;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = (state.meta.drawingNumber || 'harness').replace(/[^a-z0-9\-_]+/gi, '_') + '_Cirris.csv';
-      a.click();
-      if (window.HApp) HApp.toast('Cirris tablosu, CSV olarak indirildi.');
+      /* Kapı modülü hiç yüklenmemişse üretim yapılmaz: kapıyı atlamak, kapıyı
+       * hiç koymamakla aynı şeydir (core/exportgate.js — "fail closed"). */
+      if (!window.HExportGate || typeof HExportGate.checkCirris !== 'function') {
+        if (window.HApp) HApp.toast('Dışa aktarma denetimi yüklenemedi; CSV üretilmedi.', 'error', 5000);
+        return;
+      }
+
+      const cur = getState();
+      const res = HCirris.analyze(cur, params);
+      const report = HExportGate.checkCirris(cur, { tempApplied: !!res.tempApplied });
+
+      if (!report.ok) {
+        if (window.HApp) HApp.toast('CSV üretilmedi — ' + report.blockers.length + ' engel var.', 'error', 5000);
+        showCirrisGate(report, null);
+        return;
+      }
+      if (report.warnings.length) {
+        showCirrisGate(report, () => downloadCsv(cur));
+        return;
+      }
+      downloadCsv(cur);
     });
     actions.appendChild(csvBtn);
     header.appendChild(actions);
@@ -934,5 +1238,9 @@
     params = loadParams();
   }
 
-  window.HCirrisUi = { init, render, toCsv };
+  /* BETA ve csvFileName DIŞARI VERİLİR ki testler uyarının üç yolda da
+   * gerçekten göründüğünü tek kaynak üzerinden bekçileyebilsin. Uyarı metni
+   * sessizce silinirse ya da yollardan biri kendi metnini yazmaya başlarsa
+   * test kırılır — asıl korunmak istenen kayıp budur. */
+  window.HCirrisUi = { init, render, toCsv, BETA, csvFileName };
 })();

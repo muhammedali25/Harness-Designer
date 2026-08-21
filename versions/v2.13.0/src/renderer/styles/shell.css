@@ -1,0 +1,184 @@
+/* Harness Designer - Kabuk: menü çubuğu ve kütüphane yöneticisi
+ *
+ * NEDEN AYRI DOSYA
+ *   styles/app.css uygulamanın tamamının görsel dilini taşıyor ve başka
+ *   ajanların da düzenlediği ortak bir dosya. Menü çubuğu ile kütüphane
+ *   yöneticisi kendi içine kapalı iki parça; onları ayrı dosyada tutmak hem
+ *   çakışmayı hem de app.css'in şişmesini önlüyor.
+ *
+ * NEDEN BURADA YENİ RENK / ÖLÇÜ DEĞİŞKENİ TANIMLANMADI
+ *   Tema değişkenleri (--bg-panel, --accent, --radius…) styles/theme.css'te
+ *   tek elden tanımlı. Buradaki her kural onları KULLANIR, yenisini üretmez;
+ *   yoksa açık/koyu tema geçişinde bu iki parça geride kalırdı.
+ *
+ * NEDEN MEVCUT SINIFLAR YENİDEN KULLANILDI
+ *   .dropdown / .dropdown-menu / .dropdown-item / .dd-key / .modal-box /
+ *   .modal-grid / .data-table / .mini-btn / .lib-row app.css'te zaten var ve
+ *   uygulamanın görsel dilini onlar kuruyor. Bu dosya yalnızca EKSİK olanı
+ *   ekler (menü çubuğu düzeni, sekmeler, iki sütunlu kütüphane gövdesi).
+ *   Kopyalanan tek şey yok; .lib-row'un sütun genişlikleri bile app.css'ten
+ *   geliyor.
+ */
+
+/* ================= Menü çubuğu =================
+ *
+ * Üst çubuğa gerçek bir menü çubuğu kondu: Dosya / Düzen / Görünüm /
+ * Kütüphane / Yardım. Düğmeler .btn DEĞİL — menü çubuğu düğmesi bir "eylem
+ * düğmesi" gibi görünmemeli, yoksa üst çubukta hangisinin komut hangisinin
+ * menü olduğu okunmaz olur. Bu yüzden çerçevesiz, yalnızca üzerine gelince /
+ * açıkken zemin alan düz bir yüzeyleri var.
+ */
+.menubar { display: flex; align-items: center; gap: 1px; }
+
+.menubar .dropdown-menu {
+  /* Menü çubuğu koyu üst çubuğun içinde, panel ise açık zeminde: menü
+     gövdesi panel renklerini kullanır, üst çubuğun rengini DEĞİL. */
+  min-width: 248px;
+}
+
+.mb-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: transparent; color: var(--fg-topbar);
+  border: 1px solid transparent;
+  padding: 6px 11px; border-radius: var(--radius-sm);
+  cursor: pointer; font-size: 12.5px; font-family: inherit; white-space: nowrap;
+  transition: background var(--speed) var(--ease);
+}
+.mb-btn:hover { background: rgba(255, 255, 255, 0.13); }
+.dropdown.open > .mb-btn { background: rgba(255, 255, 255, 0.19); }
+.mb-btn .icn { opacity: 0.8; }
+
+/* Klavyeyle gezinirken hangi satırda olunduğu görünmeli: fare ile aynı
+   vurgu kullanılıyor ki iki giriş yolu aynı görünsün. */
+.dropdown-item.mb-active { background: var(--bg-hover); }
+.dropdown-item:disabled { opacity: 0.4; cursor: default; }
+.dropdown-item:disabled:hover { background: none; }
+
+/* Dar pencerede menü çubuğu antet alanlarının altına düşer; üst çubuk zaten
+   flex-wrap kullanıyor, burada yalnızca sıraya girmesi sağlanıyor. */
+@media (max-width: 1180px) {
+  .menubar { order: 3; }
+  .meta-fields { order: 2; }
+}
+
+/* ================= Son açılan projeler (Dosya menüsü) =================
+ *
+ * Satırlar .dropdown-item'dır — menünün geri kalanıyla aynı vurgu, aynı klavye
+ * gezinmesi. Tek fark iki satırlı olmaları: dosya adı ve altında soluk klasör
+ * yolu. Klasörün gösterilme sebebi, aynı adlı iki projenin (ör. iki revizyon
+ * klasöründeki "harness.hwproj.json") menüde ayırt edilebilmesidir; yalnızca
+ * ad gösterilseydi kullanıcı hangisine tıkladığını bilemezdi. */
+.recent-list { display: block; }
+
+.recent-item { flex-direction: column; align-items: flex-start; gap: 1px; }
+.recent-name { font-size: 12px; }
+.recent-dir {
+  font-size: 9.5px; color: var(--fg-faint);
+  max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* Sağdan kırpmak Windows yollarında en ayırt edici parçayı (son klasör)
+     yok eder; bu yüzden metin ters çevrilmiş yönde akıtılıp SOLDAN kırpılır. */
+  direction: rtl; text-align: left;
+}
+
+/* Liste boşken ya da tarayıcı kipinde gösterilen açıklama. Kilitli görünür
+   (imleç yok, vurgu yok): tıklanabilir görünen ama hiçbir şey yapmayan bir
+   satır, kullanıcıya komutun bozuk olduğunu düşündürür. */
+.recent-note {
+  font-size: 11px; line-height: 1.45; color: var(--fg-muted);
+  padding: 6px 9px 8px; max-width: 260px;
+}
+
+.recent-clear { font-size: 11px; color: var(--fg-muted); }
+
+/* ================= Otomatik kayıt göstergesi (alt bar) =================
+ * .status-dot app.css'te tanımlı; burada yalnızca otomatik kaydın kendi üç
+ * durumu için renk veriliyor. Varsayılan nokta yeşil (başarı) olduğundan,
+ * "henüz yazılmadı" hâli nötr griye çekiliyor: yeşil bir nokta, olmayan bir
+ * kurtarma kaydını varmış gibi gösterirdi. */
+.autosave-dot { background: var(--fg-faint); opacity: 0.55; }
+.autosave-dot.saved { background: var(--success); opacity: 1; }
+.autosave-dot.failed { background: var(--danger); opacity: 1; }
+#autosaveText { white-space: nowrap; }
+
+/* ================= Kurtarma kipi =================
+ * .modal-overlay / .modal-box / .modal-actions app.css'ten geliyor; burada
+ * yalnızca kaydın künyesini gösteren küçük tablo var. */
+.recovery-lead {
+  font-size: 12px; line-height: 1.55; color: var(--fg-muted); margin-bottom: 14px;
+}
+.recovery-facts {
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 14px;
+  background: var(--bg-sunken); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 11px 13px; font-size: 12px;
+}
+.recovery-facts dt { color: var(--fg-muted); white-space: nowrap; }
+.recovery-facts dd { margin: 0; color: var(--fg); word-break: break-all; }
+
+/* ================= Kütüphane yöneticisi ================= */
+
+.lib-manager { width: 1080px; }
+
+.lib-tabs {
+  display: flex; flex-wrap: wrap; gap: 2px;
+  border-bottom: 1px solid var(--border); margin-bottom: 12px;
+}
+.lib-tab {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: transparent; border: none; border-bottom: 2px solid transparent;
+  color: var(--fg-muted); font-family: inherit; font-size: 12px;
+  padding: 8px 13px; cursor: pointer; margin-bottom: -1px;
+  transition: color var(--speed) var(--ease), border-color var(--speed) var(--ease);
+}
+.lib-tab:hover { color: var(--fg); }
+.lib-tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.lib-tab-count {
+  font-size: 9.5px; padding: 1px 6px; border-radius: 9px;
+  background: var(--bg-sunken); color: var(--fg-faint);
+}
+.lib-tab.active .lib-tab-count { background: var(--accent-soft); color: var(--accent); }
+
+.lib-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.lib-toolbar input[type=search] {
+  flex: 1; padding: 7px 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--bg-input); color: var(--fg);
+  font-size: 12.5px; font-family: inherit;
+}
+.lib-toolbar input[type=search]:focus { outline: none; border-color: var(--accent); }
+.lib-count { font-size: 11px; color: var(--fg-faint); white-space: nowrap; }
+
+/* Salt okunur sekmelerin gerekçesi. Uyarı değil AÇIKLAMA olduğu için nötr
+   zemin kullanır: kullanıcı bir şeyi yanlış yapmıyor, tabloların doğası
+   anlatılıyor. */
+.lib-readonly-note {
+  font-size: 11.5px; line-height: 1.5; color: var(--fg-muted);
+  background: var(--bg-sunken); border-left: 3px solid var(--border);
+  padding: 9px 11px; border-radius: var(--radius-sm); margin-bottom: 10px;
+}
+
+/* Liste solda, detay sağda. İki sütun: kullanıcı seçtiği kaydın ayrıntısını
+   listeyi kaybetmeden görsün — açılır/kapanır tek sütunda kayıtlar arasında
+   karşılaştırma yapmak imkânsız olurdu. */
+.lib-body { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; align-items: start; }
+.lib-body .lib-list { max-height: 46vh; }
+.lib-row { cursor: pointer; }
+.lib-row.sel { background: var(--accent-soft); }
+.lib-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lib-row .lib-sym-wrap { width: 76px; height: 30px; flex-shrink: 0; display: inline-flex; }
+.lib-row .lib-sym-wrap .lib-sym { width: 100%; height: 100%; }
+
+.lib-empty, .lib-detail-empty {
+  padding: 16px 14px; font-size: 11.5px; line-height: 1.55; color: var(--fg-muted);
+}
+
+.lib-detail {
+  border: 1px solid var(--border); border-radius: var(--radius);
+  max-height: 46vh; overflow-y: auto; background: var(--bg-sunken);
+}
+.lib-detail-title { font-size: 13px; font-weight: 700; padding: 11px 12px 8px; color: var(--fg); }
+.lib-detail-sym { height: 44px; padding: 0 12px 8px; }
+.lib-detail-sym .lib-sym { height: 100%; }
+/* Alan adı sütunu dar ve sessiz; değer sütunu okunur kalsın. */
+.lib-detail .data-table td.lib-k { width: 42%; color: var(--fg-muted); font-size: 11px; }
+
+.lib-form { margin-top: 14px; border-top: 1px solid var(--border); }
+.lib-form-actions { display: flex; gap: 8px; margin-top: 12px; }

@@ -34,6 +34,10 @@
   const DRAG_THRESHOLD = 5;
   /* Kement seçimi bu eşiği aşınca başlar. */
   const MARQUEE_THRESHOLD = 4;
+  /* Kaydırma bittikten sonra bu süre içindeki sağ tık menü AÇMAZ (ms).
+   * contextmenu, kaydırmayı bitiren mouseup'ın hemen ardından geldiği için
+   * kısa bir pencere yeter; insan eli bu sürede yeni bir tıklama üretemez. */
+  const CTX_AFTER_PAN_MS = 350;
 
   const MIN_ZOOM = 0.15;
   const MAX_ZOOM = 4;
@@ -76,7 +80,10 @@
   let drag = null;               // { kind, id, dx, dy, movers, moved, active }
   let marquee = null;            // { x0, y0, x1, y1, base, rect, active }
   let panning = null;            // { sx, sy, px, py }
-  let panMoved = false;          // sağ tuşla gerçekten kaydırıldı mı? (menü kararı)
+  let panMoved = false;          // süren kaydırmada eşik aşıldı mı?
+  /* Son GERÇEK kaydırmanın bittiği an. Menü kararı bu damgayla verilir; nedeni
+   * için aşağıdaki CTX_AFTER_PAN_MS notuna bakınız. */
+  let panEndedAt = 0;
   let layoutCache = new Map();
 
   const view = { zoom: 1, panX: 0, panY: 0, grid: true, snap: true, gridSize: 10 };
@@ -129,7 +136,7 @@
     {
       id: 'highlightNets', tr: 'Netleri Vurgula', short: 'Net', group: 'Vurgulama',
       icon: 'net', key: 'N',
-      def: false, hint: 'Seçtiğiniz kablonun / noktanın ve farenin üstünde durduğu ucun neti vurgulanır, geri kalan kablolar soluklaşır.'
+      def: false, hint: 'Seçtiğiniz kablonun, noktanın ya da konektörün netleri vurgulanır; nete dokunmayan kablolar ve kutular soluklaşır.'
     },
     {
       id: 'dashUndefinedRoutes', tr: 'Tanımsız Güzergâhları Kesikli Göster', short: 'Tanımsız',
@@ -536,6 +543,12 @@
   function setSelections(list) {
     const next = normalizeSelections(list);
     const changed = next.length !== selections.length || next.some((s, i) => !sameSel(s, selections[i]));
+    /* Başka bir şey seçildiyse açık yerinde düzenleme kapanır. Doğrudan
+     * sıfırlanır, closeInline() ÇAĞRILMAZ: o da render() çağırdığı için
+     * aşağıdaki render ile ikinci kez çizim yapılırdı. */
+    if (inlineEdit && !next.some((s) => s.type === 'connector' && s.id === inlineEdit.connId)) {
+      inlineEdit = null;
+    }
     selections = next;
     if (changed && onSelectionChange) onSelectionChange(selections[0] || null);
     render();
@@ -592,6 +605,14 @@
   }
 
   function onPortClick(evt, kind, refId, pinId) {
+    /* Kabloyu YALNIZCA sol tuş çizer. Sağ tuş menü (ve kaydırma) tuşudur;
+     * eskiden buradan da geçtiği için pine sağ tıklamak görünmeden bir kablo
+     * çizimi başlatıyordu: menü kapandıktan sonra ekranda asılı kalan uç,
+     * sonraki sol tıklamada istenmeyen bir kablo üretiyordu. Olay burada
+     * YUTULMAZ (stopPropagation'dan önce çıkılır), çünkü svg üzerindeki
+     * kaydırma ve menü dinleyicilerinin bu tıklamayı görmesi gerekir —
+     * .wire-hit dinleyicisi de aynı kalıbı kullanır. */
+    if (evt.button !== 0) return;
     evt.stopPropagation();
     evt.preventDefault();
     const state = getState();
@@ -984,6 +1005,540 @@
     return '→ ' + parts.join(', ');
   }
 
+  /* ================= Kanvas üstü düzenleme =================
+   *
+   * Konektörü değiştirmek için denetçi paneline gitmek zorunda kalmamak
+   * içindir: seçili konektörün ÜSTÜNDE yüzen küçük bir şerit (cinsiyet
+   * rozeti + `−  N  +` pin sayacı) ve kutunun kendisinde yerinde (inline)
+   * metin düzenleme.
+   *
+   * NEDEN YALNIZCA SEÇİLİYKEN: bu denetimler her konektörde sürekli dursaydı
+   * on beş konektörlük bir şemada otuz düğme birden görünür, çizimin kendisi
+   * okunmaz olurdu. Seçim zaten "şu an bununla ilgileniyorum" demektir.
+   *
+   * NEDEN KARAR MANTIĞI BURADA DEĞİL: pin sayısı sınırları ve bir değişimin
+   * neye mal olacağı core/connectorfit.js'in, uygulama ise core/schema.js'in
+   * işidir. Burası yalnızca SORAR, GÖSTERİR ve ONAY ALIR. Aynı kuralın iki
+   * yerde yazılması, denetçi ile kanvasın farklı davranmasıyla biterdi.
+   *
+   * MODÜL YOKKEN: HConnectorFit paralel geliştirilmektedir. Yokluğunda kanvas
+   * ÇALIŞMAYA DEVAM ETMELİ, yalnızca yeni denetimler görünmemelidir; bu yüzden
+   * her giriş noktasında varlık denetimi vardır (canEditPinCount).
+   */
+
+  const STRIP_H = 18;          /* yüzen şeridin yüksekliği */
+  const STRIP_GAP = 6;         /* kutunun üst kenarıyla şerit arasındaki boşluk */
+  const PC_BTN_W = 18;         /* −/+ düğme genişliği */
+  const PC_VAL_W = 34;         /* sayı alanının genişliği */
+  const GENDER_W = 58;
+
+  /* Açık yerinde düzenleme: { connId, field:'refDes'|'signal'|'num', pinId }
+   * ÇİZİM DURUMUNUN PARÇASIDIR, DOM'un değil: her render bunu yeniden çizer.
+   * Alternatif (DOM'da tutup render'ı atlatmak) denenmedi — Tab ile sonraki
+   * pine geçmek yeniden çizim gerektiriyor, kaçırılan tek bir render kutuyla
+   * kutunun üstündeki alanı birbirinden koparırdı. */
+  let inlineEdit = null;
+
+  function libEntryOf(conn) {
+    if (!window.HLibrary || !conn || !conn.libraryId) return null;
+    try { return HLibrary.findById(conn.libraryId); } catch (e) { return null; }
+  }
+
+  /* Pin sayacı yalnızca HER İKİ taraf da hazırsa çizilir: kararı veren
+   * connectorfit ve işi yapan schema.setPinCount. Yalnız biri varken sayaç
+   * göstermek, basınca hiçbir şey olmayan bir düğme demekti. */
+  function canEditPinCount() {
+    return !!(window.HConnectorFit
+      && typeof HConnectorFit.pinCountLimits === 'function'
+      && typeof HConnectorFit.pinCountChange === 'function'
+      && window.HSchema && typeof HSchema.setPinCount === 'function');
+  }
+
+  function pinLimitsOf(conn) {
+    const def = { min: 1, max: 256, step: 1, snap: null, fixed: false, reason: '' };
+    if (!canEditPinCount()) return def;
+    let r = null;
+    try { r = HConnectorFit.pinCountLimits(conn, libEntryOf(conn)); } catch (e) { r = null; }
+    return Object.assign(def, r || {});
+  }
+
+  function clampPin(v, lim) {
+    const n = Math.round(Number(v) || 0);
+    return Math.max(lim.min || 1, Math.min(lim.max || 256, n));
+  }
+
+  /* Bir adımın hedefi.
+   *
+   * SNAP DİZİSİ NASIL SUNULUYOR — SHIFT + TIK
+   *   D-Sub 9/15/25/37 gibi ailelerde ara sayı diye bir şey yoktur; sayacı
+   *   birer birer yirmi kez tıklatmak anlamsız. Üç seçenek tartıldı:
+   *     (a) sayıya tıklayınca açılan standart-sayı listesi — kanvasta üçüncü
+   *         bir açılır katman demekti, sağ tık menüsüyle çakışırdı;
+   *     (b) sayacı doğrudan standart sayılara kilitlemek — kütüphane dışı,
+   *         elle kurulmuş konektörlerde ara değerleri imkânsız kılardı;
+   *     (c) SHIFT + tık standart sayıya atlar, düz tık birer birer ilerler.
+   *   (c) seçildi: varsayılan davranışı hiç değiştirmiyor, öğrenilmesi
+   *   gereken tek şey ipucu balonunda zaten yazıyor ve Shift, arayüzlerde
+   *   "kaba adım" için tanıdık değiştiricidir. */
+  function nextPinCount(cur, dir, lim, jump) {
+    const snap = Array.isArray(lim.snap) ? lim.snap.slice().sort((a, b) => a - b) : null;
+    if (jump && snap && snap.length) {
+      const hit = dir > 0
+        ? snap.find((v) => v > cur)
+        : snap.slice().reverse().find((v) => v < cur);
+      return hit == null ? cur : hit;       /* o yönde standart sayı kalmadı */
+    }
+    return cur + dir * Math.max(1, lim.step || 1);
+  }
+
+  /* Kaybedilecek pinin kullanıcıya gösterilecek adı. connectorfit'in ne
+   * döndüreceği (pin nesnesi mi, kimlik mi) sözleşmede sabit değil; okuyan
+   * taraf savunmacı olmalı. */
+  function pinLostLabel(x) {
+    if (x == null) return '?';
+    if (typeof x === 'string' || typeof x === 'number') return String(x);
+    const num = x.num != null ? x.num : (x.pinNum != null ? x.pinNum : x.id);
+    const sig = x.signal || x.name || '';
+    return String(num) + (sig ? ' — ' + sig : '');
+  }
+
+  /* Onay penceresi yoksa (test ortamı, kısıtlı kabuk) İŞLEM YAPILMAZ:
+   * kablosu olan pini sessizce silmektense hiç silmemek doğrudur. */
+  function askConfirm(msg) {
+    if (typeof window.confirm !== 'function') return false;
+    return window.confirm(msg);
+  }
+
+  /* clearedFields girdileri [{ key, tr, value }] biçimindedir; yalnızca
+   * insan okunur adı gösterilir. Eski / sade biçimler (düz dize) de kabul
+   * edilir — okuyan taraf savunmacı olmalı. */
+  function clearedLabels(list) {
+    return (Array.isArray(list) ? list : [])
+      .map((f) => (f && f.tr) || (f && f.key) || (f == null ? '' : String(f)))
+      .filter(Boolean);
+  }
+
+  function applyPinCount(conn, next) {
+    if (!canEditPinCount() || !conn) return false;
+    const state = getState();
+    const cur = HSchema.signalPins(conn).length;
+    if (next === cur) return false;
+
+    const entry = libEntryOf(conn);
+    let chk = null;
+    /* DÖRDÜNCÜ ARGÜMAN ZORUNLU. connectorfit kablolu pinleri ancak proje
+     * durumunu görebilirse sayar (resolveState); state verilmezse wiredLost
+     * BOŞ döner ve kablolu pin onay sorulmadan silinirdi — sessiz veri
+     * kaybının tam da kaçınılmak istenen hâli. */
+    try { chk = HConnectorFit.pinCountChange(conn, next, entry, { state: state }); } catch (e) { chk = null; }
+    if (!chk) { toast('Pin sayısı değiştirilemedi (uyum modülü yanıt vermedi).', 'warn'); return false; }
+    if (chk.allowed === false) {
+      toast(chk.warning || 'Bu konektörde pin sayısı değiştirilemiyor.', 'warn');
+      return false;
+    }
+
+    const wired = Array.isArray(chk.wiredLost) ? chk.wiredLost : [];
+    const cleared = clearedLabels(chk.clearedFields);
+
+    /* KABLOSU OLAN PİN SESSİZCE SİLİNMEZ. Kaç kablo koptuğunu ve hangi
+     * pinlerin gittiğini kullanıcı ONAYDAN ÖNCE görmelidir; geri alınabilir
+     * olması yeterli değil, şaşırtmamalı (bkz. "Aynı Adı Yay" ile aynı ilke).
+     *
+     * Uyarı CÜMLESİ modülden gelir (chk.warning) — aynı işlem denetçiden
+     * yapıldığında kullanıcı farklı bir metin okumamalı. Pin listesi ise
+     * buraya özgüdür: onay kutusunda tek tek görülmesi gerekir. */
+    if (wired.length) {
+      const shown = wired.slice(0, 8).map((x) => '  · ' + pinLostLabel(x)).join('\n');
+      const ok = askConfirm(
+        (chk.warning || (conn.refDes + ': pin sayısı ' + cur + ' → ' + next)) +
+        '\n\nKablosu olan ve silinecek pinler:\n' + shown +
+        (wired.length > 8 ? '\n  … (+' + (wired.length - 8) + ')' : '') +
+        (cleared.length ? '\n\nAyrıca temizlenecek alanlar: ' + cleared.join(', ') : '') +
+        '\n\nDevam edilsin mi?');
+      if (!ok) { toast('Pin sayısı değiştirilmedi.'); return false; }
+    }
+
+    /* wires yalnızca ONAY ALINDIYSA 'delete' olur. Verilmediğinde şema kendi
+     * kapısını kurar (needsConfirm) — iki katmanlı koruma bilerek bırakıldı:
+     * buradaki denetim atlanırsa bile kablo sessizce silinmez. */
+    const res = HSchema.setPinCount(state, conn, next, {
+      entry: entry,
+      detach: chk.detach,
+      wires: wired.length ? 'delete' : undefined
+    });
+    if (!res || !res.ok) {
+      toast((res && res.warning) || 'Pin sayısı değiştirilemedi.', 'warn');
+      return false;
+    }
+    if (!res.changed) return false;
+
+    /* onChange BİR KEZ: pin sayısı ve kopan bağın temizlediği alanlar tek
+     * geri alma adımında toplanmalı (bkz. schema.setPinCount "GERİ ALMA"). */
+    onChange('pin-sayisi');
+
+    /* Sonuç, onay penceresi görmeyen yolda da söylenir (kablosuz pin silme). */
+    const removed = Array.isArray(res.removedWires) ? res.removedWires : [];
+    const resCleared = clearedLabels(res.clearedFields);
+    const bits = [conn.refDes + ' → ' + HSchema.signalPins(conn).length + ' pin'];
+    if (removed.length) bits.push(removed.length + ' kablo silindi');
+    if (res.detached && resCleared.length) bits.push('temizlenen: ' + resCleared.join(', '));
+    toast(bits.join(' · '), (removed.length || res.detached) ? 'warn' : null);
+    return true;
+  }
+
+  /* ---- Cinsiyet rozeti ---- */
+
+  const GENDER_SHORT = { pin: 'Pin', socket: 'Soket', herm: 'Herm' };
+
+  function genderKey(conn) {
+    const id = conn && conn.gender;
+    return GENDER_SHORT[id] ? id : 'pin';
+  }
+
+  /* Tek tıkla sıradaki cinsiyete geçer. Üç değer olduğu için açılır liste
+   * yerine döngü seçildi: iki tıkla en uzak değere ulaşılıyor ve kanvasta
+   * yeni bir menü katmanı açılmıyor. */
+  function cycleGender(conn) {
+    const ids = HSchema.GENDERS.map((x) => x.id);
+    const i = ids.indexOf(conn.gender);
+    conn.gender = ids[(i < 0 ? 0 : i + 1) % ids.length];
+    /* Denetçideki "Cinsiyet" alanıyla AYNI yan etki (ui/inspector.js): kontak
+     * tipi de döner. İki giriş yolunun farklı sonuç vermesi, kanvastan
+     * yapılan düzenlemeyi "eksik" hâle getirirdi. */
+    conn.pins.forEach((p) => { if (!p.isShell) p.contactType = conn.gender === 'socket' ? 'socket' : 'pin'; });
+    onChange('cinsiyet');
+    toast(conn.refDes + ' → ' + HSchema.labelOf(HSchema.GENDERS, conn.gender));
+  }
+
+  function drawGenderBadge(parent, conn, x, y) {
+    const gk = genderKey(conn);
+    const b = el('g', { class: 'gender-badge gender-' + gk }, parent);
+    el('rect', { x: x, y: y, width: GENDER_W, height: STRIP_H, rx: 4, class: 'strip-btn' }, b);
+    /* RENK TEK AYIRT EDİCİ DEĞİLDİR: pin dolu daire, soket halka,
+     * hermafrodit yarım dolu daire alır — renk körlüğünde de ayrışır,
+     * siyah-beyaz çıktıda da. */
+    el('circle', { cx: x + 11, cy: y + STRIP_H / 2, r: 4.2, class: 'gender-mark' }, b);
+    if (gk === 'herm') {
+      const cy = y + STRIP_H / 2;
+      el('path', { d: 'M ' + (x + 6.8) + ' ' + cy + ' A 4.2 4.2 0 0 1 ' + (x + 15.2) + ' ' + cy + ' Z', class: 'gender-half' }, b);
+    }
+    const t = el('text', { x: x + 20, y: y + STRIP_H / 2 + 3.6, class: 'strip-text' }, b);
+    t.textContent = GENDER_SHORT[gk];
+    t.style.pointerEvents = 'none';
+    el('title', {}, b).textContent = 'Cinsiyet: ' + HSchema.labelOf(HSchema.GENDERS, conn.gender)
+      + ' — tıklayınca sıradakine geçer (Pin → Soket → Hermafrodit)';
+    /* mousedown yutulur: aksi hâlde kutu seçimi / sürükleme tetiklenirdi. */
+    b.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); cycleGender(conn); });
+    return b;
+  }
+
+  /* ---- Pin sayacı ---- */
+
+  function drawPinStepBtn(parent, conn, x, y, dir, cur, lim) {
+    const target = clampPin(nextPinCount(cur, dir, lim, false), lim);
+    const disabled = !!lim.fixed || target === cur;
+    const b = el('g', {
+      class: 'pc-btn ' + (dir < 0 ? 'pc-dec' : 'pc-inc') + (disabled ? ' disabled' : '')
+    }, parent);
+    el('rect', { x: x, y: y, width: PC_BTN_W, height: STRIP_H, rx: 4, class: 'pc-hit' }, b);
+    const t = el('text', {
+      x: x + PC_BTN_W / 2, y: y + STRIP_H / 2 + 3.6, class: 'strip-text pc-sign', 'text-anchor': 'middle'
+    }, b);
+    t.textContent = dir < 0 ? '−' : '+';
+    t.style.pointerEvents = 'none';
+
+    const snap = Array.isArray(lim.snap) ? lim.snap : null;
+    let tip;
+    if (lim.fixed) {
+      /* GEREKÇE ZORUNLU: sönük bir düğme, sebebi söylenmezse kusur gibi
+       * görünür. connectorfit gerekçe verirse o kullanılır, vermezse
+       * kütüphane kaydından okunabilir olanı yazılır. */
+      tip = lim.reason || ('Bu kütüphane kaydı sabit pin sayılıdır'
+        + (lim.min === lim.max && lim.min != null ? ' (' + lim.min + ')' : '') + '.');
+    } else if (target === cur) {
+      tip = dir < 0 ? ('Alt sınır: ' + lim.min + ' pin.') : ('Üst sınır: ' + lim.max + ' pin.');
+    } else {
+      tip = (dir < 0 ? 'Bir pin azalt' : 'Bir pin artır') + ' (' + cur + ' → ' + target + ')';
+      if (snap && snap.length) tip += '. Shift ile standart sayıya atlar: ' + snap.join(', ') + '.';
+    }
+    el('title', {}, b).textContent = tip;
+
+    if (disabled) return b;
+    b.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); });
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      /* Sınırlar ve mevcut sayı TIKLAMA ANINDA yeniden okunur: çizimden bu
+       * yana kütüphane kaydı değişmiş olabilir. */
+      const lim2 = pinLimitsOf(conn);
+      const cur2 = HSchema.signalPins(conn).length;
+      applyPinCount(conn, clampPin(nextPinCount(cur2, dir, lim2, e && e.shiftKey), lim2));
+    });
+    return b;
+  }
+
+  function drawPinCounter(parent, conn, L, y) {
+    const cur = HSchema.signalPins(conn).length;
+    const lim = pinLimitsOf(conn);
+    const total = PC_BTN_W * 2 + PC_VAL_W;
+    const x0 = conn.x + (L.width - total) / 2;
+    const gc = el('g', { class: 'pin-counter' + (lim.fixed ? ' fixed' : '') }, parent);
+    el('rect', { x: x0, y: y, width: total, height: STRIP_H, rx: 4, class: 'strip-btn' }, gc);
+    drawPinStepBtn(gc, conn, x0, y, -1, cur, lim);
+    const v = el('text', {
+      x: x0 + total / 2, y: y + STRIP_H / 2 + 3.6, class: 'strip-text pc-value', 'text-anchor': 'middle'
+    }, gc);
+    v.textContent = String(cur);
+    v.style.pointerEvents = 'none';
+    el('title', {}, gc).textContent = 'Sinyal pini sayısı: ' + cur
+      + (lim.fixed ? ' (kütüphane kaydı sabit)' : ' — sınırlar: ' + lim.min + '…' + lim.max);
+    drawPinStepBtn(gc, conn, x0 + total - PC_BTN_W, y, 1, cur, lim);
+    return gc;
+  }
+
+  /* Seçili konektörün üstündeki yüzen şerit. */
+  function drawEditStrip(conn, L, g) {
+    const y = conn.y - STRIP_H - STRIP_GAP;
+    const strip = el('g', { class: 'conn-edit-strip' }, g);
+    drawGenderBadge(strip, conn, conn.x, y);
+    /* Sayaç, modüller hazır değilken hiç çizilmez — şeridin geri kalanı
+     * (cinsiyet) çalışmaya devam eder. */
+    if (canEditPinCount()) drawPinCounter(strip, conn, L, y);
+    return strip;
+  }
+
+  /* ---- Yerinde (inline) düzenleme ----
+   *
+   * Metin kutusu SVG'nin içinde, <foreignObject> ile durur. NEDEN ekranda
+   * yüzen bir HTML kutusu DEĞİL: foreignObject viewport dönüşümünün altında
+   * olduğu için yakınlaştırma ve kaydırmada kutuyla birlikte hareket eder;
+   * ekran uzayında yüzen bir kutu, her zoom/pan olayında elle yeniden
+   * konumlandırılmak zorunda kalır ve bir kare geriden gelirdi.
+   *
+   * ODAK VE KISAYOLLAR: alan gerçek bir <input>'tur, bu yüzden onKeyDown'ın
+   * başındaki isTypingTarget koruması kanvas kısayollarını (Delete, tek
+   * harfli görünüm anahtarları, Ctrl+A) zaten susturur. stopPropagation
+   * ikinci settir; tek başına isTypingTarget'a güvenmek, ileride kanvas
+   * dışında bir dinleyici eklendiğinde yetmezdi. */
+
+  /* ÇİFT TIK NEDEN TARAYICININ 'dblclick' OLAYINA BAĞLANMADI
+   *
+   * Kanvas her seçim değişikliğinde varlık katmanını BAŞTAN çizer; ilk
+   * tıklamanın hedefi olan düğüm ikinci tıklamadan önce DOM'dan kopar.
+   * Tarayıcı dblclick'i iki tıklamanın hedeflerini karşılaştırarak üretir —
+   * kopmuş bir hedefle olay ya hiç doğmaz ya da ortak ataya (tüm konektör
+   * grubuna) düşer, yani hangi pine tıklandığı kaybolur.
+   *
+   * Bu yüzden çift tık DOM düğümüne değil MANTIKSAL HEDEFE göre sayılır:
+   * anahtar konektör kimliği + alan + pin kimliğidir, yeniden çizimden
+   * etkilenmez. Eşik 450 ms — Windows'un varsayılan çift tık süresine yakın. */
+  const DBL_TAP_MS = 450;
+  let lastTap = { key: '', at: 0 };
+
+  function isDoubleTap(key) {
+    const now = Date.now();
+    const hit = lastTap.key === key && (now - lastTap.at) < DBL_TAP_MS;
+    lastTap = hit ? { key: '', at: 0 } : { key: key, at: now };
+    return hit;
+  }
+
+  function inlineIs(connId, field, pinId) {
+    return !!inlineEdit && inlineEdit.connId === connId && inlineEdit.field === field
+      && (inlineEdit.pinId || null) === (pinId || null);
+  }
+
+  function openInline(target) {
+    inlineEdit = target;
+    render();
+  }
+
+  function closeInline() {
+    if (!inlineEdit) return;
+    inlineEdit = null;
+    render();
+  }
+
+  /* Tab sırası: başlık (Ref Des) → pinler, konektörün pin sırasıyla.
+   * Ardışık isimlendirme bu yüzden tek elle yapılabiliyor. */
+  function inlineTabTarget(conn, cur, dir) {
+    if (cur.field === 'refDes') {
+      if (dir < 0) return null;
+      const p = conn.pins[0];
+      return p ? { connId: conn.id, field: 'signal', pinId: p.id } : null;
+    }
+    const i = conn.pins.findIndex((p) => p.id === cur.pinId);
+    if (i < 0) return null;
+    const j = i + dir;
+    if (j < 0) return { connId: conn.id, field: 'refDes' };
+    if (j >= conn.pins.length) return null;      /* son pinden sonra kapanır */
+    return { connId: conn.id, field: cur.field, pinId: conn.pins[j].id };
+  }
+
+  function drawInlineInput(parent, box, opts) {
+    const fo = el('foreignObject', {
+      x: box.x, y: box.y, width: box.w, height: box.h, class: 'inline-edit'
+    }, parent);
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'canvas-inline-input';
+    inp.value = opts.value == null ? '' : String(opts.value);
+    if (opts.title) inp.title = opts.title;
+    fo.appendChild(inp);
+
+    /* Tek seferlik kapanış: Enter/Esc/Tab kutuyu DOM'dan koparır, ardından
+     * gelen blur ikinci bir kaydetme yapmamalı (fazladan geri-al adımı). */
+    let finished = false;
+    const once = (fn) => { if (finished) return; finished = true; fn(); };
+
+    inp.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); once(() => opts.commit(inp.value, 0)); }
+      else if (e.key === 'Escape') { e.preventDefault(); once(() => closeInline()); }
+      else if (e.key === 'Tab') { e.preventDefault(); once(() => opts.commit(inp.value, e.shiftKey ? -1 : 1)); }
+    });
+    /* Başka bir yere tıklamak ONAYLAR. İptal etmek Esc'tir; kullanıcı yazdığı
+     * metni tıklayarak kaybetmemeli. */
+    inp.addEventListener('blur', () => once(() => opts.commit(inp.value, 0)));
+    inp.addEventListener('mousedown', (e) => e.stopPropagation());
+    inp.addEventListener('dblclick', (e) => e.stopPropagation());
+
+    /* Odak, düğüm ağaca eklendikten SONRA verilir. */
+    setTimeout(() => {
+      if (typeof inp.focus === 'function') inp.focus();
+      if (typeof inp.select === 'function') inp.select();
+    }, 0);
+    return fo;
+  }
+
+  /* Ref Des onayı. Benzersizlik / boşluk kuralı HSchema.setRefDes'indir;
+   * burada yalnızca sonucu bildiririz — kural iki yerde yazılmaz. */
+  function commitRefDes(conn, value, dir) {
+    const res = HSchema.setRefDes(getState(), conn, value);
+    if (res && res.ok && res.value !== res.previous) onChange('ref-des');
+    else if (res && !res.ok && String(value || '').trim() !== res.previous) toast(res.reason, 'warn');
+    const nextTarget = dir ? inlineTabTarget(conn, { field: 'refDes' }, dir) : null;
+    if (nextTarget) openInline(nextTarget); else closeInline();
+  }
+
+  function commitPinField(conn, pin, field, value, dir) {
+    const v = String(value == null ? '' : value).trim();
+    if (field === 'num') {
+      /* Pin numarası BOŞ bırakılamaz: numarasız pin, kesim listesinde ve test
+       * planında adressiz kalırdı. Boş gelirse eski değer korunur. */
+      if (v && v !== String(pin.num)) { pin.num = v; onEdit('pin-no'); }
+    } else if (v !== String(pin.signal || '')) {
+      pin.signal = v;
+      onEdit('pin-sinyal');
+    }
+    const nextTarget = dir
+      ? inlineTabTarget(conn, { field: field, pinId: pin.id }, dir)
+      : null;
+    if (nextTarget) openInline(nextTarget); else closeInline();
+  }
+
+  /* ---- Kütüphane menüsü sıralaması ----
+   *
+   * SAF fonksiyon: DOM'a dokunmaz, bu yüzden doğrudan test edilebilir.
+   *
+   * NEDEN 'unknown' AYRI VE NÖTR BİR GRUP: kayıtta pin sayısı bilgisi
+   * yoksa bu "uymuyor" demek DEĞİL, "bilinmiyor" demektir. Bu kod tabanının
+   * duruşu (kütle, kesim payı, pin sayısı… hepsinde aynı) eksik veriden
+   * olumsuz karar çıkarmamaktır; bilinmeyeni uymayanların arasına atmak
+   * kullanıcıya gerçekte var olmayan bir bilgi söylerdi.
+   *
+   * NEDEN GÜVENLİK AĞI VAR: rankLibrary paralel geliştirilen bir modüldür.
+   * Bir kaydı hiç döndürmezse ya da iki listeye birden koyarsa MENÜDEN KAYIT
+   * DÜŞMEMELİDİR — kullanıcı aradığı konektörü bulamayınca hata sessiz kalır.
+   * Bu yüzden çıktı, girdi listesiyle karşılaştırılır ve eksik kalanlar
+   * "bilinmiyor" grubuna eklenir. */
+  /* Rozet metni MODÜLÜN sözlüğünden okunur (HConnectorFit.FIT_TR); buradaki
+   * kısa karşılıklar yalnızca modül yokken kullanılır. İki ayrı sözlük
+   * olsaydı denetçi ile kanvas aynı dereceye başka ad verirdi. */
+  const FIT_TR = {
+    exact: 'Tam uyum',
+    common: 'Tipik boy',
+    range: 'Aile destekliyor',
+    unknown: 'Bilinmiyor',
+    mismatch: 'Farklı pin sayısı'
+  };
+
+  function fitLabel(fit) {
+    const M = window.HConnectorFit && HConnectorFit.FIT_TR;
+    return (M && M[fit]) || FIT_TR[fit] || String(fit || '');
+  }
+
+  /* Grup listesi FIT_ORDER'ı izler; her derece kendi başlığını alır.
+   *
+   * 'range' NEDEN "uyanlar"ın İÇİNDE DEĞİL: connectorfit'in MATCHING_FITS'i
+   * bilerek yalnızca exact + common; üst bölüm "bu pin sayısı için YAZILMIŞ
+   * kayıtlar" demektir. Ailenin yapabileceği ama kayıtta geçmeyen sayıları
+   * oraya karıştırmak üst bölümü güvenilmez kılardı. Ayrı ve olumlu bir
+   * başlık alır, uymayanlarla aynı torbaya da atılmaz.
+   *
+   * Boş gruplar çizilmez (filter), yani pratikte iki-üç başlık görünür. */
+  const FIT_GROUPS = [
+    { key: 'fit', title: 'Uyan Kayıtlar', fits: ['exact', 'common'] },
+    { key: 'range', title: 'Aile Destekliyor', fits: ['range'] },
+    { key: 'unknown', title: 'Pin Sayısı Bilinmeyen', fits: ['unknown'] },
+    { key: 'other', title: 'Farklı Pin Sayılı', fits: ['mismatch'] }
+  ];
+
+  const DEFAULT_FIT_ORDER = ['exact', 'common', 'range', 'unknown', 'mismatch'];
+
+  function libraryMenuGroups(entries, pinCount) {
+    const list = Array.isArray(entries) ? entries : [];
+    const seen = new Set();
+    const rows = [];
+    /* rankLibrary kaydı ya doğrudan (fit/reason alanları eklenmiş bir KOPYA)
+     * ya da sarmalayarak döndürebilir; ikisi de okunur. */
+    const entryOf = (r) => (r && r.entry && r.entry.id ? r.entry : r);
+    /* Satıra ASIL kayıt bağlanır, modülün süslediği kopya değil: "Uygula"
+     * o nesneyi HLibrary.applyToConnector'a verir ve oradan projeye geçer.
+     * Kopyada uyum alanları (fit / fitRank / fitLabel) da vardır; onların
+     * proje verisine sızma ihtimali hiç doğmasın. */
+    const byId = new Map();
+    list.forEach((e) => { if (e && e.id && !byId.has(e.id)) byId.set(e.id, e); });
+
+    const push = (r, fallbackEntry) => {
+      const found = entryOf(r) || fallbackEntry;
+      if (!found || !found.id || seen.has(found.id)) return;
+      seen.add(found.id);
+      const raw = r && r.fit;
+      rows.push({
+        entry: byId.get(found.id) || found,
+        fit: FIT_TR[raw] ? raw : 'unknown',
+        reason: (r && r.reason) || ''
+      });
+    };
+
+    let ranked = null;
+    if (window.HConnectorFit && typeof HConnectorFit.rankLibrary === 'function') {
+      try { ranked = HConnectorFit.rankLibrary(list, pinCount); } catch (e) { ranked = null; }
+    }
+    if (ranked) {
+      (Array.isArray(ranked.matching) ? ranked.matching : [])
+        .concat(Array.isArray(ranked.other) ? ranked.other : [])
+        .forEach((r) => push(r, null));
+    }
+    list.forEach((e) => push(null, e));          /* güvenlik ağı */
+
+    const order = (window.HConnectorFit && Array.isArray(HConnectorFit.FIT_ORDER))
+      ? HConnectorFit.FIT_ORDER : DEFAULT_FIT_ORDER;
+    const rank = (f) => {
+      const i = order.indexOf(f);
+      return i < 0 ? order.length : i;
+    };
+
+    return FIT_GROUPS.map((g) => ({
+      key: g.key,
+      title: g.title,
+      /* Sıralama KARARLI: aynı uyum derecesindekiler rankLibrary'nin verdiği
+       * sırayı korur, yalnızca dereceler arasında sıralanır. */
+      items: rows.filter((r) => g.fits.indexOf(r.fit) >= 0)
+        .sort((a, b) => rank(a.fit) - rank(b.fit))
+    })).filter((g) => g.items.length);
+  }
+
   function drawConnector(state, conn) {
     const L = computeLayout(state, conn);
     const g = el('g', {
@@ -992,23 +1547,49 @@
     }, entsEl);
 
     const sel = isSelected('connector', conn.id);
+    /* SEÇİM ÇERÇEVESİ CİNSİYETE GÖRE AYRIŞIR (bkz. app.css .conn-box.selected):
+     * renk theme.css değişkenlerinden gelir, kesikli desen renk körlüğü için
+     * ikinci ayırt edicidir; üstteki cinsiyet rozeti üçüncüsü. */
     const box = el('rect', {
       x: conn.x, y: conn.y, width: L.width, height: L.height, rx: 6,
-      class: 'conn-box' + (sel ? ' selected' : '')
+      class: 'conn-box' + (sel ? ' selected sel-' + genderKey(conn) : '')
     }, g);
     box.addEventListener('mousedown', (e) => selectFromEvent(e, 'connector', conn.id));
     el('title', {}, box).textContent = conn.refDes
       + ' — seçmek için tıklayın, taşımak için başlık çubuğundan sürükleyin (Ctrl ile çoklu seçim)';
 
+    const editingRef = inlineIs(conn.id, 'refDes');
+    /* Ref Des'e giriş: BAŞLIK ÇUBUĞUNA ÇİFT TIK. Yazının kendisi
+     * pointer-events:none olduğu için hedef çubuktur. Çift tık sürükleme
+     * eşiğini (DRAG_THRESHOLD) hiç aşmayan iki tıklamadır, taşımayı bozmaz. */
     const title = el('rect', { x: conn.x, y: conn.y, width: L.width, height: TITLE_H, rx: 6, class: 'conn-title-bar' }, g);
-    title.addEventListener('mousedown', (e) => startDrag(e, 'connector', conn.id));
-    el('title', {}, title).textContent = conn.refDes + ' — taşımak için sürükleyin';
+    title.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && isDoubleTap('ref:' + conn.id)) {
+        e.preventDefault();
+        e.stopPropagation();
+        openInline({ connId: conn.id, field: 'refDes' });
+        return;
+      }
+      startDrag(e, 'connector', conn.id);
+    });
+    el('title', {}, title).textContent = conn.refDes
+      + ' — taşımak için sürükleyin, adı değiştirmek için çift tıklayın';
     el('rect', { x: conn.x, y: conn.y + TITLE_H - 6, width: L.width, height: 6, class: 'conn-title-bar' }, g)
       .addEventListener('mousedown', (e) => startDrag(e, 'connector', conn.id));
 
-    const t = el('text', { x: conn.x + 11, y: conn.y + TITLE_H / 2 + 4.5, class: 'conn-title-text' }, g);
-    t.textContent = conn.refDes + (conn.name ? '  ·  ' + conn.name : '') + idSuffix(conn);
-    t.style.pointerEvents = 'none';
+    if (editingRef) {
+      drawInlineInput(g, {
+        x: conn.x + 7, y: conn.y + 4, w: Math.max(60, Math.min(160, L.width - 14)), h: TITLE_H - 8
+      }, {
+        value: conn.refDes,
+        title: 'Enter onaylar · Esc iptal eder · Tab ilk pine geçer',
+        commit: (v, dir) => commitRefDes(conn, v, dir)
+      });
+    } else {
+      const t = el('text', { x: conn.x + 11, y: conn.y + TITLE_H / 2 + 4.5, class: 'conn-title-text' }, g);
+      t.textContent = conn.refDes + (conn.name ? '  ·  ' + conn.name : '') + idSuffix(conn);
+      t.style.pointerEvents = 'none';
+    }
 
     /* Sağ üstte pin sayısı rozeti */
     const cnt = HSchema.signalPins(conn).length;
@@ -1039,6 +1620,45 @@
     conn.pins.forEach((p) => {
       const pos = pinPos(state, conn, p.id);
       const connected = HSchema.wiresAtPin(state, 'connector', conn.id, p.id).length > 0;
+
+      /* PİN SATIRI GİRİŞ ALANI — sinyal adını yerinde düzenlemek için.
+       *
+       * NEDEN AYRI, GÖRÜNMEZ BİR DİKDÖRTGEN: çift tık pin NOKTASINA
+       * bağlanamaz (orada mousedown kablo çizimini başlatır, çift tık iki
+       * kablo başlatırdı); yazıya da bağlanamaz (pin numaraları kapalıyken
+       * yazı hiç çizilmiyor). Satır bandı her iki durumda da yerindedir.
+       * mousedown kutuyla aynı davranışı yapar, yani seçimi bozmaz.
+       *
+       * Sol/sağ kenardaki pinlerde bant KUTUNUN İÇİNDEDİR (zararsız).
+       * Üst/alt kenardakilerde bant kutunun dışına düşeceği için yalnızca
+       * yazılar zaten görünürken çizilir — boş kanvasa görünmez tıklama
+       * alanı taşırmamak için. */
+      const rowBox = pinRowBox(conn, L, pos);
+      if (rowBox && (pos.side === 'left' || pos.side === 'right' || getViewOption('showPinNumbers'))) {
+        const hit = el('rect', {
+          x: rowBox.x, y: rowBox.y, width: rowBox.w, height: rowBox.h, class: 'pin-row-hit'
+        }, g);
+        hit.addEventListener('mousedown', (e) => {
+          if (e.button === 0 && isDoubleTap('sig:' + conn.id + ':' + p.id)) {
+            e.preventDefault();
+            e.stopPropagation();
+            openInline({ connId: conn.id, field: 'signal', pinId: p.id });
+            return;
+          }
+          selectFromEvent(e, 'connector', conn.id);
+        });
+        el('title', {}, hit).textContent = 'Pin ' + p.num
+          + ' — sinyal adını değiştirmek için çift tıklayın (Tab: sonraki pin)';
+      }
+
+      if (inlineIs(conn.id, 'signal', p.id) && rowBox) {
+        drawInlineInput(g, rowBox, {
+          value: p.signal || '',
+          title: 'Enter onaylar · Esc iptal eder · Tab sonraki pine geçer',
+          commit: (v, dir) => commitPinField(conn, p, 'signal', v, dir)
+        });
+      }
+
       const cls = 'pin-dot'
         + (isPending('connector', conn.id, p.id) ? ' pending' : '')
         + (p.isShell ? ' shell' : '')
@@ -1082,10 +1702,41 @@
 
       const lab = el('text', { x: tx, y: ty1, class: 'pin-label' + (p.isShell ? ' shell' : ''), 'text-anchor': anchor }, g);
       lab.textContent = p.num;
-      lab.style.pointerEvents = 'none';
+      /* Pin NUMARASI ayrı bir alandır (sinyal adı değil), bu yüzden kendi
+       * çift tık hedefidir: kullanıcı değiştirmek istediği yazının üstüne
+       * tıklar. Yazı artık olay alıyor; seçimi bozmamak için mousedown
+       * kutuyla aynı davranışa bağlanır. Gövde pini (shell) numarası
+       * şemanındır, elle değiştirilmez. */
+      if (p.isShell) {
+        lab.style.pointerEvents = 'none';
+      } else {
+        lab.style.cursor = 'text';
+        lab.addEventListener('mousedown', (e) => {
+          if (e.button === 0 && isDoubleTap('num:' + conn.id + ':' + p.id)) {
+            e.preventDefault();
+            e.stopPropagation();
+            openInline({ connId: conn.id, field: 'num', pinId: p.id });
+            return;
+          }
+          selectFromEvent(e, 'connector', conn.id);
+        });
+        el('title', {}, lab).textContent = 'Pin numarası — değiştirmek için çift tıklayın';
+      }
       const sg = el('text', { x: tx, y: ty2, class: 'pin-signal', 'text-anchor': anchor }, g);
       sg.textContent = p.signal || '—';
       sg.style.pointerEvents = 'none';
+
+      if (inlineIs(conn.id, 'num', p.id)) {
+        const w = 46;
+        drawInlineInput(g, {
+          x: anchor === 'end' ? tx - w : (anchor === 'middle' ? tx - w / 2 : tx),
+          y: ty1 - 11, w: w, h: 14
+        }, {
+          value: p.num,
+          title: 'Enter onaylar · Esc iptal eder · Tab sonraki pine geçer',
+          commit: (v, dir) => commitPinField(conn, p, 'num', v, dir)
+        });
+      }
     });
 
     /* Kaplama: konektör arkasındaki buşon / backshell zaten rozet olarak
@@ -1099,7 +1750,22 @@
       }, g).style.pointerEvents = 'none';
     }
 
+    /* Şerit uyarı rozetinden ÖNCE çizilir: ikisi de kutunun üstüne taşar ve
+     * sağ üst köşede örtüşebilir; orada üstte kalması gereken uyarıdır. */
+    if (sel) drawEditStrip(conn, L, g);
+
     if (warnMapThisFrame) drawWarnBadge(g, conn.x + L.width - 12, conn.y - 10, warnOf('connector', conn.id));
+  }
+
+  /* Bir pin satırının yerinde düzenleme / çift tık bandı.
+   * Sol-sağ kenarda kutunun ilgili yarısı, üst-alt kenarda yazının çevresi. */
+  function pinRowBox(conn, L, pos) {
+    if (!pos) return null;
+    const half = L.width / 2 - 10;
+    if (pos.side === 'left') return { x: conn.x + 6, y: pos.y - ROW_H / 2 + 1, w: half, h: ROW_H - 2 };
+    if (pos.side === 'right') return { x: conn.x + L.width / 2 + 4, y: pos.y - ROW_H / 2 + 1, w: half, h: ROW_H - 2 };
+    if (pos.side === 'top') return { x: pos.x - 34, y: pos.y - 24, w: 68, h: 17 };
+    return { x: pos.x - 34, y: pos.y + 8, w: 68, h: 17 };
   }
 
   function shortLabel(list, id) {
@@ -1686,10 +2352,15 @@
     const nets = {};
     wires.forEach((w) => {
       const root = uf.find('w:' + w.id);
-      const net = nets[root] || (nets[root] = { id: root, wires: new Set(), ends: new Set() });
+      const net = nets[root] || (nets[root] = { id: root, wires: new Set(), ends: new Set(), ents: new Set() });
       net.wires.add(w.id);
-      net.ends.add(endKey(w.endA));
-      net.ends.add(endKey(w.endB));
+      /* `ends` UÇ anahtarlarını (pin ayrıntısıyla), `ents` ise VARLIK
+       * anahtarlarını tutar. İkisi ayrı durur çünkü vurgu iki ayrı soru sorar:
+       * "bu pin noktası nette mi?" ve "bu kutu nete hiç dokunuyor mu?". */
+      [w.endA, w.endB].forEach((e) => {
+        net.ends.add(endKey(e));
+        if (e && e.kind && e.refId) net.ents.add(e.kind + ':' + e.refId);
+      });
     });
 
     const byWire = {};
@@ -1712,12 +2383,46 @@
     return hoverNet || pinnedNet;
   }
 
+  /* Birden çok neti TEK bir vurgu kümesinde toplar (bkz. selectionNet:
+   * konektör seçimi onlarca nete dokunur). Dönen nesne tek net ile aynı
+   * biçimdedir; böylece applyNetHighlight'ta "tek net / çok net" diye ikinci
+   * bir kod yolu açılmaz — iki yollu vurgu er geç ayrışırdı. */
+  function mergeNets(list) {
+    const nets = (list || []).filter(Boolean);
+    if (!nets.length) return null;
+    if (nets.length === 1) return nets[0];
+    const out = {
+      /* Kimlik, üyelerin kimliklerinden türetilir: fare/seçim aynı kümeye
+       * yeniden gelince "değişmedi" kısa devresi çalışsın. */
+      id: nets.map((n) => n.id).sort().join('+'),
+      wires: new Set(), ends: new Set(), ents: new Set()
+    };
+    nets.forEach((n) => {
+      n.wires.forEach((v) => out.wires.add(v));
+      n.ends.forEach((v) => out.ends.add(v));
+      if (n.ents) n.ents.forEach((v) => out.ents.add(v));
+    });
+    return out;
+  }
+
+  /* Vurgu sırasında soluklaştırılacak varlık grupları: sınıf -> varlık türü. */
+  const ENT_GROUP_KIND = [
+    ['conn-group', 'connector'],
+    ['term-group', 'terminal'],
+    ['node-group', 'node'],
+    ['comp-group', 'component']
+  ];
+
   /* Vurguyu DOM sınıflarıyla uygular; yeniden çizim yapmaz (fare hareketinde
    * her karede tam render pahalıdır). */
   function applyNetHighlight() {
     if (!svg) return;
     const net = activeNet();
-    const on = !!(net && net.wires && net.wires.size);
+    /* Vurgu, kablo kümesi BOŞ olsa da açılabilir: konektör seçiminde odak
+     * yalnızca kutunun kendisidir (aşağıdaki "yalnız kutu" kararı), o durumda
+     * net.wires boş ama net.ents tek elemanlıdır. Kapı yalnız wires'a bakarsa
+     * o kip hiç açılmaz. */
+    const on = !!(net && ((net.wires && net.wires.size) || (net.ents && net.ents.size)));
     svg.classList.toggle('net-focus', on);
     const groups = wiresEl ? wiresEl.querySelectorAll('g.wire-group') : [];
     Array.prototype.forEach.call(groups, (g) => {
@@ -1728,6 +2433,16 @@
     const dots = entsEl ? entsEl.querySelectorAll('.pin-dot[data-end]') : [];
     Array.prototype.forEach.call(dots, (d) => {
       d.classList.toggle('net-hi', on && net.ends.has(d.getAttribute('data-end')));
+    });
+    /* VARLIK KUTULARI da söner. Yalnızca kablolar soluklaştığında ekran hâlâ
+     * kalabalık kalıyordu: vurgulanan hat, ilgisiz konektörlerin arasında
+     * kayboluyordu. Nete DOKUNAN kutu tam parlaklığında kalır. */
+    ENT_GROUP_KIND.forEach((pair) => {
+      const list = entsEl ? entsEl.querySelectorAll('g.' + pair[0] + '[data-id]') : [];
+      Array.prototype.forEach.call(list, (g) => {
+        const hit = on && net.ents && net.ents.has(pair[1] + ':' + g.getAttribute('data-id'));
+        g.classList.toggle('ent-dim', on && !hit);
+      });
     });
   }
 
@@ -1751,8 +2466,26 @@
    * buydu. Artık tek bir kablo / terminal / demet noktası seçmek neti kalıcı
    * olarak vurguluyor.
    *
-   * Yalnız TEK öğe seçiliyken çalışır; konektör seçimi kapsam dışıdır, çünkü
-   * bir konektör onlarca nete dokunur ve vurgu tüm şemayı boyardı. */
+   * KONEKTÖR SEÇİMİ: v2.12.0'da BİLEREK kapsam dışı bırakılmıştı. O günkü
+   * gerekçe şuydu ve hâlâ doğrudur: bir konektör onlarca nete dokunur, o
+   * netlerin birleşimi de şemanın neredeyse tamamıdır — yani "vurgulanan"
+   * küme her şeyi kapsayınca vurgu bilgi taşımaz.
+   *
+   * Karar KULLANICI TARAFINDAN tersine çevrildi — ama vurgunun kapsamı da
+   * değişti, ve değişen kapsam eski gerekçeyi geçersiz kılıyor. Önce
+   * "konektörün netlerinin birleşimi" denendi; yukarıdaki itiraz tam da ona
+   * yöneliktir ve doğrudur. Kullanıcı iki seçenek yan yana konduğunda
+   * netleri DEĞİL, YALNIZ KUTUYU seçti: konektör seçilince kablolar dahil
+   * her şey söner, yalnız o kutu parlak kalır.
+   *
+   * Bu kapsamda eski itiraz düşer, çünkü artık hiçbir net "vurgulanan küme"
+   * olarak sunulmuyor — gösterilen şey tek bir nesne. Sorulan soru da
+   * değişti: "bu konektör nereye gidiyor" değil, "bu konektör NEREDE".
+   * Kalabalık demette aranan kutuyu gözle taramak yerine seçim onu tek
+   * parlak nesne yapıyor.
+   *
+   * Bağlantıyı görmek isteyen için iki yol duruyor: konektörün bir kablosuna
+   * tıklamak (net vurgusu), ya da kabloya sağ tıkla "Netteki Kabloları Seç". */
   function selectionNet(state) {
     if (!getViewOption('highlightNets')) return null;
     if (selections.length !== 1) return null;
@@ -1764,6 +2497,43 @@
     }
     if (sel.type === 'terminal' || sel.type === 'node') {
       return info.nets[info.find(sel.type + ':' + sel.id + ':')] || null;
+    }
+    /* KONEKTÖR: "yalnız kutu" kipi — kablolar DAHİL her şey söner, seçilen
+     * konektör tek başına parlak kalır.
+     *
+     * Bu, ara bir sürümde denenen "konektörün netlerini vurgula" davranışının
+     * yerini aldı; kullanıcı iki seçenek yan yana konduğunda bunu seçti.
+     * Gerekçesi kalabalık şemada konektörü BULMAK: 40 kutuluk bir demette
+     * aranan konektörü gözle taramak yerine seçim onu tek parlak nesne yapar.
+     * "Bu konektör nereye gidiyor" sorusunun cevabı burada değil — onun için
+     * bir kablosuna tıklamak ya da sağ tıktan "Netteki Kabloları Seç" var.
+     *
+     * ELEMAN (component) bilerek bu kipe alınmadı: iki bacaklı bir diyot hat
+     * ÜSTÜNDE durur, onu tek başına parlatmak hattı gizlerdi. Eleman net
+     * vurgusunda kalır. */
+    if (sel.type === 'connector') {
+      const obj = HSchema.findEntity(state, sel.type, sel.id);
+      if (!obj) return null;
+      return {
+        id: 'solo:connector:' + sel.id,
+        wires: new Set(), ends: new Set(),
+        ents: new Set(['connector:' + sel.id])
+      };
+    }
+    if (sel.type === 'component') {
+      const obj = HSchema.findEntity(state, sel.type, sel.id);
+      if (!obj) return null;
+      const seen = {};
+      const list = [];
+      (obj.pins || []).forEach((p) => {
+        if (!p || !p.id) return;
+        /* Bağlantısız pinin kökü hiçbir nete düşmez; sessizce atlanır. */
+        const net = info.nets[info.find(endKey({ kind: sel.type, refId: sel.id, pinId: p.id }))];
+        if (!net || seen[net.id]) return;
+        seen[net.id] = true;
+        list.push(net);
+      });
+      return mergeNets(list);
     }
     return null;
   }
@@ -2437,6 +3207,10 @@
     if (!svg) return;
     const state = getState();
     layoutCache = new Map();
+
+    /* Düzenlenen konektör silindiyse / proje değiştiyse açık kutu düşer;
+     * yoksa bir sonraki karede sahipsiz bir giriş alanı çizilirdi. */
+    if (inlineEdit && !HSchema.findConnector(state, inlineEdit.connId)) inlineEdit = null;
 
     [wiresEl, entsEl].forEach((layer) => {
       while (layer.firstChild) layer.removeChild(layer.firstChild);
@@ -3292,21 +4066,53 @@
     });
 
     /* Kütüphane kaydı uygulama alt sayfası (konektör) */
+    /* Kütüphane kaydı uygulama alt sayfası (konektör)
+     *
+     * Liste artık KONEKTÖRÜN PİN SAYISINA göre gruplanır: uyanlar üstte,
+     * pin sayısı bilinmeyenler ayrı ve nötr bir grupta, farklı pin sayılı
+     * olanlar en altta. Gruplama ve gerekçe libraryMenuGroups'tan gelir;
+     * buradaki iş yalnızca çizmektir.
+     *
+     * HİÇBİR KAYIT FİLTRELENMEZ. Uymayan kaydı gizlemek daha temiz bir liste
+     * verirdi ama kullanıcı bilerek 4 pinli bir kutuya 9 pinli bir kayıt
+     * uygulamak isteyebilir (kayıt uygulandıktan sonra pin sayısını o
+     * belirler); göremediği şeyi seçemez. */
     const libraryPage = (conn) => showPage((body) => {
       backRow(body);
-      body.appendChild(ctxEl('div', 'dropdown-head', conn.refDes + ' — Kütüphaneden Uygula'));
+      const pinCount = HSchema.signalPins(conn).length;
+      body.appendChild(ctxEl('div', 'dropdown-head',
+        conn.refDes + ' — Kütüphaneden Uygula · ' + pinCount + ' pin'));
       if (!window.HLibrary) {
         body.appendChild(ctxEl('div', 'ctx-item-hint', 'Kütüphane yüklenmedi.'));
         return;
       }
-      HLibrary.all().forEach((e) => {
-        body.appendChild(ctxItem(e.name,
-          [e.manufacturer, e.partPattern].filter(Boolean).join(' · '),
-          () => {
+      const groups = libraryMenuGroups(HLibrary.all(), pinCount);
+      groups.forEach((grp, gi) => {
+        if (gi) body.appendChild(ctxEl('div', 'dropdown-sep'));
+        body.appendChild(ctxEl('div', 'dropdown-head', grp.title + ' (' + grp.items.length + ')'));
+        grp.items.forEach((r) => {
+          const e = r.entry;
+          const pn = [e.manufacturer, e.partPattern].filter(Boolean).join(' · ');
+          const it = ctxItem(e.name, r.reason || pn, () => {
             HLibrary.applyToConnector(conn, e);
             onChange('kutuphane-uygula');
             toast(conn.refDes + ' konektörüne "' + e.name + '" kaydı uygulandı.');
-          }));
+          });
+          it.classList.add('ctx-lib', 'ctx-fit-' + r.fit);
+          /* Rozet SATIRIN SONUNA eklenir ama CSS ile sağ üste konumlanır:
+           * satır zaten dikey akışlı (ad / gerekçe), rozeti araya sokmak
+           * insertBefore gerektirirdi ve akışı bozardı.
+           *
+           * Rozet METNİ kısa olmak ZORUNDA: sabit genişlikte, tek satırlık
+           * bir alan. Modülün tam ifadesi ("Bu pin sayısını desteklemiyor")
+           * oraya sığmaz, o yüzden ipucu olarak eklenir — sözlük yine tek,
+           * yalnızca kısaltılmış hâli gösteriliyor. */
+          const badge = ctxEl('span', 'ctx-fit-badge', FIT_TR[r.fit] || r.fit);
+          badge.title = fitLabel(r.fit);
+          it.appendChild(badge);
+          if (r.reason && pn) it.appendChild(ctxEl('span', 'ctx-lib-pn', pn));
+          body.appendChild(it);
+        });
       });
     });
 
@@ -3339,6 +4145,65 @@
       body.appendChild(del);
     };
 
+    /* --- "Aynı Adı Yay" (pin noktasına sağ tık) ---
+     *
+     * Karar core/pinpropagate.js'te verilir; buradaki iş yalnızca SAYIYI
+     * göstermek ve ÇAKIŞMA varsa onay almaktır. Kaç uca yazılacağı satırın
+     * altında peşinen yazar: kullanıcı, tıklamadan önce işlemin büyüklüğünü
+     * görmelidir — geri alınabilir olması yeterli değil, şaşırtmamalı. */
+    const runPropagate = (end, p) => {
+      let overwrite = false;
+      if (p.conflicts.length) {
+        const shown = p.conflicts.slice(0, 8)
+          .map((c) => '  · ' + c.label + '  →  "' + c.current + '"').join('\n');
+        overwrite = window.confirm(
+          p.conflicts.length + ' uçta FARKLI bir sinyal adı var:\n\n' + shown +
+          (p.conflicts.length > 8 ? '\n  … (+' + (p.conflicts.length - 8) + ')' : '') +
+          '\n\nBunların üzerine "' + p.signal + '" yazılsın mı?\n' +
+          'Hayır: yalnızca boş olan ' + p.targets.length + ' uç doldurulur.');
+        if (!overwrite && !p.targets.length) { toast('Yayma yapılmadı.'); return; }
+      }
+      const n = HPinPropagate.apply(getState(), end, { overwrite: overwrite });
+      if (!n) { toast('Yazılacak uç kalmadı.'); return; }
+      onChange('pin-adi-yay');
+      toast(n + ' uca "' + p.signal + '" yazıldı.');
+    };
+
+    const addPropagateRow = (body, end) => {
+      if (!end || !window.HPinPropagate) return;
+      let p = null;
+      try { p = HPinPropagate.preview(state, end); } catch (e) { p = null; }
+      if (!p) return;
+
+      /* Yapılamıyorsa satır GİZLENMEZ, sebebiyle birlikte sönük gösterilir:
+       * "önce ad girin" bilgisi, komutun hiç görünmemesinden yararlıdır. */
+      if (!p.ok) {
+        body.appendChild(ctxItem('Aynı Adı Yay', p.reason, () => {},
+          { disabled: true, title: p.reason }));
+        return;
+      }
+      const bits = [p.targets.length + ' uca yazılacak'];
+      if (p.conflicts.length) bits.push(p.conflicts.length + ' çakışma');
+      if (p.sameName.length) bits.push(p.sameName.length + ' zaten aynı');
+      if (p.skipped.length) bits.push(p.skipped.length + ' atlandı');
+      /* Dallanma noktasında durulduysa söylenir; yoksa kullanıcı eksik yayma
+       * sanır (bkz. core/pinpropagate.js "DALLANMA NOKTASI YAYMAYI DURDURUR"). */
+      if (p.stoppedAtBreakout.length) {
+        bits.push(p.stoppedAtBreakout.join(', ') + ' dallanmasında durdu');
+      }
+      const nothing = !p.targets.length && !p.conflicts.length;
+      body.appendChild(ctxItem(
+        'Aynı Adı Yay — ' + p.signal,
+        bits.join(' · '),
+        () => runPropagate(end, p),
+        {
+          disabled: nothing,
+          title: nothing
+            ? 'Bu netteki tüm uçlarda ad zaten doğru.'
+            : p.source.label + ' pinindeki adı aynı elektriksel netteki uçlara yazar.'
+        }));
+    };
+
     const rootPage = (body) => {
       const wireIds = selectedWireIds();
       const entitySel = selections.filter((s) => s.type !== 'wire');
@@ -3369,6 +4234,29 @@
           const t = w.endA; w.endA = w.endB; w.endB = t;
           onChange('uc-degistir');
         }));
+
+        /* Netteki kabloları topluca seç. Net tanımı olarak EKRANDAKİ net
+         * (netsOf / buildNets) kullanılır, core/drc.js'inki değil: kullanıcı
+         * seçimin, "Netleri Vurgula" ile sarıya boyanan kümenin AYNISI
+         * olmasını bekler. İki farklı "net" göstermek, hangisinin doğru
+         * olduğu sorusunu doğururdu. */
+        const wireNet = (() => {
+          const info = netsOf(state);
+          const id = info.byWire[w.id];
+          const n = id ? info.nets[id] : null;
+          return n ? Array.from(n.wires) : [w.id];
+        })();
+        body.appendChild(ctxItem('Netteki Kabloları Seç', wireNet.length + ' kablo',
+          () => {
+            setSelections(wireNet.map((id) => ({ type: 'wire', id: id })));
+            toast(wireNet.length + ' kablo seçildi.');
+          },
+          {
+            disabled: wireNet.length < 2,
+            title: wireNet.length < 2
+              ? 'Bu kablo tek başına bir net; seçilecek başka kablo yok.'
+              : 'Bu hatla elektriksel olarak aynı nette olan tüm kabloları seçer.'
+          }));
         if (!multi && wireIds.length >= 2) addGroupCommands(body, wireIds);
         const inGroups = HSchema.groupsOfWire(state, w.id);
         if (inGroups.length) {
@@ -3389,7 +4277,15 @@
         const rec = asm ? HCables.findById(asm.cableId) : null;
 
         body.appendChild(ctxEl('div', 'dropdown-head',
-          conn.refDes + (conn.name ? ' · ' + conn.name : '')));
+          conn.refDes + (conn.name ? ' · ' + conn.name : '')
+          + (hit.end ? ' · ' + HSchema.endpointInfo(state, hit.end).short : '')));
+
+        /* Pin noktasına tıklandıysa uca özel komut EN ÜSTTE durur: kullanıcı
+         * o küçük noktayı bilerek hedeflediyse aradığı şey odur. */
+        if (hit.end) {
+          addPropagateRow(body, hit.end);
+          body.appendChild(ctxEl('div', 'dropdown-sep'));
+        }
 
         if (rec) {
           body.appendChild(ctxItem('Hazır Kablaj Ekle — ' + rec.name,
@@ -3428,6 +4324,13 @@
         const obj = HSchema.findEntity(state, hit.type, hit.id);
         body.appendChild(ctxEl('div', 'dropdown-head',
           (HSchema.KIND_LABELS[hit.type] || '') + (obj ? ' · ' + obj.refDes : '')));
+        /* Terminal ve eleman bacağı da birer uçtur; onların sinyal adı da
+         * aynı net üzerinden yayılabilir (demet noktalarının adı yoktur —
+         * addPropagateRow onları sönük satırla ve gerekçesiyle karşılar). */
+        if (hit.end) {
+          addPropagateRow(body, hit.end);
+          body.appendChild(ctxEl('div', 'dropdown-sep'));
+        }
         body.appendChild(ctxItem('Çoğalt', 'kopyasını yanına koyar', () => {
           if (duplicateEntities([{ type: hit.type, id: hit.id }])) toast('Öğe çoğaltıldı.');
         }));
@@ -3499,9 +4402,29 @@
     ['g.wire-group', 'wire']
   ];
 
+  /* 'kind:refId:pinId' -> { kind, refId, pinId }. Anahtarı endKey() üretir;
+   * varlık ve pin kimlikleri iki nokta içermediği için düz bölme yeterlidir. */
+  function endFromKey(key) {
+    const p = String(key || '').split(':');
+    if (p.length < 2 || !p[0] || !p[1]) return null;
+    return { kind: p[0], refId: p[1], pinId: p[2] || undefined };
+  }
+
   function hitFromEvent(e) {
     const t = e.target;
     if (!t || typeof t.closest !== 'function') return null;
+
+    /* PİN NOKTASI: menüde uca özel komutlar (ör. "Aynı Adı Yay") çıkabilsin
+     * diye ayrıca çözülür. Dönen isabet yine VARLIK isabetidir — seçim,
+     * çoğaltma ve silme satırları hiç değişmeden çalışmaya devam etsin diye;
+     * uç bilgisi yanına `end` alanı olarak eklenir. */
+    const dot = t.closest('.pin-dot[data-end]');
+    if (dot) {
+      const end = endFromKey(dot.getAttribute('data-end'));
+      const g = dot.closest('g[data-id]');
+      if (end && g) return { type: end.kind, id: g.getAttribute('data-id'), end: end };
+    }
+
     for (let i = 0; i < CTX_HIT_MAP.length; i++) {
       const g = t.closest(CTX_HIT_MAP[i][0]);
       if (g && g.getAttribute('data-id')) {
@@ -3553,10 +4476,23 @@
     });
 
     /* Sağ tık menüsü. Sağ tuş aynı zamanda kaydırma tuşudur; kullanıcı gerçekten
-     * kaydırdıysa (panMoved) menü açılmaz, yalnızca yerinde tıklamada açılır. */
+     * kaydırdıysa menü açılmaz, yalnızca yerinde tıklamada açılır.
+     *
+     * KARAR NEDEN BAYRAKLA DEĞİL ZAMAN DAMGASIYLA VERİLİYOR
+     *   Eskiden bir `panMoved` bayrağı vardı ve bayrağı SIFIRLAYAN tek yer bu
+     *   dinleyiciydi. Kaydırma kanvasın dışında bittiğinde (fare denetçi
+     *   panelinin, alt araç çubuğunun ya da pencerenin dışına çıkmışsa)
+     *   contextmenu olayı bu svg'ye HİÇ ULAŞMIYOR, bayrak açık kalıyordu —
+     *   ve bir SONRAKİ, yerinde yapılmış sağ tık sessizce yutuluyordu.
+     *   Kullanıcının "konektörde Çoğalt / Sil yok" dediği kusur buydu: menü
+     *   eksik değil, hiç açılmamış oluyordu. Aynı sızıntının ikinci yolu da
+     *   vardı: pin noktası mousedown'ı yutunca bayrak burada sıfırlanamıyordu.
+     *   Zaman damgası kendi kendini iyileştirir; unutulmuş bir bayrak
+     *   bırakmaz, çünkü contextmenu her zaman kaydırmayı bitiren mouseup'ın
+     *   hemen ardından gelir. */
     svg.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      if (panMoved) { panMoved = false; return; }
+      if (Date.now() - panEndedAt < CTX_AFTER_PAN_MS) return;
       const hit = hitFromEvent(e);
       /* Menü, seçili olmayan bir öğe üzerinde açıldıysa seçimi ona taşı;
        * zaten seçiliyse çoklu seçim korunur. */
@@ -3655,6 +4591,10 @@
   }
 
   function onPanEnd() {
+    /* Damga MOUSEUP'ta basılır: contextmenu hemen ardından gelir ve pencerenin
+     * neresinde doğduğuna bakmaksızın doğru kararı verir. */
+    if (panMoved) panEndedAt = Date.now();
+    panMoved = false;
     panning = null;
     svg.classList.remove('panning');
     document.removeEventListener('mousemove', onPanMove);
@@ -3685,6 +4625,9 @@
     foldTr, searchProject, setSearchHighlight, searchHighlightKeys,
     focusEntity, centerOn,
     /* Etiket yerleşimi (saf geometri — test edilebilir) */
-    planWireLabels, buildNets
+    planWireLabels, buildNets,
+    /* Kanvas üstü düzenleme — saf kısımlar dışarıdan sınanabilsin diye açık.
+     * libraryMenuGroups menü sıralamasını DOM kurmadan doğrulatır. */
+    libraryMenuGroups, nextPinCount
   };
 })();

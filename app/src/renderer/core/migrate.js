@@ -287,6 +287,15 @@
       c.conductors.forEach((cd) => fill(cd, { awg: '22', color: { base: '', stripe: '' }, isShield: false }));
     });
 
+    /* KÜTLE ALANLARI BİLEREK BU LİSTELERDE YOK — ne varlıkların `massG`'si ne
+     * de kablonun `massGPerM`'i (bkz. core/schema.js addWire). Sebep: bu
+     * dosyanın işi eksik alanı VARSAYILANLA doldurmaktır, kütlenin varsayılanı
+     * ise "bilinmiyor"dur ve okuyan taraf (core/mass.js) alanı zaten savunmacı
+     * okuyup yoksa null sayar — yani doldurmak hiçbir şey kazandırmaz.
+     * Kazandırmadığı hâlde bir maliyeti vardır: açılışta her kabloya
+     * `massGPerM: null` yazmak, dosyayı SALT OKUNMASI beklenen bir işlemde
+     * değiştirir ve "açılışta veri dönüştürme" desenini (wire.twisted /
+     * lengthMode kararları) delerdi. Eksik alan burada eksik kalır. */
     s.wires.forEach((w) => {
       fill(w, {
         cableId: null, conductorId: null, label: '', labelOverride: false, cableType: 'single',

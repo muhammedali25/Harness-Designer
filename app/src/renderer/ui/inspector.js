@@ -12,6 +12,10 @@
   const openSections = {};   // bölüm başlığı -> açık mı
   let pendingTwist = '';     // toplu panelde girilen büküm adımı (yeniden çizimde korunur)
 
+  /* Pin sayısı değiştiği için KOPAN kütüphane bağlarının notu: { connId: metin }.
+     Yalnızca ekranda yaşar, projeye yazılmaz — gerekçesi afterPinCount'ta. */
+  const detachNotes = {};
+
   /* Her parçanın kendi EHSİM stok numarası vardır; üreticinin parça
      numarasından bağımsızdır ve malzeme listesine ayrı sütun olarak taşınır. */
   const EHSIM_HINT = 'Firmanın kendi iç stok numarası; üretici parça numarasından bağımsızdır.';
@@ -280,6 +284,148 @@
     if (window.HApp && HApp.toast) HApp.toast(msg, kind || null);
   }
 
+  /* ================= Kütle (g) alanı =================
+   *
+   * NEDEN ORTAK YARDIMCI
+   *   Aynı alan dört varlıkta (konektör, terminal, demet noktası, eleman)
+   *   birebir aynı kuralla duruyor. Dört kez yazmak, kuralın dördünde de aynı
+   *   kalacağının hiçbir güvencesini vermez — biri "boş = 0" yapsa kütle
+   *   raporu sessizce yanlışlanırdı.
+   *
+   * BOŞ = BİLİNMİYOR (null), SIFIR DEĞİL
+   *   core/mass.js veri UYDURMAYAN bir modüldür: kütlesi bilinmeyen kalemi
+   *   toplama katmaz ve ayrıca "şu kadar kalem bilinmiyor" diye sayar. Boş
+   *   alanı 0 diye yazmak "bu parça ağırlıksız" demektir; hem toplam sessizce
+   *   küçülür hem de eksik veri uyarısı kaybolur. Yani uydurulmuş bir cevap,
+   *   dürüst bir "bilmiyorum"un yerine geçer. Bu yüzden boş metin null olur.
+   *
+   * NEGATİF DEĞER KABUL EDİLMEZ
+   *   Negatif kütle fiziksel olarak yoktur. Girilen değer yazılmaz, alan
+   *   işaretlenir ve önceki değer korunur — sessizce 0'a yuvarlamak, kullanıcı
+   *   yazdığını sanırken başka bir değerin kaydedilmesi olurdu.
+   */
+  const MASS_HINT =
+    'Malzeme Listesi sayfasındaki ağırlık dökümünü besler. Boş bırakılırsa kütle ' +
+    'BİLİNMİYOR sayılır (sıfır değil) ve toplama katılmaz. Değer parçanın veri ' +
+    'sayfasındaki ağırlıktan girilmelidir.';
+
+  function massField(entity, labelText) {
+    const inp = numInput(entity.massG == null ? '' : entity.massG, (v) => {
+      if (v === '') {
+        inp.classList.remove('mismatch');
+        entity.massG = null;
+        onEdit('kutle');
+        return;
+      }
+      const n = Number(v);
+      if (!isFinite(n) || n < 0) {
+        inp.classList.add('mismatch');
+        inp.title = 'Kütle negatif olamaz.';
+        return;
+      }
+      inp.classList.remove('mismatch');
+      inp.title = '';
+      entity.massG = n;
+      onEdit('kutle');
+    }, { min: 0, step: 0.1 });
+    return field(labelText || 'Kütle (g)', inp, MASS_HINT);
+  }
+
+  /* ================= Kablo birim kütlesi (g/m) alanı =================
+   *
+   * NEDEN massField'İN AYNISI DEĞİL — İKİ FARKLI BÜYÜKLÜK
+   *   massField GRAM yazar (parçanın tamamı); kablonun kütlesi boyuna bağlıdır,
+   *   bu yüzden girilen sayı GRAM/METREDİR. Aynı yardımcıyı iki birim için
+   *   kullanmak, ekranda "Kütle (g)" yazan bir alana g/m yazdırırdı: hata
+   *   SESSİZ olurdu (450 mm'lik kabloda 2.2 kat sapma, hiçbir uyarı yok).
+   *   Bu yüzden ayrı alan, ayrı ad, ayrı etiket. SÖZLEŞME AYNIDIR: boş = null
+   *   (bilinmiyor, sıfır değil), negatif REDDEDİLİR ve önceki değer korunur.
+   *
+   * NEDEN KATALOG DEĞERİ BİLİNEN KABLODA DA GÖSTERİLİR
+   *   Kullanıcı kabloyu tartmış olabilir; ölçüm, nominal geometriden yapılan
+   *   hesabın önündedir (bkz. core/mass.js manualWireMassPerM). Alanı gizlemek
+   *   "katalog seni dinlemiyor" demek olurdu. Ama ezme SESSİZ DEĞİLDİR: ipucu
+   *   katalogun ne dediğini SAYIYLA yazar ve girilen değerin onu ezeceğini
+   *   söyler. Kullanıcı neyin yerine ne koyduğunu görmeden karar vermemelidir.
+   *
+   * ÇOK DAMARLI KABLONUN DAMARI
+   *   Alan giriş kabul etmez, GİZLENMEZ: gerekçesiyle birlikte kilitli durur.
+   *   Gizlemek, kullanıcıyı "neden bu kabloda yok?" sorusuyla baş başa
+   *   bırakırdı — panelin bütün derdi eksik veriyi kapatmanın yolunu
+   *   göstermek. Kararın gerekçesi core/mass.js'tedir ve ekrana ORADAN gelir;
+   *   burada ikinci kez yazılsa ikisi zamanla ayrışırdı. */
+  function wireMassPerMField(state, w) {
+    /* Kütle modülü yüklenmemişse alan hiç çizilmez: hangi değerin geçerli
+       olduğunu söyleyemeyeceğimiz bir kutu, boş kutudan kötüdür. */
+    if (!window.HMass || !HMass.manualWireMassPerM || !HMass.wireCatalogMassPerM) return null;
+
+    const pol = HMass.manualWireMassPerM(state, w);
+    if (!pol.allowed) {
+      const wrap = h('div', 'fld');
+      wrap.appendChild(h('label', null, 'Birim Kütle (g/m)'));
+      wrap.appendChild(lockedInput('— bu damarda girilmez —', pol.reason));
+      wrap.appendChild(h('div', 'fld-hint', pol.reason +
+        ' Kablonun tamamının ağırlığı, kablo kaydının fiziksel boyu modele girdiği gün ' +
+        'oraya yazılacaktır; damara yazılan bir sayı bugün toplamı yanlışlardı.'));
+      /* Daha önce girilmiş (ya da elle düzenlenmiş dosyadan gelen) değer
+         SİLİNMEZ — kullanıcının verisidir — ama hesaba katılmadığı söylenir.
+         Sessizce yok saymak, sessizce damar sayısıyla çarpmak kadar kötüdür. */
+      if (pol.present) {
+        wrap.appendChild(infoChip('⚠ Bu damarda ' + w.massGPerM +
+          ' g/m girilmiş ancak kütle hesabına KATILMIYOR. Değer silinmedi; kablo kaydı ' +
+          'tek damarlıya dönerse yeniden geçerli olur.', 'warn'));
+      }
+      return wrap;
+    }
+
+    const cat = HMass.wireCatalogMassPerM(state, w);
+    const inp = numInput(w.massGPerM == null ? '' : w.massGPerM, (v) => {
+      if (v === '') {
+        inp.classList.remove('mismatch');
+        inp.title = '';
+        w.massGPerM = null;
+        onEdit('birim-kutle');
+        return;
+      }
+      const n = Number(v);
+      if (!isFinite(n) || n < 0) {
+        inp.classList.add('mismatch');
+        inp.title = 'Birim kütle negatif olamaz.';
+        return;
+      }
+      inp.classList.remove('mismatch');
+      inp.title = '';
+      w.massGPerM = n;
+      onEdit('birim-kutle');
+    }, { min: 0, step: 0.1 });
+
+    /* İpucu katalogun O ANDAKİ cevabına göre değişir: kullanıcı neyin yerine
+       ne koyduğunu bilmeden karar vermemelidir. */
+    let hint;
+    if (cat.known && !cat.assumed) {
+      hint = 'Katalog bu kablo için ' + cat.gPerM + ' g/m hesaplıyor (' + cat.source + '). ' +
+        'Buraya bir değer girilirse katalog hesabı EZİLİR ve Malzeme Listesi kütleyi ' +
+        '"elle girildi" olarak kullanır — kendi tarttığınız değer katalogtan üstündür.';
+    } else if (cat.known && cat.assumed) {
+      hint = 'Kablonun tipi çözülemedi; kütle şu an ' + cat.source + ' üzerinden ' + cat.gPerM +
+        ' g/m VARSAYILARAK hesaplanıyor. Buraya girilen değer bu varsayımın yerine geçer ve ' +
+        'kablo "varsayılan tiple hesaplandı" sayımından çıkar.';
+    } else {
+      hint = 'Katalog bu kablonun birim ağırlığını bilmiyor (' + cat.source + ') ve sayı ' +
+        'UYDURMUYOR. Alan boş kaldıkça kablo, Malzeme Listesi\'nde "kütlesi bilinmeyen kalem" ' +
+        'olarak sayılır. Tartılmış / veri sayfasından doğrulanmış değeri buraya girmek o satırı kapatır.';
+    }
+    hint += ' Birim GRAM/METREDİR (parçanın tamamı değil). Boş bırakılırsa kütle BİLİNMİYOR ' +
+      'sayılır — sıfır değil.';
+
+    const node = field('Birim Kütle (g/m)', inp, hint);
+    if (w.massGPerM != null && cat.known) {
+      node.appendChild(infoChip('Bu kabloda katalog değeri (' + cat.gPerM +
+        ' g/m) değil, girdiğiniz ' + w.massGPerM + ' g/m kullanılıyor.', 'info'));
+    }
+    return node;
+  }
+
   /* ================= Seçim köprüsü =================
    * Çoklu seçim API'si (getSelections/setSelections) kanvasta bulunmayabilir;
    * o durumda tek öğe API'sine düşülür. */
@@ -300,6 +446,143 @@
     else if (HDiagram.setSelection) HDiagram.setSelection(null);
   }
 
+  /* ================= Konektör — kütüphane bağı =================
+   *
+   * SORUN
+   *   Kullanıcı kanvasa konektör ekleyip alanlarını (sembol, cinsiyet, yüz
+   *   yerleşimi, pin sayısı, buşon/backshell, parça no) elle doldurabiliyor.
+   *   O emeğin tamamı TEK PROJENİN içinde kalıyordu: bir sonraki projede aynı
+   *   konektör için her şey baştan giriliyordu. Kütüphaneye ekleme yolu
+   *   yalnızca kütüphane penceresindeki boş formdu — yani kullanıcı aynı
+   *   bilgiyi ikinci kez, bu kez elle kopyalayarak girmek zorundaydı.
+   *
+   * ÇÖZÜM
+   *   Konektör bir kütüphane kaydına BAĞLI DEĞİLSE "Bu Konektörü Kütüphaneye
+   *   Ekle" düğmesi çıkar; konektörün mevcut alanlarından bir kayıt üretir ve
+   *   konektörü ona bağlar. Bağlıysa düğme yerine hangi kayıttan geldiği
+   *   yazar — düğmenin orada durması, kaydın ikinci kez kopyalanmasına
+   *   davetiye olurdu.
+   *
+   * NEDEN applyToConnector ÇAĞRILMIYOR
+   *   Kayıt zaten konektörden üretiliyor; geri uygulamak hiçbir şey
+   *   kazandırmaz ama numaralandırma şemasını yeniden çalıştırıp elle
+   *   düzenlenmiş pin etiketlerini ezerdi. Yalnızca libraryId yazılır.
+   *
+   * NEDEN fixedPinCount YAZILMIYOR
+   *   fixedPinCount, kaydı seçen HER konektörün pin sayısını zorla değiştirir
+   *   (data/library.js applyToConnector) ve core/connectorfit.js'te alanı
+   *   KİLİTLER. Bu konektörün pin sayısı o parça numarasının değişmez özelliği
+   *   olmak zorunda değil (aynı seri farklı insert düzenleriyle sipariş
+   *   edilir), o yüzden değer commonPinCounts'a "tipik" olarak yazılır.
+   *
+   *   Kayıp yok: commonPinCounts TEK elemanlıysa core/connectorfit.js onu
+   *   "yalnızca bu pin sayısı için yazılmış kayıt" sayar ve 'exact' döndürür —
+   *   yani kullanıcının az önce kaydettiği kayıt "Kütüphaneden Uygula"
+   *   menüsünün EN BAŞINDA çıkar, ama kimsenin pin sayısını zorla değiştirmez.
+   *
+   * PİN SAYISI DEĞİŞİP BAĞ KOPTUKTAN SONRA DA AYNI YOL
+   *   Kopan bağ libraryId'yi boşalttığı için aşağıdaki düğme yeniden görünür;
+   *   üretilen kayıt konektörün O ANKİ (yeni) pin sayısını taşır ve konektör
+   *   ona bağlanır. Döngü böyle kapanır: değiştir -> kütüphanede yok -> ekle ->
+   *   artık bağlı. Parça numarası detach ile temizlendiği için kullanıcının
+   *   yeni numarayı ÖNCE girmesi gerekir; ipucu bunu söyler.
+   */
+  function connectorToLibraryEntry(conn) {
+    return {
+      name: conn.name,
+      family: conn.family || conn.name,
+      manufacturer: conn.manufacturer || '',
+      partPattern: conn.partNumber || '',
+      symbol: conn.symbol,
+      faceLayout: conn.faceLayout,
+      gender: conn.gender,
+      mountType: conn.mountType,
+      shell: Object.assign({}, conn.shell),
+      numbering: Object.assign({}, conn.numbering),
+      defaultBoot: conn.accessories.boot.type,
+      defaultBackshell: conn.accessories.backshell.type,
+      commonPinCounts: [HSchema.signalPins(conn).length],
+      massG: conn.massG == null ? null : conn.massG,
+      note: 'Projeden üretildi: ' + conn.refDes
+    };
+  }
+
+  /* Bağ AYAKTA ama pin sayısı kayda uymuyor olabilir: kullanıcı kaydı
+   * uyguladıktan sonra pin sayısını 'range' bir değere çekmiş olabilir ya da
+   * kayıtta pin sayısı hiç yazmıyordur. İkisi de bağı KOPARMAZ (gerekçesi
+   * core/connectorfit.js başlığında) ama sessiz de kalmamalı: kullanıcı "bu
+   * kayıt bu pin sayısını tarif etmiyor" bilgisini burada görmelidir.
+   * Uyan (exact/common) durumda satır hiç çizilmez — her şey yolundayken
+   * çıkan bir rozet, gerçekten uyarı olduğunda okunmamasına yol açar. */
+  function libraryFitChip(conn, entry) {
+    if (!window.HConnectorFit || !entry) return null;
+    const n = HSchema.signalPins(conn).length;
+    const f = HConnectorFit.fitFor(entry, n);
+    if (f.fit !== 'range' && f.fit !== 'unknown') return null;
+    return infoChip('Pin sayısı (' + n + '): ' + HConnectorFit.FIT_TR[f.fit] +
+      ' — ' + f.reason, 'warn');
+  }
+
+  function libraryLinkRow(conn) {
+    const wrap = h('div', 'fld');
+    const entry = conn.libraryId ? HLibrary.findById(conn.libraryId) : null;
+
+    /* Bağ yeniden kurulduğunda kopma notu düşer — artık geçmişte kalmıştır. */
+    if (conn.libraryId) delete detachNotes[conn.id];
+
+    if (entry) {
+      wrap.appendChild(infoChip('Bu konektör kütüphane kaydından geliyor: ' + entry.name +
+        (entry.custom ? '  (kullanıcı kaydı)' : '  (yerleşik kayıt)'), 'info'));
+      wrap.appendChild(miniButton('Kütüphanede Göster', () => {
+        if (window.HApp && HApp.openLibrary) HApp.openLibrary('connectors', entry.id);
+      }, { title: 'Kütüphane yöneticisini bu kayıtta açar' }));
+      /* Uyum rozeti kaynak kaydın ve düğmenin ARDINDAN gelir: önce "bu kayıttan
+         geliyor", sonra "ama pin sayısı kayıtta yazmıyor". Sıra bilinçli —
+         tests/library-test.js kaynak kayıt satırı ile düğmenin arasına kod
+         girmediğini metin üzerinden bekçiliyor, araya girmek o bağı koparır. */
+      const fitChip = libraryFitChip(conn, entry);
+      if (fitChip) wrap.appendChild(fitChip);
+      return wrap;
+    }
+
+    /* Pin sayısı değiştiği için KOPAN bağın kaydı. Bu satır olmasaydı işlem
+     * ekranda izsiz kalırdı: bağ satırı kaybolur, parça numarası boşalır ve
+     * kullanıcı numarayı kendisinin sildiğini sanırdı. */
+    if (detachNotes[conn.id]) {
+      wrap.appendChild(infoChip('⚠ ' + detachNotes[conn.id], 'warn'));
+    }
+
+    /* Kayıt kimliği var ama kayıt YOK: kullanıcı kaydı silinmiş ya da proje
+     * başka bir bilgisayardan gelmiş olabilir. Sessiz kalmak yerine söylenir —
+     * yoksa "kütüphaneden geldi" sanılan bir konektör aslında bağsızdır. */
+    if (conn.libraryId) {
+      wrap.appendChild(infoChip('Bağlı kütüphane kaydı (' + conn.libraryId +
+        ') bu bilgisayarda bulunamadı. Aşağıdaki düğme konektörü yeniden kaydeder.', 'warn'));
+    }
+
+    wrap.appendChild(miniButton('＋ Bu Konektörü Kütüphaneye Ekle', () => {
+      /* Ad ZORUNLU. Doğrulamanın kendisi HLibrary.addCustom içinde; burada
+       * yalnızca gerekçe kullanıcıya Türkçe bildiriliyor. */
+      const added = HLibrary.addCustom(connectorToLibraryEntry(conn));
+      if (!added) {
+        toast('Konektörün "Adı / İşlevi" alanı boş; kütüphaneye eklenmedi.', 'warn');
+        return;
+      }
+      conn.libraryId = added.id;
+      onEdit('kutuphane-ekle');
+      render();
+      toast('Kütüphaneye eklendi: ' + added.name);
+    }, { title: 'Konektörün mevcut alanlarından bir kütüphane kaydı üretir ve bu konektörü ona bağlar' }));
+
+    wrap.appendChild(h('div', 'fld-hint',
+      'Kütüphaneden seçilmemiş konektörler yalnızca bu projede yaşar. Kaydettiğinizde ' +
+      'sembol, cinsiyet, yüz yerleşimi, aksesuar ve parça numarası bir sonraki projede ' +
+      'hazır gelir. Kayıt, konektörün ŞU ANKİ pin sayısını (' +
+      HSchema.signalPins(conn).length + ') tipik değer olarak taşır; parça numarasını ' +
+      'kaydetmeden ÖNCE girin.'));
+    return wrap;
+  }
+
   /* ================= Konektör ================= */
 
   function renderConnector(state, conn) {
@@ -317,6 +600,7 @@
       HLibrary.applyToConnector(conn, HLibrary.findById(v));
       onChange('kutuphane');
     }), 'Seçim; sembol, shell, numaralandırma ve varsayılan aksesuarları doldurur.'));
+    idn.body.appendChild(libraryLinkRow(conn));
 
     idn.body.appendChild(row(
       refDesField(state, conn),
@@ -324,6 +608,10 @@
     ));
     idn.body.appendChild(field('Parça Numarası', textInput(conn.partNumber, (v) => { conn.partNumber = v; onEdit('pn'); HDiagram.renderSvg(); })));
     idn.body.appendChild(field('EHSİM Stok No', textInput(conn.ehsimStockNo, (v) => { conn.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
+    /* Kütle konektörün (buşon/backshell hariç) kendi ağırlığıdır. Kütüphane
+     * kaydında değer varsa kayıt seçilince buraya kendiliğinden yazılır
+     * (HLibrary.applyToConnector) — aynı parçayı her projede tartmak gerekmez. */
+    idn.body.appendChild(massField(conn));
     idn.body.appendChild(row(
       field('Üretici', textInput(conn.manufacturer, (v) => { conn.manufacturer = v; onEdit('uretici'); })),
       field('Aile / Seri', textInput(conn.family, (v) => { conn.family = v; onEdit('aile'); }))
@@ -376,6 +664,10 @@
         field('Buşon Boyu (mm)', numInput(A.boot.lengthMm, (v) => { A.boot.lengthMm = Number(v) || 0; onEdit('boot-len'); }))
       ));
       acc.body.appendChild(field('Buşon EHSİM Stok No', textInput(A.boot.ehsimStockNo, (v) => { A.boot.ehsimStockNo = v; onEdit('boot-stok'); })));
+      /* Aksesuar kütlesi core/mass.js tarafından ayrı kalem olarak okunuyordu
+         ama girilecek yeri yoktu; buşon ve backshell demetin ağırlığında
+         küçümsenecek kalemler değil. */
+      acc.body.appendChild(massField(A.boot, 'Buşon Kütlesi (g)'));
     }
     acc.body.appendChild(field('Backshell Tipi', selectInput(HSchema.BACKSHELL_TYPES, A.backshell.type, (v) => {
       A.backshell.type = v;
@@ -389,6 +681,7 @@
         field('Backshell Parça No', textInput(A.backshell.partNumber, (v) => { A.backshell.partNumber = v; onEdit('bs-pn'); })),
         field('Backshell EHSİM Stok No', textInput(A.backshell.ehsimStockNo, (v) => { A.backshell.ehsimStockNo = v; onEdit('bs-stok'); }))
       ));
+      acc.body.appendChild(massField(A.backshell, 'Backshell Kütlesi (g)'));
       acc.body.appendChild(checkRow('EMI bandı (band-strap ile ekran sonlandırma)', A.backshell.emiBand, (v) => { A.backshell.emiBand = v; onEdit('emi'); }));
       acc.body.appendChild(checkRow('Gerilim azaltıcı (strain relief) kelepçesi', A.backshell.strainRelief, (v) => { A.backshell.strainRelief = v; onEdit('sr'); }));
     }
@@ -680,14 +973,123 @@
     return HSchema.wireAwg(state, wires[0]);
   }
 
+  /* ---------- Pin sayısı alanı ----------
+   *
+   * NEDEN AYRI FONKSİYON, NEDEN DOĞRUDAN resizeConnectorPins DEĞİL
+   *   Eskiden bu alan tek satırdı: `HSchema.resizeConnectorPins(conn, v)`.
+   *   Üç şeyi sessizce yapıyordu: kablosu olan pinleri onaysız siliyordu,
+   *   yeni pinleri numaralandırma şemasını yok sayıp "7, 8, 9" diye
+   *   etiketliyordu ve konektör 9 kaviteli bir kütüphane kaydından gelmiş
+   *   olsa bile 10 pinli hâlde o kaydın PARÇA NUMARASINI üstünde tutuyordu.
+   *   Sonuncusu en pahalısı: numara malzeme listesine yazılır ve o listeden
+   *   sipariş verilir. Üçünün de kararı artık core/connectorfit.js +
+   *   HSchema.setPinCount'ta; burası yalnızca SORAR, GÖSTERİR ve ONAY ALIR.
+   *
+   * KİLİT NEDEN DUVAR DEĞİL
+   *   Sabit kaviteli kayıtlarda (D-Sub, koaksiyel…) alan kilitlenir ama
+   *   yanına "Bağı Kopar" düğmesi konur. Kilidi duvara çevirmek, o kaydı
+   *   seçen kullanıcıya tek çıkış olarak konektörü silip yeniden çizmeyi
+   *   bırakırdı — çizilmiş kabloları da birlikte götüren bir çıkış.
+   */
+  function pinCountField(state, conn, sig) {
+    const entry = conn.libraryId ? HLibrary.findById(conn.libraryId) : null;
+    const lim = window.HConnectorFit
+      ? HConnectorFit.pinCountLimits(conn, entry)
+      : { min: 1, max: 256, step: 1, snap: [], fixed: false, hardMin: 1, hardMax: 256, reason: '' };
+
+    const inp = numCommit(sig.length, (v) => applyPinCount(state, conn, parseInt(v, 10), inp), {
+      min: lim.hardMin != null ? lim.hardMin : lim.min,
+      max: lim.hardMax != null ? lim.hardMax : lim.max,
+      step: 1
+    });
+
+    let hint = 'Gövde (SH) bu sayıya dahil değildir.';
+    if (lim.snap && lim.snap.length) hint += ' Kaydın standart kavite sayıları: ' + lim.snap.join(', ') + '.';
+    if (lim.reason) hint += ' ' + lim.reason;
+
+    const node = field('Pin Sayısı', inp, hint);
+
+    if (lim.fixed) {
+      inp.disabled = true;
+      inp.title = lim.reason;
+      node.appendChild(infoChip('🔒 ' + lim.reason, 'warn'));
+      node.appendChild(miniButton('Bağı Kopar ve Pin Sayısını Serbest Bırak', () => {
+        const res = HSchema.setPinCount(state, conn, sig.length, { detach: true, entry: entry });
+        afterPinCount(conn, res);
+        onChange('pin-sayisi-serbest');
+        render();
+      }, { title: 'Kütüphane bağını koparır; kayıttan gelen parça numarası ve kabuk bilgisi temizlenir.' }));
+    }
+    return node;
+  }
+
+  /* Pin sayısı değişimini uygular. Onay alınmadan hiçbir kablo silinmez.
+   *
+   * İKİ KAPI ÜST ÜSTE (bilerek): önce HConnectorFit.pinCountChange raporuyla
+   * kullanıcıya sorulur; sonra HSchema.setPinCount kendi kapısını yine kurar.
+   * Fazlalık değil — uyum modülü yüklenmemişse birinci kapı hiç konuşmaz ve
+   * ikinci kapı `needsConfirm` ile devreye girer. Veri kaybı koruması başka
+   * bir modülün varlığına bağlanamaz. */
+  function applyPinCount(state, conn, want, inp) {
+    const cur = HSchema.signalPins(conn).length;
+    if (!isFinite(want)) { inp.value = cur; return; }
+
+    const opts = {};
+    if (window.HConnectorFit) {
+      const chg = HConnectorFit.pinCountChange(conn, want, undefined, { state: state });
+      if (!chg.allowed) { toast(chg.warning, 'warn'); inp.value = cur; return; }
+      if (chg.warning && (chg.wiredLost.length || chg.detach)) {
+        if (!window.confirm(chg.warning + '\n\nDevam edilsin mi?')) { inp.value = cur; return; }
+        if (chg.wiredLost.length) opts.wires = 'delete';
+      }
+    }
+
+    let res = HSchema.setPinCount(state, conn, want, opts);
+    if (res.needsConfirm) {
+      if (!window.confirm(res.warning + '\n\nDevam edilsin mi?')) { inp.value = cur; return; }
+      res = HSchema.setPinCount(state, conn, want, { wires: 'delete' });
+    }
+    if (!res.ok) {
+      toast(res.warning || 'Pin sayısı değiştirilemedi.', 'warn');
+      inp.value = cur;
+      return;
+    }
+    if (!res.changed) return;
+
+    afterPinCount(conn, res);
+    /* onChange BİR KEZ çağrılır: pin sayısı da, kopan bağın temizlediği
+       alanlar da tek anlık görüntüye girsin ve TEK Ctrl+Z hepsini geri
+       getirsin (bkz. core/schema.js setPinCount "GERİ ALMA"). */
+    onChange('pin-sayisi');
+    render();
+  }
+
+  /* Kopan bağın kullanıcıya BİLDİRİLMESİ.
+   *
+   * Bağ koptuğunda conn.libraryId boşalır ve denetçi bir sonraki çizimde
+   * "kütüphaneden geliyor" satırını göstermez — yani ekranda hiçbir şey
+   * OLMADI gibi görünür. Oysa parça numarası silinmiştir. Bu not, bağın niçin
+   * koptuğunu ve hangi alanların temizlendiğini konektör yeniden bir kayda
+   * bağlanana kadar ekranda tutar (bkz. libraryLinkRow).
+   *
+   * Notun kendisi dosya başında (detachNotes) tutulur; projeye YAZILMAZ —
+   * geçici bir arayüz bilgisidir ve geri alma ile dönmesi gerekmez, bağ geri
+   * geldiğinde libraryLinkRow onu kendisi düşürür. */
+  function afterPinCount(conn, res) {
+    if (!res || !res.detached) return;
+    const names = (res.clearedFields || []).map((f) => f.tr);
+    detachNotes[conn.id] = 'Pin sayısı ' + res.from + ' → ' + res.to +
+      ' olduğu için bu konektör artık seçtiğiniz kütüphane kaydı değildir; bağ KOPTU' +
+      (names.length ? ' ve şu alanlar temizlendi: ' + names.join(', ') + '.' : '.') +
+      ' Yeni parça numarasını girip aşağıdaki düğmeyle kütüphaneye kaydedebilirsiniz.';
+    toast('Kütüphane bağı koptu' + (names.length ? '; temizlenen alanlar: ' + names.join(', ') : '') + '.', 'warn');
+  }
+
   function buildPinSection(state, conn) {
     const sig = HSchema.signalPins(conn);
     const sec = section('Pinler', { badge: String(sig.length) + (conn.shell.present ? ' + SH' : '') });
 
-    sec.body.appendChild(field('Pin Sayısı', numCommit(sig.length, (v) => {
-      HSchema.resizeConnectorPins(conn, parseInt(v, 10) || 1);
-      onChange('pin-sayisi');
-    }, { min: 1, max: 256 }), 'Gövde (SH) bu sayıya dahil değildir.'));
+    sec.body.appendChild(pinCountField(state, conn, sig));
 
     /* Toplu kontak doldurma */
     const fillBtn = h('button', 'mini-btn', '⟳ Kontakları Bağlı Kablo AWG\'sinden Doldur');
@@ -765,8 +1167,13 @@
         const awg = awgAtPin(state, conn, p);
         if (p.contactSize) {
           const t = HContacts.toolFor(p.contactSize);
+          /* Akım null olabilir: kontak tablosuna doğrulanmamış akım değeriyle bir
+           * boyut eklendiğinde (data/contacts.js bunu bilerek yapabiliyor) düz
+           * birleştirme ipucuya "null A" yazardı — uydurma değerden beter, çünkü
+           * hata gibi görünmez, veri gibi görünür. Bilinmiyorsa alan hiç yazılmaz. */
+          const amp = HContacts.currentFor(p.contactSize);
           sel.title = HContacts.awgRangeLabel(p.contactSize) +
-            ' · ' + HContacts.currentFor(p.contactSize) + ' A' +
+            (amp == null ? ' · akım değeri doğrulanmamış' : ' · ' + amp + ' A') +
             (t.tool ? ' · Alet: ' + t.tool + ' / ' + t.positioner : '');
         }
         if (awg && p.contactSize) {
@@ -859,6 +1266,7 @@
       'Kesim uzunluğu hesabında bu ucun payıdır. Boş bırakılırsa Kesim Listesi ' +
       'sayfasındaki genel terminal payı kullanılır; o da boşsa kesim boyu üretilmez. ' +
       'Değer terminalin veri sayfasındaki namlu boyundan girilmelidir.'));
+    s2.body.appendChild(massField(t));
     s2.body.appendChild(field('Not', textArea(t.note, (v) => { t.note = v; onEdit('note'); })));
     box.appendChild(s2);
   }
@@ -877,6 +1285,9 @@
     s1.body.appendChild(field('Nokta Tipi', selectInput(HSchema.NODE_TYPES, n.type, (v) => { n.type = v; onChange('node-tip'); })));
     const wires = HSchema.wiresAtEntity(state, 'node', n.id);
     s1.body.appendChild(infoChip('Bu noktaya bağlı kablo sayısı: ' + wires.length, 'info'));
+    /* Demet noktasının da kütlesi olabilir: ek manşonu, lehimli manşon,
+       topraklama pabucu ve civatası hafif değildir ve toplam ağırlığa girer. */
+    s1.body.appendChild(massField(n));
     box.appendChild(s1);
 
     if (n.type === 'splice' || n.type === 'junction') {
@@ -933,6 +1344,7 @@
     ));
     s1.body.appendChild(field('EHSİM Stok No', textInput(c.ehsimStockNo, (v) => { c.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
     s1.body.appendChild(field('Anma Değeri / Rating', textInput(c.rating, (v) => { c.rating = v; onEdit('rating'); }, 'ör. 1A / 1000V / 5A 250V')));
+    s1.body.appendChild(massField(c));
     const def = HSchema.COMPONENT_TYPES.find((t) => t.id === c.type);
     if (def && def.polar) s1.body.appendChild(infoChip('Bu eleman kutupludur — uç sırasına dikkat edin (' + def.pins.join(' → ') + ').', 'warn'));
     box.appendChild(s1);
@@ -1126,6 +1538,13 @@
       s1.body.appendChild(field('Kablo Parça Numarası', textInput(w.partNumber, (v) => { w.partNumber = v; onEdit('pn'); }, 'ör. M22759/16-22-9')));
       s1.body.appendChild(field('EHSİM Stok No', textInput(w.ehsimStockNo, (v) => { w.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
     }
+
+    /* Birim kütle: parça numarasının HEMEN ALTINDA duruyor çünkü katalog
+       cevabını o alan belirler — kullanıcı parça numarasını yazıp katalogun ne
+       dediğini gördükten sonra kendi ölçümünü girer. Ayrı bir "Kütle" bölümüne
+       koymak, alanı sorunun sorulduğu yerden koparırdı. */
+    const wmField = wireMassPerMField(state, w);
+    if (wmField) s1.body.appendChild(wmField);
 
     /* --- Ekran ---
      * Ekran ARTIK ELLE İŞARETLENMEZ: kablo tipinden, bağlı kablo kaydından,

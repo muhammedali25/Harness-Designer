@@ -63,6 +63,21 @@
     { id: 'dsub', tr: 'D-Sub (DE/DA/DB/DC/DD, HD ve kombine-D)', note: 'Standart yoğunluk 2-3 sıra.' }
   ];
 
+  /* TABLODA OLMAYAN AİLELER — bu boşluk kasıtlıdır, eksik iş değildir.
+   *
+   *   MIL-DTL-5015  (MIL-STD-1651 düzenleri)  — 10SL-3, 16-10, 20-27, 24-28 …
+   *   MIL-DTL-26482 (MIL-STD-1669 düzenleri)  — 10-6, 14-19, 20-41, 24-61 …
+   *
+   * Bu iki ailenin düzen kodları da kabuk-düzen çifti biçimindedir ve bazı
+   * kodlarda ikinci sayı kavite sayısıyla çakışır. Çakışmayı KURAL sanıp tablo
+   * doldurmak, D38999'da olduğu gibi (bkz. aşağıdaki NOT) uydurma veridir.
+   * Elimde bu ailelerin düzen sayfaları olmadığı için HİÇ kayıt girilmemiştir.
+   *
+   * Sonuç davranışı bilinçlidir: data/library.js'teki 'm5015-plug' ve
+   * 'm26482-plug' kayıtlarında `insertFamily` yazmaz, dolayısıyla familyOf()
+   * null döner, forConnector() null döner ve DRC bu konektörler için kavite
+   * boyutu bulgusu ÜRETMEZ. Veri yoksa denetim susar — yanlış alarm vermez. */
+
   /* Aile adının serbest yazımlarını tek anahtara indirger. */
   const FAMILY_ALIASES = {
     'D38999': '38999', '38999-I': '38999', '38999-II': '38999', '38999-III': '38999',
@@ -132,7 +147,18 @@
       }
       /* NOT: 9-98, 11-98, 13-4, 15-19, 19-32, 23-53 gibi diğer MIL-STD-1560
        * düzenleri, kavite sayısı veya kontak boyutu kesin doğrulanamadığı için
-       * bilinçli olarak eklenmemiştir. Gerekirse üretici kataloğundan eklenmelidir. */
+       * bilinçli olarak eklenmemiştir. Gerekirse üretici kataloğundan eklenmelidir.
+       *
+       * BU KARAR GÖZDEN GEÇİRİLDİ VE KORUNDU. Cazip ama YANLIŞ olan akıl yürütme
+       * şudur: yukarıdaki 11-5 / 17-26 / 21-41 / 25-61 kayıtlarında düzen kodunun
+       * ikinci parçası kavite sayısını verdiği için, aynı kuralın 13-4 -> 4 veya
+       * 23-53 -> 53 diye her koda uygulanabileceği sanılır. MIL-STD-1560 düzen
+       * numaraları bir SIRA NUMARASIDIR, kavite sayısı değildir; -35 ailesinin
+       * kendisi bunun kanıtıdır (15-35 düzeninde 35 değil 37 kavite vardır).
+       * Kural bazı kodlarda tutuyor olması bir tesadüftür, tanım değil.
+       * Kavite haritası uydurmanın bedeli yanlış kaviteye kıvrılmış kontaktır;
+       * bu tezgâhta fark edilmez. Yeni D38999 düzeni ancak üreticinin düzen
+       * sayfası elde tutularak eklenmelidir. */
     },
 
     /* ---------------- Micro-D (MIL-DTL-83513) ---------------- */
@@ -174,6 +200,14 @@
       'DA-26HD': { contacts: 26, sizes: { '22': 26 }, rows: [9, 9, 8], verified: true, source: SDSUB_HD, note: 'DA kabuk' },
       'DB-44HD': { contacts: 44, sizes: { '22': 44 }, rows: [15, 15, 14], verified: true, source: SDSUB_HD, note: 'DB kabuk' },
       'DC-62HD': { contacts: 62, sizes: { '22': 62 }, rows: [21, 21, 20], verified: true, source: SDSUB_HD, note: 'DC kabuk' },
+      /* HD ailesinin son üyesi. Kavite sayısı (78) ve kabuk (DD) yaygın olarak
+       * yayımlanmıştır; HD ailesinin TAMAMI #22 kontak kullandığı için boyut da
+       * kesindir. SIRA DAĞILIMI ise doğrulanamadı: diğer HD düzenlerinde sıralar
+       * n/3 çevresinde eşitsiz dağılıyor (26 -> 9/9/8) ve 78 için hangi bölünme
+       * olduğu kaynaktan okunamadı -> rows: null. Sıra sayısı uydurmak, yüz
+       * diyagramını yanlış çizmek demektir; boş bırakmak çizimi kısıtlar ama
+       * yanıltmaz. */
+      'DD-78HD': { contacts: 78, sizes: { '22': 78 }, rows: null, verified: true, source: SDSUB_HD, note: 'DD kabuk, 3 sıra; sıra başına kavite dağılımı doğrulanmadı' },
       /* Kombine (combo-D): sinyal + güç / koaksiyel kaviteler bir arada */
       'DB-13W3': {
         contacts: 13, sizes: { '20': 10, 'özel': 3 }, rows: null, verified: true, source: SCOMBO,
@@ -193,6 +227,74 @@
       '24W7': {
         contacts: 24, sizes: { '20': 17, 'özel': 7 }, rows: null, verified: false, source: SCOMBO,
         note: '17 sinyal + 7 güç kavitesi. Kabuk boyutu ve güç kontağı boyutu üretici kataloğundan doğrulanmalıdır'
+      },
+
+      /* --- Diğer kombine-D düzenleri ---
+       *
+       * NEDEN verified: false — Kavite sayısı ve sinyal/özel ayrımı gösterimin
+       * TANIMINDAN gelir (nWm -> n toplam, m özel), yani uydurma değildir. Buna
+       * karşılık bu düzenlerin hangi D kabuğuna (DE/DA/DB/DC/DD) oturduğunu ve
+       * özel kavitenin ne olduğunu (koaksiyel / #8 / #12 güç) kaynaktan birebir
+       * doğrulayamadım. Kabuk yanlışsa yüz diyagramı yanlış çizilir; bu yüzden
+       * kod ŞEKİL BELİRTMEDEN (kabuk öneki olmadan) yazıldı — tıpkı yukarıdaki
+       * 24W7 gibi.
+       *
+       * NEDEN yine de tabloda — verified:false olduğu için sorgular known:false
+       * döner, DRC bulgu ÜRETMEZ; kayıt yalnızca kavite SAYISI ve "burada özel
+       * kavite var" bilgisini taşır. Bu iki bilgi doğru, geri kalanı susuyor.
+       *
+       * NEDEN `cavities` haritası yok — 13W3'te harita yazılabildi çünkü orada
+       * sinyal 1…10 / özel A1…A3 numaralandırması kaynakta gösteriliyor. Diğer
+       * düzenlerde aynı kuralın geçerli olduğunu VARSAYMAK, kavite etiketini
+       * uydurmak olurdu; harita yoksa sorgu "bilinmiyor" der ve kimse yanlış
+       * kaviteye kontak kıvırmaz. */
+      '3W3': {
+        contacts: 3, sizes: { 'özel': 3 }, rows: null, verified: false, source: SCOMBO,
+        note: 'Tamamı özel (koaksiyel / güç) kavite; sinyal kavitesi yok. Kabuk ve kontak tipi doğrulanmalıdır'
+      },
+      '5W5': {
+        contacts: 5, sizes: { 'özel': 5 }, rows: null, verified: false, source: SCOMBO,
+        note: 'Tamamı özel (güç / koaksiyel) kavite. Kabuk ve kontak tipi doğrulanmalıdır'
+      },
+      '7W2': {
+        contacts: 7, sizes: { '20': 5, 'özel': 2 }, rows: null, verified: false, source: SCOMBO,
+        note: '5 sinyal + 2 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+      },
+      '8W8': {
+        contacts: 8, sizes: { 'özel': 8 }, rows: null, verified: false, source: SCOMBO,
+        note: 'Tamamı özel (güç) kavite; sinyal kavitesi yok. Kabuk ve kontak tipi doğrulanmalıdır'
+      },
+      '9W4': {
+        contacts: 9, sizes: { '20': 5, 'özel': 4 }, rows: null, verified: false, source: SCOMBO,
+        note: '5 sinyal + 4 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+      },
+      '11W1': {
+        contacts: 11, sizes: { '20': 10, 'özel': 1 }, rows: null, verified: false, source: SCOMBO,
+        note: '10 sinyal + 1 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+      },
+      '17W2': {
+        contacts: 17, sizes: { '20': 15, 'özel': 2 }, rows: null, verified: false, source: SCOMBO,
+        note: '15 sinyal + 2 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+      },
+      '21W1': {
+        contacts: 21, sizes: { '20': 20, 'özel': 1 }, rows: null, verified: false, source: SCOMBO,
+        note: '20 sinyal + 1 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+      },
+      '25W3': {
+        contacts: 25, sizes: { '20': 22, 'özel': 3 }, rows: null, verified: false, source: SCOMBO,
+        note: '22 sinyal + 3 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+      },
+      '36W4': {
+        contacts: 36, sizes: { '20': 32, 'özel': 4 }, rows: null, verified: false, source: SCOMBO,
+        note: '32 sinyal + 4 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+      },
+      '43W2': {
+        contacts: 43, sizes: { '20': 41, 'özel': 2 }, rows: null, verified: false, source: SCOMBO,
+        note: '41 sinyal + 2 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+      },
+      '47W1': {
+        contacts: 47, sizes: { '20': 46, 'özel': 1 }, rows: null, verified: false, source: SCOMBO,
+        note: '46 sinyal + 1 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
       }
     }
   };
@@ -204,8 +306,12 @@
       '15HD': 'DE-15HD', '26': 'DA-26HD', '26HD': 'DA-26HD', 'HD-26': 'DA-26HD',
       '44': 'DB-44HD', '44HD': 'DB-44HD', 'HD-44': 'DB-44HD',
       '62': 'DC-62HD', '62HD': 'DC-62HD', 'HD-62': 'DC-62HD',
+      '78': 'DD-78HD', '78HD': 'DD-78HD', 'HD-78': 'DD-78HD', 'DD78': 'DD-78HD',
       'HD-15': 'DE-15HD', 'DB-9': 'DE-9', 'DB-15': 'DA-15',
       '13W3': 'DB-13W3', 'DB13W3': 'DB-13W3', 'DB-24W7': '24W7'
+      /* Kombine düzenlerin (3W3 … 47W1) kabuk önekli takma adları BİLEREK
+       * yazılmadı: 'DB-25W3' gibi bir takma ad, doğrulamadığım bir kabuk
+       * eşleşmesini tabloya sessizce sokardı. */
     },
     'microd': { 'MD-9': '9', 'MD-15': '15', 'MD-21': '21', 'MD-25': '25', 'MD-31': '31', 'MD-37': '37', 'MD-51': '51', 'MD-100': '100' },
     'nanod': { 'ND-9': '9', 'ND-15': '15', 'ND-21': '21', 'ND-25': '25', 'ND-31': '31', 'ND-37': '37', 'ND-51': '51' },
