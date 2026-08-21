@@ -59,13 +59,31 @@
  */
 (function () {
   const ROOT_X = 190;
-  const LANE = 150;            // dal şeridi yüksekliği
+  const LANE = 150;            // yatay dal şeridi yüksekliği
+  const V_LANE = 240;          // DİKEY sap şeridi: konektör gövdesi + arka aksesuar dik durur
   const MIN_SEG = 170;
   const MAX_SEG = 330;
-  const TARGET_RUN = 780;
+  const TARGET_RUN = 1150;     // ana hattın hedef çizim genişliği (sayfa payı)
+  const RUN_SEG_MAX = 520;     // tek parçalık gövdede bile sağda boşluk kalmasın
+  const RUN_SEG_MIN = 110;     // çok uzun zincirlerde parça başına en az pay
   const TREE_GAP = 190;
   const SYM = 1.35;            // konektör sembol ölçeği (çizim ölçeğinde büyük)
-  const STUB = 92;             // ara konektörü demete bağlayan sapın boyu
+  const STUB = 92;             // ara konektörü demete YATAY bağlayan sapın boyu
+  const V_STUB = 30;           // dikey sapta konektörün arkası ile gövde arasındaki demet
+
+  /* Ana hattın kaç parçadan geçtiğine göre çizim bandı (parça başına px).
+   *
+   * ESKİ HALİ sabit [170, 330] idi ve bandın üst sınırı TARGET_RUN / derinlik
+   * ile daraltılıyordu. İki yönde de hatalıydı: TEK parçalık bir gövde 330
+   * px'te durup sayfanın sağ yarısını boş bırakıyordu (yıldız topolojide sağ
+   * boşluk %42 ölçüldü), ALTI parçalık bir zincirde ise alt sınır 230 px
+   * olduğu için gövde 1380 px'e çıkıp tuvali taşırıyordu. Bant artık iki
+   * yönde de gövdeyi TARGET_RUN'a oturtur. */
+  function bandOf(segs) {
+    const n = Math.max(1, segs || 1);
+    const hi = Math.max(RUN_SEG_MIN, Math.min(RUN_SEG_MAX, TARGET_RUN / n));
+    return { lo: Math.min(MIN_SEG, hi * 0.62), hi };
+  }
 
   function esc(v) {
     return String(v == null ? '' : v)
@@ -300,14 +318,98 @@
     return { adj, edges, nodes: Object.keys(nodes) };
   }
 
-  function pickRoot(state, g, candidates) {
-    let best = null, bestScore = -1;
-    candidates.forEach((k) => {
-      const deg = (g.adj[k] || []).length;
-      const score = deg + (kindOf(k) === 'connector' ? 100 : 0);
-      if (score > bestScore) { bestScore = score; best = k; }
+  /* ================= ANA HAT (gövde) seçimi =================
+   *
+   * ESKİ KURAL (v2.4.0 — v2.11.2): kök = EN ÇOK BAĞLANTILI konektör; ağaç
+   * oradan BFS ile kurulur. Sonucu ölçüldüğünde kullanıcının bildirdiği tabloya
+   * birebir uyuyordu: TEK öğe (kök) solda, DİĞER HERKES sağda; ek/dallanma
+   * noktaları sayfanın %38–56 bandında birikiyor, sağda geniş bir boşluk
+   * kalıyordu. Nedeni basit: çizimdeki x konumu KÖKE UZAKLIKTIR (derinlik), ve
+   * bir yıldızın merkezinden ölçülen derinlik her zaman küçüktür. Örnek projede
+   * kökten en uzak düğüm 2 adımdı; demetin gerçek en uzun koşusu ise 4 adım.
+   *
+   * YENİ KURAL: ana hat demetin EN UZUN KOŞUSUDUR. Kök, bu koşunun bir ucudur;
+   * öteki uç ağacın en derin yaprağıdır ve yerleşim ana hattı oraya kadar
+   * izler. Böylece gövde sayfaya yayılır, ek/dallanma noktaları da doğal
+   * yerlerinde — hattın ORTASINDA — kalır; sağa itilmezler.
+   *
+   * Uzunluk ölçütü ADIM (parça) sayısıdır, mm değil: çizimde bir parçanın
+   * kapladığı yatay yer bandın parça payıdır, gerçek mm değil. İki uç arasında
+   * beraberlik varsa sırasıyla (a) iki ucu da HAT SONU olan (konektör /
+   * terminal) çift, (b) toplam mm'si büyük olan, (c) proje sırası tercih edilir
+   * — yerleşim deterministik kalmalıdır.
+   */
+  const KIND_RANK = { connector: 3, terminal: 2, node: 1, component: 0 };
+
+  /* Bir düğümden graf üzerinde genişlik-öncelikli mesafeler (adım ve mm). */
+  function bfsFrom(g, start) {
+    const hop = {}, mm = {}, prev = {};
+    hop[start] = 0; mm[start] = 0;
+    const queue = [start];
+    while (queue.length) {
+      const cur = queue.shift();
+      (g.adj[cur] || []).forEach((eid) => {
+        const e = g.edges[eid];
+        const other = e.a === cur ? e.b : e.a;
+        if (hop[other] !== undefined) return;
+        hop[other] = hop[cur] + 1;
+        mm[other] = mm[cur] + (Number(e.lengthMm) || 0);
+        prev[other] = cur;
+        queue.push(other);
+      });
+    }
+    return { hop, mm, prev };
+  }
+
+  /* { root, far, path } — ana hattın iki ucu ve aradaki düğüm dizisi. */
+  function pickTrunk(state, g, candidates) {
+    const list = (candidates || []).slice();
+    if (!list.length) return null;
+    const idx = {};
+    list.forEach((k, i) => { idx[k] = i; });
+    const rank = (k) => (KIND_RANK[kindOf(k)] != null ? KIND_RANK[kindOf(k)] : 0);
+    const deg = (k) => (g.adj[k] || []).length;
+
+    let best = null;
+    list.forEach((u) => {
+      const d = bfsFrom(g, u);
+      list.forEach((v) => {
+        if (v === u || d.hop[v] === undefined) return;
+        /* Sol uç: hat sonu olanlar önce, sonra çok bağlantılı olan, sonra sıra.
+         * (Gövdenin solunda ana konektörün durması teknik resim alışkanlığıdır.) */
+        const ends = [u, v].sort((a, b) =>
+          (rank(b) - rank(a)) || (deg(b) - deg(a)) || (idx[a] - idx[b]));
+        const cand = {
+          hops: d.hop[v],
+          bothEnds: (rank(u) >= 2 && rank(v) >= 2) ? 1 : 0,
+          mm: d.mm[v],
+          root: ends[0], far: ends[1],
+          seq: idx[ends[0]] * 4096 + idx[ends[1]]
+        };
+        const better = !best || cand.hops > best.hops ||
+          (cand.hops === best.hops && (cand.bothEnds > best.bothEnds ||
+            (cand.bothEnds === best.bothEnds && (cand.mm > best.mm ||
+              (cand.mm === best.mm && cand.seq < best.seq)))));
+        if (better) best = cand;
+      });
     });
-    return best;
+    if (!best) return { root: list[0], far: list[0], path: [list[0]] };
+
+    const back = bfsFrom(g, best.root).prev;
+    const path = [];
+    let cur = best.far;
+    while (cur !== undefined) {
+      path.push(cur);
+      if (cur === best.root) break;
+      cur = back[cur];
+    }
+    path.reverse();
+    return { root: best.root, far: best.far, path };
+  }
+
+  function pickRoot(state, g, candidates) {
+    const tr = pickTrunk(state, g, candidates);
+    return tr ? tr.root : null;
   }
 
   /* YERLEŞİM ağacı (kapsayan ağaç). Ağaca girmeyen kenarlar `extra` dizisine
@@ -416,6 +518,22 @@
     return v;
   }
 
+  /* Bir düğümün altındaki EN UZUN KOŞU (parça sayısı). Saplar sayılmaz: sap
+   * gerçek bir demet parçası değildir, gövdeyi uzatmaz. Ana hat seçimi bu
+   * ölçüyü kullanır — "en çok yapraklı dal" değil, "en uzun koşu" gövdedir. */
+  function chainHeight(tree, key, memo) {
+    memo = memo || {};
+    if (memo[key] != null) return memo[key];
+    memo[key] = 0;                       /* çevrimsel çağrıya karşı emniyet */
+    let v = 0;
+    (tree.children[key] || []).forEach((c) => {
+      const step = c.edge.drawLen != null ? 0 : 1;
+      v = Math.max(v, chainHeight(tree, c.key, memo) + step);
+    });
+    memo[key] = v;
+    return v;
+  }
+
   /* ================= Eşleşme yüzü korumalı çizim ağacı =================
    * Konektör ve terminaller hattın SONUDUR. Bağlantı ağacında ara düğüm olan
    * bir konektör, çizim ağacında yerini sanal bir DALLANMA noktasına bırakır;
@@ -448,10 +566,16 @@
     return k === 'connector' || k === 'terminal';
   }
 
-  function stubTree(state, g, tree) {
+  /* `trunk`: ana hat üzerindeki düğüm anahtarları; `farKey`: gövdenin sağ ucu.
+   * Gövdenin ÜZERİNDE duran ara konektörler DİK sapla gösterilir (bkz. drawEntity
+   * — yukarı / aşağı bakan konektör). Gövdenin uçları ve daldaki ara konektörler
+   * yatay kalır: ihtiyaç yoksa sembol döndürülmez. */
+  function stubTree(state, g, tree, trunk, farKey) {
     const children = {}, parent = {}, parentEdge = {}, depth = {}, order = [];
     const virtual = {};
     const stubOf = {};           /* konektör anahtarı -> arkasındaki dallanma noktası */
+    const vertical = {};         /* dik sapla asılan konektörler */
+    const onTrunk = trunk || {};
     let vi = 0;
 
     const add = (p, k, edge) => {
@@ -486,12 +610,17 @@
         const vk = VIRT + (vi++);
         virtual[vk] = true;
         stubOf[c.key] = vk;
+        /* Gövde üstündeki ara konektör dik durur: sap yatayda hiç yer kaplamaz,
+         * konektör dallanma noktasının tam üstünde/altında oturur. Böylece hat
+         * boyunca sıralanan öğeler sağa doğru sürüklenmez. */
+        const dik = !!onTrunk[c.key] && c.key !== farKey;
+        if (dik) vertical[c.key] = true;
         add(drawParent, vk, c.edge);      /* demet dallanma noktasına kadar gider */
         walk(c.key, vk);                  /* konektörün diğer dalları da oradan ayrılır */
         add(vk, c.key, {                  /* konektörün kendisi en sona: sapta yaprak */
           id: 'stub' + VIRT + c.key, a: vk, b: c.key, wires: [],
-          lengthMm: 0, sleeve: 'none', stub: true,
-          drawLen: STUB + rearLenOf(state, c.key)
+          lengthMm: 0, sleeve: 'none', stub: true, vertical: dik,
+          drawLen: dik ? 0 : STUB + rearLenOf(state, c.key)
         });
       });
     })(tree.rootKey, tree.rootKey);
@@ -510,24 +639,56 @@
     }
     return {
       rootKey: tree.rootKey, children, parent, parentEdge, depth, order,
-      extra: tree.extra, virtual, stubOf
+      extra: tree.extra, virtual, stubOf, vertical
     };
   }
 
   /* ================= Yerleşim ================= */
 
-  function layoutTree(tree, baseY) {
-    const memo = {};
+  /* `onTrunk`: ana hat üzerindeki (çizim ağacı) anahtarlar. Verilirse gövde
+   * onların dizisidir; verilmezse en uzun koşu gövde sayılır. */
+  function layoutTree(tree, baseY, onTrunk, vGeom) {
+    const memo = {}, hmemo = {};
+    const trunk = onTrunk || {};
+    const vg = vGeom || { offset: {}, band: V_LANE };
+    const isVert = (k) => !!(tree.vertical && tree.vertical[k]);
+    const vOff = (k) => (vg.offset[k] != null ? vg.offset[k] : V_LANE / 2);
+    /* Dal sıralaması: (1) ana hat, (2) DİK saplar — gövdeye en yakın yuvayı
+     * alsınlar ki dik sap başka bir dalın şeridini kesmesin, (3) en uzun koşu,
+     * (4) en çok yaprak. Sıralama kararlıdır: aynı proje → aynı çizim. */
     Object.keys(tree.children).forEach((k) => {
-      tree.children[k].sort((c1, c2) => leafCount(tree, c2.key, memo) - leafCount(tree, c1.key, memo));
+      tree.children[k].sort((c1, c2) =>
+        ((trunk[c2.key] ? 1 : 0) - (trunk[c1.key] ? 1 : 0)) ||
+        ((isVert(c2.key) ? 1 : 0) - (isVert(c1.key) ? 1 : 0)) ||
+        (chainHeight(tree, c2.key, hmemo) - chainHeight(tree, c1.key, hmemo)) ||
+        (leafCount(tree, c2.key, memo) - leafCount(tree, c1.key, memo)));
     });
 
     const y = {};
     let up = 0, down = 0, flip = true;
 
+    /* Dik sap yaprağı, gövdesi ve arka aksesuarı dik durduğu için normal bir
+     * yaprakdan daha yüksek bir şerit ister. */
+    const laneOf = (k) => (isVert(k) ? V_LANE : LANE);
+    /* Alt ağacın toplam şerit yüksekliği (yaprak sayısı değil — yaprakların
+     * şerit yükseklikleri toplamı). */
+    function spanH(key, smemo) {
+      if (smemo[key] != null) return smemo[key];
+      const kids = tree.children[key] || [];
+      smemo[key] = kids.length
+        ? kids.reduce((a, c) => a + spanH(c.key, smemo), 0)
+        : laneOf(key);
+      return smemo[key];
+    }
+    const smemo = {};
+
     function tidy(key, cursor) {
       const kids = tree.children[key] || [];
-      if (!kids.length) { y[key] = cursor.v; cursor.v += LANE; return y[key]; }
+      if (!kids.length) {
+        y[key] = cursor.v + laneOf(key) / 2;
+        cursor.v += laneOf(key);
+        return y[key];
+      }
       const ys = kids.map((c) => tidy(c.key, cursor));
       y[key] = (ys[0] + ys[ys.length - 1]) / 2;
       return y[key];
@@ -553,9 +714,29 @@
      * çiziliyordu. Artık bandın gerçek alt/üst sınırı ölçülüp yuvaya ortalanır.
      * (Zincirli dallarda kök bandın tam ortasında olmayabilir; bu yüzden
      * yaprak sayısı değil, ölçülen band kullanılır.) */
+    /* DİK SAPLAR gövdenin hemen üstünde / altında TEK bir bantta durur. Şerit
+     * bütçesinden pay ALMAZLAR: yatayda farklı x'lerde oldukları için
+     * birbirlerini kesmezler ve her birine ayrı şerit vermek, uzun bir zinciri
+     * (her ara konektör bir sap) giderek açılan bir zikzağa çevirirdi —
+     * 7 halkalı zincirde konektörler ±343 px'e savruluyordu. Yatay dalların
+     * şeritleri bu bandın DIŞINDAN başlar, böylece çakışma da olamaz. */
+    const vStubs = [];
+    mainPath.forEach((m) => {
+      (tree.children[m] || []).slice(1).forEach((b) => { if (isVert(b.key)) vStubs.push(b); });
+    });
+    if (vStubs.length) {
+      up = down = (vg.band > 0 ? vg.band : V_LANE);
+    }
+    let vFlip = true;
+    vStubs.forEach((b) => {
+      y[b.key] = baseY + (vFlip ? -1 : 1) * vOff(b.key);
+      vFlip = !vFlip;
+    });
+
     mainPath.forEach((m) => {
       (tree.children[m] || []).slice(1).forEach((branch) => {
-        const h = leafCount(tree, branch.key, memo) * LANE;
+        if (isVert(branch.key)) return;              /* dik sap yukarıda yerleşti */
+        const h = spanH(branch.key, smemo);
         const cursor = { v: 0 };
         tidy(branch.key, cursor);
 
@@ -653,7 +834,8 @@
 
   /* Gerçek mm → çizim px arama tablosu. Aynı sayfadaki TÜM demetler bunu
    * paylaşır; böylece ayrı demetlerdeki eşit boylar eşit çizilir. */
-  function lengthScaleOf(lengths, hi) {
+  function lengthScaleOf(lengths, band) {
+    const b = (band && band.hi != null) ? band : bandOf(1);
     const uniq = [];
     const seen = {};
     (lengths || []).forEach((v) => {
@@ -661,13 +843,13 @@
       const q = isFinite(n) && n > 0 ? n : 0;
       if (!seen[q]) { seen[q] = true; uniq.push(q); }
     });
-    const px = segmentDrawLengths(uniq, { lo: MIN_SEG, hi });
+    const px = segmentDrawLengths(uniq, { lo: b.lo, hi: b.hi });
     const map = {};
     uniq.forEach((v, i) => { map[v] = px[i]; });
     return function (mm) {
       const n = Number(mm);
       const q = isFinite(n) && n > 0 ? n : 0;
-      return map[q] != null ? map[q] : (MIN_SEG + (hi || MAX_SEG)) / 2;
+      return map[q] != null ? map[q] : (b.lo + b.hi) / 2;
     };
   }
 
@@ -690,7 +872,7 @@
         maxSegs = Math.max(maxSegs, segsTo[c.key]);
       });
     });
-    const hi = Math.max(MIN_SEG + 60, Math.min(MAX_SEG, TARGET_RUN / maxSegs));
+    const band = bandOf(maxSegs);
 
     /* Saplar (stub) sabit boyludur: gerçek demet parçası olmadıkları için
      * ölçeğe hiç girmezler ve monotonluk garantisinin DIŞINDADIR. */
@@ -698,7 +880,7 @@
     tree.order.forEach((k) => {
       (tree.children[k] || []).forEach((c) => { if (c.edge.drawLen == null) segs.push(c); });
     });
-    const scale = lenScale || lengthScaleOf(segs.map((c) => c.edge.lengthMm), hi);
+    const scale = lenScale || lengthScaleOf(segs.map((c) => c.edge.lengthMm), band);
     const drawnOf = {};
     segs.forEach((c) => { drawnOf[c.key] = scale(c.edge.lengthMm); });
 
@@ -723,93 +905,147 @@
   /* ================= Varlık çizimi ================= */
 
   /* Konektör / terminal sembolünü izlenebilir bir gruba sarar:
-   *   data-rear  kablonun bağlandığı ARKA taraf (tek geçerli bağlantı noktası)
-   *   data-face  eşleşme yüzü — buradan asla demet çıkmaz
-   * Çizim denetimi (ve testler) bu iki değeri okuyarak kuralı doğrulayabilir. */
-  function symGroup(refDes, kind, rear, face, y, svg) {
+   *   data-rear / data-rear-y  kablonun bağlandığı ARKA UÇ (tek geçerli nokta)
+   *   data-face / data-face-y  eşleşme yüzü — buradan asla demet çıkmaz
+   *   data-axis  'h' yatay, 'v' DİK duran (yukarı / aşağı bakan) sembol
+   *   data-y     sembolün görünür ortası
+   *   data-box   sembolün sınır kutusu "x1 y1 x2 y2"
+   * Çizim denetimi (ve testler) bu değerleri okuyarak kuralı doğrulayabilir.
+   * Yatay sembolde data-rear-y = data-face-y = data-y'dir; eski okuyucular
+   * yalnız data-rear / data-face / data-y ile çalışmaya devam eder. */
+  function symGroup(refDes, kind, geo, svg) {
     return '<g class="as-sym" data-ref="' + esc(refDes) + '" data-kind="' + esc(kind) +
-      '" data-rear="' + n1(rear) + '" data-face="' + n1(face) + '" data-y="' + n1(y) + '">' + svg + '</g>';
+      '" data-rear="' + n1(geo.rearX) + '" data-face="' + n1(geo.faceX) +
+      '" data-y="' + n1(geo.cy) + '" data-axis="' + (geo.axis || 'h') +
+      '" data-rear-y="' + n1(geo.rearY) + '" data-face-y="' + n1(geo.faceY) +
+      '" data-box="' + n1(geo.box.x1) + ' ' + n1(geo.box.y1) + ' ' +
+      n1(geo.box.x2) + ' ' + n1(geo.box.y2) + '">' + svg + '</g>';
   }
 
   /* Düğüm (dallanma / ek / topraklama) ve hat üstü eleman: eşleşme yüzü yoktur,
    * gerçekten çok uçlu geçiş elemanıdır. Yine de konumunu bildirir; çapraz
    * denetim "blok şemadaki her varlık çizimde var mı", "derecesi kadar dal
    * çıkıyor mu" sorularını bu bildirimle yanıtlar. */
-  function partGroup(refDes, kind, inX, outX, y, svg) {
+  function partGroup(refDes, kind, inX, outX, y, box, svg) {
     return '<g class="as-part" data-ref="' + esc(refDes) + '" data-kind="' + esc(kind) +
-      '" data-in="' + n1(inX) + '" data-out="' + n1(outX) + '" data-y="' + n1(y) + '">' + svg + '</g>';
+      '" data-in="' + n1(inX) + '" data-out="' + n1(outX) + '" data-y="' + n1(y) +
+      '" data-box="' + n1(box.x1) + ' ' + n1(box.y1) + ' ' + n1(box.x2) + ' ' + n1(box.y2) +
+      '">' + svg + '</g>';
   }
 
-  function drawEntity(state, key, x, y, role) {
+  /* Bir varlığın çizimdeki YÖNELİMİ.
+   *
+   *   'left'   eşleşme yüzü solda  — gövdenin SOL ucu
+   *   'right'  eşleşme yüzü sağda  — gövdenin sağ ucu ve yatay dal uçları
+   *   'up'     eşleşme yüzü yukarı — gövdeden YUKARI çıkan dik sap
+   *   'down'   eşleşme yüzü aşağı  — gövdeden AŞAĞI inen dik sap
+   *
+   * "Bir konektör solda, gerisi sağda" diye bir kural YOKTUR: gövdenin İKİ ucu
+   * da dışa bakar. Döndürme yalnız gerekince yapılır — yatay bir dalın ucundaki
+   * konektör yatay kalır (bkz. stubTree: dik sap yalnız gövde üstündeki ara
+   * konektörlere verilir). */
+  function drawEntity(state, key, x, y, dir) {
     const kind = kindOf(key);
     const e = entityOf(state, key);
-    if (!e) return { svg: '', entryX: x, exitX: x, faceX: x, desc: '?', refDes: '?', h: 0 };
+    const bos = { svg: '', entryX: x, exitX: x, faceX: x, desc: '?', refDes: '?', h: 0,
+      axis: 'h', rearY: y, faceY: y, cx: x, cy: y, box: { x1: x, y1: y, x2: x, y2: y } };
+    if (!e) return bos;
 
-    if (kind === 'connector') {
-      const sym = e.symbol || 'circular-plug';
-      const bootT = e.accessories.boot.type;
-      const bsT = e.accessories.backshell.type;
-      const desc = e.name || e.partNumber || e.refDes;
+    const vert = dir === 'up' || dir === 'down';
+    /* Yatay sembolde sınır kutusu: uçların arası × sembol yüksekliği. */
+    const hBox = (x1, x2, h) => ({
+      x1: Math.min(x1, x2), y1: y - Math.max(h / 2, 18),
+      x2: Math.max(x1, x2), y2: y + Math.max(h / 2, 18)
+    });
 
-      if (role === 'root') {
-        /* Kök: eşleşme yüzü SOLA bakar, tüm kablolar sağdan (arkadan) çıkar. */
+    if (kind === 'connector' || kind === 'terminal') {
+      const sym = kind === 'connector'
+        ? (e.symbol || 'circular-plug') : HSymbols.symbolForTerminal(e.type);
+      const bootT = kind === 'connector' ? e.accessories.boot.type : 'none';
+      const bsT = kind === 'connector' ? e.accessories.backshell.type : 'none';
+      const desc = kind === 'connector'
+        ? (e.name || e.partNumber || e.refDes)
+        : (e.signal || HSchema.labelOf(HSchema.TERMINAL_TYPES, e.type));
+
+      if (vert) {
+        /* DİK sembol: önce (0,0) çevresinde yatay çizilir (eşleşme yüzü +X,
+         * arka -X), sonra bütün grup çeyrek tur döndürülüp yerine taşınır.
+         * Semboller değiştirilmez; yalnız sarmalayıcı dönüştürülür. */
+        const boot = HSymbols.renderBoot(bootT, 0, 0, SYM, true);
+        const back = HSymbols.renderBackshell(bsT, -boot.len, 0, SYM, true);
+        const body = HSymbols.renderConnector(sym, 0, 0, SYM, true);
+        const rearLen = boot.len + back.len;
+        const s = dir === 'up' ? -1 : 1;          /* eşleşme yüzünün yönü */
+        const rot = dir === 'up' ? -90 : 90;
+        const faceY = y + s * body.len;
+        const rearY = y - s * rearLen;
+        const halfW = Math.max(body.h / 2, 10);
+        const box = {
+          x1: x - halfW, y1: Math.min(faceY, rearY),
+          x2: x + halfW, y2: Math.max(faceY, rearY)
+        };
+        const svg = '<g transform="translate(' + n1(x) + ',' + n1(y) + ') rotate(' + rot + ')">' +
+          boot.svg + back.svg + body.svg + '</g>';
+        const geo = { rearX: x, faceX: x, rearY, faceY, axis: 'v',
+          cy: (faceY + rearY) / 2, box };
+        return {
+          svg: symGroup(e.refDes, kind, geo, svg),
+          entryX: x, exitX: x, faceX: x,
+          axis: 'v', rearY, faceY, cx: x, cy: geo.cy, box,
+          desc, refDes: e.refDes, h: Math.abs(faceY - rearY)
+        };
+      }
+
+      if (dir === 'left') {
+        /* Gövdenin sol ucu: eşleşme yüzü SOLA, kablolar sağdan (arkadan) çıkar. */
         const body = HSymbols.renderConnector(sym, x, y, SYM, false);
         const back = HSymbols.renderBackshell(bsT, x, y, SYM, false);
         const boot = HSymbols.renderBoot(bootT, x + back.len, y, SYM, false);
         const rear = x + back.len + boot.len, face = x - body.len;
+        const box = hBox(face, rear, body.h);
         return {
-          svg: symGroup(e.refDes, 'connector', rear, face, y, body.svg + back.svg + boot.svg),
+          svg: symGroup(e.refDes, kind,
+            { rearX: rear, faceX: face, rearY: y, faceY: y, axis: 'h', cy: y, box },
+            body.svg + back.svg + boot.svg),
           entryX: face, exitX: rear, faceX: face,
+          axis: 'h', rearY: y, faceY: y, cx: (face + rear) / 2, cy: y, box,
           desc, refDes: e.refDes, h: body.h
         };
       }
-      /* Uç: eşleşme yüzü SAĞA bakar, kablo soldan (arkadan) girer. Ara konumdaki
-       * konektörler stubTree sayesinde buraya hep yaprak olarak gelir. */
+      /* Sağa bakan uç: kablo soldan (arkadan) girer. Ara konumdaki konektörler
+       * stubTree sayesinde buraya hep yaprak olarak gelir. */
       const boot = HSymbols.renderBoot(bootT, x, y, SYM, true);
       const back = HSymbols.renderBackshell(bsT, x - boot.len, y, SYM, true);
       const body = HSymbols.renderConnector(sym, x, y, SYM, true);
       const rear = x - boot.len - back.len, face = x + body.len;
+      const box = hBox(rear, face, body.h);
       return {
-        svg: symGroup(e.refDes, 'connector', rear, face, y, boot.svg + back.svg + body.svg),
+        svg: symGroup(e.refDes, kind,
+          { rearX: rear, faceX: face, rearY: y, faceY: y, axis: 'h', cy: y, box },
+          boot.svg + back.svg + body.svg),
         entryX: rear, exitX: rear, faceX: face,
+        axis: 'h', rearY: y, faceY: y, cx: (rear + face) / 2, cy: y, box,
         desc, refDes: e.refDes, h: body.h
       };
     }
 
-    if (kind === 'terminal') {
-      /* Terminalde de kablo yalnızca kıvırma namlusu tarafından girer. */
-      const symId = HSymbols.symbolForTerminal(e.type);
-      const flip = role !== 'root';
-      const body = HSymbols.renderConnector(symId, x, y, SYM, flip);
-      const face = flip ? x + body.len : x - body.len;
-      return {
-        svg: symGroup(e.refDes, 'terminal', x, face, y, body.svg),
-        entryX: flip ? x : face, exitX: x, faceX: face,
-        desc: e.signal || HSchema.labelOf(HSchema.TERMINAL_TYPES, e.type), refDes: e.refDes, h: body.h
-      };
-    }
-
-    if (kind === 'node') {
-      const m = HSymbols.renderNode(e.type, x, y, SYM);
+    if (kind === 'node' || kind === 'component') {
+      const m = kind === 'node'
+        ? HSymbols.renderNode(e.type, x, y, SYM)
+        : HSymbols.renderComponent(e.type, x, y, SYM);
       const half = m.w / 2;
+      const box = hBox(x - half, x + half, m.h);
       return {
-        svg: partGroup(e.refDes, 'node', x - half, x + half, y, m.svg),
+        svg: partGroup(e.refDes, kind, x - half, x + half, y, box, m.svg),
         entryX: x - half, exitX: x + half, faceX: x + half,
-        desc: HSchema.labelOf(HSchema.NODE_TYPES, e.type), refDes: e.refDes, h: m.h
-      };
-    }
-
-    if (kind === 'component') {
-      const m = HSymbols.renderComponent(e.type, x, y, SYM);
-      const half = m.w / 2;
-      return {
-        svg: partGroup(e.refDes, 'component', x - half, x + half, y, m.svg),
-        entryX: x - half, exitX: x + half, faceX: x + half,
-        desc: (e.value || '') + ' ' + HSchema.labelOf(HSchema.COMPONENT_TYPES, e.type),
+        axis: 'h', rearY: y, faceY: y, cx: x, cy: y, box,
+        desc: kind === 'node'
+          ? HSchema.labelOf(HSchema.NODE_TYPES, e.type)
+          : (e.value || '') + ' ' + HSchema.labelOf(HSchema.COMPONENT_TYPES, e.type),
         refDes: e.refDes, h: m.h
       };
     }
-    return { svg: '', entryX: x, exitX: x, faceX: x, desc: '?', refDes: '?', h: 0 };
+    return bos;
   }
 
   /* ================= Çakışma önleyici yerleştirici =================
@@ -882,8 +1118,18 @@
   /* ================= Bir demetin çizimi ================= */
 
   function drawTree(state, g, baseTree, baseY, ctx, lenScale) {
+    /* Ana hat: demetin en uzun koşusu (bkz. pickTrunk). Çizim ağacının
+     * anahtarlarına çevrilir — gövdedeki ara konektörün yerini arkasındaki
+     * dallanma noktası alır. */
+    const trunkKeys = baseTree.trunk && baseTree.trunk.length
+      ? baseTree.trunk : null;
+    const farKey = trunkKeys ? trunkKeys[trunkKeys.length - 1] : null;
+    const onBase = {};
+    (trunkKeys || []).forEach((k) => { onBase[k] = true; });
     /* Eşleşme yüzünden demet çıkmasın diye ara konektörler sapa alınır. */
-    const tree = stubTree(state, g, baseTree);
+    const tree = stubTree(state, g, baseTree, onBase, farKey);
+    const onTrunk = {};
+    (trunkKeys || []).forEach((k) => { onTrunk[tree.stubOf[k] || k] = true; });
     /* Parçanın hangi iki varlığı birleştirdiğini çizime yazarız; çapraz denetim
      * (blok şema ↔ montaj) bu bildirim üzerinden yapılır. */
     const refOfKey = (k) => {
@@ -891,16 +1137,38 @@
       return e ? e.refDes : String(k);
     };
     const segAttrs = (a, b, flag) => ' data-a="' + esc(a) + '" data-b="' + esc(b) + '"' + (flag || '');
-    const lay = layoutTree(tree, baseY);
+
+    /* Dik sapların gerçek ölçüsü: konektörün arka aksesuarı + sap demeti +
+     * gövde boyu. Bant buna göre kurulur — sabit bir pay, arka aksesuarı
+     * olmayan çıplak konektörlerde çizimi gereksiz yere uzatıyordu. */
+    const vGeom = { offset: {}, band: 0 };
+    tree.order.forEach((k) => {
+      if (!(tree.vertical && tree.vertical[k])) return;
+      const m = drawEntity(state, k, 0, 0, 'up');
+      const rearLen = Math.abs(m.rearY);          /* 'up': rearY = +arka pay */
+      const bodyLen = Math.abs(m.faceY);          /* 'up': faceY = -gövde boyu */
+      const off = Math.max(rearLen + V_STUB, 58);
+      vGeom.offset[k] = off;
+      vGeom.band = Math.max(vGeom.band, off + bodyLen + 22);
+    });
+    const lay = layoutTree(tree, baseY, onTrunk, vGeom);
+
+    /* Yönelim: gövdenin sol ucu sola, dik saptaki konektör şeridin bulunduğu
+     * yöne, geri kalan her şey sağa bakar (bkz. drawEntity). */
+    const dirOf = (k) => {
+      if (k === tree.rootKey) return 'left';
+      if (tree.vertical && tree.vertical[k]) {
+        return lay.y[k] < lay.y[tree.parent[k]] ? 'up' : 'down';
+      }
+      return 'right';
+    };
     /* Sembol payları önce ölçülür (x'ten bağımsızdırlar: sıfır noktasında
      * çizilip uçları okunur). layoutX bu payları çizim mesafesine ekler ki
      * kalın backshell'li bir konektör, parçayı görsel olarak kısaltmasın. */
-    const roleOf = (k) => (k === tree.rootKey
-      ? 'root' : ((tree.children[k] || []).length ? 'inline' : 'leaf'));
     const offs = {};
     tree.order.forEach((k) => {
       if (tree.virtual[k]) { offs[k] = { entry: 0, exit: 0 }; return; }
-      const m = drawEntity(state, k, 0, 0, roleOf(k));
+      const m = drawEntity(state, k, 0, 0, dirOf(k));
       offs[k] = { entry: Math.max(0, -m.entryX), exit: Math.max(0, m.exitX) };
     });
     const xs = layoutX(tree, ROOT_X, offs, lenScale);
@@ -914,13 +1182,13 @@
     tree.order.forEach((k) => {
       if (tree.virtual[k]) {
         /* Sanal dallanma noktası: demet burada ayrılır, sembolü yoktur. */
-        const vx = xs.x[k];
-        geom[k] = { svg: '', entryX: vx, exitX: vx, faceX: vx, desc: '', refDes: '', h: 0, virtual: true };
+        const vx = xs.x[k], vy = lay.y[k];
+        geom[k] = { svg: '', entryX: vx, exitX: vx, faceX: vx, desc: '', refDes: '', h: 0,
+          axis: 'h', rearY: vy, faceY: vy, cx: vx, cy: vy,
+          box: { x1: vx, y1: vy, x2: vx, y2: vy }, virtual: true };
         return;
       }
-      const isRoot = k === tree.rootKey;
-      const isLeaf = !(tree.children[k] || []).length;
-      geom[k] = drawEntity(state, k, xs.x[k], lay.y[k], isRoot ? 'root' : (isLeaf ? 'leaf' : 'inline'));
+      geom[k] = drawEntity(state, k, xs.x[k], lay.y[k], dirOf(k));
     });
 
     /* --- Demet parçaları (damar sayısıyla orantılı kalınlık) ---
@@ -940,6 +1208,21 @@
         const refA = stub ? refOfKey(c.key) : refOfKey(c.edge.a);
         const refB = stub ? refOfKey(c.key) : refOfKey(c.edge.b);
         const at = segAttrs(refA, refB, stub ? ' data-stub="1"' : '');
+
+        if (c.edge.vertical) {
+          /* DİK SAP: konektör dallanma noktasının tam üstünde / altında durur,
+           * demet aradaki mesafeyi düz iner. Yatayda hiç yer kaplamadığı için
+           * hat üstündeki öğeler sağa doğru sürüklenmez. */
+          const vx = xs.x[c.key];
+          const d = 'M ' + n1(vx) + ' ' + n1(py) + ' L ' + n1(vx) + ' ' + n1(q.rearY);
+          out += bundleBody(d, hw, at);
+          out += '<circle cx="' + n1(vx) + '" cy="' + n1(py) + '" r="' +
+            n1(Math.max(3.6, hw * 0.5)) + '" class="as-breakout" />';
+          segInfo.push({ x: vx, x1: vx, x2: vx, y: (py + q.rearY) / 2, hw, ld,
+            len: c.edge.lengthMm, stub, tw, refA, refB, span: 0, vert: true,
+            y1: Math.min(py, q.rearY), y2: Math.max(py, q.rearY) });
+          return;
+        }
 
         if (Math.abs(py - qy) < 0.5) {
           out += drawRun(x1, x2, py, hw, ld.sleeve, at);
@@ -1050,16 +1333,15 @@
     /* --- Çizilmiş geometriyi yerleştiriciye tanıt --- */
     const place = Placer();
     segInfo.forEach((si) => {
-      place.reserve(si.x1, si.y - si.hw - 3, si.x2, si.y + si.hw + 3);
+      if (si.vert) place.reserve(si.x - si.hw - 3, si.y1, si.x + si.hw + 3, si.y2);
+      else place.reserve(si.x1, si.y - si.hw - 3, si.x2, si.y + si.hw + 3);
       (si.curve || []).forEach((b) => place.reserve(b.x1, b.y1, b.x2, b.y2));
     });
     tree.order.forEach((k) => {
       const gm = geom[k];
       if (gm.virtual) return;
-      const hh = Math.max(gm.h / 2, 18);
-      /* Sembolün TÜM genişliği ayrılır; kökte eşleşme yüzü solda, arka sağdadır. */
-      place.reserve(Math.min(gm.entryX, gm.exitX, gm.faceX) - 4, lay.y[k] - hh,
-        Math.max(gm.entryX, gm.exitX, gm.faceX) + 6, lay.y[k] + hh);
+      /* Sembolün TÜM sınır kutusu ayrılır; dik sembolde kutu dikeydir. */
+      place.reserve(gm.box.x1 - 4, gm.box.y1 - 2, gm.box.x2 + 6, gm.box.y2 + 2);
     });
 
     /* --- Parça bilgisi: demetin ALTINDA (referanslar üstte kalır).
@@ -1134,9 +1416,8 @@
      *   4) Balon dairesinin kutusu ve kılavuz çizgisinin koridoru ayrılır;
      *      böylece ne balonlar birbirine, ne de yazılar çizgiye biner. */
     function drawBalloon(gm, yy, hh, dir, no, blockBox) {
-      const lo = Math.min(gm.entryX, gm.exitX, gm.faceX);
-      const hi = Math.max(gm.entryX, gm.exitX, gm.faceX);
-      const cx = (lo + hi) / 2;
+      /* Sembolün görünür ortası; dik duran sembolde de doğru noktayı gösterir. */
+      const cx = gm.cx;
       const start = (d, dx) => {
         const y = d < 0
           ? Math.min(yy - hh, blockBox ? blockBox.y1 : Infinity) - 8 - 2 * BALLOON_R
@@ -1181,8 +1462,8 @@
       out += gm.svg;
       const isRoot = k === tree.rootKey;
       const isLeaf = !(tree.children[k] || []).length;
-      const yy = lay.y[k];
-      const hh = Math.max(gm.h / 2, 18);
+      const yy = gm.cy;
+      const hh = Math.max((gm.box.y2 - gm.box.y1) / 2, 18);
       const no = ctx.balloonNo++;
       /* Trunk'ın üstündeki varlıkların etiketi yukarı, altındakilerin aşağı
        * aranır; aksi halde alt daldaki bir etiket tüm çizimi tırmanıp
@@ -1196,11 +1477,17 @@
       });
 
       if (isLeaf && !isRoot) {
-        /* Uç: referans + açıklama konektörün sağında; balon üstünde/altında. */
-        const blk = placeBlock(gm.faceX + 14, yy - 13, gm.refDes, gm.desc, 'start', dir, 15);
+        /* Uç: yatay konektörde referans + açıklama eşleşme yüzünün SAĞINDA,
+         * dik duran konektörde eşleşme yüzünün ÜSTÜNDE / ALTINDA durur —
+         * yazı her hâlükârda sembolün baktığı yönde kalır. */
+        const blk = gm.axis === 'v'
+          ? placeBlock(gm.cx, gm.faceY < gm.rearY ? gm.box.y1 - 38 : gm.box.y2 + 6,
+            gm.refDes, gm.desc, 'middle', gm.faceY < gm.rearY ? -1 : 1, 15)
+          : placeBlock(gm.faceX + 14, yy - 13, gm.refDes, gm.desc, 'start', dir, 15);
         anno += blk.svg;
         anno += drawBalloon(gm, yy, hh, dir, no, null);
-        leaves.push({ key: k, faceX: gm.faceX, y: yy, refDes: gm.refDes, cum: xs.cum[k] || 0 });
+        leaves.push({ key: k, faceX: gm.axis === 'v' ? gm.cx : gm.faceX, y: yy,
+          refDes: gm.refDes, cum: xs.cum[k] || 0 });
         return;
       }
 
@@ -1272,18 +1559,20 @@
     const trees = [];
     while (g.nodes.some((k) => !visited[k])) {
       const pool = g.nodes.filter((k) => !visited[k]);
-      trees.push(buildTree(g, pickRoot(state, g, pool), visited));
+      const trunk = pickTrunk(state, g, pool);
+      const tr = buildTree(g, trunk.root, visited);
+      tr.trunk = trunk.path;               /* ana hat: gövdenin izleyeceği düğümler */
+      trees.push(tr);
     }
-    /* En derin dal kaç parçadan geçiyorsa bandın üst sınırı ona göre daralır;
-     * uzun zincirler sayfayı (TARGET_RUN) gereksiz yere taşırmasın. */
+    /* En uzun gövde kaç parçadan geçiyorsa bant ona göre kurulur: gövde sayfayı
+     * ne taşırır ne de yarısını boş bırakır (bkz. bandOf). */
     let deepest = 1;
     const allLens = [];
     trees.forEach((tr) => {
       Object.keys(tr.depth).forEach((k) => { deepest = Math.max(deepest, tr.depth[k]); });
       tr.order.forEach((k) => (tr.children[k] || []).forEach((c) => allLens.push(c.edge.lengthMm)));
     });
-    const bandHi = Math.max(MIN_SEG + 60, Math.min(MAX_SEG, TARGET_RUN / deepest));
-    const lenScale = lengthScaleOf(allLens, bandHi);
+    const lenScale = lengthScaleOf(allLens, bandOf(deepest));
 
     trees.forEach((tree) => {
       if (treeIndex > 0) {
@@ -1455,6 +1744,7 @@
 
   window.HAssembly = {
     build, buildCoveringGuide, CSS, drawRun, halfWidth, twistMark, twistInfo, twistLabel,
-    buildGraph, buildTree, treePath, loadSegments, layoutTree, layoutX, segmentDrawLengths, pickRoot
+    buildGraph, buildTree, treePath, loadSegments, layoutTree, layoutX, segmentDrawLengths,
+    pickRoot, pickTrunk, chainHeight, bandOf
   };
 })();

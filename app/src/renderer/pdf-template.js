@@ -9,6 +9,7 @@
    * numarasıyla birlikte pageHeader() içinde kurulur. */
   const SHEET = {
     assembly: 'Harness Montaj Çizimi',
+    formboard: 'Formboard — 1:1 Üretim Şablonu',
     block: 'Kablaj Blok Şeması',
     wiring: 'Wiring Diagram (Elektriksel Bağlantı Şeması)',
     faces: 'Konektör Yüz Diyagramları ve Pin Tabloları',
@@ -290,6 +291,44 @@
        * akışta olduğunda çizim uzayınca alta itiliyor, taşınca da kendi
        * başına yarım boş bir yaprak açıyordu. */
       buildMfgNotes(state));
+  }
+
+  /* ---- Formboard yaprakları (1:1 üretim şablonu) ----
+   *
+   * Montaj çizimi ölçeksizdir; formboard onun tersidir ve GERÇEK ölçektedir.
+   * Bu yüzden PDF'e girerken iki kural geçerlidir:
+   *
+   *   1) SVG kendi ölçüsünü mm cinsinden taşır (width="272mm" …); kapsayıcıya
+   *      göre esnetilmez. `.pdf-fb-sheet` sınıfına genişlik verilmez.
+   *   2) Sayfalayıcının küçültme adımı (`pdf-fitbox`) bu yaprakları ATLAR.
+   *      İşaret, yaprağın içindeki `.pdf-noscale` kutusudur; paginateDocument
+   *      hem bölmeyi hem küçültmeyi bu işarete bakarak es geçer. Yaprak zaten
+   *      sığacak boyuttadır (145 mm çizim + ~17 mm üst bant < 168 mm kullanılır
+   *      alan), işaret güvenlik kilididir.
+   *
+   * HFormboard yüklenmemişse (index.html'e script satırı henüz eklenmemişse)
+   * boş dizi döner ve belge eskisi gibi üretilir; hiçbir yerde çökme olmaz. */
+  function formboardSheets(state) {
+    /* VARSAYILAN KAPALI. Formboard 1:1 olduğu için doğası gereği çok yaprak
+     * eder — W-2201 örneğinde 42 yaprak, 11 sayfalık belgeyi 53'e çıkarıyordu.
+     * Bu, tezgâha inerken basılan bir üretim yardımcısıdır; tasarımı gözden
+     * geçirirken her PDF dışa aktarımına eklenmesi belgeyi kullanılamaz hale
+     * getirir. Antet penceresindeki anahtarla açılır. */
+    if (!(state && state.meta && state.meta.includeFormboard)) return [];
+    if (!window.HFormboard || typeof HFormboard.build !== 'function') return [];
+    try {
+      const res = HFormboard.build(state);
+      if (!res || !Array.isArray(res.sheets)) return [];
+      if (res.layout && res.layout.empty) return [];      /* çizilecek demet yok */
+      return res.sheets.map((s) => s.svg);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function pageFormboard(state, svg, n, total) {
+    return sheet(state, SHEET.formboard, n, total,
+      '<div class="pdf-fb-sheet pdf-noscale">' + svg + '</div>');
   }
 
   /* Blok şema yaprağı: çizim + konektör listesi + bağlantı listesi.
@@ -689,6 +728,12 @@
       '.pdf-guide-wrap { border: 1px solid #ccc; padding: 1mm; }',
       (window.HAssembly ? window.HAssembly.CSS : ''),
 
+      /* Formboard yaprağı — 1:1 KRİTİK: kutuya genişlik/yükseklik VERİLMEZ,
+       * içindeki SVG kendi mm ölçüsünü taşır. Yüzde genişlik verilirse şablon
+       * kapsayıcıya göre ölçeklenir ve 1:1 olma özelliğini kaybeder. */
+      '.pdf-fb-sheet { display: block; }',
+      (window.HFormboard ? window.HFormboard.CSS : ''),
+
       /* Konektör yüz sayfası */
       '.pdf-face-list { display: flex; gap: 4mm; align-items: flex-start; }',
       '.pdf-face-card { flex: 1; min-width: 0; border: 1px solid #ccc; padding: 2mm; page-break-inside: avoid; }',
@@ -848,6 +893,9 @@
     function reflow(page) {
       var flow = page.querySelector('.pdf-flow');
       if (!flow) return null;
+      /* 1:1 basılan yapraklar (formboard) bölünmez: içerikleri tek parça bir
+       * şablondur ve gerçek ölçüsü anlamlıdır. */
+      if (page.querySelector('.pdf-noscale')) return null;
       var flowTop = flow.getBoundingClientRect().top;
       var limit = flowLimit(page, flow);
       if (limit <= 0) return null;
@@ -940,6 +988,9 @@
      * küçültme %70 ile sınırlıdır. */
     var all = doc.querySelectorAll('.pdf-page');
     for (var f = 0; f < all.length; f++) {
+      /* 1:1 yapraklar KÜÇÜLTÜLMEZ. Formboard'un tek anlamı gerçek ölçekte
+       * basılmasıdır; %70'e kadar küçültülmüş bir şablon işe yaramaz. */
+      if (all[f].querySelector('.pdf-noscale')) continue;
       var fl = all[f].querySelector('.pdf-flow');
       if (!fl) continue;
       var lim = flowLimit(all[f], fl);
@@ -979,11 +1030,17 @@
     /* Konektör yüz sayfaları sayıya göre çoğaldığı için toplam önce hesaplanır. */
     const faceCount = state.connectors.length ? Math.ceil(state.connectors.length / 3) : 0;
     const hasCrimp = !!(window.HCrimp && HCrimp.buildRows(state).length);
-    const total = 6 + faceCount + (hasCrimp ? 1 : 0);
+    /* Formboard yaprak sayısı demetin gerçek ölçüsünden çıkar; toplam sayfa
+     * sayısı hesaplanmadan önce bir kez üretilir (iki kez kurulmasın diye). */
+    const fbSheets = formboardSheets(state);
+    const total = 6 + faceCount + (hasCrimp ? 1 : 0) + fbSheets.length;
 
     let n = 1;
     const pages = [];
     pages.push(pageAssembly(state, n++, total));
+    /* Formboard montaj çiziminin hemen ardında: aynı demeti anlatır, biri
+     * ölçeksiz genel görünüş, öteki 1:1 tezgâh şablonudur. */
+    fbSheets.forEach((svg) => { pages.push(pageFormboard(state, svg, n++, total)); });
     pages.push(pageBlock(state, svgEl, n++, total));
     pages.push(pageWiring(state, n++, total));
     pagesFaces(state, n, total).forEach((p) => { pages.push(p); n++; });

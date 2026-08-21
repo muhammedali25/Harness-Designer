@@ -243,7 +243,9 @@ t('kılıf ölçüsü hesaplanan çaptan küçük olamaz', () => {
 t('proje kütlesi pozitif ve bileşen toplamı = toplam', () => {
   const m = HMass.projectMass(demo);
   ok(m.total > 0, 'toplam kütle sıfır');
-  const sum = m.wires + m.connectors + m.contacts + m.accessories + m.sleeving;
+  /* Kalem listesi HMass.BUCKETS'ten okunur; yeni kalem eklendiğinde test
+     kendiliğinden onu da kapsar. */
+  const sum = HMass.BUCKETS.reduce((a, b) => a + m[b], 0);
   ok(Math.abs(sum - m.total) < 0.05, 'bileşen toplamı toplamı tutmuyor');
 });
 t('bilinmeyen kütleler ayrıca raporlanır', () => {

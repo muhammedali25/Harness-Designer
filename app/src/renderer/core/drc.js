@@ -109,6 +109,10 @@
       tr: 'Bağlı pinde kontak boyutu tanımsız' },
     { id: 'contact-pn-missing', severity: 'info', category: 'contact',
       tr: 'Kontak parça numarası boş' },
+    { id: 'cavity-contact-size-mismatch', severity: 'error', category: 'contact',
+      tr: 'Kontak boyutu kavitenin kabul ettiği boyutla uyuşmuyor' },
+    { id: 'cavity-size-capacity', severity: 'warning', category: 'contact',
+      tr: 'Bir kontak boyutundan insertteki kavite sayısından fazla kullanılmış' },
 
     /* --- Akım / Gerilim --- */
     { id: 'current-over-awg', severity: 'error', category: 'current',
@@ -551,6 +555,80 @@
         pn
           ? ('Referans tablodan ' + pn + ' parça numarasıyla doldurabilir, sonra üretici veri sayfasından doğrulayabilirsiniz.')
           : 'Kontak parça numarasını konektör üreticisinin veri sayfasından girin.');
+    });
+  };
+
+  /* ---- Kavite ↔ kontak boyutu ----
+   *
+   * `contact-awg-mismatch` kontağın KABLOYA uyup uymadığını sorar; buradaki iki
+   * kural ise kontağın KAVİTEYE uyup uymadığını sorar. İkisi bağımsız hatalardır:
+   * AWG22 teli #16 kontağa kıvırmak da, #16 kontağı #22D kaviteye sokmaya
+   * çalışmak da sahada anlaşılır — ekranda değil.
+   *
+   * KARAR VERİLEBİLİRLİK: data/inserts.js yalnızca düzen tek boyutluysa ya da
+   * kayıtta kavite haritası varsa boyut döner. Aksi halde (karışık boyutlu ama
+   * haritasız düzen, doğrulanmamış dağılım, hiç çözülemeyen düzen) HİÇ bulgu
+   * üretilmez. Eksik veriden karar çıkarmak yanlış alarm demektir.
+   *
+   * Konektörün insert kaydı, PARÇA NUMARASINDAN TÜRETİLMEZ; yalnızca açıkça
+   * girilmiş insert kodu / ailesi ya da kabuk boyutu + kavite sayısı ile tek
+   * adaya inen eşleşme kullanılır (bkz. HInserts.forConnector). */
+
+  /* Konektör başına insert boyut raporu, denetim başına bir kez üretilir. */
+  function sizeReportOf(ctx, conn) {
+    if (typeof HInserts === 'undefined' || !HInserts.connectorSizeReport) return null;
+    if (!ctx._sizeReports) ctx._sizeReports = new Map();
+    if (ctx._sizeReports.has(conn.id)) return ctx._sizeReports.get(conn.id);
+    let rep = null;
+    try { rep = HInserts.connectorSizeReport(conn); } catch (e) { rep = null; }
+    ctx._sizeReports.set(conn.id, rep);
+    return rep;
+  }
+
+  RUNNERS['cavity-contact-size-mismatch'] = function (ctx, add) {
+    ctx.connectors.forEach((c) => {
+      if (!c || !c.id) return;
+      const rep = sizeReportOf(ctx, c);
+      if (!rep || !rep.arrangement || !rep.mismatches.length) return;
+      const code = rep.arrangement.code;
+      rep.mismatches.forEach((row) => {
+        const p = row.pin;
+        if (row.status === 'mismatch') {
+          add('cavity-contact-size-mismatch',
+            refDesOf(c) + '-' + pinNum(p) + ': kaviteye ' + row.expected +
+            ' kontak girer, pinde ' + row.actual + ' yazılı (' + code + ' düzeni)',
+            { kind: 'connector', refId: c.id, pinId: p.id },
+            refDesOf(c),
+            'Kontak boyutunu ' + row.expected + ' yapın veya bu bağlantıyı ' +
+            row.actual + ' kontak kabul eden bir kaviteye taşıyın.');
+          return;
+        }
+        /* not-in-insert: kavite bazında karar veremesek de bu boyut düzende hiç yok */
+        const have = (rep.arrangement.sizeGroups || []).map((g) => g.size).join(', ');
+        add('cavity-contact-size-mismatch',
+          refDesOf(c) + '-' + pinNum(p) + ': ' + code + ' düzeninde ' + row.actual +
+          ' boyutunda kavite yok (düzendeki boyutlar: ' + have + ')',
+          { kind: 'connector', refId: c.id, pinId: p.id },
+          refDesOf(c),
+          'Kontak boyutunu düzenin kabul ettiği bir boyutla değiştirin veya konektörün insert düzenini düzeltin.');
+      });
+    });
+  };
+
+  RUNNERS['cavity-size-capacity'] = function (ctx, add) {
+    ctx.connectors.forEach((c) => {
+      if (!c || !c.id) return;
+      const rep = sizeReportOf(ctx, c);
+      if (!rep || !rep.arrangement || !rep.capacity.length) return;
+      rep.capacity.forEach((cap) => {
+        add('cavity-size-capacity',
+          refDesOf(c) + ': ' + rep.arrangement.code + ' düzeninde ' + cap.size +
+          ' boyutunda ' + cap.have + ' kavite var, ' + cap.used + ' pine bu boyut yazılmış',
+          { kind: 'connector', refId: c.id },
+          refDesOf(c),
+          cap.size + ' boyutundaki pin sayısını en çok ' + cap.have +
+          ' yapın veya kavite sayısı yeterli bir insert düzeni seçin.');
+      });
     });
   };
 

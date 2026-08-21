@@ -621,5 +621,85 @@ t('yeni düzenleme yinele kuyruğunu temizler', () => {
   eq(sandbox.HHistory.canRedo(), false);
 });
 
+/* ================= Demet parçası (segment) tabanlı uzunluk =================
+ * Ayrıntılı kapsam tests/cutlength-test.js içindedir; buradakiler model
+ * düzeyindeki sözleşmeyi korur. */
+console.log('\n=== Demet parçası ve uzunluk kipi ===');
+
+function segState() {
+  const s = HSchema.createEmpty();
+  const j1 = HSchema.addConnector(s, { refDes: 'J1', pinCount: 3 });
+  const bp = HSchema.addNode(s, { refDes: 'BP1', type: 'breakout' });
+  const ws = HSchema.signalPins(j1).map((p) => HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: j1.id, pinId: p.id },
+    endB: { kind: 'node', refId: bp.id, pinId: null },
+    lengthMm: 260
+  }));
+  return { s, j1, bp, ws };
+}
+
+t('boş projede cutParams var ve paylar boş', () => {
+  const s = HSchema.createEmpty();
+  ok(s.cutParams && typeof s.cutParams === 'object', 'cutParams yok');
+  eq(s.cutParams.serviceLoopMm, null, 'servis kıvrımı varsayılansız olmalı');
+  eq(s.cutParams.freeEndMm, 0);
+});
+
+t('addSegment demet parçası üretir ve Ref Des benzersizdir', () => {
+  const { s, j1, bp } = segState();
+  const seg = HSchema.addSegment(s, {
+    fromRef: { kind: 'connector', refId: j1.id },
+    toRef: { kind: 'node', refId: bp.id },
+    lengthMm: 260
+  });
+  ok(seg.refDes, 'refDes yok');
+  ok(HSchema.isRefDesTaken(s, seg.refDes), 'parça referansı isim uzayına girmeli');
+  eq(HSchema.refDesConflicts(s).length, 0, 'çakışma olmamalı');
+  eq(HSchema.segmentKey(seg), HSchema.segmentPairKey(seg.toRef, seg.fromRef), 'anahtar yönsüz olmalı');
+});
+
+t('aynı iki varlık arasındaki teller tek parçayı paylaşır', () => {
+  const { s, ws } = segState();
+  HSchema.syncSegments(s);
+  eq(s.segments.length, 1);
+  eq(HSchema.wiresOnSegment(s, s.segments[0]).length, ws.length);
+});
+
+t('uzunluk kipi varsayılanı manual, veri açılışta değişmez', () => {
+  const { s, ws } = segState();
+  eq(ws[0].lengthMode, 'manual');
+  HSchema.syncSegments(s);
+  eq(HSchema.syncWireLengths(s), 0, 'elle kipteki teller tazelenmemeli');
+  eq(ws[0].lengthMm, 260);
+});
+
+t('parça kipinde boy türetilir ve lengthMm yansıtır', () => {
+  const { s, ws } = segState();
+  HSchema.syncSegments(s);
+  HSchema.setWireLengthMode(s, ws[0], 'segment');
+  s.segments[0].lengthMm = 280;
+  HSchema.syncWireLengths(s);
+  eq(ws[0].lengthMm, 280, 'türetilen boy yansıtılmalı');
+  eq(ws[1].lengthMm, 260, 'elle kipteki komşu tel değişmemeli');
+});
+
+t('parça kipinden elle kipe dönüş son değeri korur', () => {
+  const { s, ws } = segState();
+  HSchema.syncSegments(s);
+  HSchema.setWireLengthMode(s, ws[0], 'segment');
+  s.segments[0].lengthMm = 310;
+  HSchema.syncWireLengths(s);
+  HSchema.setWireLengthMode(s, ws[0], 'manual');
+  eq(ws[0].lengthMode, 'manual');
+  eq(ws[0].lengthMm, 310, 'son bilinen değer korunmalı');
+});
+
+t('geçersiz kip reddedilir', () => {
+  const { s, ws } = segState();
+  const res = HSchema.setWireLengthMode(s, ws[0], 'sihirli');
+  eq(res.ok, false);
+  eq(ws[0].lengthMode, 'manual');
+});
+
 console.log('\n' + (fail === 0 ? '✅ ' : '❌ ') + pass + ' başarılı, ' + fail + ' başarısız\n');
 process.exit(fail ? 1 : 0);

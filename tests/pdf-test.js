@@ -34,7 +34,7 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
   'core/numbering.js', 'render/symbols.js', 'render/face.js', 'data/library.js', 'data/inserts.js',
   'data/wirespec.js', 'data/cables.js', 'data/teststd.js', 'core/migrate.js', 'core/derive.js',
-  'core/demo.js', 'render/assembly.js', 'render/wiredrawing.js',
+  'core/demo.js', 'render/assembly.js', 'render/formboard.js', 'render/wiredrawing.js',
   /* ui/crimp.js yüklenmezse HCrimp bulunmadığı için kıvırma yaprağı hiç
    * üretilmiyor ve o yapraktaki tekrarlar test dışında kalıyordu. Dosya
    * modül düzeyinde DOM'a dokunmaz, sahte pencerede sorunsuz yüklenir. */
@@ -251,10 +251,18 @@ t('görsel muayene test planında tek satır', () => {
 
 /* Belgenin toplam tablo satırı, tekrar eden listeler kaldırıldıktan sonra
  * örnek projede 203'ten 167'ye indi. Üst sınır, kaldırılan bir listenin
- * fark edilmeden geri gelmesini yakalar (bkz. CHANGELOG v2.10.1). */
+ * fark edilmeden geri gelmesini yakalar (bkz. CHANGELOG v2.10.1).
+ *
+ * ANTET SATIRLARI SAYIMA GİRMEZ: antet de bir tablodur ve her yaprakta 6 satır
+ * getirir, yani sayım yaprak sayısına bağlı hale gelir. Yeni ve meşru bir
+ * yaprak (formboard) eklenince eşik, hiçbir liste tekrarlanmadığı halde
+ * aşılıyordu. Ölçüt VERİ SATIRI olmalıdır; antet çerçeve öğesidir. */
+function dataRows(doc) {
+  return count(doc.replace(/<table class="pdf-antet">[\s\S]*?<\/table>/g, ''), '<tr');
+}
 t('örnek projede toplam tablo satırı tekrar şişmiyor', () => {
-  const tr = count(html, '<tr');
-  ok(tr <= 185, 'toplam satır: ' + tr + ' (tekrar eden bir liste geri gelmiş olabilir)');
+  const tr = dataRows(html);
+  ok(tr <= 185, 'toplam veri satırı: ' + tr + ' (tekrar eden bir liste geri gelmiş olabilir)');
 });
 
 console.log('\n=== Sayfalayıcı ===');
@@ -331,6 +339,106 @@ t('büyük projede sayfa sayısı ve yapı bozulmuyor', () => {
     eq(count(s, 'js-page-num'), 1, 'sayfa ' + (i + 1) + ' numara:');
     eq(count(s, '<div class="pdf-flow">'), 1, 'sayfa ' + (i + 1) + ' akış:');
   });
+});
+
+/* ---- Formboard yaprakları (1:1 üretim şablonu) ----
+ *
+ * Formboard'un tek anlamı GERÇEK ÖLÇEKTE basılmasıdır. Belgeye girerken iki
+ * şey bozulabilir: (1) sayfalayıcının küçültme adımı (`pdf-fitbox`) yaprağı
+ * %70'e indirir, (2) bir CSS kuralı SVG'ye yüzde genişlik verir. İkisi de
+ * şablonu işe yaramaz hale getirir; aşağıdaki testler ikisini de kilitler. */
+console.log('\n=== Formboard yaprakları (1:1) ===');
+
+/* Formboard VARSAYILAN KAPALI: 1:1 şablon doğası gereği onlarca yaprak eder
+ * (W-2201'de 42 yaprak, 11 sayfalık belgeyi 53'e çıkarıyordu) ve gözden
+ * geçirme çıktısını kullanılamaz hale getirir. Antet penceresindeki anahtarla
+ * açılır; aşağıdaki testler açık hâli denetler. */
+t('formboard varsayılan olarak belgeye GİRMEZ', () => {
+  eq(pages.filter((p) => p.indexOf('pdf-fb-sheet') >= 0).length, 0,
+    'anahtar kapalıyken formboard yaprağı basılmamalı:');
+});
+
+const fbDemo = HDemo.build();
+fbDemo.meta.includeFormboard = true;
+const fbHtml = buildDoc(fbDemo);
+const fbSections = sections(fbHtml);
+const fbPages = fbSections.filter((p) => p.indexOf('pdf-fb-sheet') >= 0);
+
+t('formboard yaprakları belgeye giriyor', () => {
+  const beklenen = sandbox.HFormboard.build(demo).sheets.length;
+  eq(fbPages.length, beklenen, 'formboard yaprağı:');
+  ok(beklenen >= 2, 'örnek proje tek yaprağa sığmamalı: ' + beklenen);
+  ok(fbHtml.indexOf('Formboard — 1:1 Üretim Şablonu') > 0, 'yaprak adı yok');
+});
+
+t('formboard montaj çiziminin hemen ardında', () => {
+  eq(fbSections[0].indexOf('pdf-asm-row') >= 0, true, 'ilk yaprak montaj çizimi değil');
+  eq(fbSections[1].indexOf('pdf-fb-sheet') >= 0, true, 'formboard ikinci yaprakta değil');
+});
+
+t('formboard SVG\'si mm ölçüsünü koruyor (yüzde genişlik yok)', () => {
+  fbPages.forEach((p, i) => {
+    ok(/<svg[^>]*width="[\d.]+mm"[^>]*height="[\d.]+mm"/.test(p), 'yaprak ' + (i + 1) + ': mm ölçüsü yok');
+    ok(p.indexOf('data-scale="1:1"') > 0, 'yaprak ' + (i + 1) + ': ölçek bildirimi yok');
+  });
+  /* Kutuya genişlik verilirse SVG kapsayıcıya göre esner. */
+  const kural = html.split('\n').find((l) => l.indexOf('.pdf-fb-sheet {') >= 0);
+  ok(kural, '.pdf-fb-sheet kuralı yok');
+  ok(kural.indexOf('width') < 0 && kural.indexOf('height') < 0, 'kutuya ölçü verilmiş: ' + kural);
+});
+
+t('formboard yaprakları ölçeklenmeye karşı işaretli', () => {
+  fbPages.forEach((p, i) => ok(p.indexOf('pdf-noscale') > 0, 'yaprak ' + (i + 1) + ': işaret yok'));
+  /* Diğer yapraklar işaretlenmemiş olmalı; aksi halde sayfalama bozulur. */
+  pages.filter((p) => p.indexOf('pdf-fb-sheet') < 0)
+    .forEach((p, i) => eq(count(p, 'pdf-noscale'), 0, 'yaprak ' + (i + 1) + ' yanlışlıkla işaretli:'));
+});
+
+t('sayfalayıcı 1:1 yaprakları bölmüyor ve küçültmüyor', () => {
+  const src = HPdf.paginateDocument.toString();
+  const kesme = src.indexOf('function reflow');
+  const kucultme = src.indexOf('pdf-fitbox');
+  ok(kesme > 0 && kucultme > 0, 'sayfalayıcı gövdesi tanınmadı');
+  eq(count(src, 'pdf-noscale'), 2, 'hem bölme hem küçültme adımında koruma olmalı:');
+  ok(src.indexOf('pdf-noscale') < kucultme, 'bölme adımındaki koruma eksik');
+  ok(src.lastIndexOf('pdf-noscale') < kucultme, 'küçültme koruması fitbox\'tan sonra kalmış');
+});
+
+t('sayfa numaraları formboard yapraklarını da sayıyor', () => {
+  const m = /js-page-num">(\d+) \/ (\d+)</.exec(pages[0]);
+  ok(m, 'sayfa numarası okunamadı');
+  eq(Number(m[2]), pages.length, 'antetteki toplam basılan yaprak sayısını tutmuyor:');
+});
+
+/* En önemli geri çekilme yolu: HFormboard index.html'e henüz eklenmemişse
+ * belge ESKİ HALİYLE üretilmelidir — çökme yok, eksik yaprak yok. */
+t('HFormboard yokken belge eskisi gibi üretiliyor', () => {
+  const yedek = sandbox.HFormboard;
+  sandbox.HFormboard = null;
+  let h, p;
+  try {
+    h = buildDoc(HDemo.build());
+    p = sections(h);
+  } finally {
+    sandbox.HFormboard = yedek;
+  }
+  /* '<div class="pdf-fb-sheet' aranır: aynı sınıf adı CSS kuralında da geçer. */
+  eq(count(h, '<div class="pdf-fb-sheet'), 0, 'modül yokken formboard yaprağı basılmış:');
+  ok(p.length >= 6, 'sayfa sayısı: ' + p.length);
+  p.forEach((s, i) => {
+    eq(count(s, '<div class="pdf-flow">'), 1, 'sayfa ' + (i + 1) + ' akış:');
+    eq(count(s, 'js-page-num'), 1, 'sayfa ' + (i + 1) + ' numara:');
+  });
+  eq(count(p[0], 'pdf-dcc-table'), 1, 'revizyon çizelgesi ilk yaprakta değil:');
+});
+
+t('formboard yaprakları liste tekrarı üretmiyor', () => {
+  const fb = fbPages.join('');
+  /* Antet her yaprakta bulunur; sayılan VERİ satırlarıdır (bkz. dataRows). */
+  eq(dataRows(fb), 0, 'formboard yaprağında veri tablosu satırı var:');
+  eq(count(fb, 'pdf-notes-box'), 0, 'formboard yaprağında not kutusu var:');
+  eq(count(fb, 'pdf-dcc-table'), 0, 'formboard yaprağı revizyon çizelgesini tekrarlıyor:');
+  fbPages.forEach((p, i) => eq(count(p, 'pdf-top-slim'), 1, 'yaprak ' + (i + 1) + ' ince şerit:'));
 });
 
 console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + ' başarılı, ' + fail + ' başarısız\n');
