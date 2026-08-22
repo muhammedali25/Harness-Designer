@@ -38,9 +38,14 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
   'core/wirerules.js', 'core/numbering.js', 'render/symbols.js', 'render/face.js',
-  'data/library.js', 'data/inserts.js', 'core/history.js', 'core/connectorfit.js'].forEach(load);
+  'data/library.js', 'data/inserts.js', 'core/history.js', 'core/connectorfit.js',
+  /* ui/inspector.js DOM'a yalnızca fonksiyonların İÇİNDE dokunur; yüklenmesi
+   * için belge gerekmez. Buradaki üç uygulayıcı (kütüphane uygulama, toplu
+   * düzenleme, pin adı yapıştırma) sessiz veri ezmelerini önleyen kapılardır ve
+   * tam da bu yüzden DOM'suz sınanabilmeleri gerekiyor. */
+  'ui/inspector.js'].forEach(load);
 
-const { HSchema, HLibrary, HConnectorFit, HHistory } = sandbox;
+const { HSchema, HLibrary, HConnectorFit, HHistory, HInspector } = sandbox;
 
 let pass = 0, fail = 0;
 function t(name, fn) {
@@ -684,6 +689,470 @@ t('ekran sonlandırıcı, ek manşonunun YANINDA listeleniyor', () => {
    * durmazsa açılır menüdeki gruplama anlamını yitirir. */
   const ids = HSchema.TERMINAL_TYPES.map((x) => x.id);
   eq(ids[ids.indexOf('shield-term') - 1], 'butt', 'ek manşonunun yanında değil');
+});
+
+console.log('\n=== applyPlan: kayıt uygulanınca pin sayısı ===');
+
+t('sabit kaviteli kayıt SORMADAN hedefi verir', () => {
+  /* Kayıt "ben tam 9 kaviteliyim" diyor; başka bir sayı zaten o parça
+   * numarası değildir. Tek cevabı olan bir soruyu sormak, kullanıcıyı
+   * anlamsız bir onay kutusuyla eğitmektir. */
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
+  const p = HConnectorFit.applyPlan(c, fixed9, { state: s });
+  eq(p.fixed, true, 'sabit kavite sayısı işaretlenmemiş');
+  eq(p.ask, false, 'sabit kaviteli kayıt için soru üretilmiş');
+  eq(p.pinCount, 9);
+  eq(p.from, 4);
+  eq(p.to, 9);
+  eq(p.needsResize, true);
+});
+
+t('çok elemanlı commonPinCounts KARAR VERMEZ, sorar', () => {
+  /* 3, 6, 8, 10, 13… arasından "en yakını" gibi bir tahmin, 55 kaviteli bir
+   * parça numarasını 66 kaviteli bir şemaya yapıştırabilir. */
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
+  ok(multi.commonPinCounts.indexOf(4) < 0, 'test kaydı 4 pini tipik sayıyor; başka kayıt gerek');
+  const p = HConnectorFit.applyPlan(c, multi, { state: s });
+  eq(p.ask, true, 'çok seçenekli kayıtta soru üretilmemiş');
+  eq(p.pinCount, null, 'modül kendi başına KARAR VERMİŞ');
+  eq(p.needsResize, false, 'sorulmadan yeniden boyutlandırma planlanmış');
+  eq(p.to, p.from, 'karar yokken hedef değişmiş');
+  eq(JSON.stringify(p.options), JSON.stringify(multi.commonPinCounts.slice().sort((a, b) => a - b)));
+  ok(/karar/i.test(p.reason), 'gerekçe kararsızlığı söylemiyor: ' + p.reason);
+});
+
+t('mevcut sayı kaydın tipik listesindeyse ne sorulur ne değiştirilir', () => {
+  const s = HSchema.createEmpty();
+  const n = multi.commonPinCounts[2];
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: n });
+  const p = HConnectorFit.applyPlan(c, multi, { state: s });
+  eq(p.ask, false, 'kayıt zaten tanıdığı sayı için soru sormuş');
+  eq(p.needsResize, false);
+  eq(p.pinCount, n);
+});
+
+t('tek elemanlı commonPinCounts kesindir (sormaz)', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
+  const p = HConnectorFit.applyPlan(c, { id: 'u1', name: 'Kullanıcı kaydı', commonPinCounts: [12] }, { state: s });
+  eq(p.ask, false);
+  eq(p.fixed, false, 'commonPinCounts fixedPinCount gibi işaretlenmiş');
+  eq(p.pinCount, 12);
+  eq(p.needsResize, true);
+});
+
+t('pin sayısı bilgisi olmayan kayıt pin sayısına DOKUNMAZ', () => {
+  /* Susan kayıt hiçbir şey istememiştir; bilgi eksikliği "değiştir" emri değil. */
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
+  const p = HConnectorFit.applyPlan(c, { id: 'u2', name: 'Veri yok' }, { state: s });
+  eq(p.pinCount, null);
+  eq(p.ask, false, 'söyleyecek sözü olmayan kayıt için soru üretilmiş');
+  eq(p.needsResize, false);
+});
+
+t('applyPlan pin AZALTIRKEN wiredLost DOLU gelir (veri kaybı kapısı çalışıyor)', () => {
+  /* Kapı yeniden yazılmadı, pinCountChange ÇAĞRILDI: kural tek yerde durur. */
+  const { s, a } = projectWithWires();          // J1: 6 pin, 5. ve 6. pinde kablo
+  const entry = { id: 'k4', name: '4 kaviteli kayıt', fixedPinCount: 4 };
+  const p = HConnectorFit.applyPlan(a, entry, { state: s });
+  eq(p.needsResize, true);
+  eq(p.from, 6); eq(p.to, 4);
+  eq(p.lostPins.length, 2);
+  eq(p.wiredKnown, true);
+  eq(p.wiredLost.length, 2, 'kablolu pinler raporlanmamış');
+  ok(/KABLO BAĞLI/.test(p.warning), 'uyarı kablodan söz etmiyor: ' + p.warning);
+});
+
+t('applyPlan proje durumunu ve kaydı DEĞİŞTİRMEZ (saf)', () => {
+  const { s, a } = projectWithWires();
+  const before = JSON.stringify(s);
+  const entryBefore = JSON.stringify(fixed9);
+  HConnectorFit.applyPlan(a, fixed9, { state: s });
+  HConnectorFit.applyPlan(a, multi, { state: s });
+  eq(JSON.stringify(s), before, 'plan üretimi durumu değiştirmiş');
+  eq(JSON.stringify(fixed9), entryBefore, 'plan üretimi kaydı kirletmiş');
+});
+
+console.log('\n=== Kütüphane uygulama: kapı atlanmıyor ===');
+
+/* HLibrary.applyToConnector, fixedPinCount varsa resizeConnectorPins'i DOĞRUDAN
+ * çağırır ve veri kaybı kapısını atlar. Denetçinin uygulayıcısı ÖNCE
+ * HSchema.setPinCount'tan geçmek zorundadır. */
+
+t('kayıt uygulanınca pin sayısı kayda göre AYARLANIR', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
+  const rep = HInspector.applyLibraryToConnector(s, c, fixed9, { confirm: () => true });
+  eq(rep.applied, true, rep.message);
+  eq(HSchema.signalPins(c).length, 9, 'parça numarası 9 kaviteli, şema 4 pinli kalmış');
+  eq(c.libraryId, fixed9.id, 'konektör kayda bağlanmamış');
+});
+
+t('kablolu pin silinecekse ONAY VERİLMEDEN hiçbir şey değişmez', () => {
+  const { s, a } = projectWithWires();
+  const snap = JSON.stringify(s);
+  const rep = HInspector.applyLibraryToConnector(s, a, { id: 'k4', name: '4 kaviteli', fixedPinCount: 4 },
+    { confirm: () => false });
+  eq(rep.cancelled, true, 'onay verilmediği hâlde uygulanmış');
+  eq(rep.applied, false);
+  eq(JSON.stringify(s), snap, 'iptal edilen işlem durumu değiştirmiş');
+});
+
+t('onay verilince pin sayısı değişir ve kablolar da silinir', () => {
+  const { s, a } = projectWithWires();
+  eq(s.wires.length, 2);
+  const rep = HInspector.applyLibraryToConnector(s, a, { id: 'k4', name: '4 kaviteli', fixedPinCount: 4 },
+    { confirm: () => true });
+  eq(rep.applied, true, rep.message);
+  eq(HSchema.signalPins(a).length, 4);
+  eq(s.wires.length, 0, 'silinen pinlerin kabloları kalmış (uçsuz kablo)');
+});
+
+t('onay yolu YOKSA cevap HAYIRDIR (sessiz silme olmaz)', () => {
+  /* opts.confirm verilmedi ve sahte ortamda window.confirm yok. */
+  const { s, a } = projectWithWires();
+  const snap = JSON.stringify(s);
+  const rep = HInspector.applyLibraryToConnector(s, a, { id: 'k4', name: '4 kaviteli', fixedPinCount: 4 });
+  eq(rep.applied, false, 'onay alınamayan ortamda veri silinmiş');
+  eq(JSON.stringify(s), snap);
+});
+
+t('çok seçenekli kayıt uygulanır ama pin sayısına DOKUNULMAZ', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
+  const rep = HInspector.applyLibraryToConnector(s, c, multi, { confirm: () => true });
+  eq(rep.applied, true);
+  eq(rep.needPinChoice, true, 'kullanıcıya sorulacağı bildirilmemiş');
+  eq(HSchema.signalPins(c).length, 4, 'sorulmadan pin sayısı değiştirilmiş');
+  eq(c.libraryId, multi.id);
+});
+
+t('kayıt uygulaması TEK Ctrl+Z ile geri gelir', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
+  let cur = s;
+  HHistory.init({ getState: () => cur, applyState: (n) => { cur = n; } });
+  HInspector.applyLibraryToConnector(cur, HSchema.findConnector(cur, c.id), fixed9, { confirm: () => true });
+  HHistory.commit('kutuphane');
+  eq(HSchema.signalPins(HSchema.findConnector(cur, c.id)).length, 9);
+  HHistory.undo();
+  const back = HSchema.findConnector(cur, c.id);
+  eq(HSchema.signalPins(back).length, 4, 'pin sayısı geri gelmemiş');
+  eq(back.libraryId, '', 'kütüphane bağı geri alınmamış');
+  eq(HHistory.canUndo(), false, 'işlem birden fazla geri alma adımı üretmiş');
+});
+
+console.log('\n=== Toplu düzenleme: SESSİZ EZME YAKALAYICI ===');
+
+/* Beş konektör: üçü "pin", ikisi "soket"; kütleleri farklı, stok numaraları boş. */
+function fiveConnectors() {
+  const s = HSchema.createEmpty();
+  const list = [];
+  for (let i = 0; i < 5; i++) {
+    const c = HSchema.addConnector(s, { refDes: 'J' + (i + 1), pinCount: 4 });
+    c.gender = i < 3 ? 'pin' : 'socket';
+    c.pins.forEach((p) => { if (!p.isShell) p.contactType = c.gender === 'socket' ? 'socket' : 'pin'; });
+    c.accessories.backshell.type = 'none';
+    c.massG = 10 + i;
+    list.push(c);
+  }
+  return { s, list };
+}
+
+t('KARIŞIK alan "karışık" diye raporlanır ve İLKİNİN DEĞERİNİ DÖNDÜRMEZ', () => {
+  /* Bu paketin bu bölümdeki ASIL amacı. İlkinin değeri dönerse arayüz dolu bir
+   * kutu çizer, kullanıcı "hepsi böyle" sanır, dokunmadığı alan kaydederken
+   * diğer dördü ezer — ekrana bakarak fark edilmesi en zor hata. */
+  const { list } = fiveConnectors();
+  const st = HConnectorFit.bulkRead(list, 'connector');
+  eq(st.gender.mixed, true, 'karışık cinsiyet karışık sayılmamış');
+  eq(st.gender.value, null, 'karışık alanda İLKİNİN değeri dönmüş: ' + JSON.stringify(st.gender.value));
+  eq(st.massG.mixed, true);
+  eq(st.massG.value, null, 'karışık kütlede ilk değer dönmüş');
+});
+
+t('ORTAK alan değerini verir, boş alan karışık sayılmaz', () => {
+  const { list } = fiveConnectors();
+  const st = HConnectorFit.bulkRead(list, 'connector');
+  eq(st.backshell.mixed, false);
+  eq(st.backshell.value, 'none', 'hepsinde aynı olan değer verilmemiş');
+  /* Stok numarası hepsinde boş: bu bir FARK değildir, "karışık" denmemeli. */
+  eq(st.ehsimStockNo.mixed, false, 'hepsi boşken karışık denmiş');
+  eq(st.ehsimStockNo.value, null);
+});
+
+t('null ile boş metin AYNI sayılır (olmayan fark bildirilmez)', () => {
+  const { list } = fiveConnectors();
+  list[0].ehsimStockNo = '';
+  list[1].ehsimStockNo = null;
+  list[2].ehsimStockNo = '   ';
+  const st = HConnectorFit.bulkRead(list, 'connector');
+  eq(st.ehsimStockNo.mixed, false, 'boş/boşluk/null farklı sayılmış');
+});
+
+t('DOKUNULMAYAN alan YAZILMAZ', () => {
+  /* Panelin açılması hiçbir şeyi değiştirmemeli. */
+  const { list } = fiveConnectors();
+  const before = JSON.stringify(list);
+  const plan = HConnectorFit.bulkPlan(list, 'connector', {});
+  eq(plan.total, 0);
+  eq(plan.writes.length, 0);
+  eq(plan.fields.length, 0);
+  HInspector.applyBulkEdit(list, 'connector', {});
+  eq(JSON.stringify(list), before, 'dokunulmayan alanlar yazılmış');
+});
+
+t('yalnızca DOKUNULAN alan yazılır, diğerleri olduğu gibi kalır', () => {
+  const { list } = fiveConnectors();
+  const massBefore = list.map((c) => c.massG);
+  const plan = HInspector.applyBulkEdit(list, 'connector', { backshell: 'emi-band' });
+  eq(plan.counts.backshell, 5);
+  list.forEach((c, i) => {
+    eq(c.accessories.backshell.type, 'emi-band', c.refDes);
+    eq(c.massG, massBefore[i], c.refDes + ' kütlesi dokunulmadığı hâlde değişmiş');
+  });
+  eq(plan.fields.indexOf('massG'), -1, 'dokunulmayan alan plana girmiş');
+});
+
+t('kaç öğeye yazıldığı bildirilir; değeri ZATEN AYNI olan sayılmaz', () => {
+  const { list } = fiveConnectors();
+  /* Üçü zaten 'pin'; yalnızca ikisi değişmeli. */
+  const plan = HInspector.applyBulkEdit(list, 'connector', { gender: 'pin' });
+  eq(plan.counts.gender, 2, 'olmamış bir yazı sayılmış (ya da eksik sayılmış)');
+  eq(plan.total, 2);
+  list.forEach((c) => eq(c.gender, 'pin', c.refDes));
+});
+
+t('cinsiyet toplu değişince kontak tipleri de güncellenir', () => {
+  /* Yan etki: yoksa "dişi" konektörün kontakları "pin" kalır ve malzeme
+   * listesine yanlış kontak parça numarası girer. */
+  const { list } = fiveConnectors();
+  HInspector.applyBulkEdit(list, 'connector', { gender: 'socket' });
+  list.forEach((c) => {
+    HSchema.signalPins(c).forEach((p) => eq(p.contactType, 'socket', c.refDes + '/' + p.num));
+  });
+});
+
+t('negatif kütle REDDEDİLİR ve hiçbir şey yazılmaz', () => {
+  const { list } = fiveConnectors();
+  const before = JSON.stringify(list);
+  const plan = HConnectorFit.bulkPlan(list, 'connector', { massG: -3 });
+  eq(plan.total, 0);
+  eq(plan.rejected.length, 1);
+  HInspector.applyBulkEdit(list, 'connector', { massG: -3 });
+  eq(JSON.stringify(list), before, 'negatif kütle yazılmış');
+});
+
+t('boş kütle null olur (BİLİNMİYOR), sıfır DEĞİL', () => {
+  const { list } = fiveConnectors();
+  HInspector.applyBulkEdit(list, 'connector', { massG: '' });
+  list.forEach((c) => {
+    eq(c.massG, null, c.refDes);
+    ok(c.massG !== 0 && c.massG !== '', c.refDes + ' kütlesi 0/boş metne çekilmiş');
+  });
+});
+
+t('tanımsız alan kimliği plana giremez (yazım hatası sessizce yazmaz)', () => {
+  const { list } = fiveConnectors();
+  const before = JSON.stringify(list);
+  const plan = HConnectorFit.bulkPlan(list, 'connector', { boyut: 'X', partNumber: 'Y' });
+  eq(plan.total, 0, 'tanımlı olmayan alan yazılmış');
+  HInspector.applyBulkEdit(list, 'connector', { boyut: 'X', partNumber: 'Y' });
+  eq(JSON.stringify(list), before);
+});
+
+t('terminal ve konektör AYRI alan kümeleri taşır (tür tür gruplama)', () => {
+  const cf = HConnectorFit.bulkFields('connector').map((f) => f.id);
+  const tf = HConnectorFit.bulkFields('terminal').map((f) => f.id);
+  ok(cf.indexOf('gender') >= 0 && cf.indexOf('backshell') >= 0, 'konektör alanları eksik');
+  eq(tf.indexOf('gender'), -1, 'terminale konektör alanı verilmiş');
+  ['massG', 'ehsimStockNo'].forEach((k) => {
+    ok(cf.indexOf(k) >= 0 && tf.indexOf(k) >= 0, k + ' iki türde de olmalı');
+  });
+  eq(HConnectorFit.bulkFields('wire').length, 0, 'kablolar bu panele girmemeli (kendi paneli var)');
+});
+
+t('toplu düzenleme TEK Ctrl+Z ile geri gelir (parça parça değil)', () => {
+  const { s, list } = fiveConnectors();
+  let cur = s;
+  HHistory.init({ getState: () => cur, applyState: (n) => { cur = n; } });
+  const ids = list.map((c) => c.id);
+  HInspector.applyBulkEdit(ids.map((id) => HSchema.findConnector(cur, id)), 'connector',
+    { backshell: 'emi-band' });
+  HHistory.commit('toplu-backshell');
+  ids.forEach((id) => eq(HSchema.findConnector(cur, id).accessories.backshell.type, 'emi-band'));
+  HHistory.undo();
+  ids.forEach((id) => eq(HSchema.findConnector(cur, id).accessories.backshell.type, 'none',
+    'tek geri alma hepsini geri getirmedi'));
+  eq(HHistory.canUndo(), false, 'toplu işlem birden fazla adım üretmiş');
+});
+
+console.log('\n=== Pin adlarını yapıştırma ===');
+
+function pinConn(n) {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: n });
+  return { s, c };
+}
+const sigs = (c) => HSchema.signalPins(c).map((p) => p.signal || '');
+
+t('satırlar sırayla pinlere yazılır', () => {
+  const { c } = pinConn(4);
+  const plan = HConnectorFit.pinPastePlan(c, 'A\nB\nC\nD');
+  eq(plan.ok, true);
+  eq(plan.writes, 4);
+  eq(HInspector.applyPinPaste(c, plan), 4);
+  eq(sigs(c).join(','), 'A,B,C,D');
+});
+
+t('FAZLA satır yok sayılır ve SÖYLENİR', () => {
+  const { c } = pinConn(3);
+  const plan = HConnectorFit.pinPastePlan(c, 'A\nB\nC\nD\nE');
+  eq(plan.extraRows, 2, 'fazla satır sayılmamış');
+  eq(plan.targets.length, 3, 'olmayan pine hedef üretilmiş');
+  ok(/YOK SAYILACAK/.test(plan.summary), 'özet fazla satırdan söz etmiyor: ' + plan.summary);
+  HInspector.applyPinPaste(c, plan);
+  eq(sigs(c).join(','), 'A,B,C');
+  eq(HSchema.signalPins(c).length, 3, 'yapıştırma pin sayısını değiştirmiş');
+});
+
+t('EKSİK satır kalan pinleri BOŞALTMAZ', () => {
+  /* En tehlikeli hata: 61 pinlik konektöre 40 satır yapıştırınca son 21 pinin
+   * elle girilmiş adının silinmesi. */
+  const { c } = pinConn(5);
+  HSchema.signalPins(c).forEach((p, i) => { p.signal = 'ESKI' + i; });
+  const plan = HConnectorFit.pinPastePlan(c, 'A\nB');
+  eq(plan.untouchedPins, 3, 'dokunulmayacak pin sayısı raporlanmamış');
+  ok(/DOKUNULMAYACAK/.test(plan.summary), 'özet eksik satırdan söz etmiyor: ' + plan.summary);
+  HInspector.applyPinPaste(c, plan);
+  eq(sigs(c).join(','), 'A,B,ESKI2,ESKI3,ESKI4', 'kalan pinler boşaltılmış');
+});
+
+t('BOŞ SATIR o pini ATLAR, BOŞALTMAZ', () => {
+  const { c } = pinConn(4);
+  HSchema.signalPins(c).forEach((p, i) => { p.signal = 'ESKI' + i; });
+  const plan = HConnectorFit.pinPastePlan(c, 'A\n\nC\n');
+  eq(plan.skips, 1, 'boş satır atlama olarak sayılmamış');
+  eq(plan.targets[1].action, 'skip');
+  HInspector.applyPinPaste(c, plan);
+  eq(sigs(c).join(','), 'A,ESKI1,C,ESKI3', 'boş satır adı silmiş');
+});
+
+t('sondaki boş satır ATLAMA üretmez, aradaki üretir', () => {
+  /* Excel kopyası sonda boş satır bırakır; onu "atla" saymak hiç istenmemiş
+   * bir atlama bildirmek olurdu. */
+  eq(HConnectorFit.pasteRows('A\nB\n\n\n').length, 2, 'sondaki boş satırlar atılmamış');
+  eq(HConnectorFit.pasteRows('A\n\nB').length, 3, 'aradaki boş satır atılmış');
+});
+
+t('EZİLECEK adlar önizlemede tek tek listelenir', () => {
+  const { c } = pinConn(3);
+  const p0 = HSchema.signalPins(c);
+  p0[0].signal = 'ESKI_A';
+  p0[2].signal = 'ESKI_C';
+  const plan = HConnectorFit.pinPastePlan(c, 'YENI_A\nYENI_B\nYENI_C');
+  eq(plan.overwrites.length, 2, 'ezilecek adlar eksik listelenmiş');
+  eq(plan.overwrites[0].from, 'ESKI_A');
+  eq(plan.overwrites[0].to, 'YENI_A');
+  eq(plan.overwrites[1].from, 'ESKI_C');
+  ok(/EZİLECEK/.test(plan.summary), 'özet ezmeden söz etmiyor: ' + plan.summary);
+  /* Boş pine yazmak ezme DEĞİLDİR; uyarıyı şişirmemeli. */
+  ok(!plan.overwrites.some((o) => o.from === ''), 'boş alana yazmak ezme sayılmış');
+});
+
+t('çok sütunlu kopyada İLK sütun alınır; virgül ayraç DEĞİLDİR', () => {
+  const { c } = pinConn(3);
+  const plan = HConnectorFit.pinPastePlan(c, 'A\tnot1\nB;not2\n28V, RTN\tnot3');
+  eq(plan.targets[0].next, 'A');
+  eq(plan.targets[1].next, 'B');
+  eq(plan.targets[2].next, '28V, RTN', 'virgül ayraç sayılıp ad yarım kesilmiş');
+});
+
+t('hedef sütun seçilebilir: pin etiketi', () => {
+  const { c } = pinConn(3);
+  const plan = HConnectorFit.pinPastePlan(c, 'A1\nA2\nA3', { field: 'num' });
+  eq(plan.field, 'num');
+  HInspector.applyPinPaste(c, plan);
+  eq(HSchema.signalPins(c).map((p) => p.num).join(','), 'A1,A2,A3');
+  eq(sigs(c).join(','), ',,', 'yanlış sütuna yazılmış');
+});
+
+t('gövde (SH) pini yapıştırma hedefi DEĞİLDİR', () => {
+  const { c } = pinConn(3);
+  HSchema.attachShellPin(c);
+  /* Gövde pininin kendi varsayılan sinyali vardır (SHIELD); yapıştırma onu
+     DEĞİŞTİRMEMELİ — gövde bir kavite değil, gövde bağlantısıdır. */
+  const shellBefore = HSchema.shellPin(c).signal;
+  const plan = HConnectorFit.pinPastePlan(c, 'A\nB\nC\nD');
+  eq(plan.pinCount, 3, 'gövde pini kavite sayılmış');
+  eq(plan.extraRows, 1, '4. satır gövde pinine hedeflenmiş');
+  HInspector.applyPinPaste(c, plan);
+  eq(HSchema.shellPin(c).signal, shellBefore, 'gövde pinine yazılmış');
+  eq(sigs(c).join(','), 'A,B,C');
+});
+
+t('aynı değer yeniden yazılmaz (olmamış iş bildirilmez)', () => {
+  const { c } = pinConn(3);
+  HSchema.signalPins(c).forEach((p, i) => { p.signal = 'S' + i; });
+  const plan = HConnectorFit.pinPastePlan(c, 'S0\nYENI\nS2');
+  eq(plan.same, 2);
+  eq(plan.writes, 1);
+  eq(HInspector.applyPinPaste(c, plan), 1);
+});
+
+t('yapıştırma planı hiçbir şey YAZMAZ (önizleme saftır)', () => {
+  const { c } = pinConn(4);
+  const before = JSON.stringify(c);
+  HConnectorFit.pinPastePlan(c, 'A\nB\nC\nD');
+  HConnectorFit.pinPastePlan(c, 'X\n\nZ', { field: 'num' });
+  eq(JSON.stringify(c), before, 'önizleme konektörü değiştirmiş');
+});
+
+t('boş metin için plan üretilmez, uyarı verilir', () => {
+  const { c } = pinConn(4);
+  const plan = HConnectorFit.pinPastePlan(c, '   \n\n');
+  eq(plan.ok, false);
+  ok(plan.warning, 'gerekçe yok');
+  eq(HInspector.applyPinPaste(c, plan), 0);
+});
+
+t('61 pinlik yapıştırma TEK Ctrl+Z ile geri gelir', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 61 });
+  let cur = s;
+  HHistory.init({ getState: () => cur, applyState: (n) => { cur = n; } });
+  const text = Array.from({ length: 61 }, (x, i) => 'SIG_' + (i + 1)).join('\n');
+  const live = HSchema.findConnector(cur, c.id);
+  const plan = HConnectorFit.pinPastePlan(live, text);
+  eq(plan.writes, 61);
+  HInspector.applyPinPaste(live, plan);
+  HHistory.commit('pin-yapistir');
+  eq(HSchema.signalPins(HSchema.findConnector(cur, c.id))[60].signal, 'SIG_61');
+  HHistory.undo();
+  const back = HSchema.findConnector(cur, c.id);
+  eq(HSchema.signalPins(back).filter((p) => p.signal).length, 0, 'tek geri alma 61 adı geri getirmedi');
+  eq(HHistory.canUndo(), false, 'yapıştırma birden fazla geri alma adımı üretmiş');
+});
+
+console.log('\n=== Arayüz bağlantısı: kütüphane uygulama tek kapıdan ===');
+
+t('denetçi kütüphane kaydını applyLibraryToConnector üzerinden uygular', () => {
+  const js = fs.readFileSync(path.join(R, 'ui', 'inspector.js'), 'utf8');
+  const code = js.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  ok(/applyLibraryToConnector\(state, conn/.test(code), 'denetçi ortak kapıyı çağırmıyor');
+  /* İkinci bir yol açılırsa pin sayısı kapısı yeniden atlanabilir hâle gelir:
+   * HLibrary.applyToConnector YALNIZCA o kapının içinden çağrılmalıdır. */
+  eq(code.split('HLibrary.applyToConnector').length - 1, 2,
+    'HLibrary.applyToConnector beklenenden farklı sayıda yerde çağrılıyor (kapı atlanıyor olabilir)');
+});
+
+t('uygulayıcılar dışa açık (kanvas menüsü de aynı kapıyı kullanabilsin)', () => {
+  ok(typeof HInspector.applyLibraryToConnector === 'function');
+  ok(typeof HInspector.applyBulkEdit === 'function');
+  ok(typeof HInspector.applyPinPaste === 'function');
 });
 
 console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + ' geçti, ' + fail + ' hata');

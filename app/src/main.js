@@ -7,95 +7,98 @@ let mainWindow;
 let isDirty = false;
 let forceClose = false;
 
-/* Menü, klavye kısayollarını (accelerator) kaydeder; komutlar renderer'a
- * iletilir ve orada app.js içindeki işleyicilere bağlanır. */
-function send(channel, payload) {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
-}
-
-function buildMenu() {
+/* ================= İŞLETİM SİSTEMİ MENÜSÜ =================
+ *
+ * BURADA ARTIK HİÇBİR UYGULAMA KOMUTU YOK. NEDEN:
+ *
+ *   Aynı komutlar iki ayrı menüde duruyordu — buradaki Electron menüsü ve
+ *   uygulama içi menü çubuğu (index.html #menubar, app.js bindMenubar()).
+ *   İki yüzeyi elde eşit tutmak, birine eklenip ötekine eklenmeyen her komutu
+ *   sessiz bir tutarsızlığa çeviriyordu.
+ *
+ *   İkisinden yalnızca BİRİ geleceğe taşınabilir: uygulama iç ağda TARAYICI
+ *   üzerinden de sunulacak (bkz. depo kökündeki WEB-DAGITIM.md; Nextcloud üst
+ *   çubuğundaki düğme uygulamayı bir sekmede açacak). Tarayıcıda Electron'un
+ *   işletim sistemi menüsü YOKTUR; buradaki komutlara hiçbir şekilde
+ *   ulaşılamaz. Menü çubuğu ise her iki ortamda da çalışır — zaten tam bu
+ *   boşluğu kapatmak için eklenmişti (gerekçe: index.html #menubar yorumu).
+ *   Bu yüzden komut taşıyan kanonik yüzey menü çubuğudur, bu menü değildir.
+ *
+ * MENÜ NEDEN TAMAMEN SİLİNMEDİ (Menu.setApplicationMenu(null) DEĞİL)
+ *
+ *   ÖNCE ÖLÇÜLDÜ. Korkulan şey şuydu: Kes / Kopyala / Yapıştır kısayolları
+ *   menünün `role` tanımlarından gelir; menü null yapılırsa metin
+ *   kutularında Ctrl+C/V/X ölür ve antet alanları, pin adları, yerinde
+ *   düzenleme kutuları kullanılamaz hale gelir. Bu, Electron'da menüsü
+ *   kaldırılmış uygulamaların bilinen tuzağıdır.
+ *   Ölçüm (Windows 11 + Electron 31, gerçek pencerede, tuşlar
+ *   webContents.sendInputEvent ile gönderilip metin kutusundaki copy/cut/
+ *   paste olayları sayılarak): menü TAMAMEN kaldırıldığında da üçü de
+ *   çalışıyor — Chromium'un kendi düzenleyici tuş eşlemeleri devrede.
+ *   Yani bu platformda menüyü silmek panoyu kırmıyor.
+ *
+ *   Menü yine de silinmedi, ama artık gerekçe pano değil:
+ *     - Tam Ekran (F11), Geliştirici Araçları (F12) ve Çıkış (Ctrl+Q)
+ *       yalnızca menüden gelir. Menü null yapılsaydı bu üçü uygulamada
+ *       hiçbir yoldan erişilemez olurdu; menü çubuğuna konmaları da anlamsız,
+ *       çünkü tarayıcı sürümünde karşılıklarını tarayıcının kendisi sağlar.
+ *     - Pano rolleri, ölçülen davranışın Chromium sürümleri ve platformlar
+ *       arasında değişmeyeceği varsayımını gereksiz kılıyor (macOS'ta bu
+ *       kısayollar gerçekten menüye bağlıdır). Roller dururken davranış
+ *       bugünküyle BİREBİR aynı kalıyor: aynı hızlandırıcılar, aynı roller.
+ *     - Bedeli sıfır: görünmez menü ekranda yer kaplamıyor.
+ *
+ *   Reddedilen alternatifler:
+ *     - Menu.setApplicationMenu(null) — F11/F12/Ctrl+Q'yu da götürüyor,
+ *       karşılığında hiçbir şey kazandırmıyor.
+ *     - autoHideMenuBar: true — menü Alt'a basınca geri gelir; kaldırdığımız
+ *       menünün yarısı geri gelmiş olurdu. Onun yerine autoHideMenuBar false
+ *       bırakılıp setMenuBarVisibility(false) çağrılıyor (aşağıda).
+ *     - Pano kısayollarını renderer'da keydown ile taklit etmek — en kırılgan
+ *       yol. Yapıştırma için document.execCommand('paste') güvenlik nedeniyle
+ *       çalışmaz, navigator.clipboard eşzamansızdır ve imleç konumu ile seçim
+ *       aralığını elde yönetmek gerekir. Çalışan bir işletim sistemi yolu
+ *       varken yeniden yazılmaz.
+ *
+ * NEDEN ROLLERE ACCELERATOR VAR AMA RENDERER KOMUTLARINA YOK
+ *   Menü hızlandırıcısı odağa bakmaz; metin kutusuna yazarken de tetiklenir.
+ *   Roller için bu zaten doğrudur (Ctrl+C metin kutusunun kendi işidir).
+ *   Uygulama komutları için değildir. Bu yüzden Ctrl+S, Ctrl+Z, Ctrl+A,
+ *   Ctrl+1…6 gibi kısayolların tamamı artık tek bir yerde — app.js
+ *   initShortcuts() — odak denetimiyle birlikte ele alınıyor. Aynı kısayolu
+ *   hem burada hem orada tanımlamak komutu iki kez çalıştırırdı (ör. iki
+ *   kaydetme penceresi); eskiden bu yüzden renderer tarafı Electron'da
+ *   kapatılmak zorundaydı.
+ *
+ *   "Hakkında" penceresi de renderer'a taşındı (app.js showAbout): sürüm
+ *   numarasını core/version.js'ten okuyan, tarayıcıda da açılan tek bir
+ *   pencere kaldı — burada dialog ile ikinci bir kopyasını tutmak, sürüm
+ *   metninin iki yerde yaşaması demekti.
+ */
+function buildSystemMenu() {
   const template = [
-    {
-      label: 'Dosya',
-      submenu: [
-        { label: 'Yeni Proje', accelerator: 'CmdOrCtrl+N', click: () => send('menu:command', 'new') },
-        { label: 'Aç...', accelerator: 'CmdOrCtrl+O', click: () => send('menu:command', 'open') },
-        { type: 'separator' },
-        { label: 'Kaydet', accelerator: 'CmdOrCtrl+S', click: () => send('menu:command', 'save') },
-        { label: 'Farklı Kaydet...', accelerator: 'CmdOrCtrl+Shift+S', click: () => send('menu:command', 'saveAs') },
-        /* "Son Açılanlar" bilerek BU menüde değil, uygulama içindeki Dosya
-           menüsünde (index.html #recentList). Sebep: liste renderer tarafında
-           localStorage'da tutuluyor; burada da göstermek, her değişiklikte IPC
-           ile gönderilip Menu.setApplicationMenu ile menünün tamamen yeniden
-           kurulmasını gerektirirdi — ikinci bir doğruluk kaynağı ve bayat kalma
-           riski. Uygulama içi menü çubuğu zaten tarayıcı kipinde de çalışan
-           kanonik yüzeydir. */
-        { type: 'separator' },
-        { label: 'PDF Dışa Aktar...', accelerator: 'CmdOrCtrl+E', click: () => send('menu:command', 'exportPdf') },
-        { type: 'separator' },
-        { label: 'Çıkış', accelerator: 'CmdOrCtrl+Q', role: 'quit' }
-      ]
-    },
     {
       label: 'Düzen',
       submenu: [
-        { label: 'Geri Al', accelerator: 'CmdOrCtrl+Z', click: () => send('menu:command', 'undo') },
-        { label: 'Yinele', accelerator: 'CmdOrCtrl+Y', click: () => send('menu:command', 'redo') },
-        { type: 'separator' },
         { label: 'Kes', accelerator: 'CmdOrCtrl+X', role: 'cut' },
         { label: 'Kopyala', accelerator: 'CmdOrCtrl+C', role: 'copy' },
         { label: 'Yapıştır', accelerator: 'CmdOrCtrl+V', role: 'paste' },
-        /* selectAll rolü yalnızca metin alanlarına uygulanır ve kısayolu menüde
-           tuttuğu için kanvasa hiç ulaşmaz. Komutu renderer'a iletiyoruz; orada
-           odak metin alanındaysa metin, değilse kanvas seçimi yapılıyor. */
-        { label: 'Tümünü Seç', accelerator: 'CmdOrCtrl+A', click: () => send('menu:command', 'selectAll') },
+        /* selectAll rolü BİLEREK YOK: rol, odak kanvastayken sayfadaki tüm
+           METNİ seçer — kullanıcının beklediği "tüm öğeleri seç" değil.
+           Ctrl+A'nın iki dalı da renderer'da: metin kutusundayken app.js
+           initShortcuts(), kanvastayken ui/diagram.js (orada "yalnızca blok
+           şema görünürken" koşulu zaten var). */
         { type: 'separator' },
-        /* Delete için accelerator tanımlanmaz: menü kısayolları metin kutularında
-           da tetiklendiğinden yazarken karakter silmeyi bozardı. Renderer,
-           odak bir giriş alanında değilken Delete tuşunu kendisi işler. */
-        { label: 'Seçili Öğeyi Sil (Delete)', click: () => send('menu:command', 'delete') }
-      ]
-    },
-    {
-      label: 'Görünüm',
-      submenu: [
-        { label: 'Ekrana Sığdır', accelerator: 'CmdOrCtrl+0', click: () => send('menu:command', 'fit') },
-        { label: 'Yakınlaştır', accelerator: 'CmdOrCtrl+Plus', click: () => send('menu:command', 'zoomIn') },
-        { label: 'Uzaklaştır', accelerator: 'CmdOrCtrl+-', click: () => send('menu:command', 'zoomOut') },
-        { type: 'separator' },
-        { label: 'Açık / Koyu Tema', accelerator: 'CmdOrCtrl+Shift+D', click: () => send('menu:command', 'theme') },
-        { type: 'separator' },
+        /* Bu üçü menü çubuğunda YOK ve olamaz da: pencere/işletim sistemi
+           işleridir, tarayıcı sürümünde karşılıklarını tarayıcının kendisi
+           sağlar. Menüden düşerlerse Electron'da hiçbir yoldan erişilemez
+           hale gelirlerdi. */
         { label: 'Tam Ekran', accelerator: 'F11', role: 'togglefullscreen' },
-        { label: 'Geliştirici Araçları', accelerator: 'F12', role: 'toggleDevTools' }
-      ]
-    },
-    {
-      label: 'Sayfalar',
-      submenu: [
-        { label: 'Blok Şema', accelerator: 'CmdOrCtrl+1', click: () => send('menu:tab', 'diagram') },
-        { label: 'Montaj Çizimi', accelerator: 'CmdOrCtrl+2', click: () => send('menu:tab', 'assembly') },
-        { label: 'Wiring Diagram', accelerator: 'CmdOrCtrl+3', click: () => send('menu:tab', 'wiring') },
-        { label: 'Montaj Notları', accelerator: 'CmdOrCtrl+4', click: () => send('menu:tab', 'notes') },
-        { label: 'Malzeme Listesi', accelerator: 'CmdOrCtrl+5', click: () => send('menu:tab', 'bom') },
-        { label: 'Test Planı', accelerator: 'CmdOrCtrl+6', click: () => send('menu:tab', 'testplan') }
-      ]
-    },
-    {
-      label: 'Yardım',
-      submenu: [
-        { label: 'Klavye Kısayolları', accelerator: 'F1', click: () => send('menu:command', 'help') },
-        {
-          label: 'Hakkında',
-          click: () => {
-            dialog.showMessageBox(mainWindow, {
-              type: 'info',
-              title: 'Hakkında',
-              message: 'EHSİM Harness Designer',
-              detail: 'Sürüm ' + app.getVersion() +
-                '\n\nAskeri kablo demeti (harness) tasarım, montaj çizimi, malzeme listesi ve test planı üretim aracı.'
-            });
-          }
-        }
+        { label: 'Geliştirici Araçları', accelerator: 'F12', role: 'toggleDevTools' },
+        { type: 'separator' },
+        /* Çıkış: kaydedilmemiş değişiklik uyarısını atlamaz — app.quit()
+           pencerenin 'close' olayını tetikler, aşağıdaki muhafız orada. */
+        { label: 'Çıkış', accelerator: 'CmdOrCtrl+Q', role: 'quit' }
       ]
     }
   ];
@@ -110,6 +113,10 @@ function createWindow() {
     minHeight: 720,
     backgroundColor: '#eef1f5',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
+    /* AÇIKÇA false: true olsaydı menü Alt'a basınca geri gelirdi. Menü
+       çubuğunun görünmemesi bir tasarım kararı (yukarıdaki menü başlığı),
+       kullanıcının yanlışlıkla geri getirebileceği bir durum değil. */
+    autoHideMenuBar: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -117,7 +124,11 @@ function createWindow() {
     }
   });
 
-  buildMenu();
+  buildSystemMenu();
+  /* Menü CANLI ama GÖRÜNMEZ: hızlandırıcıları (pano rolleri, F11, F12)
+     kaydedilmiş durumda kalır, ekranda satır kaplamaz. Pencere yüklenmeden
+     çağrılır ki açılışta menü çubuğu bir an görünüp kaybolmasın. */
+  mainWindow.setMenuBarVisibility(false);
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
   mainWindow.on('close', (e) => {
@@ -168,7 +179,10 @@ ipcMain.on('app:set-dirty', (evt, value) => {
   isDirty = !!value;
 });
 
-ipcMain.handle('app:get-version', () => app.getVersion());
+/* KALDIRILDI: ipcMain.handle('app:get-version').
+ * Renderer sürümü core/version.js'ten okuyor ve bu ucu hiç çağırmıyordu —
+ * gerekçenin tamamı preload.js'te. Ana süreç kendi içinde app.getVersion()
+ * kullanmaya devam edebilir; kaldırılan yalnızca köprü. */
 
 // ---- Otomatik kayıt / kurtarma dosyası ----
 //

@@ -359,13 +359,36 @@ console.log('\n=== Kütüphane ===');
 t('yerleşik kayıtlar', () => ok(HLibrary.all().length >= 20));
 t('kayıt konektöre uygulanıyor', () => {
   const s = HSchema.createEmpty();
-  const c = HSchema.addConnector(s, { pinCount: 4 });
+  /* Pin sayısı ZATEN hedefte kurulur: applyToConnector artık pin sayısına
+     dokunmuyor (aşağıdaki bekçi teste bak). Bu sınamanın konusu sembol,
+     yüz düzeni, gövde ve buşonun taşınması. */
+  const c = HSchema.addConnector(s, { pinCount: 9 });
   HLibrary.applyToConnector(c, HLibrary.findById('dsub-9'));
   eq(c.symbol, 'dsub');
   eq(c.faceLayout, 'dsub');
-  eq(HSchema.signalPins(c).length, 9, 'sabit pin sayısı uygulanmadı');
+  eq(HSchema.signalPins(c).length, 9, 'pin sayısı bozuldu');
   ok(c.shell.present);
   eq(c.accessories.boot.type, 'molded');
+});
+
+/* BEKÇİ — kaldırılan veri kaybı hatası geri gelmesin.
+ *
+ * applyToConnector eskiden kayıtta fixedPinCount varsa resizeConnectorPins'i
+ * DOĞRUDAN çağırıyordu ve veri kaybı kapısını atlıyordu: 25 pinli, kabloları
+ * çizilmiş bir konektöre 9 pinli kayıt uygulanınca 16 pin ve o pinlere bağlı
+ * kablolar hiçbir şey sorulmadan siliniyordu.
+ *
+ * Pin sayısı artık TEK kapıdan geçer (HSchema.setPinCount + HConnectorFit).
+ * Bu test o kapının atlanmadığını bekçiler: saf veri katmanı kullanıcıya soru
+ * soramaz, soramayan bir katman da veri silmemelidir. */
+t('applyToConnector pin sayısına DOKUNMAZ (veri kaybı kapısı atlanamaz)', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { pinCount: 25 });
+  const entry = HLibrary.findById('dsub-9');
+  ok(entry, 'ön koşul: dsub-9 kaydı olmalı');
+  HLibrary.applyToConnector(c, entry);
+  eq(HSchema.signalPins(c).length, 25,
+    'applyToConnector pin sayısını değiştirdi — kapı yeniden atlanıyor');
 });
 t('shell içermeyen aile shell pinini kaldırır', () => {
   const s = HSchema.createEmpty();

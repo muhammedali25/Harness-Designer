@@ -6,3 +6,11 @@ app/build-v*/
 *.log
 .DS_Store
 Thumbs.db
+
+# Tek dosyaya birleştirilmiş tarayıcı önizlemesi (uzaktan bakmak için üretilir).
+# Kaynağı app/src/renderer'dır ve her derlemede baştan üretilir — 2+ MB'lık
+# türetilmiş dosyayı sürüm geçmişine koymak, aynı bilgiyi ikinci kez saklamak
+# ve her commit'te devasa fark üretmek olurdu.
+harness-designer-onizleme.html
+# İçe aktarma betiğinin çıktısı (tools/import-library.js --write).
+kutuphane-eklenecek.js

@@ -9,9 +9,608 @@
  *
  * Görünüm dönüşümü tek bir <g id="viewport"> üzerinde tutulur; yakınlaştırma ve
  * kaydırma yalnızca bu transform'u değiştirir, yeniden çizim gerektirmez.
+ *
+ * ============ ÇEVİRİ (v2.14.0) ============
+ *
+ * Kanvasın SABİT metinleri (menü satırları, ipuçları, bildirimler, onay
+ * soruları) ARAYÜZ dilindedir: HI18n.t / yerel T(). Ad alanı 'ui.diag.*',
+ * sözlük bu dosyada durur (gerekçe: core/i18n.js bölüm 4 — modül tek başına
+ * yüklendiğinde kendi metinlerine sahip olmalı; nitekim tests/viewsearch-test.js,
+ * tests/canvasedit-test.js ve tests/wireroute-test.js bu dosyayı core/i18n.js
+ * OLMADAN yüklüyor).
+ *
+ * BURADA ÇEVRİLMEYENLER — ve neden:
+ *   · KULLANICI VERİSİ: Ref Des, sinyal adı, pin numarası/etiketi, kablo
+ *     etiketi, parça/stok numarası, not. Kablo üstündeki etiket, test
+ *     cihazının nokta listesi ve müşteri belgesi birbirini TUTMAK ZORUNDA.
+ *   · KATALOG VERİSİ: HLibrary / HCables kayıt adları, üretici adları,
+ *     standart referansları.
+ *   · BAŞKA MODÜLÜN METNİ: DRC bulguları HDrc.check(state, { lang }) ile
+ *     hazır gelir; tip adları HSchema.labelIn / kindLabelIn ile o dilde
+ *     okunur. Metni buraya kopyalamak iki kopya demekti, kopyalar ayrışır.
  */
 (function () {
   const SVGNS = 'http://www.w3.org/2000/svg';
+
+  /* ================= Çeviri sözlüğü =================
+   * Düz anahtar, dil başına ayrı harita (core/i18n.js bölüm 4). Anahtar
+   * kümeleri iki dilde AYNI olmalıdır; tests/i18n-diagram-test.js bunu ve
+   * "kaynakta kullanılan her anahtar tanımlı mı" sorusunu bekçiler. */
+  const TEXT = {
+    tr: {
+      /* --- görünüm anahtarları (alt bar + Görünüm paneli) --- */
+      'ui.diag.view.group.canvas': 'Kanvas',
+      'ui.diag.view.group.highlight': 'Vurgulama',
+      'ui.diag.view.group.wire': 'Kablo Gösterimi',
+      'ui.diag.view.group.labels': 'Etiketler',
+      'ui.diag.view.group.warnings': 'Uyarılar',
+
+      'ui.diag.view.showGrid.name': 'Izgarayı Göster',
+      'ui.diag.view.showGrid.short': 'Izgara',
+      'ui.diag.view.showGrid.hint': 'Kanvas arka planındaki ölçü ızgarası çizilir.',
+      'ui.diag.view.snapToGrid.name': 'Izgaraya Yapıştır',
+      'ui.diag.view.snapToGrid.short': 'Yapıştır',
+      'ui.diag.view.snapToGrid.hint': 'Taşınan öğeler ızgara adımlarına oturur.',
+      'ui.diag.view.highlightNets.name': 'Netleri Vurgula',
+      'ui.diag.view.highlightNets.short': 'Net',
+      'ui.diag.view.highlightNets.hint': 'Seçtiğiniz kablonun ya da noktanın netleri vurgulanır, gerisi soluklaşır. Konektör seçiminde yalnız o kutu parlak kalır.',
+      'ui.diag.view.dashUndefinedRoutes.name': 'Tanımsız Güzergâhları Kesikli Göster',
+      'ui.diag.view.dashUndefinedRoutes.short': 'Tanımsız',
+      'ui.diag.view.dashUndefinedRoutes.hint': 'Uzunluğu girilmemiş veya güzergâhı tanımlanmamış kablolar kesikli çizilir.',
+      'ui.diag.view.showCoverings.name': 'Kaplamaları Göster',
+      'ui.diag.view.showCoverings.short': 'Kaplama',
+      'ui.diag.view.showCoverings.hint': 'Kablo kılıfı / örgü / makaron ve ortak ekran kaplamaları kanvasta çizilir.',
+      'ui.diag.view.showPartNumbers.name': 'Parça Numaralarını Göster',
+      'ui.diag.view.showPartNumbers.short': 'P/N',
+      'ui.diag.view.showPartNumbers.hint': 'Konektör, terminal, nokta ve elemanlarda üretici parça numarası ile EHSİM stok numarası görünür.',
+      'ui.diag.view.showWireNames.name': 'Kablo Adlarını Göster',
+      'ui.diag.view.showWireNames.short': 'Kablo Adı',
+      'ui.diag.view.showWireNames.hint': 'Kablonun üstündeki ad kutusu (hesaplanan bağlantı adı) çizilir.',
+      'ui.diag.view.showLengths.name': 'Uzunlukları Göster',
+      'ui.diag.view.showLengths.short': 'Ölçü',
+      'ui.diag.view.showLengths.hint': 'Kablo etiketinin altındaki uzunluk / AWG / renk satırı gösterilir. Ad kapalıyken bu satır adın yerine çıkar.',
+      'ui.diag.view.showWireNumbers.name': 'Kablo Numaralarını Göster',
+      'ui.diag.view.showWireNumbers.short': 'Numara',
+      'ui.diag.view.showWireNumbers.hint': 'Kablo etiketinin yanındaki kırmızı balon numarası çizilir; bu sayı Bağlantı Listesi\'ndeki "#" sütunuyla aynıdır.',
+      'ui.diag.view.showPinNumbers.name': 'Pin Numaralarını Göster',
+      'ui.diag.view.showPinNumbers.short': 'Pin',
+      'ui.diag.view.showPinNumbers.hint': 'Konektör ve eleman uçlarındaki pin numarası ile sinyal adı gösterilir.',
+      'ui.diag.view.showDestinations.name': 'Hedefleri Göster',
+      'ui.diag.view.showDestinations.short': 'Hedef',
+      'ui.diag.view.showDestinations.hint': 'Her uca bağlı kablonun karşı ucu, pinin yanında kısa biçimde yazılır (ör. → J2-5).',
+      'ui.diag.view.showComponentIds.name': 'Eleman ID\'lerini Göster',
+      'ui.diag.view.showComponentIds.short': 'ID',
+      'ui.diag.view.showComponentIds.hint': 'Ref Des yanında öğenin iç kimliği (id) görünür — hata ayıklama ve dış veri eşleştirmesi için.',
+      'ui.diag.view.showWarnings.name': 'Uyarıları Göster',
+      'ui.diag.view.showWarnings.short': 'Uyarı',
+      'ui.diag.view.showWarnings.hint': 'Kural denetiminde (DRC) bulgusu olan öğeler kanvasta uyarı rozetiyle işaretlenir.',
+
+      /* --- bağlam (sağ tık) menüsü --- */
+      'ui.diag.ctx.back': '‹ Geri',
+      'ui.diag.ctx.len': 'Uzunluk (mm)',
+      'ui.diag.ctx.canvas': 'Kanvas',
+      'ui.diag.ctx.fit': 'Ekrana Sığdır',
+      'ui.diag.ctx.del': 'Sil',
+      'ui.diag.ctx.del.multi': 'Seçilenleri Sil',
+      'ui.diag.ctx.dup': 'Çoğalt',
+      'ui.diag.ctx.dup.hint': 'kopyasını yanına koyar',
+      'ui.diag.ctx.dup.multi': 'Seçilenleri Çoğalt',
+      'ui.diag.ctx.dup.multi.hint': '{n} varlık',
+      'ui.diag.ctx.inspector': 'Denetçide Düzenle',
+      'ui.diag.ctx.selectAll': 'Tümünü Seç',
+      'ui.diag.ctx.autoArrange': 'Otomatik Yerleşim',
+      'ui.diag.ctx.search': 'Ara…',
+      'ui.diag.ctx.sel.head': 'Seçim · {n} öğe',
+      'ui.diag.ctx.sel.head.wires': ' ({n} kablo)',
+      'ui.diag.ctx.swapEnds': 'Uçları Yer Değiştir',
+      'ui.diag.ctx.selectNet': 'Netteki Kabloları Seç',
+      'ui.diag.ctx.selectNet.hint': '{n} kablo',
+      'ui.diag.ctx.selectNet.alone': 'Bu kablo tek başına bir net; seçilecek başka kablo yok.',
+      'ui.diag.ctx.selectNet.title': 'Bu hatla elektriksel olarak aynı nette olan tüm kabloları seçer.',
+      'ui.diag.ctx.wp.add': 'Ara Nokta Ekle',
+      'ui.diag.ctx.wp.add.has': '{n} ara nokta var',
+      'ui.diag.ctx.wp.add.none': 'hattı buradan bük',
+      'ui.diag.ctx.wp.add.title': 'Tıklanan noktaya bir ara nokta koyar; sonra sürükleyerek taşıyabilirsiniz.',
+      'ui.diag.ctx.wp.reset': 'Güzergâhı Sıfırla',
+      'ui.diag.ctx.wp.reset.has': '{n} ara nokta silinir',
+      'ui.diag.ctx.wp.reset.none': 'zaten otomatik',
+      'ui.diag.ctx.wp.reset.title': 'Elle konmuş tüm ara noktaları siler.',
+      'ui.diag.ctx.wp.reset.empty': 'Bu kabloda elle konmuş ara nokta yok.',
+      'ui.diag.ctx.ungroup': 'Gruptan Çıkar',
+      'ui.diag.ctx.group.head': 'Damar Grubu ({n} kablo)',
+      'ui.diag.ctx.addConnector': 'Konektör Ekle',
+      'ui.diag.ctx.addTerminal': 'Terminal Ekle…',
+      'ui.diag.ctx.addTerminal.hint': 'tip seçin',
+      'ui.diag.ctx.terminalTypes': 'Terminal Tipleri',
+      'ui.diag.ctx.addNode': 'Demet Noktası Ekle…',
+      'ui.diag.ctx.addNode.hint': 'ek / dallanma / şase',
+      'ui.diag.ctx.nodeTypes': 'Demet Üzerindeki Noktalar',
+      'ui.diag.ctx.addComponent': 'Eleman Ekle…',
+      'ui.diag.ctx.addComponent.hint': 'diyot / direnç / röle…',
+      'ui.diag.ctx.componentTypes': 'Hat Üstü Elemanlar',
+      'ui.diag.ctx.asm.title': 'Hazır Kablaj Ekle',
+      'ui.diag.ctx.asm.recommended': 'Önerilen — konektöre uygun',
+      'ui.diag.ctx.asm.cores': '{n} damar',
+      'ui.diag.ctx.asm.coresEnds': '{n} damar · {name} uçlu',
+      'ui.diag.ctx.asm.named': 'Hazır Kablaj Ekle — {name}',
+      'ui.diag.ctx.asm.named.hint': '{n} damar · {len} mm',
+      'ui.diag.ctx.asm.other': 'Hazır Kablaj Ekle — başka kablo…',
+      'ui.diag.ctx.asm.other.hint': 'katalogdan seç',
+      'ui.diag.ctx.asm.pick': 'Hazır Kablaj Ekle…',
+      'ui.diag.ctx.asm.pick.hint': 'bu konektör için tanımlı eşleşme yok, katalogdan seçin',
+      'ui.diag.ctx.asm.page': '{ref} için hazır kablaj',
+      'ui.diag.ctx.asm.free.hint': 'iki ucu konektörlü bağımsız takım',
+      'ui.diag.ctx.lib': 'Kütüphaneden Uygula…',
+      'ui.diag.ctx.lib.hint': 'seri / parça numarası deseni',
+      'ui.diag.ctx.lib.head': '{ref} — Kütüphaneden Uygula · {n} pin',
+      'ui.diag.ctx.lib.missing': 'Kütüphane yüklenmedi.',
+      'ui.diag.ctx.lib.groupHead': '{title} ({n})',
+      'ui.diag.ctx.prop': 'Aynı Adı Yay',
+      'ui.diag.ctx.prop.named': 'Aynı Adı Yay — {sig}',
+      'ui.diag.ctx.prop.targets': '{n} uca yazılacak',
+      'ui.diag.ctx.prop.conflicts': '{n} çakışma',
+      'ui.diag.ctx.prop.same': '{n} zaten aynı',
+      'ui.diag.ctx.prop.skipped': '{n} atlandı',
+      'ui.diag.ctx.prop.stopped': '{list} dallanmasında durdu',
+      'ui.diag.ctx.prop.nothing': 'Bu netteki tüm uçlarda ad zaten doğru.',
+      'ui.diag.ctx.prop.title': '{src} pinindeki adı aynı elektriksel netteki uçlara yazar.',
+
+      /* --- kütüphane menüsü: uyum dereceleri ve grup başlıkları --- */
+      'ui.diag.fit.exact': 'Tam uyum',
+      'ui.diag.fit.common': 'Tipik boy',
+      'ui.diag.fit.range': 'Aile destekliyor',
+      'ui.diag.fit.unknown': 'Bilinmiyor',
+      'ui.diag.fit.mismatch': 'Farklı pin sayısı',
+      'ui.diag.fitgroup.fit': 'Uyan Kayıtlar',
+      'ui.diag.fitgroup.range': 'Aile Destekliyor',
+      'ui.diag.fitgroup.unknown': 'Pin Sayısı Bilinmeyen',
+      'ui.diag.fitgroup.other': 'Farklı Pin Sayılı',
+
+      /* --- damar grubu komutları --- */
+      'ui.diag.group.twisted-pair': 'Bükümlü Çift Yap',
+      'ui.diag.group.twisted-triple': 'Bükümlü Üçlü Yap',
+      'ui.diag.group.twisted-quad': 'Bükümlü Dörtlü Yap',
+      'ui.diag.group.bundle': 'Demet Olarak Grupla',
+      'ui.diag.group.shielded-group': 'Ortak Ekranlı Grup Yap',
+      'ui.diag.group.make': '{name} Yap',
+      'ui.diag.group.unverified': 'doğrulanamadı',
+
+      /* --- onay soruları (window.confirm) --- */
+      'ui.diag.confirm.pin.head': '{ref}: pin sayısı {cur} → {next}',
+      'ui.diag.confirm.pin.wired': 'Kablosu olan ve silinecek pinler:',
+      'ui.diag.confirm.pin.cleared': 'Ayrıca temizlenecek alanlar: {list}',
+      'ui.diag.confirm.pin.go': 'Devam edilsin mi?',
+      'ui.diag.confirm.prop.head': '{n} uçta FARKLI bir sinyal adı var:',
+      'ui.diag.confirm.prop.overwrite': 'Bunların üzerine "{sig}" yazılsın mı?',
+      'ui.diag.confirm.prop.no': 'Hayır: yalnızca boş olan {n} uç doldurulur.',
+
+      /* --- bildirimler (toast) --- */
+      'ui.diag.toast.del.n': '{n} öğe silindi.',
+      'ui.diag.toast.del.one': 'Seçili öğe silindi.',
+      'ui.diag.toast.dup.n': '{n} öğe çoğaltıldı.',
+      'ui.diag.toast.dup.conn': 'Konektör çoğaltıldı.',
+      'ui.diag.toast.dup.item': 'Öğe çoğaltıldı.',
+      'ui.diag.toast.netSelected': '{n} kablo seçildi.',
+      'ui.diag.toast.routeReset': 'Güzergâh otomatik hâline döndü.',
+      'ui.diag.toast.connAdded': 'Konektör eklendi.',
+      'ui.diag.toast.termAdded': 'Terminal eklendi.',
+      'ui.diag.toast.nodeAdded': 'Demet noktası eklendi.',
+      'ui.diag.toast.compAdded': 'Eleman eklendi.',
+      'ui.diag.toast.prop.none': 'Yayma yapılmadı.',
+      'ui.diag.toast.prop.noTarget': 'Yazılacak uç kalmadı.',
+      'ui.diag.toast.prop.done': '{n} uca "{sig}" yazıldı.',
+      'ui.diag.toast.group.created': '{label} oluşturuldu.',
+      'ui.diag.toast.group.detached': 'Kablo {n} gruptan çıkarıldı; kablo silinmedi.',
+      'ui.diag.toast.lib.noLayer': 'Kütüphane uygulama katmanı yüklenmedi.',
+      'ui.diag.toast.asm.noEntry': 'Hazır kablaj eklenemedi: katalog kaydı bulunamadı.',
+      'ui.diag.toast.asm.added': '{ref} hazır kablajı eklendi: {a} ↔ {b} · {name} · {n} damar · {len} mm.',
+      'ui.diag.toast.asm.detached': 'Bu takım henüz ana demete bağlı değil; Kural Denetimi\'nde uyarı görürsünüz.',
+      'ui.diag.toast.pin.noModule': 'Pin sayısı değiştirilemedi (uyum modülü yanıt vermedi).',
+      'ui.diag.toast.pin.fixed': 'Bu konektörde pin sayısı değiştirilemiyor.',
+      'ui.diag.toast.pin.failed': 'Pin sayısı değiştirilemedi.',
+      'ui.diag.toast.pin.unchanged': 'Pin sayısı değiştirilmedi.',
+      'ui.diag.toast.pin.count': '{ref} → {n} pin',
+      'ui.diag.toast.pin.wiresDeleted': '{n} kablo silindi',
+      'ui.diag.toast.pin.cleared': 'temizlenen: {list}',
+      'ui.diag.toast.arrange.empty': 'Kanvasta düzenlenecek öğe yok.',
+      'ui.diag.toast.arrange.already': 'Yerleşim zaten düzenli.',
+      'ui.diag.toast.arrange.done': '{n} öğe yeniden yerleştirildi.',
+      'ui.diag.toast.arrange.doneCleared': '{n} öğe yeniden yerleştirildi · {c} kabloda elle güzergâh sıfırlandı.',
+
+      /* --- alt bardaki durum satırı --- */
+      'ui.diag.status.wpAdded': 'Ara nokta eklendi — Ctrl+Z ile geri alabilir, sağ tık menüsünden güzergâhı sıfırlayabilirsiniz.',
+      'ui.diag.status.arrange.empty': 'Otomatik yerleşim: kanvasta düzenlenecek öğe yok.',
+      'ui.diag.status.arrange.already': 'Otomatik yerleşim: düzen zaten güncel ({n} öğe).',
+      'ui.diag.status.arrange.done': 'Otomatik yerleşim uygulandı — {n} öğe yeniden konumlandırıldı. Ctrl+Z ile geri alabilir, öğeleri elle taşımaya devam edebilirsiniz.',
+      'ui.diag.status.arrange.doneCleared': 'Otomatik yerleşim uygulandı — {n} öğe yeniden konumlandırıldı, {c} kablonun elle konmuş ara noktaları silindi. Ctrl+Z ile geri alabilir, öğeleri elle taşımaya devam edebilirsiniz.',
+
+      /* --- kanvas ipuçları (<title>) ve yerinde düzenleme --- */
+      'ui.diag.tip.conn.box': '{ref} — seçmek için tıklayın, taşımak için başlık çubuğundan sürükleyin (Ctrl ile çoklu seçim)',
+      'ui.diag.tip.conn.title': '{ref} — taşımak için sürükleyin; seçiliyken Ref Des ya da adın üstüne tek tıklayın',
+      'ui.diag.tip.hit.refDes': 'Ref Des — değiştirmek için tıklayın (Tab: Ad/İşlev)',
+      'ui.diag.tip.hit.name': 'Adı / İşlevi — değiştirmek için tıklayın (Tab: ilk pin)',
+      'ui.diag.tip.hit.pinRow': 'Pin {num} — sinyal adını değiştirmek için (seçiliyken) tıklayın (Tab: sonraki pin)',
+      'ui.diag.tip.hit.pinNum': 'Pin numarası — değiştirmek için (seçiliyken) tıklayın',
+      'ui.diag.tip.pin.shell': 'Gövde / Ekran bağlantısı (shell)',
+      'ui.diag.tip.pin.dot': 'Pin {num}',
+      'ui.diag.tip.pin.dotSignal': 'Pin {num} — {sig}',
+      'ui.diag.tip.term.box': '{ref} — taşımak için sürükleyin, kablo için sol kenardaki noktaya tıklayın',
+      'ui.diag.tip.node.box': '{name} — taşımak için ortasından sürükleyin',
+      'ui.diag.tip.node.port': '{name} — kablo çekmek için dış halkaya tıklayın',
+      'ui.diag.tip.comp.box': '{ref} — taşımak için sürükleyin, kablo için kenardaki uç noktalarına tıklayın',
+      'ui.diag.tip.wire.undef': 'güzergâh / uzunluk tanımsız',
+      'ui.diag.tip.wire.ctrl': 'Ctrl ile tıklayarak seçime ekleyin',
+      'ui.diag.tip.wp.add': 'Sürükleyerek ara nokta ekleyin',
+      'ui.diag.tip.wp.move': 'Ara nokta {n} — sürükleyin, çift tıkla silin',
+      'ui.diag.tip.gender': 'Cinsiyet: {name} — tıklayınca sıradakine geçer (Pin → Soket → Hermafrodit)',
+      'ui.diag.tip.pc.fixed': 'Bu kütüphane kaydı sabit pin sayılıdır.',
+      'ui.diag.tip.pc.fixedN': 'Bu kütüphane kaydı sabit pin sayılıdır ({n}).',
+      'ui.diag.tip.pc.min': 'Alt sınır: {n} pin.',
+      'ui.diag.tip.pc.max': 'Üst sınır: {n} pin.',
+      'ui.diag.tip.pc.dec': 'Bir pin azalt ({cur} → {next}).',
+      'ui.diag.tip.pc.inc': 'Bir pin artır ({cur} → {next}).',
+      'ui.diag.tip.pc.snap': 'Shift ile standart sayıya atlar: {list}.',
+      'ui.diag.tip.pc.countFixed': 'Sinyal pini sayısı: {n} (kütüphane kaydı sabit)',
+      'ui.diag.tip.pc.countRange': 'Sinyal pini sayısı: {n} — sınırlar: {min}…{max}',
+      'ui.diag.edit.refDes': 'Enter onaylar · Esc iptal eder · Tab Ad/İşlev alanına geçer',
+      'ui.diag.edit.name': 'Adı / İşlevi — Enter onaylar · Esc iptal eder · Tab ilk pine geçer',
+      'ui.diag.edit.pin': 'Enter onaylar · Esc iptal eder · Tab sonraki pine geçer',
+      'ui.diag.placeholder.name': 'ad / işlev…',
+
+      /* --- kutu üstü rozetler ve kısa etiketler --- */
+      'ui.diag.badge.pins': '{n} pin',
+      'ui.diag.badge.pinsShell': '{n} pin + SH',
+      'ui.diag.gender.pin': 'Pin',
+      'ui.diag.gender.socket': 'Soket',
+      'ui.diag.gender.herm': 'Herm',
+      'ui.diag.acc.dustCover': 'Toz Kapağı',
+      'ui.diag.acc.lockRing': 'Kilit',
+      'ui.diag.dest.more': '→ {n} uç',
+      'ui.diag.covering.common': 'Ortak Ekran',
+      'ui.diag.covering.shield': 'Ekran',
+
+      /* --- uyarı rozeti ve balonu --- */
+      'ui.diag.warn.sev.error': 'Hata',
+      'ui.diag.warn.sev.warning': 'Uyarı',
+      'ui.diag.warn.sev.info': 'Bilgi',
+      'ui.diag.warn.badge.more': '(Ayrıntılar için tıklayın)',
+      'ui.diag.warn.count': '{n} bulgu · {sev}',
+      'ui.diag.warn.more': '+{n} bulgu daha — tam liste Kural Denetimi\'nde',
+      'ui.diag.warn.open': 'Kural Denetimi\'nde aç',
+      'ui.diag.warn.wire': 'Kablo',
+
+      /* --- arama --- */
+      'ui.diag.search.group.connector': 'Konektörler',
+      'ui.diag.search.group.pin': 'Pin / Kavite',
+      'ui.diag.search.group.terminal': 'Terminaller',
+      'ui.diag.search.group.node': 'Demet Noktaları',
+      'ui.diag.search.group.component': 'Elemanlar',
+      'ui.diag.search.group.wire': 'Kablolar (Netler)',
+      'ui.diag.search.group.cable': 'Kablo Kayıtları',
+      'ui.diag.search.group.group': 'Damar Grupları',
+      'ui.diag.search.f.refDes': 'Ref Des',
+      'ui.diag.search.f.name': 'Ad',
+      'ui.diag.search.f.partNumber': 'Parça No',
+      'ui.diag.search.f.stock': 'EHSİM Stok No',
+      'ui.diag.search.f.mfr': 'Üretici',
+      'ui.diag.search.f.family': 'Aile',
+      'ui.diag.search.f.library': 'Kütüphane',
+      'ui.diag.search.f.pinNo': 'Pin No',
+      'ui.diag.search.f.signal': 'Sinyal',
+      'ui.diag.search.f.note': 'Not',
+      'ui.diag.search.f.type': 'Tip',
+      'ui.diag.search.f.value': 'Değer',
+      'ui.diag.search.f.netName': 'Net Adı',
+      'ui.diag.search.f.label': 'Etiket',
+      'ui.diag.search.f.cableType': 'Kablo Tipi',
+      'ui.diag.search.f.awg': 'AWG',
+      'ui.diag.search.f.markerText': 'Etiket Metni',
+      'ui.diag.search.cavities': '{n} kavite',
+      'ui.diag.search.cores': '{n} damar',
+      'ui.diag.search.noLength': 'uzunluk yok'
+    },
+    en: {
+      'ui.diag.view.group.canvas': 'Canvas',
+      'ui.diag.view.group.highlight': 'Highlighting',
+      'ui.diag.view.group.wire': 'Wire Display',
+      'ui.diag.view.group.labels': 'Labels',
+      'ui.diag.view.group.warnings': 'Warnings',
+
+      'ui.diag.view.showGrid.name': 'Show Grid',
+      'ui.diag.view.showGrid.short': 'Grid',
+      'ui.diag.view.showGrid.hint': 'Draws the dimension grid on the canvas background.',
+      'ui.diag.view.snapToGrid.name': 'Snap to Grid',
+      'ui.diag.view.snapToGrid.short': 'Snap',
+      'ui.diag.view.snapToGrid.hint': 'Items being moved land on grid steps.',
+      'ui.diag.view.highlightNets.name': 'Highlight Nets',
+      'ui.diag.view.highlightNets.short': 'Net',
+      'ui.diag.view.highlightNets.hint': 'The nets of the wire or point you select are highlighted and the rest fade out. When a connector is selected only that box stays bright.',
+      'ui.diag.view.dashUndefinedRoutes.name': 'Dash Undefined Routes',
+      'ui.diag.view.dashUndefinedRoutes.short': 'Undefined',
+      'ui.diag.view.dashUndefinedRoutes.hint': 'Wires with no length entered or no defined route are drawn dashed.',
+      'ui.diag.view.showCoverings.name': 'Show Coverings',
+      'ui.diag.view.showCoverings.short': 'Covering',
+      'ui.diag.view.showCoverings.hint': 'Wire sleeving / braid / heat-shrink tubing and common shield coverings are drawn on the canvas.',
+      'ui.diag.view.showPartNumbers.name': 'Show Part Numbers',
+      'ui.diag.view.showPartNumbers.short': 'P/N',
+      'ui.diag.view.showPartNumbers.hint': 'Manufacturer part number and EHSİM stock number are shown on connectors, terminals, points and components.',
+      'ui.diag.view.showWireNames.name': 'Show Wire Names',
+      'ui.diag.view.showWireNames.short': 'Wire Name',
+      'ui.diag.view.showWireNames.hint': 'The name box above the wire (the computed connection name) is drawn.',
+      'ui.diag.view.showLengths.name': 'Show Lengths',
+      'ui.diag.view.showLengths.short': 'Dim',
+      'ui.diag.view.showLengths.hint': 'The length / AWG / colour line under the wire label is shown. When the name is off, this line takes its place.',
+      'ui.diag.view.showWireNumbers.name': 'Show Wire Numbers',
+      'ui.diag.view.showWireNumbers.short': 'Number',
+      'ui.diag.view.showWireNumbers.hint': 'The red balloon number next to the wire label is drawn; this number is the same as the "#" column of the Connection List.',
+      'ui.diag.view.showPinNumbers.name': 'Show Pin Numbers',
+      'ui.diag.view.showPinNumbers.short': 'Pin',
+      'ui.diag.view.showPinNumbers.hint': 'Pin number and signal name are shown on connector and component ends.',
+      'ui.diag.view.showDestinations.name': 'Show Destinations',
+      'ui.diag.view.showDestinations.short': 'Dest',
+      'ui.diag.view.showDestinations.hint': 'The far end of each wire connected to a terminal end is written next to the pin in short form (e.g. → J2-5).',
+      'ui.diag.view.showComponentIds.name': 'Show Item IDs',
+      'ui.diag.view.showComponentIds.short': 'ID',
+      'ui.diag.view.showComponentIds.hint': 'The internal identifier (id) of the item is shown next to the Ref Des — for debugging and matching external data.',
+      'ui.diag.view.showWarnings.name': 'Show Warnings',
+      'ui.diag.view.showWarnings.short': 'Warning',
+      'ui.diag.view.showWarnings.hint': 'Items with a design rule check (DRC) finding are marked with a warning badge on the canvas.',
+
+      /* --- context (right-click) menu --- */
+      'ui.diag.ctx.back': '‹ Back',
+      'ui.diag.ctx.len': 'Length (mm)',
+      'ui.diag.ctx.canvas': 'Canvas',
+      'ui.diag.ctx.fit': 'Fit to Screen',
+      'ui.diag.ctx.del': 'Delete',
+      'ui.diag.ctx.del.multi': 'Delete Selected',
+      'ui.diag.ctx.dup': 'Duplicate',
+      'ui.diag.ctx.dup.hint': 'places a copy beside it',
+      'ui.diag.ctx.dup.multi': 'Duplicate Selected',
+      'ui.diag.ctx.dup.multi.hint': '{n} entities',
+      'ui.diag.ctx.inspector': 'Edit in Inspector',
+      'ui.diag.ctx.selectAll': 'Select All',
+      'ui.diag.ctx.autoArrange': 'Auto Layout',
+      'ui.diag.ctx.search': 'Search…',
+      'ui.diag.ctx.sel.head': 'Selection · {n} items',
+      'ui.diag.ctx.sel.head.wires': ' ({n} wires)',
+      'ui.diag.ctx.swapEnds': 'Swap Ends',
+      'ui.diag.ctx.selectNet': 'Select Wires on Net',
+      'ui.diag.ctx.selectNet.hint': '{n} wires',
+      'ui.diag.ctx.selectNet.alone': 'This wire is a net on its own; there is no other wire to select.',
+      'ui.diag.ctx.selectNet.title': 'Selects every wire on the same electrical net as this line.',
+      'ui.diag.ctx.wp.add': 'Add Waypoint',
+      'ui.diag.ctx.wp.add.has': '{n} waypoints already',
+      'ui.diag.ctx.wp.add.none': 'bend the line here',
+      'ui.diag.ctx.wp.add.title': 'Places a waypoint where you clicked; you can then drag it around.',
+      'ui.diag.ctx.wp.reset': 'Reset Route',
+      'ui.diag.ctx.wp.reset.has': '{n} waypoints will be deleted',
+      'ui.diag.ctx.wp.reset.none': 'already automatic',
+      'ui.diag.ctx.wp.reset.title': 'Deletes every manually placed waypoint.',
+      'ui.diag.ctx.wp.reset.empty': 'This wire has no manually placed waypoint.',
+      'ui.diag.ctx.ungroup': 'Remove from Group',
+      'ui.diag.ctx.group.head': 'Conductor Group ({n} wires)',
+      'ui.diag.ctx.addConnector': 'Add Connector',
+      'ui.diag.ctx.addTerminal': 'Add Terminal…',
+      'ui.diag.ctx.addTerminal.hint': 'choose a type',
+      'ui.diag.ctx.terminalTypes': 'Terminal Types',
+      'ui.diag.ctx.addNode': 'Add Harness Point…',
+      'ui.diag.ctx.addNode.hint': 'splice / breakout / ground',
+      'ui.diag.ctx.nodeTypes': 'Points on the Harness',
+      'ui.diag.ctx.addComponent': 'Add Component…',
+      'ui.diag.ctx.addComponent.hint': 'diode / resistor / relay…',
+      'ui.diag.ctx.componentTypes': 'In-line Components',
+      'ui.diag.ctx.asm.title': 'Add Ready-Made Assembly',
+      'ui.diag.ctx.asm.recommended': 'Recommended — fits the connector',
+      'ui.diag.ctx.asm.cores': '{n} conductors',
+      'ui.diag.ctx.asm.coresEnds': '{n} conductors · ends: {name}',
+      'ui.diag.ctx.asm.named': 'Add Ready-Made Assembly — {name}',
+      'ui.diag.ctx.asm.named.hint': '{n} conductors · {len} mm',
+      'ui.diag.ctx.asm.other': 'Add Ready-Made Assembly — another cable…',
+      'ui.diag.ctx.asm.other.hint': 'pick from the catalogue',
+      'ui.diag.ctx.asm.pick': 'Add Ready-Made Assembly…',
+      'ui.diag.ctx.asm.pick.hint': 'no match defined for this connector, pick from the catalogue',
+      'ui.diag.ctx.asm.page': 'Ready-made assembly for {ref}',
+      'ui.diag.ctx.asm.free.hint': 'standalone assembly with a connector at each end',
+      'ui.diag.ctx.lib': 'Apply from Library…',
+      'ui.diag.ctx.lib.hint': 'series / part number pattern',
+      'ui.diag.ctx.lib.head': '{ref} — Apply from Library · {n} pins',
+      'ui.diag.ctx.lib.missing': 'Library not loaded.',
+      'ui.diag.ctx.lib.groupHead': '{title} ({n})',
+      'ui.diag.ctx.prop': 'Propagate Name',
+      'ui.diag.ctx.prop.named': 'Propagate Name — {sig}',
+      'ui.diag.ctx.prop.targets': 'will be written to {n} ends',
+      'ui.diag.ctx.prop.conflicts': '{n} conflicts',
+      'ui.diag.ctx.prop.same': '{n} already the same',
+      'ui.diag.ctx.prop.skipped': '{n} skipped',
+      'ui.diag.ctx.prop.stopped': 'stopped at breakout {list}',
+      'ui.diag.ctx.prop.nothing': 'The name is already correct on every end of this net.',
+      'ui.diag.ctx.prop.title': 'Writes the name on pin {src} to the ends on the same electrical net.',
+
+      /* --- library menu: fit grades and group headings --- */
+      'ui.diag.fit.exact': 'Exact fit',
+      'ui.diag.fit.common': 'Typical size',
+      'ui.diag.fit.range': 'Family supports it',
+      'ui.diag.fit.unknown': 'Unknown',
+      'ui.diag.fit.mismatch': 'Different pin count',
+      'ui.diag.fitgroup.fit': 'Matching Records',
+      'ui.diag.fitgroup.range': 'Family Supports It',
+      'ui.diag.fitgroup.unknown': 'Pin Count Unknown',
+      'ui.diag.fitgroup.other': 'Different Pin Count',
+
+      /* --- conductor group commands --- */
+      'ui.diag.group.twisted-pair': 'Make Twisted Pair',
+      'ui.diag.group.twisted-triple': 'Make Twisted Triple',
+      'ui.diag.group.twisted-quad': 'Make Twisted Quad',
+      'ui.diag.group.bundle': 'Group as Bundle',
+      'ui.diag.group.shielded-group': 'Make Commonly Shielded Group',
+      'ui.diag.group.make': 'Make {name}',
+      'ui.diag.group.unverified': 'could not be verified',
+
+      /* --- confirmation questions (window.confirm) --- */
+      'ui.diag.confirm.pin.head': '{ref}: pin count {cur} → {next}',
+      'ui.diag.confirm.pin.wired': 'Wired pins that will be deleted:',
+      'ui.diag.confirm.pin.cleared': 'Fields that will also be cleared: {list}',
+      'ui.diag.confirm.pin.go': 'Continue?',
+      'ui.diag.confirm.prop.head': '{n} ends carry a DIFFERENT signal name:',
+      'ui.diag.confirm.prop.overwrite': 'Overwrite them with "{sig}"?',
+      'ui.diag.confirm.prop.no': 'No: only the {n} empty ends are filled.',
+
+      /* --- notifications (toast) --- */
+      'ui.diag.toast.del.n': '{n} items deleted.',
+      'ui.diag.toast.del.one': 'Selected item deleted.',
+      'ui.diag.toast.dup.n': '{n} items duplicated.',
+      'ui.diag.toast.dup.conn': 'Connector duplicated.',
+      'ui.diag.toast.dup.item': 'Item duplicated.',
+      'ui.diag.toast.netSelected': '{n} wires selected.',
+      'ui.diag.toast.routeReset': 'The route is back to automatic.',
+      'ui.diag.toast.connAdded': 'Connector added.',
+      'ui.diag.toast.termAdded': 'Terminal added.',
+      'ui.diag.toast.nodeAdded': 'Harness point added.',
+      'ui.diag.toast.compAdded': 'Component added.',
+      'ui.diag.toast.prop.none': 'Nothing was propagated.',
+      'ui.diag.toast.prop.noTarget': 'No end left to write to.',
+      'ui.diag.toast.prop.done': '"{sig}" written to {n} ends.',
+      'ui.diag.toast.group.created': '{label} created.',
+      'ui.diag.toast.group.detached': 'The wire was removed from {n} groups; the wire itself was not deleted.',
+      'ui.diag.toast.lib.noLayer': 'The library apply layer is not loaded.',
+      'ui.diag.toast.asm.noEntry': 'Ready-made assembly could not be added: catalogue record not found.',
+      'ui.diag.toast.asm.added': 'Ready-made assembly {ref} added: {a} ↔ {b} · {name} · {n} conductors · {len} mm.',
+      'ui.diag.toast.asm.detached': 'This assembly is not connected to the main harness yet; you will see a warning in the Design Rule Check.',
+      'ui.diag.toast.pin.noModule': 'Pin count could not be changed (the fit module did not answer).',
+      'ui.diag.toast.pin.fixed': 'The pin count of this connector cannot be changed.',
+      'ui.diag.toast.pin.failed': 'Pin count could not be changed.',
+      'ui.diag.toast.pin.unchanged': 'Pin count was not changed.',
+      'ui.diag.toast.pin.count': '{ref} → {n} pins',
+      'ui.diag.toast.pin.wiresDeleted': '{n} wires deleted',
+      'ui.diag.toast.pin.cleared': 'cleared: {list}',
+      'ui.diag.toast.arrange.empty': 'There is nothing on the canvas to arrange.',
+      'ui.diag.toast.arrange.already': 'The layout is already tidy.',
+      'ui.diag.toast.arrange.done': '{n} items rearranged.',
+      'ui.diag.toast.arrange.doneCleared': '{n} items rearranged · manual routes cleared on {c} wires.',
+
+      /* --- status line in the bottom bar --- */
+      'ui.diag.status.wpAdded': 'Waypoint added — you can undo with Ctrl+Z, or reset the route from the right-click menu.',
+      'ui.diag.status.arrange.empty': 'Auto layout: there is nothing on the canvas to arrange.',
+      'ui.diag.status.arrange.already': 'Auto layout: the arrangement is already up to date ({n} items).',
+      'ui.diag.status.arrange.done': 'Auto layout applied — {n} items repositioned. You can undo with Ctrl+Z and keep moving items by hand.',
+      'ui.diag.status.arrange.doneCleared': 'Auto layout applied — {n} items repositioned, manually placed waypoints of {c} wires deleted. You can undo with Ctrl+Z and keep moving items by hand.',
+
+      /* --- canvas tooltips (<title>) and inline editing --- */
+      'ui.diag.tip.conn.box': '{ref} — click to select, drag the title bar to move (Ctrl for multiple selection)',
+      'ui.diag.tip.conn.title': '{ref} — drag to move; when selected, single-click the Ref Des or the name',
+      'ui.diag.tip.hit.refDes': 'Ref Des — click to change (Tab: Name/Function)',
+      'ui.diag.tip.hit.name': 'Name / Function — click to change (Tab: first pin)',
+      'ui.diag.tip.hit.pinRow': 'Pin {num} — click (while selected) to change the signal name (Tab: next pin)',
+      'ui.diag.tip.hit.pinNum': 'Pin number — click (while selected) to change it',
+      'ui.diag.tip.pin.shell': 'Shell / shield connection',
+      'ui.diag.tip.pin.dot': 'Pin {num}',
+      'ui.diag.tip.pin.dotSignal': 'Pin {num} — {sig}',
+      'ui.diag.tip.term.box': '{ref} — drag to move, click the dot on the left edge to draw a wire',
+      'ui.diag.tip.node.box': '{name} — drag from the centre to move',
+      'ui.diag.tip.node.port': '{name} — click the outer ring to draw a wire',
+      'ui.diag.tip.comp.box': '{ref} — drag to move, click the end dots on the edges to draw a wire',
+      'ui.diag.tip.wire.undef': 'route / length undefined',
+      'ui.diag.tip.wire.ctrl': 'Ctrl-click to add to the selection',
+      'ui.diag.tip.wp.add': 'Drag to add a waypoint',
+      'ui.diag.tip.wp.move': 'Waypoint {n} — drag to move, double-click to delete',
+      'ui.diag.tip.gender': 'Gender: {name} — click to step to the next one (Pin → Socket → Hermaphroditic)',
+      'ui.diag.tip.pc.fixed': 'This library record has a fixed pin count.',
+      'ui.diag.tip.pc.fixedN': 'This library record has a fixed pin count ({n}).',
+      'ui.diag.tip.pc.min': 'Lower limit: {n} pins.',
+      'ui.diag.tip.pc.max': 'Upper limit: {n} pins.',
+      'ui.diag.tip.pc.dec': 'One pin fewer ({cur} → {next}).',
+      'ui.diag.tip.pc.inc': 'One pin more ({cur} → {next}).',
+      'ui.diag.tip.pc.snap': 'Shift jumps to a standard count: {list}.',
+      'ui.diag.tip.pc.countFixed': 'Signal pin count: {n} (fixed by the library record)',
+      'ui.diag.tip.pc.countRange': 'Signal pin count: {n} — limits: {min}…{max}',
+      'ui.diag.edit.refDes': 'Enter confirms · Esc cancels · Tab moves to the Name/Function field',
+      'ui.diag.edit.name': 'Name / Function — Enter confirms · Esc cancels · Tab moves to the first pin',
+      'ui.diag.edit.pin': 'Enter confirms · Esc cancels · Tab moves to the next pin',
+      'ui.diag.placeholder.name': 'name / function…',
+
+      /* --- badges and short labels --- */
+      'ui.diag.badge.pins': '{n} pins',
+      'ui.diag.badge.pinsShell': '{n} pins + SH',
+      'ui.diag.gender.pin': 'Pin',
+      'ui.diag.gender.socket': 'Socket',
+      'ui.diag.gender.herm': 'Herm',
+      'ui.diag.acc.dustCover': 'Dust Cover',
+      'ui.diag.acc.lockRing': 'Lock Ring',
+      'ui.diag.dest.more': '→ {n} ends',
+      'ui.diag.covering.common': 'Common Shield',
+      'ui.diag.covering.shield': 'Shield',
+
+      /* --- warning badge and popup --- */
+      'ui.diag.warn.sev.error': 'Error',
+      'ui.diag.warn.sev.warning': 'Warning',
+      'ui.diag.warn.sev.info': 'Info',
+      'ui.diag.warn.badge.more': '(Click for details)',
+      'ui.diag.warn.count': '{n} findings · {sev}',
+      'ui.diag.warn.more': '+{n} more findings — the full list is in the Design Rule Check',
+      'ui.diag.warn.open': 'Open in Design Rule Check',
+      'ui.diag.warn.wire': 'Wire',
+
+      /* --- search --- */
+      'ui.diag.search.group.connector': 'Connectors',
+      'ui.diag.search.group.pin': 'Pin / Cavity',
+      'ui.diag.search.group.terminal': 'Terminals',
+      'ui.diag.search.group.node': 'Harness Points',
+      'ui.diag.search.group.component': 'Components',
+      'ui.diag.search.group.wire': 'Wires (Nets)',
+      'ui.diag.search.group.cable': 'Cable Records',
+      'ui.diag.search.group.group': 'Conductor Groups',
+      'ui.diag.search.f.refDes': 'Ref Des',
+      'ui.diag.search.f.name': 'Name',
+      'ui.diag.search.f.partNumber': 'Part No',
+      'ui.diag.search.f.stock': 'EHSİM Stock No',
+      'ui.diag.search.f.mfr': 'Manufacturer',
+      'ui.diag.search.f.family': 'Family',
+      'ui.diag.search.f.library': 'Library',
+      'ui.diag.search.f.pinNo': 'Pin No',
+      'ui.diag.search.f.signal': 'Signal',
+      'ui.diag.search.f.note': 'Note',
+      'ui.diag.search.f.type': 'Type',
+      'ui.diag.search.f.value': 'Value',
+      'ui.diag.search.f.netName': 'Net Name',
+      'ui.diag.search.f.label': 'Label',
+      'ui.diag.search.f.cableType': 'Cable Type',
+      'ui.diag.search.f.awg': 'AWG',
+      'ui.diag.search.f.markerText': 'Marker Text',
+      'ui.diag.search.cavities': '{n} cavities',
+      'ui.diag.search.cores': '{n} conductors',
+      'ui.diag.search.noLength': 'no length'
+    }
+  };
+
+  let REGISTERED = false;
+  function ensureRegistered() {
+    if (REGISTERED || typeof window === 'undefined' || !window.HI18n) return;
+    HI18n.register(TEXT);
+    REGISTERED = true;
+  }
+
+  /* HI18n yokken kullanılan yerel arama. Çökmez, Türkçe'ye düşer — kanvas
+   * çeviri altyapısı olmadan da çizilmelidir (bkz. dosya başı). */
+  function localText(key, vars) {
+    const map = TEXT.tr;
+    const tpl = Object.prototype.hasOwnProperty.call(map, key) ? map[key] : key;
+    if (!vars) return tpl;
+    return String(tpl).replace(/\{([A-Za-z0-9_]+)\}/g, (m, n) =>
+      (Object.prototype.hasOwnProperty.call(vars, n) ? String(vars[n] == null ? '' : vars[n]) : m));
+  }
+
+  /* ARAYÜZ metni. Dil sorulmaz: ekranda tek bir doğru cevap var. */
+  function T(key, vars) {
+    if (typeof window !== 'undefined' && window.HI18n) { ensureRegistered(); return HI18n.t(key, vars); }
+    return localText(key, vars);
+  }
+
+  function uiLang() {
+    if (typeof window !== 'undefined' && window.HI18n && HI18n.getUiLang) return HI18n.getUiLang();
+    return 'tr';
+  }
+
+  ensureRegistered();
 
   const CONN_W = 230;
   const TITLE_H = 30;
@@ -100,6 +699,9 @@
    * kendiliğinden değişmesin.
    */
   const VIEW_OPT_KEY = 'harness_viewopts_v1';
+  /* Taşıma bayrağı. Anahtar kimliği DEĞİL — `_` öneki VIEW_OPT_BY_ID'de
+     bulunmadığı için loadViewOptions onu görünüm anahtarı sanmaz, sessizce atar. */
+  const NET_HL_MIGRATED = '_netHighlightDefaultOn';
 
   /* Liste SIRASI panel düzenidir: aynı 'group' değerini taşıyanlar tek başlık
    * altında görünür (bkz. app.js buildViewMenu).
@@ -122,47 +724,46 @@
      * sadeleştirmek için buraya alındılar. Diğer anahtarlardan farkları,
      * çizimi değil kanvas davranışını değiştirmeleri (canvas: true). */
     {
-      id: 'showGrid', tr: 'Izgarayı Göster', short: 'Izgara', group: 'Kanvas', canvas: true,
-      def: true, hint: 'Kanvas arka planındaki ölçü ızgarası çizilir.'
+      id: 'showGrid', groupKey: 'ui.diag.view.group.canvas', canvas: true, def: true
     },
     {
-      id: 'snapToGrid', tr: 'Izgaraya Yapıştır', short: 'Yapıştır', group: 'Kanvas', canvas: true,
-      def: true, hint: 'Taşınan öğeler ızgara adımlarına oturur.'
+      id: 'snapToGrid', groupKey: 'ui.diag.view.group.canvas', canvas: true, def: true
     },
     /* Net vurgusu ÇUBUKTAN İNDİRİLDİ (v2.9.0'da bar: 1 idi): yalnızca fareyle
      * üstüne gelindiğinde çalıştığı için tek tıklık bir anahtara değmiyordu.
      * Özellik silinmedi — panelde ve N kısayolunda duruyor, ayrıca artık
      * SEÇİLİ öğenin netini de vurguluyor (bkz. selectionNet). */
     {
-      id: 'highlightNets', tr: 'Netleri Vurgula', short: 'Net', group: 'Vurgulama',
+      id: 'highlightNets', groupKey: 'ui.diag.view.group.highlight',
       icon: 'net', key: 'N',
-      def: false, hint: 'Seçtiğiniz kablonun, noktanın ya da konektörün netleri vurgulanır; nete dokunmayan kablolar ve kutular soluklaşır.'
+      /* VARSAYILAN AÇIK. v2.9.0–v2.13.0 arasında kapalıydı ve bu bir kusurdu:
+       * vurgu, kullanıcının istediği TIKLAMA DAVRANIŞININ KENDİSİ — "konektöre
+       * tıklayınca diğerleri sönsün" — ama bir anahtarın arkasında kapalı
+       * durduğu için hiç görülmüyordu. Kullanıcı özelliğin eklenmediğini sandı.
+       * Varsayılan olarak kapalı bir etkileşim, olmayan bir etkileşimdir.
+       * Rahatsız edeni N tuşuyla kapatır; kapalıyken arayanın bulması ise zordu. */
+      def: true
     },
     {
-      id: 'dashUndefinedRoutes', tr: 'Tanımsız Güzergâhları Kesikli Göster', short: 'Tanımsız',
-      group: 'Kablo Gösterimi', bar: 3, icon: 'dashed', key: 'U',
-      def: false, hint: 'Uzunluğu girilmemiş veya güzergâhı tanımlanmamış kablolar kesikli çizilir.'
+      id: 'dashUndefinedRoutes', groupKey: 'ui.diag.view.group.wire',
+      bar: 3, icon: 'dashed', key: 'U', def: false
     },
     {
-      id: 'showCoverings', tr: 'Kaplamaları Göster', short: 'Kaplama', group: 'Kablo Gösterimi',
-      bar: 5, icon: 'covering', key: 'C',
-      def: false, hint: 'Kablo kılıfı / örgü / makaron ve ortak ekran kaplamaları kanvasta çizilir.'
+      id: 'showCoverings', groupKey: 'ui.diag.view.group.wire',
+      bar: 5, icon: 'covering', key: 'C', def: false
     },
     {
-      id: 'showPartNumbers', tr: 'Parça Numaralarını Göster', short: 'P/N', group: 'Etiketler',
-      bar: 4, icon: 'partNo', key: 'P',
-      def: true, hint: 'Konektör, terminal, nokta ve elemanlarda üretici parça numarası ile EHSİM stok numarası görünür.'
+      id: 'showPartNumbers', groupKey: 'ui.diag.view.group.labels',
+      bar: 4, icon: 'partNo', key: 'P', def: true
     },
     /* Kablo adı, ölçü satırı ve balon numarası aynı etiketin üç katmanıdır;
      * panelde de çubukta da bu sırayla dururlar (üst satır → alt satır → balon). */
     {
-      id: 'showWireNames', tr: 'Kablo Adlarını Göster', short: 'Kablo Adı', group: 'Etiketler',
-      bar: 1, icon: 'wireLabel', key: 'A',
-      def: true, hint: 'Kablonun üstündeki ad kutusu (hesaplanan bağlantı adı) çizilir.'
+      id: 'showWireNames', groupKey: 'ui.diag.view.group.labels',
+      bar: 1, icon: 'wireLabel', key: 'A', def: true
     },
     {
-      id: 'showLengths', tr: 'Uzunlukları Göster', short: 'Ölçü', group: 'Etiketler',
-      def: true, hint: 'Kablo etiketinin altındaki uzunluk / AWG / renk satırı gösterilir. Ad kapalıyken bu satır adın yerine çıkar.'
+      id: 'showLengths', groupKey: 'ui.diag.view.group.labels', def: true
     },
     /* Balon numarası VARSAYILAN AÇIK bırakıldı, çünkü süs değil ATIFTIR:
      * aynı sayı PDF'teki Bağlantı Listesi'nin "#" sütununda ve wiring diagram
@@ -171,36 +772,51 @@
      * bir çizimle numaralı bir liste basmak olurdu. Rahatsız eden kullanıcı tek
      * tuşla (B) kapatır, tercih localStorage'da kalıcıdır. */
     {
-      id: 'showWireNumbers', tr: 'Kablo Numaralarını Göster', short: 'Numara', group: 'Etiketler',
-      bar: 2, icon: 'balloonNo', key: 'B',
-      def: true, hint: 'Kablo etiketinin yanındaki kırmızı balon numarası çizilir; bu sayı Bağlantı Listesi\'ndeki "#" sütunuyla aynıdır.'
+      id: 'showWireNumbers', groupKey: 'ui.diag.view.group.labels',
+      bar: 2, icon: 'balloonNo', key: 'B', def: true
     },
     {
-      id: 'showPinNumbers', tr: 'Pin Numaralarını Göster', short: 'Pin', group: 'Etiketler',
-      def: true, hint: 'Konektör ve eleman uçlarındaki pin numarası ile sinyal adı gösterilir.'
+      id: 'showPinNumbers', groupKey: 'ui.diag.view.group.labels', def: true
     },
     /* Hedef gösterimi kablaj çizimlerinin klasik "from-to" bilgisidir: pinin
      * yanında karşı ucun kısa adı yazılır. Varsayılanı KAPALI, çünkü kalabalık
      * projelerde kutuların içini doldurur. */
     {
-      id: 'showDestinations', tr: 'Hedefleri Göster', short: 'Hedef', group: 'Etiketler',
-      bar: 6, icon: 'destination', key: 'D',
-      def: false, hint: 'Her uca bağlı kablonun karşı ucu, pinin yanında kısa biçimde yazılır (ör. → J2-5).'
+      id: 'showDestinations', groupKey: 'ui.diag.view.group.labels',
+      bar: 6, icon: 'destination', key: 'D', def: false
     },
     /* Eleman ID'si de çubuktan indirildi: hata ayıklama / dış veri eşleştirme
      * aracı, günlük çizim işinde çevrilmiyor. Kısayolu (I) ve paneldeki yeri
      * duruyor. */
     {
-      id: 'showComponentIds', tr: 'Eleman ID\'lerini Göster', short: 'ID', group: 'Etiketler',
-      icon: 'hash', key: 'I',
-      def: false, hint: 'Ref Des yanında öğenin iç kimliği (id) görünür — hata ayıklama ve dış veri eşleştirmesi için.'
+      id: 'showComponentIds', groupKey: 'ui.diag.view.group.labels',
+      icon: 'hash', key: 'I', def: false
     },
     {
-      id: 'showWarnings', tr: 'Uyarıları Göster', short: 'Uyarı', group: 'Uyarılar',
-      bar: 7, icon: 'warnCircle', key: 'W',
-      def: false, hint: 'Kural denetiminde (DRC) bulgusu olan öğeler kanvasta uyarı rozetiyle işaretlenir.'
+      id: 'showWarnings', groupKey: 'ui.diag.view.group.warnings',
+      bar: 7, icon: 'warnCircle', key: 'W', def: false
     }
   ];
+
+  /* GÖRÜNEN ADLAR NEDEN GETTER — LİSTE YENİDEN KURULMUYOR
+   *
+   * app.js (buildViewMenu / buildViewBar) ve testler bu alanları DÜZ METİN
+   * gibi okuyor: o.tr, o.short, o.hint, o.group. Dil değişince listeyi baştan
+   * kurmak, VIEW_OPTIONS'a tutunan her yerin (VIEW_BAR, VIEW_OPT_BY_ID,
+   * app.js'in sakladığı satır referansları) bayatlaması demekti. Getter,
+   * metni OKUNDUĞU AN üretir: nesne kimliği sabit kalır, dil her okumada
+   * güncel olur ve dışarıdaki hiçbir çağıranın değişmesi gerekmez.
+   *
+   * 'tr' alan adı BİLEREK korundu; artık "Türkçe metin" değil "gösterilecek
+   * ad" anlamına geliyor. Yeniden adlandırmak app.js'i ve altı testi birden
+   * kırardı, kazancı ise yalnızca isim güzelliği olurdu. */
+  VIEW_OPTIONS.forEach((o) => {
+    const base = 'ui.diag.view.' + o.id + '.';
+    Object.defineProperty(o, 'tr', { enumerable: true, get: () => T(base + 'name') });
+    Object.defineProperty(o, 'short', { enumerable: true, get: () => T(base + 'short') });
+    Object.defineProperty(o, 'hint', { enumerable: true, get: () => T(base + 'hint') });
+    Object.defineProperty(o, 'group', { enumerable: true, get: () => T(o.groupKey) });
+  });
 
   const VIEW_OPT_BY_ID = {};
   VIEW_OPTIONS.forEach((o) => { VIEW_OPT_BY_ID[o.id] = o; });
@@ -236,10 +852,40 @@
     Object.keys(obj).forEach((k) => {
       if (VIEW_OPT_BY_ID[k]) viewOpts[k] = !!obj[k];
     });
+
+    /* ---- Tek seferlik taşıma: highlightNets varsayılanı açıldı ----
+     *
+     * `def` değişikliği YALNIZ yeni kullanıcıya ulaşır: burada kayıtlı değer
+     * varsayılanı ezer. v2.13.0'a kadar bu anahtar kapalı varsayılandı, yani
+     * uygulamayı bir kez açmış herkesin diskinde `false` yazılı ve varsayılanı
+     * açmak onlarda HİÇBİR ŞEY değiştirmezdi — kullanıcı özelliğin
+     * eklenmediğini görmeye devam ederdi.
+     *
+     * Taşıma bir kez çalışır ve kendi bayrağını yazar. Bayrak ayrı tutuluyor
+     * ki kullanıcı bundan SONRA anahtarı bilerek kapatırsa kapalı kalsın —
+     * her açılışta tercihi geri ezmek, ayarı yok saymak olurdu. */
+    if (!obj[NET_HL_MIGRATED]) {
+      viewOpts.highlightNets = true;
+      /* DEĞERİN KENDİSİ de diske yazılır, yalnız bayrak değil. Yalnız bayrak
+       * yazılsaydı: ikinci açılışta diskteki `false` yine okunur, bayrak zaten
+       * konmuş olduğu için taşıma bir daha çalışmaz ve anahtar sessizce geri
+       * kapanırdı — kullanıcı özelliği bir kez görüp bir daha göremezdi. */
+      obj.highlightNets = true;
+      obj[NET_HL_MIGRATED] = true;
+      try { localStorage.setItem(VIEW_OPT_KEY, JSON.stringify(obj)); } catch (e) { /* yoksay */ }
+    }
   }
 
   function saveViewOptions() {
-    try { localStorage.setItem(VIEW_OPT_KEY, JSON.stringify(viewOpts)); } catch (e) { /* yoksay */ }
+    /* Taşıma bayrakları KORUNUR. viewOpts yalnızca görünüm anahtarlarını tutar;
+     * düz kaydetmek bayrağı düşürürdü ve bir sonraki açılışta taşıma yeniden
+     * çalışıp kullanıcının BİLEREK kapattığı anahtarı geri açardı. Yani ayar
+     * kaydedilir gibi görünüp her açılışta geri gelirdi — kullanıcının en çok
+     * güvenini sarsan kusur türü. */
+    const out = {};
+    Object.keys(viewOpts).forEach((k) => { out[k] = !!viewOpts[k]; });
+    out[NET_HL_MIGRATED] = true;
+    try { localStorage.setItem(VIEW_OPT_KEY, JSON.stringify(out)); } catch (e) { /* yoksay */ }
   }
 
   /* Bilinmeyen anahtar adı false döndürür — çağıran taraf çökmez. */
@@ -492,29 +1138,370 @@
     return false;
   }
 
-  /* Kablonun eğrisi ile drawWire aynı formülü kullanır; kement testi eğriyi
-   * örnekleyip parça parça dikdörtgenle kesiştirir. */
-  function wireCurve(state, w) {
+  /* ================= Kablo güzergâhı (ortogonal / Manhattan) =================
+   *
+   * v2.15.0'a kadar her kablo TEK BİR KÜBİK BEZIER'di: uçlardan normal yönünde
+   * çıkan iki denetim noktası ve arada serbest bir eğri. Kullanıcının itirazı
+   * şuydu: "netler oval hareket etmesin, muntazam dursun". Elektrik şeması
+   * geleneği de bunu ister — hatlar dik açılı gider, paralel damarlar birbirine
+   * eşit aralıkla hizalanır.
+   *
+   * REDDEDİLEN ALTERNATİF: bezier'i bırakıp denetim noktalarını sertleştirmek
+   * (ör. c1/c2'yi köşelere yaklaştırmak). İki geometriyi bir arada tutmak
+   * demekti: etiket / ölçü / balon konumu `t` parametresiyle EĞRİ ÜZERİNDEN
+   * bulunuyor, isabet alanı eğriyi örnekliyor, büküm örgüsü iki eğriyi
+   * karıştırıyor. Yol kırık çizgiye dönüşünce bunların hepsi yanlış yere
+   * düşerdi. Bu yüzden geometri BAŞTAN yazıldı: tek kaynak artık bir NOKTA
+   * DİZİSİDİR (polyline); çizim, etiket, isabet ve örgü hepsi ondan türer.
+   *
+   * Yol şeması (tipik hâl — iki uç da yatay çıkıyor):
+   *     uçtan STUB kadar yatay çık → ara kanalda dikey in/çık → yatay gir
+   * Köşeler sabit yarıçaplı YAY ile yuvarlatılır (bkz. routePathD).
+   */
+
+  /* Uçtan dik çıkış boyu: hat, kutunun kenarından hemen kıvrılmasın. */
+  const ROUTE_STUB = 24;
+  /* Köşe yayı yarıçapı. SABİTTİR — yol uzunluğuyla ya da kutu boyuyla
+   * ölçeklenmez: köşelerin bir kısmı geniş bir kısmı dar olsaydı şema
+   * "muntazam" durmazdı, istenen tam olarak buydu. */
+  const ROUTE_CORNER_R = 9;
+  /* Aynı koridordan geçen damarların ara kanaldaki SABİT aralığı. Gövde 2.4 px,
+   * isabet alanı 14 px; 16 px ikisini de rahat ayırır. */
+  const ROUTE_LANE_GAP = 16;
+  /* Karşılıklı olmayan uçlarda hattın kutunun etrafından dolaşma payı. */
+  const ROUTE_DETOUR = 34;
+  /* İki koordinat bu farkın altındaysa AYNI sayılır (eş doğrultu / çakışma). */
+  const ROUTE_EPS = 0.5;
+
+  function waypointsOf(w) {
+    return HSchema.wireWaypoints ? HSchema.wireWaypoints(w) : [];
+  }
+
+  /* Ucun DIŞA çıkış yönü.
+   *
+   * Konektör pini, eleman ucu ve terminal kutunun bir KENARINDADIR; yön oradan
+   * gelir. Demet noktası (node) ise bir DAİREDİR, sabit kenarı yoktur:
+   * endpointPos ona hep 'left' der, yani ortogonal yolda her kablo soldan
+   * çıkmaya zorlanırdı — sağdaki konektöre giden hat önce sola kıvrılırdı.
+   * Bu yüzden node'un yönü, gideceği KOMŞU NOKTAYA göre belirlenir. */
+  function endpointDir(state, end, toward) {
+    const p = endpointPos(state, end);
+    if (end && end.kind === 'node') {
+      return (toward && toward.x < p.x - ROUTE_EPS) ? { nx: -1, ny: 0 } : { nx: 1, ny: 0 };
+    }
+    return normalOf(p.side);
+  }
+
+  /* Yolun DEĞİŞMEZ girdileri: iki uç, çıkış yönleri, çıkış noktaları (stub
+   * sonu) ve elle konmuş ara noktalar. Hem şerit hesabı hem yol üretimi bunun
+   * üzerine kurulur; ikisi ayrı ayrı hesaplasaydı ayrışırlardı. */
+  function routeEnds(state, w) {
     const a = endpointPos(state, w.endA);
     const b = endpointPos(state, w.endB);
-    const na = normalOf(a.side);
-    const nb = normalOf(b.side);
-    const dist = Math.max(46, Math.hypot(b.x - a.x, b.y - a.y) * 0.38);
+    const wps = waypointsOf(w);
+    const na = endpointDir(state, w.endA, wps.length ? wps[0] : b);
+    const nb = endpointDir(state, w.endB, wps.length ? wps[wps.length - 1] : a);
     return {
-      a: a, b: b,
-      c1: { x: a.x + na.nx * dist, y: a.y + na.ny * dist },
-      c2: { x: b.x + nb.nx * dist, y: b.y + nb.ny * dist }
+      a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, na: na, nb: nb,
+      a2: { x: a.x + na.nx * ROUTE_STUB, y: a.y + na.ny * ROUTE_STUB },
+      b2: { x: b.x + nb.nx * ROUTE_STUB, y: b.y + nb.ny * ROUTE_STUB },
+      wps: wps
     };
   }
 
+  /* İki stub ucunu birleştiren ARA KANAL: hangi eksende, nerede.
+   *   { axis: 'x', base }  -> dikey ara parça, x = base
+   *   { axis: 'y', base }  -> yatay ara parça, y = base
+   *   null                 -> kanal gerekmez (düz hat ya da tek köşe)
+   *
+   * `base` yalnızca BAŞLANGIÇ değeridir; aynı koridordaki damarlar buradan
+   * eşit aralıkla ayrılır (bkz. buildLanes). */
+  function channelOf(e) {
+    const hh = e.na.ny === 0 && e.nb.ny === 0;
+    const vv = e.na.nx === 0 && e.nb.nx === 0;
+    if (hh) {
+      if (Math.abs(e.a2.y - e.b2.y) < ROUTE_EPS) return null;   /* düz yatay hat */
+      const facing = e.na.nx * e.nb.nx < 0;
+      const room = facing && ((e.na.nx > 0 && e.b2.x - e.a2.x > ROUTE_EPS) ||
+        (e.na.nx < 0 && e.a2.x - e.b2.x > ROUTE_EPS));
+      if (room) return { axis: 'x', base: (e.a2.x + e.b2.x) / 2 };
+      if (!facing) {
+        /* İki uç AYNI yöne bakıyor (ör. ikisi de sağdan çıkıyor): hat, en
+         * dıştaki ucun ötesinden dolanır. */
+        const out = e.na.nx > 0
+          ? Math.max(e.a2.x, e.b2.x) + ROUTE_STUB
+          : Math.min(e.a2.x, e.b2.x) - ROUTE_STUB;
+        return { axis: 'x', base: out };
+      }
+      /* Karşılıklı ama arada yer yok (uçlar birbirini geçmiş): alttan dolan. */
+      return { axis: 'y', base: Math.max(e.a2.y, e.b2.y) + ROUTE_DETOUR };
+    }
+    if (vv) {
+      if (Math.abs(e.a2.x - e.b2.x) < ROUTE_EPS) return null;   /* düz dikey hat */
+      const facing = e.na.ny * e.nb.ny < 0;
+      const room = facing && ((e.na.ny > 0 && e.b2.y - e.a2.y > ROUTE_EPS) ||
+        (e.na.ny < 0 && e.a2.y - e.b2.y > ROUTE_EPS));
+      if (room) return { axis: 'y', base: (e.a2.y + e.b2.y) / 2 };
+      if (!facing) {
+        const out = e.na.ny > 0
+          ? Math.max(e.a2.y, e.b2.y) + ROUTE_STUB
+          : Math.min(e.a2.y, e.b2.y) - ROUTE_STUB;
+        return { axis: 'y', base: out };
+      }
+      return { axis: 'x', base: Math.max(e.a2.x, e.b2.x) + ROUTE_DETOUR };
+    }
+    return null;   /* karışık (biri yatay biri dikey): tek köşe yeter */
+  }
+
+  /* Yola, hedefe YATAY+DİKEY iki parçayla ulaşan bir köşe ekler.
+   * `horizFirst`, gidiş yönünün ekseninde devam edip 180° dönüş üretmemek
+   * içindir. */
+  function pushOrth(pts, q, horizFirst) {
+    const cur = pts[pts.length - 1];
+    const dx = Math.abs(cur.x - q.x), dy = Math.abs(cur.y - q.y);
+    if (dx >= ROUTE_EPS && dy >= ROUTE_EPS) {
+      pts.push(horizFirst ? { x: q.x, y: cur.y } : { x: cur.x, y: q.y });
+    }
+    pts.push(q);
+  }
+
+  /* Yolun SON gerçek hareketinin ekseni (yatay mı?). Sıfır boylu parçalar
+   * atlanır; yoksa iki eş nokta "yön yok" der ve köşe yanlış eksende açılır. */
+  function lastAxisH(pts) {
+    for (let i = pts.length - 1; i > 0; i--) {
+      if (Math.abs(pts[i].x - pts[i - 1].x) > ROUTE_EPS) return true;
+      if (Math.abs(pts[i].y - pts[i - 1].y) > ROUTE_EPS) return false;
+    }
+    return true;
+  }
+
+  /* Yinelenen ve EŞ DOĞRULTULU ara noktaları atar.
+   * ELLE KONMUŞ noktalar (p.wp != null) asla atılmaz: tutamakları ve
+   * "hangi parçadan sonra hangi ara nokta geliyor" eşlemesi onlara dayanır. */
+  function simplifyRoute(pts) {
+    const uniq = [];
+    pts.forEach((p) => {
+      const last = uniq[uniq.length - 1];
+      if (last && Math.abs(last.x - p.x) < ROUTE_EPS && Math.abs(last.y - p.y) < ROUTE_EPS) {
+        if (p.wp != null) uniq[uniq.length - 1] = p;
+        return;
+      }
+      uniq.push(p);
+    });
+    const out = [];
+    for (let i = 0; i < uniq.length; i++) {
+      const p = uniq[i];
+      if (i > 0 && i < uniq.length - 1 && p.wp == null) {
+        const q = out[out.length - 1], r = uniq[i + 1];
+        const flat = (Math.abs(q.x - p.x) < ROUTE_EPS && Math.abs(p.x - r.x) < ROUTE_EPS) ||
+          (Math.abs(q.y - p.y) < ROUTE_EPS && Math.abs(p.y - r.y) < ROUTE_EPS);
+        if (flat) continue;
+      }
+      out.push(p);
+    }
+    return out;
+  }
+
+  /* Yol noktalarını üretir. `at` verilmişse ara kanalın gerçek konumudur
+   * (şerit kaymış hâli); verilmezse channelOf'un temel değeri kullanılır. */
+  function buildRoutePoints(e, ch, at) {
+    const pts = [{ x: e.a.x, y: e.a.y }, { x: e.a2.x, y: e.a2.y }];
+    if (e.wps.length) {
+      /* ELLE GÜZERGÂH: otomatik kanal devre dışı — kullanıcı nereden
+       * geçeceğini kendisi söylemiştir. Ara noktalar sırayla, aradaki her
+       * geçiş tek köşeyle bağlanır. */
+      e.wps.forEach((wp, i) => {
+        pushOrth(pts, { x: wp.x, y: wp.y, wp: i }, lastAxisH(pts));
+      });
+      /* Son parça, b2'ye ucun EKSENİNE DİK gelir: aksi hâlde b2 -> b adımı
+       * 180° dönüş olurdu (hat kendi üstüne katlanırdı). */
+      pushOrth(pts, { x: e.b2.x, y: e.b2.y }, e.nb.ny === 0);
+    } else if (ch) {
+      const v = at == null ? ch.base : at;
+      if (ch.axis === 'x') {
+        pts.push({ x: v, y: e.a2.y }, { x: v, y: e.b2.y }, { x: e.b2.x, y: e.b2.y });
+      } else {
+        pts.push({ x: e.a2.x, y: v }, { x: e.b2.x, y: v }, { x: e.b2.x, y: e.b2.y });
+      }
+    } else {
+      pushOrth(pts, { x: e.b2.x, y: e.b2.y }, lastAxisH(pts));
+    }
+    pts.push({ x: e.b.x, y: e.b.y });
+    return simplifyRoute(pts);
+  }
+
+  /* ---- Şeritler (lane): demet hâlinde giden damarların hizası ----
+   *
+   * Aynı iki varlık arasındaki tüm kablolar aynı ara kanalı ister; hepsi kendi
+   * orta noktasını kullansaydı dikey parçalar ÜST ÜSTE binerdi (dört damar tek
+   * çizgi gibi görünürdü). Çözüm ikisi birden:
+   *   · HİZA  — koridordaki tüm damarlar TEK bir temel değeri paylaşır
+   *             (üyelerin ortalaması). Bu, averageCurve'ün ortogonal karşılığı.
+   *   · ARALIK— temel değerden ±ROUTE_LANE_GAP katlarıyla simetrik ayrılırlar,
+   *             yani aralık sabittir ve damarlar birbirine yapışmaz.
+   *
+   * SIRALAMA KESİŞMEYİ BELİRLER. Aşağı inen damarlarda kaynak y'si BÜYÜK olan
+   * en içteki (temele en yakın) şeridi almalıdır; tersi olursa her damarın
+   * yatay parçası bir alttakinin dikey parçasını keser. Yukarı çıkanlarda kural
+   * simetriktir. Karışık yönlü koridorda bu bir SEZGİDİR, kesişmesizlik garanti
+   * değildir — iki damar birbirinin içine geçmişse kesişme geometrik olarak
+   * kaçınılmazdır.
+   *
+   * REDDEDİLEN ALTERNATİF: kesişme sayısını enküçükleyen genel bir sıralama
+   * (kanal atama / permütasyon araması). Doğru sonuç verirdi ama koridor başına
+   * O(k!) ya da en iyi hâlde O(k² log k); sürükleme sırasında renderSvg HER
+   * FARE HAREKETİNDE koşuyor, oraya arama sığmaz. */
+  function laneSortKey(e, axis) {
+    const s0 = axis === 'x' ? e.a2.y : e.a2.x;
+    const s1 = axis === 'x' ? e.b2.y : e.b2.x;
+    return s1 > s0 ? -s0 : s0;
+  }
+
+  /* Koridor kimliği: kablonun bağlandığı İKİ VARLIK (pin değil) + kanal ekseni.
+   * Pin düzeyinde ayırmak her damara ayrı koridor verirdi, yani hiç hizalama
+   * olmazdı; asıl istenen "aynı iki kutu arasında giden damarlar" kümesidir. */
+  function corridorKey(w, axis) {
+    return axis + '|' + [endKeyOf(w.endA), endKeyOf(w.endB)].sort().join('~');
+  }
+
+  function buildLanes(state) {
+    const out = {};
+    const groups = new Map();
+    (state.wires || []).forEach((w, i) => {
+      const e = routeEnds(state, w);
+      if (e.wps.length) return;                 /* elle güzergâh şeride girmez */
+      const ch = channelOf(e);
+      if (!ch) return;                          /* düz hat: kanal yok */
+      const key = corridorKey(w, ch.axis);
+      const list = groups.get(key) || (groups.set(key, []), groups.get(key));
+      list.push({ id: w.id, base: ch.base, key: laneSortKey(e, ch.axis), i: i });
+    });
+    groups.forEach((list) => {
+      const base = list.reduce((a, x) => a + x.base, 0) / list.length;
+      /* Proje sırası eşitlik bozucudur: aynı anahtarlı iki damar her karede
+       * aynı şeride düşsün (yoksa çizim titrerdi). */
+      list.sort((p, q) => (p.key - q.key) || (p.i - q.i));
+      const n = list.length;
+      list.forEach((x, k) => { out[x.id] = base + (k - (n - 1) / 2) * ROUTE_LANE_GAP; });
+    });
+    return out;
+  }
+
+  /* ---- Kare önbelleği ----
+   *
+   * renderSvg her fare hareketinde koşuyor ve tek karede güzergâh en az üç kez
+   * soruluyor (çizim, etiket yerleşimi, isabet). Şerit haritası da koridor
+   * başına sıralama içeriyor. İkisi de KARE BAŞINA BİR KEZ hesaplanır;
+   * netCache / layoutCache ile birebir aynı desen — geçerlilik penceresi tek
+   * karedir, renderSvg başında düşer. State'i değiştiren her yol zaten
+   * render'dan geçer. */
+  let routeLanes = null;
+  let routeCache = null;
+
+  function invalidateRoutes() {
+    routeLanes = null;
+    routeCache = null;
+  }
+
+  function laneMap(state) {
+    if (!routeLanes) routeLanes = buildLanes(state);
+    return routeLanes;
+  }
+
+  /* Kablonun güzergâhı: { pts, a, b, na, nb }. pts[i].wp, o noktanın kaçıncı
+   * ELLE KONMUŞ ara nokta olduğunu söyler (yoksa tanımsız). */
+  function wireRoute(state, w) {
+    if (!routeCache) routeCache = new Map();
+    const hit = routeCache.get(w.id);
+    if (hit) return hit;
+    const e = routeEnds(state, w);
+    const ch = e.wps.length ? null : channelOf(e);
+    const at = ch ? laneMap(state)[w.id] : null;
+    const rt = {
+      a: e.a, b: e.b, na: e.na, nb: e.nb,
+      pts: buildRoutePoints(e, ch, at)
+    };
+    routeCache.set(w.id, rt);
+    return rt;
+  }
+
+  function wireRoutePoints(state, w) {
+    return wireRoute(state, w).pts;
+  }
+
+  /* ---- Yol -> SVG 'd' ----
+   *
+   * Parçalar L, köşeler A (yay). Yay bilerek seçildi: Q (kısa bezier) ile de
+   * yuvarlanabilirdi ama o zaman "bu yolda eğik parça var mı" sorusu gözle de
+   * testle de yanıtlanamazdı — L'lerin hepsinin eksene paralel olması,
+   * ortogonalliğin makine ile doğrulanabilir kanıtıdır.
+   *
+   * Yarıçap, iki komşu parçanın YARISINI geçmeyecek şekilde kısılır; kısa
+   * parçalarda yaylar birbirinin içine girip yolu ters çevirirdi. */
+  function routePathD(pts, radius) {
+    if (!pts || !pts.length) return '';
+    const f = (v) => (Math.round(v * 100) / 100);
+    if (pts.length < 2) return 'M ' + f(pts[0].x) + ' ' + f(pts[0].y);
+    const r0 = radius == null ? ROUTE_CORNER_R : radius;
+    let d = 'M ' + f(pts[0].x) + ' ' + f(pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1], p = pts[i], p1 = pts[i + 1];
+      const l0 = Math.hypot(p.x - p0.x, p.y - p0.y);
+      const l1 = Math.hypot(p1.x - p.x, p1.y - p.y);
+      const r = Math.min(r0, l0 / 2, l1 / 2);
+      if (!(r > 0.6)) { d += ' L ' + f(p.x) + ' ' + f(p.y); continue; }
+      const u0 = { x: (p.x - p0.x) / l0, y: (p.y - p0.y) / l0 };
+      const u1 = { x: (p1.x - p.x) / l1, y: (p1.y - p.y) / l1 };
+      const sx = p.x - u0.x * r, sy = p.y - u0.y * r;
+      const tx = p.x + u1.x * r, ty = p.y + u1.y * r;
+      /* Dönüş yönü: çapraz çarpımın işareti. Ekran ekseni y AŞAĞI baktığı için
+       * pozitif çapraz = saat yönü = sweep 1. */
+      const cross = u0.x * u1.y - u0.y * u1.x;
+      d += ' L ' + f(sx) + ' ' + f(sy) +
+        ' A ' + f(r) + ' ' + f(r) + ' 0 0 ' + (cross > 0 ? 1 : 0) + ' ' + f(tx) + ' ' + f(ty);
+    }
+    const e = pts[pts.length - 1];
+    return d + ' L ' + f(e.x) + ' ' + f(e.y);
+  }
+
+  function wireRoutePath(state, w) {
+    return routePathD(wireRoute(state, w).pts, ROUTE_CORNER_R);
+  }
+
+  /* ---- Kırık çizgi üzerinde yay uzunluğuyla örnekleme ----
+   *
+   * Etiket / ölçü / balon konumu ve büküm örgüsü hâlâ `t ∈ [0,1]` ile
+   * soruluyor (planWireLabels'ın aday listesi buna dayanıyor). Bezier'in
+   * doğal parametresi gitti; yerine YAY UZUNLUĞU parametresi geldi — üstelik
+   * bu daha iyisi: bezier'de t=0.5 eğrinin ortası DEĞİLDİ, burada tam ortası. */
+  function polySampler(pts) {
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) {
+      cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    }
+    const total = cum[cum.length - 1];
+    return function (t) {
+      if (!pts.length) return { x: 0, y: 0 };
+      if (pts.length === 1 || !(total > 0)) return { x: pts[0].x, y: pts[0].y };
+      const d = Math.min(total, Math.max(0, t * total));
+      let i = 1;
+      while (i < cum.length - 1 && cum[i] < d) i++;
+      const seg = cum[i] - cum[i - 1];
+      const f = seg > 0 ? (d - cum[i - 1]) / seg : 0;
+      return {
+        x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f,
+        y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f
+      };
+    };
+  }
+
+  /* Kement testi: yol zaten parça parça; örneklemeye gerek yok, doğrudan
+   * kesiştirilir (eski bezier sürümünde 24 örnek gerekiyordu). */
   function wireHitsRect(state, w, r) {
-    const cv = wireCurve(state, w);
-    let prev = null;
-    for (let i = 0; i <= 24; i++) {
-      const p = bezierAt(cv.a, cv.c1, cv.c2, cv.b, i / 24);
-      if (pointInRect(p, r)) return true;
-      if (prev && segHitsRect(prev, p, r)) return true;
-      prev = p;
+    const pts = wireRoute(state, w).pts;
+    for (let i = 0; i < pts.length; i++) {
+      if (pointInRect(pts[i], r)) return true;
+      if (i && segHitsRect(pts[i - 1], pts[i], r)) return true;
     }
     return false;
   }
@@ -549,6 +1536,11 @@
     if (inlineEdit && !next.some((s) => s.type === 'connector' && s.id === inlineEdit.connId)) {
       inlineEdit = null;
     }
+    /* Kurulmuş ama henüz mouseup'ını beklemekte olan TEK TIK düzenlemesi de
+     * düşer. "Zaten seçili olana tıklandı" varsayımı seçim değişince geçersiz
+     * olur; düşürülmezse mouseup, ARTIK SEÇİLİ OLMAYAN konektörde bir giriş
+     * alanı açardı (sahipsiz kutu). */
+    disarmInline();
     selections = next;
     if (changed && onSelectionChange) onSelectionChange(selections[0] || null);
     render();
@@ -1001,7 +1993,8 @@
       if (s && s !== '?') parts.push(destShorten(s));
     }
     if (!parts.length) return '';
-    if (list.length > 2) return '→ ' + list.length + ' uç';
+    if (list.length > 2) return T('ui.diag.dest.more', { n: list.length });
+    /* parts KULLANICI verisidir (uçların kısa adları) — çevrilmez. */
     return '→ ' + parts.join(', ');
   }
 
@@ -1131,9 +2124,11 @@
      * BOŞ döner ve kablolu pin onay sorulmadan silinirdi — sessiz veri
      * kaybının tam da kaçınılmak istenen hâli. */
     try { chk = HConnectorFit.pinCountChange(conn, next, entry, { state: state }); } catch (e) { chk = null; }
-    if (!chk) { toast('Pin sayısı değiştirilemedi (uyum modülü yanıt vermedi).', 'warn'); return false; }
+    if (!chk) { toast(T('ui.diag.toast.pin.noModule'), 'warn'); return false; }
     if (chk.allowed === false) {
-      toast(chk.warning || 'Bu konektörde pin sayısı değiştirilemiyor.', 'warn');
+      /* chk.warning core/connectorfit.js'in HAZIR cümlesidir (başka modül):
+       * aynı işlem denetçiden yapıldığında kullanıcı farklı metin okumamalı. */
+      toast(chk.warning || T('ui.diag.toast.pin.fixed'), 'warn');
       return false;
     }
 
@@ -1150,12 +2145,12 @@
     if (wired.length) {
       const shown = wired.slice(0, 8).map((x) => '  · ' + pinLostLabel(x)).join('\n');
       const ok = askConfirm(
-        (chk.warning || (conn.refDes + ': pin sayısı ' + cur + ' → ' + next)) +
-        '\n\nKablosu olan ve silinecek pinler:\n' + shown +
+        (chk.warning || T('ui.diag.confirm.pin.head', { ref: conn.refDes, cur: cur, next: next })) +
+        '\n\n' + T('ui.diag.confirm.pin.wired') + '\n' + shown +
         (wired.length > 8 ? '\n  … (+' + (wired.length - 8) + ')' : '') +
-        (cleared.length ? '\n\nAyrıca temizlenecek alanlar: ' + cleared.join(', ') : '') +
-        '\n\nDevam edilsin mi?');
-      if (!ok) { toast('Pin sayısı değiştirilmedi.'); return false; }
+        (cleared.length ? '\n\n' + T('ui.diag.confirm.pin.cleared', { list: cleared.join(', ') }) : '') +
+        '\n\n' + T('ui.diag.confirm.pin.go'));
+      if (!ok) { toast(T('ui.diag.toast.pin.unchanged')); return false; }
     }
 
     /* wires yalnızca ONAY ALINDIYSA 'delete' olur. Verilmediğinde şema kendi
@@ -1167,7 +2162,7 @@
       wires: wired.length ? 'delete' : undefined
     });
     if (!res || !res.ok) {
-      toast((res && res.warning) || 'Pin sayısı değiştirilemedi.', 'warn');
+      toast((res && res.warning) || T('ui.diag.toast.pin.failed'), 'warn');
       return false;
     }
     if (!res.changed) return false;
@@ -1179,20 +2174,31 @@
     /* Sonuç, onay penceresi görmeyen yolda da söylenir (kablosuz pin silme). */
     const removed = Array.isArray(res.removedWires) ? res.removedWires : [];
     const resCleared = clearedLabels(res.clearedFields);
-    const bits = [conn.refDes + ' → ' + HSchema.signalPins(conn).length + ' pin'];
-    if (removed.length) bits.push(removed.length + ' kablo silindi');
-    if (res.detached && resCleared.length) bits.push('temizlenen: ' + resCleared.join(', '));
+    const bits = [T('ui.diag.toast.pin.count', { ref: conn.refDes, n: HSchema.signalPins(conn).length })];
+    if (removed.length) bits.push(T('ui.diag.toast.pin.wiresDeleted', { n: removed.length }));
+    if (res.detached && resCleared.length) bits.push(T('ui.diag.toast.pin.cleared', { list: resCleared.join(', ') }));
     toast(bits.join(' · '), (removed.length || res.detached) ? 'warn' : null);
     return true;
   }
 
   /* ---- Cinsiyet rozeti ---- */
 
-  const GENDER_SHORT = { pin: 'Pin', socket: 'Soket', herm: 'Herm' };
+  const GENDER_KEY = {
+    pin: 'ui.diag.gender.pin',
+    socket: 'ui.diag.gender.socket',
+    herm: 'ui.diag.gender.herm'
+  };
 
   function genderKey(conn) {
     const id = conn && conn.gender;
-    return GENDER_SHORT[id] ? id : 'pin';
+    return GENDER_KEY[id] ? id : 'pin';
+  }
+
+  /* Cinsiyetin TAM adı şemadan O DİLDE okunur; rozetteki kısa ad buradadır
+   * (şemada kısa karşılık yok, rozet dar bir alan). */
+  function genderName(id) {
+    return HSchema.labelIn ? HSchema.labelIn(HSchema.GENDERS, id, uiLang())
+      : HSchema.labelOf(HSchema.GENDERS, id);
   }
 
   /* Tek tıkla sıradaki cinsiyete geçer. Üç değer olduğu için açılır liste
@@ -1207,7 +2213,7 @@
      * yapılan düzenlemeyi "eksik" hâle getirirdi. */
     conn.pins.forEach((p) => { if (!p.isShell) p.contactType = conn.gender === 'socket' ? 'socket' : 'pin'; });
     onChange('cinsiyet');
-    toast(conn.refDes + ' → ' + HSchema.labelOf(HSchema.GENDERS, conn.gender));
+    toast(conn.refDes + ' → ' + genderName(conn.gender));
   }
 
   function drawGenderBadge(parent, conn, x, y) {
@@ -1223,10 +2229,9 @@
       el('path', { d: 'M ' + (x + 6.8) + ' ' + cy + ' A 4.2 4.2 0 0 1 ' + (x + 15.2) + ' ' + cy + ' Z', class: 'gender-half' }, b);
     }
     const t = el('text', { x: x + 20, y: y + STRIP_H / 2 + 3.6, class: 'strip-text' }, b);
-    t.textContent = GENDER_SHORT[gk];
+    t.textContent = T(GENDER_KEY[gk]);
     t.style.pointerEvents = 'none';
-    el('title', {}, b).textContent = 'Cinsiyet: ' + HSchema.labelOf(HSchema.GENDERS, conn.gender)
-      + ' — tıklayınca sıradakine geçer (Pin → Soket → Hermafrodit)';
+    el('title', {}, b).textContent = T('ui.diag.tip.gender', { name: genderName(conn.gender) });
     /* mousedown yutulur: aksi hâlde kutu seçimi / sürükleme tetiklenirdi. */
     b.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); });
     b.addEventListener('click', (e) => { e.stopPropagation(); cycleGender(conn); });
@@ -1254,13 +2259,14 @@
       /* GEREKÇE ZORUNLU: sönük bir düğme, sebebi söylenmezse kusur gibi
        * görünür. connectorfit gerekçe verirse o kullanılır, vermezse
        * kütüphane kaydından okunabilir olanı yazılır. */
-      tip = lim.reason || ('Bu kütüphane kaydı sabit pin sayılıdır'
-        + (lim.min === lim.max && lim.min != null ? ' (' + lim.min + ')' : '') + '.');
+      tip = lim.reason || ((lim.min === lim.max && lim.min != null)
+        ? T('ui.diag.tip.pc.fixedN', { n: lim.min })
+        : T('ui.diag.tip.pc.fixed'));
     } else if (target === cur) {
-      tip = dir < 0 ? ('Alt sınır: ' + lim.min + ' pin.') : ('Üst sınır: ' + lim.max + ' pin.');
+      tip = dir < 0 ? T('ui.diag.tip.pc.min', { n: lim.min }) : T('ui.diag.tip.pc.max', { n: lim.max });
     } else {
-      tip = (dir < 0 ? 'Bir pin azalt' : 'Bir pin artır') + ' (' + cur + ' → ' + target + ')';
-      if (snap && snap.length) tip += '. Shift ile standart sayıya atlar: ' + snap.join(', ') + '.';
+      tip = T(dir < 0 ? 'ui.diag.tip.pc.dec' : 'ui.diag.tip.pc.inc', { cur: cur, next: target });
+      if (snap && snap.length) tip += ' ' + T('ui.diag.tip.pc.snap', { list: snap.join(', ') });
     }
     el('title', {}, b).textContent = tip;
 
@@ -1290,8 +2296,9 @@
     }, gc);
     v.textContent = String(cur);
     v.style.pointerEvents = 'none';
-    el('title', {}, gc).textContent = 'Sinyal pini sayısı: ' + cur
-      + (lim.fixed ? ' (kütüphane kaydı sabit)' : ' — sınırlar: ' + lim.min + '…' + lim.max);
+    el('title', {}, gc).textContent = lim.fixed
+      ? T('ui.diag.tip.pc.countFixed', { n: cur })
+      : T('ui.diag.tip.pc.countRange', { n: cur, min: lim.min, max: lim.max });
     drawPinStepBtn(gc, conn, x0 + total - PC_BTN_W, y, 1, cur, lim);
     return gc;
   }
@@ -1342,34 +2349,174 @@
     return hit;
   }
 
+  /* ---- TEK TIKLA DÜZENLEME ----
+   *
+   * İSTEK: "çift tık değil, tek tık açsın." SORUN: kanvasta tek tık zaten
+   * DÖRT iş yapıyor ve hiçbiri kaybolamaz:
+   *   1) konektörü SEÇER (ve seçim net vurgusunu tetikler),
+   *   2) başlıktan basılı tutup çekmek kutuyu TAŞIR,
+   *   3) pin NOKTASINDA kablo çizimini başlatır,
+   *   4) boşlukta kement (marquee) seçimi başlatır.
+   * Metin alanlarına koşulsuz "tek tık = düzenle" koymak 1 ve 2'yi öldürür:
+   * konektöre yaklaşan her tıklama giriş alanı açar, kutu seçilemez ve
+   * taşınamaz olurdu.
+   *
+   * TARTILAN SEÇENEKLER
+   *   (a) Koşulsuz tek tık — yukarıdaki nedenle elendi.
+   *   (b) Değiştirici tuş (Alt+tık) — kullanıcı "tek tık" istedi, gizli bir
+   *       tuş kombinasyonu isteği karşılamıyor; üstelik keşfedilebilir değil.
+   *   (c) Ayrı bir "düzenle" kalemi düğmesi — seçili konektörün üstündeki
+   *       şerit zaten dolu, her metin alanı için ayrı bir kalem çizimi
+   *       okunmaz hâle getirirdi.
+   *   (d) SEÇİLİ OLANA TEK TIK  ← seçilen.
+   *
+   * (d) NEDEN: dosya gezginlerindeki yeniden adlandırmanın kalıbı budur —
+   * ilk tık seçer, seçili öğenin adına yapılan İKİNCİ tık (hızlı olmak
+   * zorunda değil) düzenlemeyi açar. Seçili DEĞİLKEN metin alanı sıradan bir
+   * seçim/sürükleme yüzeyidir; yani 1-4 arası davranışların hiçbiri
+   * kaybolmaz, yalnızca "zaten seçili" durumunda bir yetenek eklenir.
+   *
+   * EK KOŞUL — TEK ÖĞE SEÇİLİ OLMALI: çoklu seçimde başlığa tıklamak seçimi
+   * tıklanan öğeye indirger (bkz. onDragEnd). Aynı tıklamanın hem seçimi
+   * daraltıp hem giriş alanı açması iki iş birden yapardı; çoklu seçimden
+   * çıkan kullanıcı düzenleme beklemiyor.
+   *
+   * SÜRÜKLEME KORUMASI: karar MOUSEDOWN'da değil MOUSEUP'ta verilir. Basılı
+   * tutup DRAG_THRESHOLD (5 px) kadar hareket edildiği anda kurulum iptal
+   * olur — o bir sürüklemedir. Eşik sürüklemeninkiyle AYNI sabittir; iki
+   * ayrı eşik olsaydı arada "ne taşıyan ne düzenleyen" ölü bir bant kalırdı.
+   */
+  let armedInline = null;      /* { target, sx, sy } — mouseup'ı bekleyen tık */
+
+  function disarmInline() {
+    if (!armedInline) return;
+    armedInline = null;
+    document.removeEventListener('mousemove', onArmedInlineMove);
+    document.removeEventListener('mouseup', onArmedInlineUp);
+  }
+
+  function onArmedInlineMove(e) {
+    if (!armedInline) return;
+    if (Math.hypot(e.clientX - armedInline.sx, e.clientY - armedInline.sy) >= DRAG_THRESHOLD) {
+      disarmInline();          /* sürükleme başladı: düzenleme AÇILMAZ */
+    }
+  }
+
+  function onArmedInlineUp() {
+    const a = armedInline;
+    disarmInline();
+    if (a) openInline(a.target);
+  }
+
+  /* Tek tık düzenlemesi bu konektör için geçerli mi? */
+  function inlineClickReady(connId) {
+    return selections.length === 1 && isSelected('connector', connId);
+  }
+
+  function armInlineClick(evt, target) {
+    disarmInline();
+    armedInline = { target: target, sx: evt.clientX, sy: evt.clientY };
+    document.addEventListener('mousemove', onArmedInlineMove);
+    document.addEventListener('mouseup', onArmedInlineUp);
+  }
+
+  /* Bir metin alanının mousedown'ı için ORTAK karar noktası.
+   *
+   * `fallback` alanın eski davranışıdır (başlıkta startDrag, pin satırında
+   * selectFromEvent) ve HER ZAMAN çalışır — düzenleme kurulumu onun ÜSTÜNE
+   * eklenir, yerine geçmez. Seçme ve taşımanın bozulmamasının sebebi budur.
+   *
+   * Çift tık yolu KORUNDU: seçili olmayan bir konektörün başlığına çift tık
+   * hâlâ doğrudan düzenleme açar (eski kullanıcı alışkanlığı) ve `isDoubleTap`
+   * mantıksal-hedef gerekçesi (bkz. üstteki blok) aynen geçerlidir. */
+  function textFieldMouseDown(evt, connId, tapKey, target, fallback) {
+    if (evt.button !== 0) { fallback(evt); return; }
+    if (isDoubleTap(tapKey)) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      disarmInline();
+      openInline(target);
+      return;
+    }
+    const ready = inlineClickReady(connId);
+    fallback(evt);
+    if (ready) armInlineClick(evt, target);
+  }
+
+  /* Kaba metin genişliği tahmini (başlıktaki Ref Des / Ad ayrımı için).
+   *
+   * NEDEN GERÇEK ÖLÇÜM (getComputedTextLength) DEĞİL: doğru değer ancak düğüm
+   * belgeye eklendikten ve düzen hesaplandıktan sonra gelir; çizim döngüsünün
+   * ortasında çağırmak her karede zorla yeniden akış (reflow) tetikler ve
+   * renderSvg sürükleme sırasında her mousemove'da koşuyor — kare düşerdi.
+   * Ayrıca sahte DOM ile sınanamazdı.
+   *
+   * TAHMİN BİLEREK CÖMERTTİR (üstten tahmin): eksik tahmin iki yazının
+   * ÜST ÜSTE binmesi demektir; fazla tahmin yalnızca birkaç piksel geniş bir
+   * boşluk bırakır. Yanlış olacaksa zararsız yönde yanılsın. */
+  const W_NARROW = ' ilj|!.,:;\'`()[]{}I1·';
+  const W_WIDE = 'MWmw@%';
+
+  function textWidth(s, px) {
+    const str = String(s == null ? '' : s);
+    let u = 0;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charAt(i);
+      u += W_NARROW.indexOf(ch) >= 0 ? 0.36 : (W_WIDE.indexOf(ch) >= 0 ? 0.95 : 0.64);
+    }
+    return u * (px || 12);
+  }
+
+  /* app.css `.conn-title-text` ile AYNI olmalı; tahmin oradaki punto üzerinden
+   * yapılıyor. İkisi ayrışırsa Ref Des ile Ad'ın araları açılır/daralır. */
+  const TITLE_FS = 12;
+  const TITLE_SEP_W = 9;       /* Ref Des ile ad arasındaki sabit boşluk */
+
   function inlineIs(connId, field, pinId) {
     return !!inlineEdit && inlineEdit.connId === connId && inlineEdit.field === field
       && (inlineEdit.pinId || null) === (pinId || null);
   }
 
+  /* Her iki kapıda da kurulmuş bir tek-tık beklentisi varsa iptal edilir:
+   * alan zaten açıldığına göre bekleyen mouseup'ın ikinci bir alan açması
+   * (ya da kapanmışı geri açması) anlamsız olurdu. */
   function openInline(target) {
+    disarmInline();
     inlineEdit = target;
     render();
   }
 
   function closeInline() {
+    disarmInline();
     if (!inlineEdit) return;
     inlineEdit = null;
     render();
   }
 
-  /* Tab sırası: başlık (Ref Des) → pinler, konektörün pin sırasıyla.
-   * Ardışık isimlendirme bu yüzden tek elle yapılabiliyor. */
+  /* Tab sırası: Ref Des → Ad/İşlev → pinler, konektörün pin sırasıyla.
+   * Ardışık isimlendirme bu yüzden tek elle yapılabiliyor.
+   *
+   * AD NEDEN REF DES'İN HEMEN ARDINDA: ikisi de başlık çubuğunda, yan yana
+   * duruyor; kullanıcının gözü soldan sağa giderken Tab da aynı yolu
+   * izlemeli. Adı en sona (pinlerden sonra) koymak, kutunun üstündeki bir
+   * alana ancak on pin geçildikten sonra ulaşmak demekti. */
   function inlineTabTarget(conn, cur, dir) {
-    if (cur.field === 'refDes') {
-      if (dir < 0) return null;
+    const firstPin = () => {
       const p = conn.pins[0];
       return p ? { connId: conn.id, field: 'signal', pinId: p.id } : null;
+    };
+    if (cur.field === 'refDes') {
+      if (dir < 0) return null;
+      return { connId: conn.id, field: 'name' };
+    }
+    if (cur.field === 'name') {
+      if (dir < 0) return { connId: conn.id, field: 'refDes' };
+      return firstPin();
     }
     const i = conn.pins.findIndex((p) => p.id === cur.pinId);
     if (i < 0) return null;
     const j = i + dir;
-    if (j < 0) return { connId: conn.id, field: 'refDes' };
+    if (j < 0) return { connId: conn.id, field: 'name' };
     if (j >= conn.pins.length) return null;      /* son pinden sonra kapanır */
     return { connId: conn.id, field: cur.field, pinId: conn.pins[j].id };
   }
@@ -1420,6 +2567,26 @@
     if (nextTarget) openInline(nextTarget); else closeInline();
   }
 
+  /* Ad / İşlev onayı.
+   *
+   * DOĞRULAMA YOK, BİLEREK: Ref Des bir ADRESTİR (benzersiz olmalı, şema
+   * kuralı var), ad ise serbest bir açıklamadır — "Ana Güç Girişi", boş
+   * bırakılabilir, aynı ad iki konektörde olabilir. Denetçideki alan da
+   * (ui/inspector.js "Adı / İşlevi") hiçbir kural uygulamıyor; burada kural
+   * icat etmek iki giriş yolunu birbirinden ayırırdı.
+   *
+   * ETİKET DENETÇİYLE AYNI ('ad'): geri alma listesinde aynı işin kanvastan
+   * mı denetçiden mi yapıldığına göre farklı satır görünmemeli. */
+  function commitName(conn, value, dir) {
+    const v = String(value == null ? '' : value).trim();
+    if (v !== String(conn.name || '')) {
+      conn.name = v;
+      onEdit('ad');
+    }
+    const nextTarget = dir ? inlineTabTarget(conn, { field: 'name' }, dir) : null;
+    if (nextTarget) openInline(nextTarget); else closeInline();
+  }
+
   function commitPinField(conn, pin, field, value, dir) {
     const v = String(value == null ? '' : value).trim();
     if (field === 'num') {
@@ -1451,20 +2618,36 @@
    * DÜŞMEMELİDİR — kullanıcı aradığı konektörü bulamayınca hata sessiz kalır.
    * Bu yüzden çıktı, girdi listesiyle karşılaştırılır ve eksik kalanlar
    * "bilinmiyor" grubuna eklenir. */
-  /* Rozet metni MODÜLÜN sözlüğünden okunur (HConnectorFit.FIT_TR); buradaki
-   * kısa karşılıklar yalnızca modül yokken kullanılır. İki ayrı sözlük
-   * olsaydı denetçi ile kanvas aynı dereceye başka ad verirdi. */
-  const FIT_TR = {
-    exact: 'Tam uyum',
-    common: 'Tipik boy',
-    range: 'Aile destekliyor',
-    unknown: 'Bilinmiyor',
-    mismatch: 'Farklı pin sayısı'
+  /* Uyum derecesinin ROZET metni — kısa olmak zorunda (sabit genişlikte, tek
+   * satırlık alan). Modülün tam ifadesi ("Bu pin sayısını desteklemiyor")
+   * oraya sığmadığı için burada kısaltılmış karşılıklar durur; tam ifade
+   * ipucunda gösterilir (fitLabel). */
+  const FIT_KEY = {
+    exact: 'ui.diag.fit.exact',
+    common: 'ui.diag.fit.common',
+    range: 'ui.diag.fit.range',
+    unknown: 'ui.diag.fit.unknown',
+    mismatch: 'ui.diag.fit.mismatch'
   };
 
+  /* Rozetin KISA metni. */
+  function fitShort(fit) {
+    return FIT_KEY[fit] ? T(FIT_KEY[fit]) : String(fit || '');
+  }
+
+  /* Rozetin ipucundaki TAM ifade.
+   *
+   * Türkçede modülün kendi cümlesi kazanır: derece adları core/connectorfit.js'in
+   * malıdır ve denetçi ile kanvas aynı dereceye başka ad vermemelidir. O modülde
+   * İNGİLİZCE karşılık YOK (ve o dosya bu ajanın kapsamı dışında), bu yüzden
+   * İngilizce arayüzde buradaki sözlük kullanılır. Türkçe metin böylece tek
+   * yerde kalır; iki kopya ayrışamaz. */
   function fitLabel(fit) {
-    const M = window.HConnectorFit && HConnectorFit.FIT_TR;
-    return (M && M[fit]) || FIT_TR[fit] || String(fit || '');
+    if (uiLang() !== 'en') {
+      const M = window.HConnectorFit && HConnectorFit.FIT_TR;
+      if (M && M[fit]) return M[fit];
+    }
+    return fitShort(fit);
   }
 
   /* Grup listesi FIT_ORDER'ı izler; her derece kendi başlığını alır.
@@ -1477,10 +2660,10 @@
    *
    * Boş gruplar çizilmez (filter), yani pratikte iki-üç başlık görünür. */
   const FIT_GROUPS = [
-    { key: 'fit', title: 'Uyan Kayıtlar', fits: ['exact', 'common'] },
-    { key: 'range', title: 'Aile Destekliyor', fits: ['range'] },
-    { key: 'unknown', title: 'Pin Sayısı Bilinmeyen', fits: ['unknown'] },
-    { key: 'other', title: 'Farklı Pin Sayılı', fits: ['mismatch'] }
+    { key: 'fit', titleKey: 'ui.diag.fitgroup.fit', fits: ['exact', 'common'] },
+    { key: 'range', titleKey: 'ui.diag.fitgroup.range', fits: ['range'] },
+    { key: 'unknown', titleKey: 'ui.diag.fitgroup.unknown', fits: ['unknown'] },
+    { key: 'other', titleKey: 'ui.diag.fitgroup.other', fits: ['mismatch'] }
   ];
 
   const DEFAULT_FIT_ORDER = ['exact', 'common', 'range', 'unknown', 'mismatch'];
@@ -1506,7 +2689,7 @@
       const raw = r && r.fit;
       rows.push({
         entry: byId.get(found.id) || found,
-        fit: FIT_TR[raw] ? raw : 'unknown',
+        fit: FIT_KEY[raw] ? raw : 'unknown',
         reason: (r && r.reason) || ''
       });
     };
@@ -1531,7 +2714,7 @@
 
     return FIT_GROUPS.map((g) => ({
       key: g.key,
-      title: g.title,
+      title: T(g.titleKey),
       /* Sıralama KARARLI: aynı uyum derecesindekiler rankLibrary'nin verdiği
        * sırayı korur, yalnızca dereceler arasında sıralanır. */
       items: rows.filter((r) => g.fits.indexOf(r.fit) >= 0)
@@ -1555,51 +2738,130 @@
       class: 'conn-box' + (sel ? ' selected sel-' + genderKey(conn) : '')
     }, g);
     box.addEventListener('mousedown', (e) => selectFromEvent(e, 'connector', conn.id));
-    el('title', {}, box).textContent = conn.refDes
-      + ' — seçmek için tıklayın, taşımak için başlık çubuğundan sürükleyin (Ctrl ile çoklu seçim)';
+    el('title', {}, box).textContent = T('ui.diag.tip.conn.box', { ref: conn.refDes });
 
     const editingRef = inlineIs(conn.id, 'refDes');
-    /* Ref Des'e giriş: BAŞLIK ÇUBUĞUNA ÇİFT TIK. Yazının kendisi
-     * pointer-events:none olduğu için hedef çubuktur. Çift tık sürükleme
-     * eşiğini (DRAG_THRESHOLD) hiç aşmayan iki tıklamadır, taşımayı bozmaz. */
+    const editingName = inlineIs(conn.id, 'name');
+    /* Başlık çubuğu ÖNCE sürükleme yüzeyidir. Ref Des / Ad'a giriş iki yoldan
+     * olur: (1) çubuğa ÇİFT TIK — Ref Des (seçili olmasa da çalışır, eski
+     * alışkanlık), (2) SEÇİLİ konektörde yazının üstüne TEK TIK — aşağıdaki
+     * ayrı isabet dikdörtgenleri. Yazının kendisi pointer-events:none olduğu
+     * için hedef her zaman bir dikdörtgendir. */
     const title = el('rect', { x: conn.x, y: conn.y, width: L.width, height: TITLE_H, rx: 6, class: 'conn-title-bar' }, g);
     title.addEventListener('mousedown', (e) => {
       if (e.button === 0 && isDoubleTap('ref:' + conn.id)) {
         e.preventDefault();
         e.stopPropagation();
+        disarmInline();
         openInline({ connId: conn.id, field: 'refDes' });
         return;
       }
       startDrag(e, 'connector', conn.id);
     });
-    el('title', {}, title).textContent = conn.refDes
-      + ' — taşımak için sürükleyin, adı değiştirmek için çift tıklayın';
+    el('title', {}, title).textContent = T('ui.diag.tip.conn.title', { ref: conn.refDes });
     el('rect', { x: conn.x, y: conn.y + TITLE_H - 6, width: L.width, height: 6, class: 'conn-title-bar' }, g)
       .addEventListener('mousedown', (e) => startDrag(e, 'connector', conn.id));
+
+    /* --- Başlık yazısı: Ref Des ve Ad AYRI iki <text> ---
+     *
+     * NEDEN BÖLÜNDÜ: ikisi ayrı alanlar ve ayrı düzenlenmeleri isteniyor;
+     * tek bir yazı düğümü içinde "kullanıcı hangi kelimeye tıkladı"yı
+     * bilmenin tarayıcıdan bağımsız bir yolu yok. Ayrı düğümler, ayrı isabet
+     * dikdörtgenleri demek. Konumlar textWidth ile ÜSTTEN tahmin edilir
+     * (bkz. textWidth) — tahmin cömert olduğu için en kötü ihtimalle araya
+     * birkaç piksel fazla boşluk girer, yazılar çakışmaz. */
+    const refX = conn.x + 11;
+    const refW = textWidth(conn.refDes, TITLE_FS);
+    const nameX = refX + refW + TITLE_SEP_W;
+    /* Adın sağ sınırı: sağ üstteki pin sayısı rozeti. Rozetin altına girmemeli. */
+    const nameMaxX = conn.x + L.width - 62;
 
     if (editingRef) {
       drawInlineInput(g, {
         x: conn.x + 7, y: conn.y + 4, w: Math.max(60, Math.min(160, L.width - 14)), h: TITLE_H - 8
       }, {
         value: conn.refDes,
-        title: 'Enter onaylar · Esc iptal eder · Tab ilk pine geçer',
+        title: T('ui.diag.edit.refDes'),
         commit: (v, dir) => commitRefDes(conn, v, dir)
       });
     } else {
-      const t = el('text', { x: conn.x + 11, y: conn.y + TITLE_H / 2 + 4.5, class: 'conn-title-text' }, g);
-      t.textContent = conn.refDes + (conn.name ? '  ·  ' + conn.name : '') + idSuffix(conn);
+      const t = el('text', { x: refX, y: conn.y + TITLE_H / 2 + 4.5, class: 'conn-title-text' }, g);
+      t.textContent = conn.refDes;
       t.style.pointerEvents = 'none';
+
+      if (!editingName && (conn.name || sel)) {
+        /* Ad boşken yer tutucu YALNIZCA SEÇİLİYKEN yazılır: on konektörlük bir
+         * şemada on tane sönük "ad / işlev…" çizimin kendisini bastırırdı.
+         * Seçiliyken görünmesi, tek tıkla düzenlenebileceğinin de işaretidir. */
+        const nt = el('text', {
+          x: nameX, y: conn.y + TITLE_H / 2 + 4.5,
+          class: 'conn-title-text conn-name-text' + (conn.name ? '' : ' empty')
+        }, g);
+        /* conn.name KULLANICI verisidir; yalnızca YER TUTUCU çevrilir. */
+        nt.textContent = '·  ' + (conn.name || T('ui.diag.placeholder.name')) + idSuffix(conn);
+        nt.style.pointerEvents = 'none';
+      } else if (!conn.name && !editingName) {
+        /* Seçili değil ve ad yok: yalnızca kimlik eki (açıksa) yazılır. */
+        const sfx = idSuffix(conn);
+        if (sfx) {
+          const st = el('text', { x: nameX, y: conn.y + TITLE_H / 2 + 4.5, class: 'conn-title-text' }, g);
+          st.textContent = sfx;
+          st.style.pointerEvents = 'none';
+        }
+      }
+    }
+
+    /* --- Tek tık isabet dikdörtgenleri (YALNIZCA SEÇİLİ KONEKTÖRDE) ---
+     *
+     * Seçili değilken hiç çizilmezler; başlık çubuğu o durumda tamamen eski
+     * hâlindedir (seç + sürükle). Seçiliyken bile mousedown'ları startDrag'e
+     * düşer, yani BURADAN DA SÜRÜKLENEBİLİR — yalnızca hareketsiz bırakılan
+     * tıklama düzenleme açar (bkz. textFieldMouseDown / armInlineClick). */
+    if (sel && !editingRef && !editingName) {
+      const barY = conn.y + 2;
+      const barH = TITLE_H - 8;
+      const refHit = el('rect', {
+        x: refX - 5, y: barY, width: refW + 8, height: barH, class: 'title-field-hit title-ref-hit'
+      }, g);
+      refHit.addEventListener('mousedown', (e) => textFieldMouseDown(
+        e, conn.id, 'ref:' + conn.id, { connId: conn.id, field: 'refDes' },
+        (ev) => startDrag(ev, 'connector', conn.id)));
+      el('title', {}, refHit).textContent = T('ui.diag.tip.hit.refDes');
+
+      const nameW = Math.max(46, nameMaxX - nameX);
+      if (nameW > 20) {
+        const nameHit = el('rect', {
+          x: nameX - 4, y: barY, width: nameW, height: barH, class: 'title-field-hit title-name-hit'
+        }, g);
+        nameHit.addEventListener('mousedown', (e) => textFieldMouseDown(
+          e, conn.id, 'name:' + conn.id, { connId: conn.id, field: 'name' },
+          (ev) => startDrag(ev, 'connector', conn.id)));
+        el('title', {}, nameHit).textContent = T('ui.diag.tip.hit.name');
+      }
+    }
+
+    if (editingName) {
+      drawInlineInput(g, {
+        x: nameX - 4, y: conn.y + 4,
+        w: Math.max(70, Math.min(190, conn.x + L.width - 6 - nameX)), h: TITLE_H - 8
+      }, {
+        value: conn.name || '',
+        title: T('ui.diag.edit.name'),
+        commit: (v, dir) => commitName(conn, v, dir)
+      });
     }
 
     /* Sağ üstte pin sayısı rozeti */
     const cnt = HSchema.signalPins(conn).length;
     const badge = el('text', { x: conn.x + L.width - 10, y: conn.y + TITLE_H / 2 + 4.5, class: 'conn-title-badge', 'text-anchor': 'end' }, g);
-    badge.textContent = cnt + ' pin' + (conn.shell.present ? ' + SH' : '');
+    badge.textContent = conn.shell.present
+      ? T('ui.diag.badge.pinsShell', { n: cnt })
+      : T('ui.diag.badge.pins', { n: cnt });
     badge.style.pointerEvents = 'none';
 
     /* Alt bilgi satırı */
     const sub = el('text', { x: conn.x + 9, y: conn.y + L.height - 8, class: 'conn-sub-text' }, g);
-    const bits = [HSchema.labelOf(HSchema.GENDERS, conn.gender)].concat(partBits(conn));
+    const bits = [genderName(conn.gender)].concat(partBits(conn));
     sub.textContent = bits.join('  |  ');
     sub.style.pointerEvents = 'none';
 
@@ -1607,8 +2869,8 @@
     const chips = [];
     if (conn.accessories.boot.type !== 'none') chips.push(shortLabel(HSchema.BOOT_TYPES, conn.accessories.boot.type));
     if (conn.accessories.backshell.type !== 'none') chips.push(shortLabel(HSchema.BACKSHELL_TYPES, conn.accessories.backshell.type));
-    if (conn.accessories.dustCover.present) chips.push('Toz Kapağı');
-    if (conn.accessories.lockRing.present) chips.push('Kilit');
+    if (conn.accessories.dustCover.present) chips.push(T('ui.diag.acc.dustCover'));
+    if (conn.accessories.lockRing.present) chips.push(T('ui.diag.acc.lockRing'));
     if (chips.length) {
       const c = el('text', { x: conn.x + 9, y: conn.y + L.height + 13, class: 'conn-acc-text' }, g);
       c.textContent = chips.join(' · ');
@@ -1623,11 +2885,25 @@
 
       /* PİN SATIRI GİRİŞ ALANI — sinyal adını yerinde düzenlemek için.
        *
-       * NEDEN AYRI, GÖRÜNMEZ BİR DİKDÖRTGEN: çift tık pin NOKTASINA
-       * bağlanamaz (orada mousedown kablo çizimini başlatır, çift tık iki
-       * kablo başlatırdı); yazıya da bağlanamaz (pin numaraları kapalıyken
-       * yazı hiç çizilmiyor). Satır bandı her iki durumda da yerindedir.
-       * mousedown kutuyla aynı davranışı yapar, yani seçimi bozmaz.
+       * NEDEN AYRI, GÖRÜNMEZ BİR DİKDÖRTGEN: tıklama pin NOKTASINA
+       * bağlanamaz (orada mousedown kablo çizimini başlatır); yazıya da
+       * bağlanamaz (pin numaraları kapalıyken yazı hiç çizilmiyor). Satır
+       * bandı her iki durumda da yerindedir. mousedown kutuyla aynı
+       * davranışı yapar, yani seçimi bozmaz.
+       *
+       * PİN NOKTASI / PİN METNİ İSABET AYRIMI — TEK TIK YÜZÜNDEN KRİTİK
+       *   Nokta kabloyu başlatır, bant düzenlemeyi açar; ikisi ASLA
+       *   çakışmamalıdır, yoksa kablolama yapılamaz hâle gelirdi. Ayrım İKİ
+       *   KATLIDIR ve kasıtlı olarak fazladan güvenlidir:
+       *     1) GEOMETRİ — bant noktaya hiç değmez. Sol kenarda nokta
+       *        conn.x'te (r ≈ 4.8), bant conn.x + 6'dan başlar; sağ kenarda
+       *        bant kutunun içinde biter, üst/alt kenarda bant yazının
+       *        çevresindedir, noktanın 7 px ötesinde. Yani ÖRTÜŞME YOK.
+       *     2) ÇİZİM SIRASI — bant noktadan ÖNCE eklenir, dolayısıyla SVG'de
+       *        nokta bandın ÜSTÜNDEDİR. Geometri bir gün kayarsa bile isabet
+       *        testini nokta kazanır; "kablo çizilemiyor" kusuru doğmaz.
+       *   Alternatif (bandı noktanın çevresinden kesmek) elendi: her kenar
+       *   için ayrı bir dışlama geometrisi demekti ve zaten çakışma yok.
        *
        * Sol/sağ kenardaki pinlerde bant KUTUNUN İÇİNDEDİR (zararsız).
        * Üst/alt kenardakilerde bant kutunun dışına düşeceği için yalnızca
@@ -1636,25 +2912,20 @@
       const rowBox = pinRowBox(conn, L, pos);
       if (rowBox && (pos.side === 'left' || pos.side === 'right' || getViewOption('showPinNumbers'))) {
         const hit = el('rect', {
-          x: rowBox.x, y: rowBox.y, width: rowBox.w, height: rowBox.h, class: 'pin-row-hit'
+          x: rowBox.x, y: rowBox.y, width: rowBox.w, height: rowBox.h,
+          class: 'pin-row-hit' + (sel ? ' editable' : '')
         }, g);
-        hit.addEventListener('mousedown', (e) => {
-          if (e.button === 0 && isDoubleTap('sig:' + conn.id + ':' + p.id)) {
-            e.preventDefault();
-            e.stopPropagation();
-            openInline({ connId: conn.id, field: 'signal', pinId: p.id });
-            return;
-          }
-          selectFromEvent(e, 'connector', conn.id);
-        });
-        el('title', {}, hit).textContent = 'Pin ' + p.num
-          + ' — sinyal adını değiştirmek için çift tıklayın (Tab: sonraki pin)';
+        hit.addEventListener('mousedown', (e) => textFieldMouseDown(
+          e, conn.id, 'sig:' + conn.id + ':' + p.id,
+          { connId: conn.id, field: 'signal', pinId: p.id },
+          (ev) => selectFromEvent(ev, 'connector', conn.id)));
+        el('title', {}, hit).textContent = T('ui.diag.tip.hit.pinRow', { num: p.num });
       }
 
       if (inlineIs(conn.id, 'signal', p.id) && rowBox) {
         drawInlineInput(g, rowBox, {
           value: p.signal || '',
-          title: 'Enter onaylar · Esc iptal eder · Tab sonraki pine geçer',
+          title: T('ui.diag.edit.pin'),
           commit: (v, dir) => commitPinField(conn, p, 'signal', v, dir)
         });
       }
@@ -1670,9 +2941,12 @@
       dot.addEventListener('mousedown', (e) => onPortClick(e, 'connector', conn.id, p.id));
       dot.addEventListener('mouseenter', () => setHoverNetByEnd({ kind: 'connector', refId: conn.id, pinId: p.id }));
       dot.addEventListener('mouseleave', () => clearNetHighlight());
+      /* Pin numarası ve sinyal adı KULLANICI verisidir; yalnızca çerçeve
+       * cümlesi çevrilir. */
       el('title', {}, dot).textContent = p.isShell
-        ? 'Gövde / Ekran bağlantısı (shell)'
-        : ('Pin ' + p.num + (p.signal ? ' — ' + p.signal : ''));
+        ? T('ui.diag.tip.pin.shell')
+        : (p.signal ? T('ui.diag.tip.pin.dotSignal', { num: p.num, sig: p.signal })
+          : T('ui.diag.tip.pin.dot', { num: p.num }));
 
       /* Hedef etiketi pin numarasından BAĞIMSIZDIR: pin numaraları kapalıyken
        * de görünür. Yeri, satırın kutu içindeki boş orta bölgesidir — sol
@@ -1703,7 +2977,7 @@
       const lab = el('text', { x: tx, y: ty1, class: 'pin-label' + (p.isShell ? ' shell' : ''), 'text-anchor': anchor }, g);
       lab.textContent = p.num;
       /* Pin NUMARASI ayrı bir alandır (sinyal adı değil), bu yüzden kendi
-       * çift tık hedefidir: kullanıcı değiştirmek istediği yazının üstüne
+       * tıklama hedefidir: kullanıcı değiştirmek istediği yazının üstüne
        * tıklar. Yazı artık olay alıyor; seçimi bozmamak için mousedown
        * kutuyla aynı davranışa bağlanır. Gövde pini (shell) numarası
        * şemanındır, elle değiştirilmez. */
@@ -1711,16 +2985,11 @@
         lab.style.pointerEvents = 'none';
       } else {
         lab.style.cursor = 'text';
-        lab.addEventListener('mousedown', (e) => {
-          if (e.button === 0 && isDoubleTap('num:' + conn.id + ':' + p.id)) {
-            e.preventDefault();
-            e.stopPropagation();
-            openInline({ connId: conn.id, field: 'num', pinId: p.id });
-            return;
-          }
-          selectFromEvent(e, 'connector', conn.id);
-        });
-        el('title', {}, lab).textContent = 'Pin numarası — değiştirmek için çift tıklayın';
+        lab.addEventListener('mousedown', (e) => textFieldMouseDown(
+          e, conn.id, 'num:' + conn.id + ':' + p.id,
+          { connId: conn.id, field: 'num', pinId: p.id },
+          (ev) => selectFromEvent(ev, 'connector', conn.id)));
+        el('title', {}, lab).textContent = T('ui.diag.tip.hit.pinNum');
       }
       const sg = el('text', { x: tx, y: ty2, class: 'pin-signal', 'text-anchor': anchor }, g);
       sg.textContent = p.signal || '—';
@@ -1733,7 +3002,7 @@
           y: ty1 - 11, w: w, h: 14
         }, {
           value: p.num,
-          title: 'Enter onaylar · Esc iptal eder · Tab sonraki pine geçer',
+          title: T('ui.diag.edit.pin'),
           commit: (v, dir) => commitPinField(conn, p, 'num', v, dir)
         });
       }
@@ -1754,7 +3023,8 @@
      * sağ üst köşede örtüşebilir; orada üstte kalması gereken uyarıdır. */
     if (sel) drawEditStrip(conn, L, g);
 
-    if (warnMapThisFrame) drawWarnBadge(g, conn.x + L.width - 12, conn.y - 10, warnOf('connector', conn.id));
+    if (warnMapThisFrame) drawWarnBadge(g, conn.x + L.width - 12, conn.y - 10, warnOf('connector', conn.id),
+      { kind: 'connector', id: conn.id });
   }
 
   /* Bir pin satırının yerinde düzenleme / çift tık bandı.
@@ -1768,9 +3038,17 @@
     return { x: pos.x - 34, y: pos.y + 8, w: 68, h: 17 };
   }
 
+  /* Şema listelerinin KISA adı: parantezli İngilizce açıklama atılır.
+   * Ad, ARAYÜZ dilinde core/schema.js'ten okunur (labelIn); İngilizce
+   * karşılığı orada yoksa Türkçesine düşer — o kararın yeri şemadır. */
   function shortLabel(list, id) {
-    const full = HSchema.labelOf(list, id);
-    return full.split(' (')[0];
+    const full = HSchema.labelIn ? HSchema.labelIn(list, id, uiLang()) : HSchema.labelOf(list, id);
+    return String(full).split(' (')[0];
+  }
+
+  /* Şema listelerinin TAM adı, arayüz dilinde. */
+  function fullLabel(list, id) {
+    return HSchema.labelIn ? HSchema.labelIn(list, id, uiLang()) : HSchema.labelOf(list, id);
   }
 
   function drawTerminal(state, t) {
@@ -1784,8 +3062,7 @@
       class: 'term-box' + (sel ? ' selected' : '')
     }, g);
     box.addEventListener('mousedown', (e) => startDrag(e, 'terminal', t.id));
-    el('title', {}, box).textContent = t.refDes
-      + ' — taşımak için sürükleyin, kablo için sol kenardaki noktaya tıklayın';
+    el('title', {}, box).textContent = T('ui.diag.tip.term.box', { ref: t.refDes });
 
     /* Terminal sembolü kutunun içinde ölçeklenir */
     const symId = HSymbols.symbolForTerminal(t.type);
@@ -1825,9 +3102,10 @@
     dot.addEventListener('mousedown', (e) => onPortClick(e, 'terminal', t.id, undefined));
     dot.addEventListener('mouseenter', () => setHoverNetByEnd({ kind: 'terminal', refId: t.id }));
     dot.addEventListener('mouseleave', () => clearNetHighlight());
-    el('title', {}, dot).textContent = HSchema.labelOf(HSchema.TERMINAL_TYPES, t.type);
+    el('title', {}, dot).textContent = fullLabel(HSchema.TERMINAL_TYPES, t.type);
 
-    if (warnMapThisFrame) drawWarnBadge(g, t.x + TERM_W + 8, t.y + 4, warnOf('terminal', t.id));
+    if (warnMapThisFrame) drawWarnBadge(g, t.x + TERM_W + 8, t.y + 4, warnOf('terminal', t.id),
+      { kind: 'terminal', id: t.id });
   }
 
   /* İçi boş halka (annulus) yolu: even-odd dolgu ile yalnızca iki yarıçap
@@ -1851,8 +3129,8 @@
       class: 'node-box node-' + n.type + (sel ? ' selected' : '')
     }, g);
     box.addEventListener('mousedown', (e) => startDrag(e, 'node', n.id));
-    el('title', {}, box).textContent = HSchema.labelOf(HSchema.NODE_TYPES, n.type)
-      + ' — taşımak için ortasından sürükleyin';
+    el('title', {}, box).textContent =
+      T('ui.diag.tip.node.box', { name: fullLabel(HSchema.NODE_TYPES, n.type) });
 
     const m = HSymbols.renderNode(n.type, n.x, n.y, 0.85);
     const inner = el('g', { class: 'node-symbol' }, g);
@@ -1876,7 +3154,8 @@
       nsub.style.pointerEvents = 'none';
     }
 
-    if (warnMapThisFrame) drawWarnBadge(g, n.x + NODE_R + 10, n.y - NODE_R, warnOf('node', n.id));
+    if (warnMapThisFrame) drawWarnBadge(g, n.x + NODE_R + 10, n.y - NODE_R, warnOf('node', n.id),
+      { kind: 'node', id: n.id });
 
     /* Görsel halka (bekleyen kablo göstergesi) — tıklamayı yakalamaz */
     const ring = el('circle', {
@@ -1896,8 +3175,8 @@
     port.addEventListener('mousedown', (e) => onPortClick(e, 'node', n.id, undefined));
     port.addEventListener('mouseenter', () => setHoverNetByEnd({ kind: 'node', refId: n.id }));
     port.addEventListener('mouseleave', () => clearNetHighlight());
-    el('title', {}, port).textContent = HSchema.labelOf(HSchema.NODE_TYPES, n.type)
-      + ' — kablo çekmek için dış halkaya tıklayın';
+    el('title', {}, port).textContent =
+      T('ui.diag.tip.node.port', { name: fullLabel(HSchema.NODE_TYPES, n.type) });
   }
 
   function drawComponent(state, c) {
@@ -1911,8 +3190,7 @@
       class: 'comp-box' + (sel ? ' selected' : '')
     }, g);
     box.addEventListener('mousedown', (e) => startDrag(e, 'component', c.id));
-    el('title', {}, box).textContent = c.refDes
-      + ' — taşımak için sürükleyin, kablo için kenardaki uç noktalarına tıklayın';
+    el('title', {}, box).textContent = T('ui.diag.tip.comp.box', { ref: c.refDes });
 
     const m = HSymbols.renderComponent(c.type, c.x + COMP_W / 2, c.y + COMP_H / 2, 1);
     const inner = el('g', { class: 'comp-symbol' }, g);
@@ -1966,7 +3244,8 @@
       t.style.pointerEvents = 'none';
     });
 
-    if (warnMapThisFrame) drawWarnBadge(g, c.x + COMP_W + 8, c.y + 4, warnOf('component', c.id));
+    if (warnMapThisFrame) drawWarnBadge(g, c.x + COMP_W + 8, c.y + 4, warnOf('component', c.id),
+      { kind: 'component', id: c.id });
   }
 
   /* ---- Kablolar ---- */
@@ -2012,25 +3291,45 @@
     return group.wireIds.map((id) => HSchema.findWire(state, id)).filter((x) => !!x);
   }
 
-  /* Üyenin eğrisini referans üyeyle AYNI yöne çevirir; aksi halde bir üye
-     baştan sona, diğeri sondan başa salınır ve örgü ters faza düşer. */
-  function orientedCurve(state, w, refW) {
-    const cv = wireCurve(state, w);
-    if (!refW || refW === w) return cv;
+  /* Üye ters yöne mi bakıyor? (referansın endA'sı bu kablonun endB'si mi) */
+  function isFlipped(w, refW) {
+    if (!refW || refW === w) return false;
     const ra = endKeyOf(refW.endA);
-    if (endKeyOf(w.endA) !== ra && endKeyOf(w.endB) === ra) {
-      return { a: cv.b, c1: cv.c2, c2: cv.c1, b: cv.a };
-    }
-    return cv;
+    return endKeyOf(w.endA) !== ra && endKeyOf(w.endB) === ra;
   }
 
-  /* Üye eğrilerinin ortalaması: grubun ortak güzergâhı */
-  function averageCurve(curves) {
-    const acc = { a: { x: 0, y: 0 }, c1: { x: 0, y: 0 }, c2: { x: 0, y: 0 }, b: { x: 0, y: 0 } };
-    const keys = ['a', 'c1', 'c2', 'b'];
-    curves.forEach((cv) => keys.forEach((k) => { acc[k].x += cv[k].x; acc[k].y += cv[k].y; }));
-    keys.forEach((k) => { acc[k].x /= curves.length; acc[k].y /= curves.length; });
-    return acc;
+  /* Üyenin YOLUNU referans üyeyle AYNI yöne çevirir; aksi halde bir üye baştan
+     sona, diğeri sondan başa salınır ve örgü ters faza düşer. */
+  function orientedRoute(state, w, refW) {
+    const pts = wireRoute(state, w).pts;
+    return isFlipped(w, refW) ? pts.slice().reverse() : pts;
+  }
+
+  /* Grubun ORTAK GÜZERGÂHI — averageCurve'ün ortogonal karşılığı.
+   *
+   * Nokta dizilerini nokta nokta ortalamak İŞLEMEZ: iki üyenin köşe sayısı
+   * farklı olabilir ve ortalama, hiçbir eksene paralel olmayan kırık bir yol
+   * verirdi. Bunun yerine ortalama UÇLARDAN yeni bir ortogonal yol kurulur:
+   * grup tek bir demet gibi gider, üyeler ona mergeEase ile karışır. Şerit
+   * kayması UYGULANMAZ — bu, demetin ORTA EKSENİDİR. */
+  function averageRoute(state, members, ref) {
+    const ends = members.map((m) => {
+      const e = routeEnds(state, m);
+      return isFlipped(m, ref)
+        ? { a: e.b, b: e.a, na: e.nb, nb: e.na, a2: e.b2, b2: e.a2, wps: [] }
+        : { a: e.a, b: e.b, na: e.na, nb: e.nb, a2: e.a2, b2: e.b2, wps: [] };
+    });
+    const mid = (pick) => ({
+      x: ends.reduce((s, e) => s + pick(e).x, 0) / ends.length,
+      y: ends.reduce((s, e) => s + pick(e).y, 0) / ends.length
+    });
+    const e0 = {
+      a: mid((e) => e.a), b: mid((e) => e.b),
+      na: ends[0].na, nb: ends[0].nb,
+      a2: mid((e) => e.a2), b2: mid((e) => e.b2),
+      wps: []
+    };
+    return buildRoutePoints(e0, channelOf(e0), null);
   }
 
   /* Uçlarda 0, ortada 1 olan yumuşak geçiş (smoothstep) */
@@ -2045,13 +3344,18 @@
   /* Kendi eğrisinden ortak güzergâha karışan, üzerinde sinüs örgüsü taşıyan
      yolu üretir. Dönen: { d, pts } — pts etiket konumlandırmada kullanılır. */
   function braidPath(mine, route, phase, ampScale) {
+    /* mine / route artık NOKTA DİZİSİDİR (eskiden bezier denetim noktalarıydı).
+       Örnekleme yay uzunluğu üzerinden yapılır; iki yolun köşe sayısı farklı
+       olsa bile t=0.5 ikisinde de yolun tam ortasıdır. */
+    const sm = polySampler(mine);
+    const sr = polySampler(route);
     const sample = (n) => {
       const arr = [];
       for (let i = 0; i <= n; i++) {
         const t = i / n;
         const s = mergeEase(t, TWIST_MERGE);
-        const m = bezierAt(mine.a, mine.c1, mine.c2, mine.b, t);
-        const r = bezierAt(route.a, route.c1, route.c2, route.b, t);
+        const m = sm(t);
+        const r = sr(t);
         arr.push({ x: m.x + (r.x - m.x) * s, y: m.y + (r.y - m.y) * s, s: s, t: t });
       }
       return arr;
@@ -2094,9 +3398,9 @@
   }
 
   function drawWire(state, w, index, plan) {
-    const cv = wireCurve(state, w);
-    const a = cv.a, b = cv.b, c1 = cv.c1, c2 = cv.c2;
-    let d = 'M ' + a.x + ' ' + a.y + ' C ' + c1.x + ' ' + c1.y + ', ' + c2.x + ' ' + c2.y + ', ' + b.x + ' ' + b.y;
+    const rt = wireRoute(state, w);
+    const pts = rt.pts;
+    let d = routePathD(pts, ROUTE_CORNER_R);
 
     /* --- Büküm: yol örgüye çevrilir (bkz. yukarıdaki tasarım notu) --- */
     const grp = twistGroupOf(state, w);
@@ -2106,18 +3410,18 @@
       const ref = members[0] || w;
       const idx = Math.max(0, members.indexOf(w));
       const n = Math.max(2, members.length);
-      const route = averageCurve(members.map((m) => orientedCurve(state, m, ref)));
-      braid = braidPath(orientedCurve(state, w, ref), route, (2 * Math.PI * idx) / n, 1);
+      const route = averageRoute(state, members, ref);
+      braid = braidPath(orientedRoute(state, w, ref), route, (2 * Math.PI * idx) / n, 1);
       /* Grup etiketi yalnızca bir kez — ilk üyenin çiziminde */
       if (braid && members[0] === w) {
-        const bp = bezierAt(route.a, route.c1, route.c2, route.b, 0.17);
+        const bp = polySampler(route)(0.17);
         badge = { x: bp.x, y: bp.y, text: grp.refDes || 'TP' };
       }
     } else if (w.twisted) {
       /* Eski proje: grubu olmayan bükümlü kablo. Kendi yolunda salınır,
          eksik eşi soluk bir hayalet iplikle gösterilir. */
-      braid = braidPath(cv, cv, 0, 0.8);
-      ghost = braidPath(cv, cv, Math.PI, 0.8);
+      braid = braidPath(pts, pts, 0, 0.8);
+      ghost = braidPath(pts, pts, Math.PI, 0.8);
     }
     if (braid) d = braid.d;
 
@@ -2140,10 +3444,11 @@
     hit.addEventListener('mouseleave', () => clearNetHighlight());
 
     const dimTxt = wireDimText(state, w);
+    /* computeWireLabel ve ölçü satırı KULLANICI/HESAP verisidir. */
     el('title', {}, hit).textContent = HSchema.computeWireLabel(state, w)
       + (dimTxt ? ' — ' + dimTxt : '')
-      + (undefinedRoute ? ' — güzergâh / uzunluk tanımsız' : '')
-      + ' — Ctrl ile tıklayarak seçime ekleyin';
+      + (undefinedRoute ? ' — ' + T('ui.diag.tip.wire.undef') : '')
+      + ' — ' + T('ui.diag.tip.wire.ctrl');
 
     /* Kaplama (kılıf / örgü / makaron / ortak ekran): hattın etrafında
      * kalın, saydam bir dış çizgi. Gövdenin ALTINA çizilir. */
@@ -2184,7 +3489,7 @@
     const label = HSchema.computeWireLabel(state, w);
     const showName = getViewOption('showWireNames');
     const p = plan || (function () {
-      const m = bezierAt(a, c1, c2, b, 0.5);
+      const m = polySampler(pts)(0.5);
       const dimOn = getViewOption('showLengths') && !!dimTxt;
       return {
         x: m.x, y: m.y, withName: showName, withDim: dimOn,
@@ -2261,7 +3566,8 @@
     }
 
     /* Uyarı rozeti (DRC) */
-    if (warnMapThisFrame) drawWarnBadge(g, mid.x - boxW / 2 - 12, mid.y - 10, warnOf('wire', w.id));
+    if (warnMapThisFrame) drawWarnBadge(g, mid.x - boxW / 2 - 12, mid.y - 10, warnOf('wire', w.id),
+      { kind: 'wire', id: w.id });
 
     /* İç kimlik */
     if (getViewOption('showComponentIds')) {
@@ -2283,14 +3589,176 @@
       gt.textContent = badge.text;
       gt.style.pointerEvents = 'none';
     }
+
+    /* Güzergâh tutamakları — YALNIZCA seçili kabloda. Her kabloda çizilseydi
+     * 200 kablolu projede kanvas noktalarla dolar, üstelik her karede
+     * yüzlerce fazladan düğüm kurulurdu. */
+    if (sel) drawRouteHandles(state, w, pts, g);
   }
 
-  function bezierAt(p0, p1, p2, p3, t) {
-    const mt = 1 - t;
-    return {
-      x: mt * mt * mt * p0.x + 3 * mt * mt * t * p1.x + 3 * mt * t * t * p2.x + t * t * t * p3.x,
-      y: mt * mt * mt * p0.y + 3 * mt * mt * t * p1.y + 3 * mt * t * t * p2.y + t * t * t * p3.y
+  /* ---- Elle güzergâh düzenleme tutamakları ----
+   *
+   * İki tür tutamak var ve ikisi de STANDART kalıptır (draw.io / Figma):
+   *   · dolu kare  -> var olan ara nokta. Sürükle: taşır. Çift tık: siler.
+   *   · içi boş yuvarlak -> her parçanın ortasındaki "hayalet". Sürükle:
+   *     oraya YENİ bir ara nokta ekler ve onu sürüklemeye başlar.
+   *
+   * Hayaletin hangi SIRAYA ekleneceği, o parçadan ÖNCE kaç işaretli nokta
+   * geçtiğinden bulunur (bkz. simplifyRoute'un işaretli nokta koruması). */
+  const HANDLE_MIN_SEG = 26;   /* bu boydan kısa parçaya hayalet konmaz */
+
+  function drawRouteHandles(state, w, pts, g) {
+    const wps = waypointsOf(w);
+    /* Hayaletler: parça ortaları */
+    let before = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const p0 = pts[i - 1], p1 = pts[i];
+      if (p0.wp != null) before = p0.wp + 1;
+      const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      if (len < HANDLE_MIN_SEG) continue;
+      const mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
+      const at = before;
+      const dot = el('circle', { cx: mx, cy: my, r: 4.2, class: 'wire-wp-add' }, g);
+      el('title', {}, dot).textContent = T('ui.diag.tip.wp.add');
+      dot.addEventListener('mousedown', (e) => startWaypointDrag(e, w.id, at, 'add', { x: mx, y: my }));
+    }
+    /* Var olan ara noktalar */
+    wps.forEach((p, i) => {
+      const h = el('rect', {
+        x: p.x - 4.5, y: p.y - 4.5, width: 9, height: 9, rx: 1.5, class: 'wire-wp'
+      }, g);
+      el('title', {}, h).textContent = T('ui.diag.tip.wp.move', { n: i + 1 });
+      h.addEventListener('mousedown', (e) => startWaypointDrag(e, w.id, i, 'move', null));
+      h.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        removeWaypoint(w.id, i);
+      });
+    });
+  }
+
+  /* Ara nokta sürükleme. Tek onChange ile biter -> TEK Ctrl+Z.
+   *   mode 'add'  : `at` sırasına yeni nokta koyar (fare hiç kıpırdamasa da
+   *                 kalır — kullanıcı hayalete bilerek bastı).
+   *   mode 'move' : var olan noktayı taşır; eşik aşılmazsa hiçbir şey olmaz. */
+  let wpDrag = null;
+
+  function startWaypointDrag(evt, wireId, at, mode, seed) {
+    if (evt.button !== 0) return;
+    evt.preventDefault();
+    evt.stopPropagation();
+    const state = getState();
+    const w = HSchema.findWire(state, wireId);
+    if (!w) return;
+    const list = waypointsOf(w);
+    if (mode === 'add') {
+      const p = seed || { x: 0, y: 0 };
+      list.splice(Math.max(0, Math.min(list.length, at)), 0, { x: snapVal(p.x), y: snapVal(p.y) });
+      HSchema.setWireWaypoints(w, list);
+    } else if (!list[at]) {
+      return;
+    }
+    wpDrag = {
+      wireId: wireId, at: at, mode: mode,
+      sx: evt.clientX, sy: evt.clientY, moved: false, active: false
     };
+    invalidateRoutes();
+    renderSvg();
+    document.addEventListener('mousemove', onWaypointMove);
+    document.addEventListener('mouseup', onWaypointEnd);
+  }
+
+  function onWaypointMove(evt) {
+    if (!wpDrag) return;
+    if (!wpDrag.active) {
+      if (Math.hypot(evt.clientX - wpDrag.sx, evt.clientY - wpDrag.sy) < DRAG_THRESHOLD) return;
+      wpDrag.active = true;
+    }
+    const state = getState();
+    const w = HSchema.findWire(state, wpDrag.wireId);
+    if (!w) return;
+    const list = waypointsOf(w);
+    if (!list[wpDrag.at]) return;
+    const pt = toWorld(evt);
+    list[wpDrag.at] = { x: snapVal(clampWorld(pt.x)), y: snapVal(clampWorld(pt.y)) };
+    if (HSchema.setWireWaypoints(w, list)) wpDrag.moved = true;
+    invalidateRoutes();
+    renderSvg();
+  }
+
+  function onWaypointEnd() {
+    const d = wpDrag;
+    wpDrag = null;
+    document.removeEventListener('mousemove', onWaypointMove);
+    document.removeEventListener('mouseup', onWaypointEnd);
+    if (!d) return;
+    if (d.mode === 'add') {
+      onChange('kablo-ara-nokta-ekle');
+      setStatusText(T('ui.diag.status.wpAdded'));
+      return;
+    }
+    if (d.moved) onChange('kablo-ara-nokta-tasi');
+  }
+
+  /* Verilen dünya noktasına ara nokta koyar. Sıra, noktanın EN YAKIN OLDUĞU
+   * parçadan bulunur: menüden eklenen nokta, hattın hangi bölümüne tıklandıysa
+   * oraya girmeli — sona eklenseydi hat, tıklanan yerden çok uzakta bükülürdü. */
+  function addWaypointAt(wireId, at) {
+    const state = getState();
+    const w = HSchema.findWire(state, wireId);
+    if (!w) return false;
+    const pts = wireRoute(state, w).pts;
+    let bestD = Infinity, bestIdx = waypointsOf(w).length, before = 0;
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i - 1].wp != null) before = pts[i - 1].wp + 1;
+      const d = segDist(pts[i - 1], pts[i], at);
+      if (d < bestD) { bestD = d; bestIdx = before; }
+    }
+    const list = waypointsOf(w);
+    list.splice(Math.max(0, Math.min(list.length, bestIdx)), 0,
+      { x: snapVal(clampWorld(at.x)), y: snapVal(clampWorld(at.y)) });
+    HSchema.setWireWaypoints(w, list);
+    invalidateRoutes();
+    onChange('kablo-ara-nokta-ekle');
+    setSelection({ type: 'wire', id: wireId });
+    return true;
+  }
+
+  /* Bir noktanın doğru PARÇASINA (sonsuz doğruya değil) uzaklığı */
+  function segDist(p0, p1, q) {
+    const dx = p1.x - p0.x, dy = p1.y - p0.y;
+    const l2 = dx * dx + dy * dy;
+    if (l2 < 1e-9) return Math.hypot(q.x - p0.x, q.y - p0.y);
+    let t = ((q.x - p0.x) * dx + (q.y - p0.y) * dy) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(q.x - (p0.x + dx * t), q.y - (p0.y + dy * t));
+  }
+
+  function removeWaypoint(wireId, at) {
+    const state = getState();
+    const w = HSchema.findWire(state, wireId);
+    if (!w) return false;
+    const list = waypointsOf(w);
+    if (!list[at]) return false;
+    list.splice(at, 1);
+    HSchema.setWireWaypoints(w, list);
+    invalidateRoutes();
+    onChange('kablo-ara-nokta-sil');
+    return true;
+  }
+
+  /* Güzergâhı otomatik hâline döndürür (tüm ara noktalar silinir). */
+  function resetWireRoute(wireIds) {
+    const state = getState();
+    let n = 0;
+    (wireIds || []).forEach((id) => {
+      const w = HSchema.findWire(state, id);
+      if (w && HSchema.clearWireWaypoints(w)) n++;
+    });
+    if (!n) return 0;
+    invalidateRoutes();
+    onChange('kablo-guzergah-sifirla');
+    return n;
   }
 
   /* ================= Netler (elektriksel ağlar) =================
@@ -2486,10 +3954,37 @@
    *
    * Bağlantıyı görmek isteyen için iki yol duruyor: konektörün bir kablosuna
    * tıklamak (net vurgusu), ya da kabloya sağ tıkla "Netteki Kabloları Seç". */
+  /* ÇOKLU SEÇİM: her seçili öğenin katkısı BİRLEŞTİRİLİR.
+   *
+   * Eskiden burada `if (selections.length !== 1) return null;` vardı: Ctrl ile
+   * iki kablo seçildiğinde vurgu tümden KAPANIYORDU — yani seçim büyüdükçe
+   * kullanıcı DAHA AZ bilgi görüyordu. Beklenen tam tersi: seçtiklerim parlak,
+   * gerisi sönük.
+   *
+   * Kural her öğe için tekil davranışın AYNISI, sonra birleşim:
+   *   kablo / terminal / demet noktası / eleman  -> kendi neti
+   *   konektör                                    -> yalnız kendi kutusu
+   * Böylece iki kablo seçmek "iki netin birleşimi", bir kablo + bir konektör
+   * seçmek "o netin üstüne o kutu" demek olur. Tekil davranış çoklu seçimin
+   * özel hâli olarak kalır; ikinci bir kural öğrenmek gerekmez. */
   function selectionNet(state) {
     if (!getViewOption('highlightNets')) return null;
-    if (selections.length !== 1) return null;
-    const sel = selections[0];
+    if (!selections.length) return null;
+    if (selections.length > 1) {
+      const parts = [];
+      selections.forEach((s) => {
+        const one = selectionNetOf(state, s);
+        if (one) parts.push(one);
+      });
+      return mergeNets(parts);
+    }
+    return selectionNetOf(state, selections[0]);
+  }
+
+  /* TEK bir seçim öğesinin vurgu katkısı. selectionNet hem tekil hem çoklu
+     yolda bunu çağırır — iki yerde iki ayrı kural tutulmasın diye. */
+  function selectionNetOf(state, sel) {
+    if (!sel) return null;
     const info = netsOf(state);
     if (sel.type === 'wire') {
       const netId = info.byWire[sel.id];
@@ -2615,23 +4110,55 @@
       n(state.wires), n(state.cables), n(state.segments), n(state.wireGroups), pins, len, h].join('|');
   }
 
-  /* { 'tur:id' -> { count, severity, messages[] } } */
+  /* Rozet balonunda gösterilecek en fazla bulgu. Üstü "+N bulgu daha" olarak
+   * özetlenir ve tam liste Kural Denetimi sekmesindedir; kanvasın üstünde
+   * yüzen bir kutu, ekranı kaplayan bir listeye dönüşmemeli. */
+  const WARN_POP_MAX = 12;
+
+  /* { 'tur:id' -> { count, severity, messages[], findings[] } }
+   *
+   * `findings` NEDEN EKLENDİ: `messages` en çok 5 taşır ve YALNIZCA metindir —
+   * ipucu (hint) ve kural kimliği (ruleId) yoktur; rozete tıklayınca açılan
+   * balon "ne yapmalı"yı da göstermeli. HDrc.check ZATEN bu geçişte çalışıyor,
+   * bulgular ATILMAK yerine saklanıyor: fazladan TEK BİR denetim koşusu bile
+   * eklenmedi, drcSignature önbelleği aynen geçerli (sürükleme sırasında kare
+   * başına denetim çalışmaz — bkz. drcSignature).
+   *
+   * `messages` KAPALI KALDI (5): tarayıcının <title> ipucu odur, uzun bir
+   * ipucu balonu ekranı kaplardı. */
   function warningMap(state) {
     if (!window.HDrc || !HDrc.check) return {};
-    const sig = drcSignature(state);
+    /* İMZAYA DİL DE GİRER: bulgu METİNLERİ core/drc.js'ten HAZIR ve o dilde
+     * geliyor. Dil imzada olmasaydı, dil değişince rozet ipuçları ve balon
+     * eski dilde takılı kalırdı — üstelik sessizce, çünkü sayılar doğru. */
+    const sig = drcSignature(state) + '|' + uiLang();
     if (drcCache.sig === sig && drcCache.map) return drcCache.map;
 
+    /* Metni BURADA çevirmiyoruz: kural adları ve bulgu cümleleri core/drc.js'in
+     * malıdır ve Kural Denetimi paneliyle birebir aynı olmalıdır. */
     let res = null;
-    try { res = HDrc.check(state); } catch (e) { res = null; }
+    try { res = HDrc.check(state, { lang: uiLang() }); } catch (e) { res = null; }
     const map = {};
     ((res && res.findings) || []).forEach((f) => {
       const e = f.entity;
       if (!e || !e.kind || !e.refId) return;
       const k = e.kind + ':' + e.refId;
-      const cur = map[k] || (map[k] = { count: 0, severity: 'info', messages: [] });
+      const cur = map[k] || (map[k] = { count: 0, severity: 'info', messages: [], findings: [] });
       cur.count++;
       if (SEV_RANK[f.severity] != null && SEV_RANK[f.severity] < SEV_RANK[cur.severity]) cur.severity = f.severity;
       if (cur.messages.length < 5) cur.messages.push(f.message);
+      if (cur.findings.length < WARN_POP_MAX) {
+        cur.findings.push({
+          ruleId: f.ruleId || '', severity: f.severity || 'info',
+          message: f.message || '', hint: f.hint || '', refDes: f.refDes || ''
+        });
+      }
+    });
+    /* Bulgular önem sırasına dizilir: hata önce, bilgi sonra. Kural Denetimi
+     * paneli de aynı sırayı kullanıyor (core/drc.js SEVERITY_ORDER); iki
+     * ekranın aynı bulguları farklı sırada göstermesi kafa karıştırırdı. */
+    Object.keys(map).forEach((k) => {
+      map[k].findings.sort((a, b) => (SEV_RANK[a.severity] || 9) - (SEV_RANK[b.severity] || 9));
     });
     drcCache = { sig: sig, map: map };
     return map;
@@ -2646,15 +4173,216 @@
     return warnMapThisFrame[kind + ':' + id] || null;
   }
 
-  /* Küçük uyarı üçgeni; ipucu olarak bulgu metinleri taşınır. */
-  function drawWarnBadge(g, x, y, info) {
+  /* Küçük uyarı üçgeni; ipucu olarak bulgu metinleri taşınır.
+   *
+   * ESKİ KUSUR VE NEDEN BÖYLEYDİ
+   *   Rozet `pointerEvents = 'none'` ile çiziliyordu; tıklama altındaki
+   *   konektöre düşüyor, kullanıcı hiçbir şey göremiyordu. Bu KASITLIYDI:
+   *   rozet kutunun üstüne taşar, tıklanabilir olsaydı seçmeyi ve
+   *   SÜRÜKLEMEYİ yutardı. Yani düzeltme "none'ı kaldır" değildir.
+   *
+   * ÇÖZÜM: rozet olayları alır AMA altındaki eylemi çalmaz —
+   *   · mousedown'da varlığın kendi davranışı (sürükle / seç) HER ZAMAN
+   *     çalışır (`fallback`), yani rozetten de sürüklenebilir;
+   *   · balon ancak fare KIPIRDAMADAN bırakılırsa açılır (armWarnPopup,
+   *     eşik DRAG_THRESHOLD = 5 px, tek tık düzenlemesiyle aynı sabit).
+   *   Fare basılı tutulup hareket ederse bu bir sürüklemedir ve balon
+   *   AÇILMAZ.
+   *
+   * <title> KALDIRILMADI: klavye/erişilebilirlik için tek metinsel karşılık
+   * odur ve fare kullanmayan kullanıcı balona hiç ulaşamaz. */
+  function drawWarnBadge(g, x, y, info, ent) {
     if (!info) return;
-    const w = el('g', { class: 'warn-badge sev-' + info.severity }, g);
+    const w = el('g', { class: 'warn-badge sev-' + info.severity + (ent ? ' clickable' : '') }, g);
     el('path', { d: 'M ' + x + ' ' + (y - 7) + ' L ' + (x + 8) + ' ' + (y + 6) + ' L ' + (x - 8) + ' ' + (y + 6) + ' Z' }, w);
     const t = el('text', { x: x, y: y + 4.5, 'text-anchor': 'middle', class: 'warn-badge-text' }, w);
     t.textContent = info.count > 1 ? String(info.count) : '!';
-    w.style.pointerEvents = 'none';
-    el('title', {}, w).textContent = info.messages.join('\n');
+    t.style.pointerEvents = 'none';
+    /* info.messages HDrc'den HAZIR ve arayüz dilinde gelir (warningMap). */
+    el('title', {}, w).textContent = info.messages.join('\n')
+      + (ent ? '\n\n' + T('ui.diag.warn.badge.more') : '');
+
+    if (!ent) { w.style.pointerEvents = 'none'; return w; }
+
+    w.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;              /* sağ tuş: menü / kaydırma */
+      /* Kablonun sürükleme diye bir davranışı yok; seçim yeterlidir. */
+      if (ent.kind === 'wire') selectFromEvent(e, 'wire', ent.id);
+      else startDrag(e, ent.kind, ent.id);
+      armWarnPopup(e, ent);
+    });
+    return w;
+  }
+
+  /* ================= Uyarı balonu =================
+   *
+   * NEREDE DURUYOR — EKRAN UZAYINDA HTML, foreignObject DEĞİL
+   *   Yerinde metin düzenleme (drawInlineInput) bilerek SVG içindedir: kutunun
+   *   bir parçası gibi davranmalı, zoom/pan'de kutuyla birlikte gitmeli.
+   *   Balon ise TAM TERSİ bir şey — okunacak bir metin paneli. foreignObject
+   *   içinde olsaydı %40 yakınlaştırmada yazısı da küçülür, okunmaz olurdu;
+   *   ayrıca kutunun dışına taşan uzun listeler çizimin altına girerdi.
+   *   Bu yüzden sağ tık menüsüyle (ctxMenu) AYNI kalıptadır: ekran uzayında,
+   *   sabit punto, tıklama noktasına yerleşen geçici bir DOM katmanı.
+   *
+   * ZOOM/PAN'DE NE OLUYOR — KAPANIYOR
+   *   Ekran uzayında olduğu için rozetle birlikte hareket edemez. İki seçenek
+   *   vardı: (a) her pan/zoom karesinde yeniden konumlandırmak — bir kare
+   *   geriden gelen, titreyen bir kutu demekti; (b) kapatmak. (b) seçildi:
+   *   sağ tık menüsü de tekerlekte kapanıyor, kullanıcı bu sözleşmeyi zaten
+   *   biliyor ve balon "okuyup kapatılacak" kısa ömürlü bir şey.
+   */
+
+  let warnPop = null;
+  let warnPopSig = null;        /* balon açılırken geçerli olan DRC imzası */
+  let armedWarn = null;
+
+  function disarmWarnPopup() {
+    if (!armedWarn) return;
+    armedWarn = null;
+    document.removeEventListener('mousemove', onArmedWarnMove);
+    document.removeEventListener('mouseup', onArmedWarnUp);
+  }
+
+  function onArmedWarnMove(e) {
+    if (!armedWarn) return;
+    if (Math.hypot(e.clientX - armedWarn.sx, e.clientY - armedWarn.sy) >= DRAG_THRESHOLD) {
+      disarmWarnPopup();       /* sürükleme: balon AÇILMAZ */
+    }
+  }
+
+  function onArmedWarnUp(e) {
+    const a = armedWarn;
+    disarmWarnPopup();
+    if (a) openWarnPopup(e && e.clientX != null ? e.clientX : a.sx,
+      e && e.clientY != null ? e.clientY : a.sy, a.ent);
+  }
+
+  function armWarnPopup(evt, ent) {
+    disarmWarnPopup();
+    armedWarn = { ent: ent, sx: evt.clientX, sy: evt.clientY };
+    document.addEventListener('mousemove', onArmedWarnMove);
+    document.addEventListener('mouseup', onArmedWarnUp);
+  }
+
+  function closeWarnPopup() {
+    disarmWarnPopup();
+    if (!warnPop) return;
+    if (warnPop.parentNode) warnPop.parentNode.removeChild(warnPop);
+    warnPop = null;
+    warnPopSig = null;
+    document.removeEventListener('mousedown', onWarnPopOutside, true);
+    document.removeEventListener('keydown', onWarnPopKey, true);
+    window.removeEventListener('resize', closeWarnPopup);
+  }
+
+  function onWarnPopOutside(e) {
+    if (warnPop && warnPop.contains && warnPop.contains(e.target)) return;
+    closeWarnPopup();
+  }
+
+  function onWarnPopKey(e) {
+    if (!warnPop) return;
+    if (e.key !== 'Escape') return;
+    /* Esc BURADA yutulur: aksi hâlde aynı tuş kanvasın onKeyDown'ına da düşer
+     * ve balonu kapatırken seçimi de temizlerdi — kullanıcı tek Esc'ten iki
+     * iş beklemiyor. */
+    e.stopPropagation();
+    e.preventDefault();
+    closeWarnPopup();
+  }
+
+  const WARN_SEV_KEY = {
+    error: 'ui.diag.warn.sev.error',
+    warning: 'ui.diag.warn.sev.warning',
+    info: 'ui.diag.warn.sev.info'
+  };
+
+  function severityName(sev) {
+    return WARN_SEV_KEY[sev] ? T(WARN_SEV_KEY[sev]) : String(sev || '');
+  }
+
+  /* Balonun başlığı: KULLANICI verisi (Ref Des / hesaplanan kablo adı).
+   * Yalnızca hiçbiri yoksa genel bir ad kullanılır. */
+  function entityTitleOf(ent) {
+    const state = getState();
+    let o = null;
+    try { o = HSchema.findEntity(state, ent.kind, ent.id); } catch (e) { o = null; }
+    if (o && o.refDes) return o.refDes;
+    if (ent.kind === 'wire') {
+      try { return HSchema.computeWireLabel(state, o) || T('ui.diag.warn.wire'); }
+      catch (e) { return T('ui.diag.warn.wire'); }
+    }
+    return HSchema.kindLabelIn ? HSchema.kindLabelIn(ent.kind, uiLang()) : ent.kind;
+  }
+
+  function openWarnPopup(clientX, clientY, ent) {
+    closeWarnPopup();
+    closeContextMenu();
+    const state = getState();
+    /* ÖNBELLEKTEN OKUNUR: warningMap aynı imzada HDrc.check'i TEKRAR
+     * ÇAĞIRMAZ. Burada doğrudan HDrc.check(state) demek, her rozet
+     * tıklamasında tam bir denetim koşusu başlatırdı. */
+    const map = warningMap(state);
+    const info = map[ent.kind + ':' + ent.id];
+    if (!info) return null;                    /* bulgusu yoksa balon da yok */
+
+    const pop = ctxEl('div', 'warn-pop sev-' + info.severity);
+    warnPop = pop;
+    warnPopSig = drcCache.sig;      /* warningMap az önce tazeledi */
+
+    const head = ctxEl('div', 'warn-pop-head');
+    head.appendChild(ctxEl('span', 'warn-pop-title', entityTitleOf(ent)));
+    head.appendChild(ctxEl('span', 'warn-pop-count',
+      T('ui.diag.warn.count', { n: info.count, sev: severityName(info.severity) })));
+    pop.appendChild(head);
+
+    const list = ctxEl('div', 'warn-pop-list');
+    (info.findings || []).forEach((f) => {
+      const row = ctxEl('div', 'warn-pop-row sev-' + f.severity);
+      row.appendChild(ctxEl('span', 'warn-pop-dot'));
+      const body = ctxEl('div', 'warn-pop-body');
+      body.appendChild(ctxEl('div', 'warn-pop-msg', f.message));
+      /* İPUCU VARSA GÖSTERİLİR: kullanıcının sorduğu şey "ne oldu" kadar
+       * "ne yapmalıyım"dır; hint tam da onu tek cümlede söylüyor. */
+      if (f.hint) body.appendChild(ctxEl('div', 'warn-pop-hint', f.hint));
+      if (f.ruleId) body.appendChild(ctxEl('div', 'warn-pop-rule', f.ruleId));
+      row.appendChild(body);
+      list.appendChild(row);
+    });
+    if (info.count > (info.findings || []).length) {
+      list.appendChild(ctxEl('div', 'warn-pop-more',
+        T('ui.diag.warn.more', { n: info.count - info.findings.length })));
+    }
+    pop.appendChild(list);
+
+    /* ARA YOL: balon hızlı bakış içindir, tam liste + "Şemada göster"
+     * düğmeleri Kural Denetimi sekmesindedir. Kullanıcıyı sekmeye zorlamak
+     * akışı bozardı; sekmeyi hiç önermemek ise balonu çıkmaz sokak yapardı. */
+    const foot = ctxEl('div', 'warn-pop-foot');
+    const btn = ctxEl('button', 'warn-pop-link', T('ui.diag.warn.open'));
+    btn.type = 'button';
+    btn.addEventListener('click', () => {
+      closeWarnPopup();
+      if (window.HApp && typeof HApp.switchTab === 'function') HApp.switchTab('drc');
+    });
+    foot.appendChild(btn);
+    pop.appendChild(foot);
+
+    document.body.appendChild(pop);
+
+    /* Sağ tık menüsüyle aynı yerleştirme kuralı: tıklama noktasına, ekran
+     * dışına taşmadan. */
+    pop.style.left = '0px';
+    pop.style.top = '0px';
+    const r = pop.getBoundingClientRect ? pop.getBoundingClientRect() : { width: 300, height: 200 };
+    pop.style.left = Math.max(6, Math.min(clientX + 10, window.innerWidth - r.width - 8)) + 'px';
+    pop.style.top = Math.max(6, Math.min(clientY + 8, window.innerHeight - r.height - 8)) + 'px';
+
+    document.addEventListener('mousedown', onWarnPopOutside, true);
+    document.addEventListener('keydown', onWarnPopKey, true);
+    window.addEventListener('resize', closeWarnPopup);
+    return pop;
   }
 
   /* ================= Kaplamalar (kılıf / örgü / makaron) ================= */
@@ -2669,10 +4397,11 @@
     }
     if (HSchema.groupsOfWire) {
       HSchema.groupsOfWire(state, w.id).forEach((g) => {
-        if (g && g.shielded) parts.push('Ortak Ekran' + (g.refDes ? ' ' + g.refDes : ''));
+        /* g.refDes KULLANICI verisidir (grup etiketi) — olduğu gibi eklenir. */
+        if (g && g.shielded) parts.push(T('ui.diag.covering.common') + (g.refDes ? ' ' + g.refDes : ''));
       });
     }
-    if (w.shielded && !parts.length) parts.push('Ekran');
+    if (w.shielded && !parts.length) parts.push(T('ui.diag.covering.shield'));
     return parts.length ? parts.join(' · ') : null;
   }
 
@@ -2811,20 +4540,22 @@
    * üyenin kendi eğrisinden grubun ortak güzergâhına karışır; etiket de aynı
    * karışımı kullanmazsa hattan kopar (8 damarlı grupta 70 px'e varan sapma). */
   function wireGeom(state, w) {
-    const mine0 = wireCurve(state, w);
     const grp = twistGroupOf(state, w);
-    if (!grp) return { mine: mine0, route: null };
-    const members = twistMembers(state, grp);
-    if (members.length < 2) return { mine: mine0, route: null };
+    const members = grp ? twistMembers(state, grp) : [];
+    if (members.length < 2) {
+      return { mine: polySampler(wireRoute(state, w).pts), route: null };
+    }
     const ref = members[0] || w;
-    const route = averageCurve(members.map((m) => orientedCurve(state, m, ref)));
-    return { mine: orientedCurve(state, w, ref), route: route };
+    return {
+      mine: polySampler(orientedRoute(state, w, ref)),
+      route: polySampler(averageRoute(state, members, ref))
+    };
   }
 
   function geomPointAt(geom, t) {
-    const m = bezierAt(geom.mine.a, geom.mine.c1, geom.mine.c2, geom.mine.b, t);
+    const m = geom.mine(t);
     if (!geom.route) return m;
-    const r = bezierAt(geom.route.a, geom.route.c1, geom.route.c2, geom.route.b, t);
+    const r = geom.route(t);
     const s = mergeEase(t, TWIST_MERGE);
     return { x: m.x + (r.x - m.x) * s, y: m.y + (r.y - m.y) * s };
   }
@@ -2864,7 +4595,20 @@
     }
 
     const placed = makeRectIndex();
-    const simple = wires.length > (opts.maxWires || LABEL_PLAN_MAX_WIRES);
+    /* `fast`: SÜRÜKLEME sırasında açgözlü yerleştirme atlanır.
+     *
+     * NEDEN: aday sayısı kablo başına 2 × 11 × 21 ≈ 460'tır; 200 kablolu
+     * projede kare başına ~90 000 dikdörtgen sorgusu eder ve ÖLÇÜLDÜ: bir
+     * kare 430 ms. Sürüklerken bu, saniyede iki kareye düşer — kanvas donmuş
+     * görünür. (Bu maliyet ortogonal güzergâhtan GELMİYOR: yol hesabı 200
+     * kablo için 1 ms'nin altında, aynı ölçüm bezier sürümünde de 408 ms
+     * veriyordu. Sürüklemeyi akıcı kılan kapı burada açıldı.)
+     *
+     * Fedakârlık BİLİNÇLİ ve GEÇİCİ: sürüklerken etiketler çakışabilir, fare
+     * bırakılınca tam yerleşim yeniden koşar ve son görüntü birebir aynıdır.
+     * Sürükleme sırasında kullanıcı zaten kutunun yerine bakıyor, etiket
+     * dizilimine değil. */
+    const simple = !!opts.fast || wires.length > (opts.maxWires || LABEL_PLAN_MAX_WIRES);
 
     wires.forEach((w, index) => {
       const label = HSchema.computeWireLabel(state, w);
@@ -2975,16 +4719,40 @@
       .toLowerCase();
   }
 
-  const SEARCH_GROUP_TITLES = {
-    connector: 'Konektörler',
-    pin: 'Pin / Kavite',
-    terminal: 'Terminaller',
-    node: 'Demet Noktaları',
-    component: 'Elemanlar',
-    wire: 'Kablolar (Netler)',
-    cable: 'Kablo Kayıtları',
-    group: 'Damar Grupları'
+  const SEARCH_GROUP_KEYS = {
+    connector: 'ui.diag.search.group.connector',
+    pin: 'ui.diag.search.group.pin',
+    terminal: 'ui.diag.search.group.terminal',
+    node: 'ui.diag.search.group.node',
+    component: 'ui.diag.search.group.component',
+    wire: 'ui.diag.search.group.wire',
+    cable: 'ui.diag.search.group.cable',
+    group: 'ui.diag.search.group.group'
   };
+
+  /* Eşleşmenin HANGİ ALANDA olduğunu söyleyen adlar. Alan ADI arayüz metnidir
+   * ve çevrilir; alanın DEĞERİ kullanıcı verisidir ve çevrilmez. */
+  const SEARCH_FIELD_KEYS = {
+    refDes: 'ui.diag.search.f.refDes',
+    name: 'ui.diag.search.f.name',
+    partNumber: 'ui.diag.search.f.partNumber',
+    stock: 'ui.diag.search.f.stock',
+    mfr: 'ui.diag.search.f.mfr',
+    family: 'ui.diag.search.f.family',
+    library: 'ui.diag.search.f.library',
+    pinNo: 'ui.diag.search.f.pinNo',
+    signal: 'ui.diag.search.f.signal',
+    note: 'ui.diag.search.f.note',
+    type: 'ui.diag.search.f.type',
+    value: 'ui.diag.search.f.value',
+    netName: 'ui.diag.search.f.netName',
+    label: 'ui.diag.search.f.label',
+    cableType: 'ui.diag.search.f.cableType',
+    awg: 'ui.diag.search.f.awg',
+    markerText: 'ui.diag.search.f.markerText'
+  };
+
+  function fieldName(id) { return T(SEARCH_FIELD_KEYS[id]); }
 
   const SEARCH_GROUP_ORDER = ['connector', 'pin', 'wire', 'terminal', 'node', 'component', 'cable', 'group'];
 
@@ -3015,25 +4783,31 @@
       else b.truncated = true;
     };
 
-    const L = (list, id) => (window.HSchema && HSchema.labelOf ? HSchema.labelOf(list, id, id) : id);
+    /* Tip adları core/schema.js'ten ARAYÜZ dilinde okunur; karşılığı yoksa
+     * kimliğin kendisi döner (aranabilirlik kaybolmasın). */
+    const lang = uiLang();
+    const L = (list, id) => (window.HSchema && HSchema.labelIn
+      ? HSchema.labelIn(list, id, lang, id)
+      : (window.HSchema && HSchema.labelOf ? HSchema.labelOf(list, id, id) : id));
 
     (state.connectors || []).forEach((c) => {
       const hit = matchFields(q, [
-        ['Ref Des', c.refDes], ['Ad', c.name], ['Parça No', c.partNumber],
-        ['EHSİM Stok No', c.ehsimStockNo], ['Üretici', c.manufacturer],
-        ['Aile', c.family], ['Kütüphane', c.libraryId]
+        [fieldName('refDes'), c.refDes], [fieldName('name'), c.name], [fieldName('partNumber'), c.partNumber],
+        [fieldName('stock'), c.ehsimStockNo], [fieldName('mfr'), c.manufacturer],
+        [fieldName('family'), c.family], [fieldName('library'), c.libraryId]
       ]);
       if (hit) {
         push('connector', {
           kind: 'connector', id: c.id, sel: { type: 'connector', id: c.id },
           label: c.refDes + (c.name ? ' · ' + c.name : ''),
-          detail: [hit, c.partNumber || c.ehsimStockNo || '', (c.pins || []).length + ' kavite']
+          detail: [hit, c.partNumber || c.ehsimStockNo || '',
+            T('ui.diag.search.cavities', { n: (c.pins || []).length })]
             .filter(Boolean).join(' · '),
           field: hit
         });
       }
       (c.pins || []).forEach((p) => {
-        const ph = matchFields(q, [['Pin No', p.num], ['Sinyal', p.signal], ['Not', p.note]]);
+        const ph = matchFields(q, [[fieldName('pinNo'), p.num], [fieldName('signal'), p.signal], [fieldName('note'), p.note]]);
         if (!ph) return;
         push('pin', {
           kind: 'pin', id: c.id, pinId: p.id, sel: { type: 'connector', id: c.id },
@@ -3046,9 +4820,9 @@
 
     (state.terminals || []).forEach((t) => {
       const hit = matchFields(q, [
-        ['Ref Des', t.refDes], ['Sinyal', t.signal], ['Parça No', t.partNumber],
-        ['EHSİM Stok No', t.ehsimStockNo], ['Üretici', t.manufacturer],
-        ['Tip', L(HSchema.TERMINAL_TYPES, t.type)], ['Not', t.note]
+        [fieldName('refDes'), t.refDes], [fieldName('signal'), t.signal], [fieldName('partNumber'), t.partNumber],
+        [fieldName('stock'), t.ehsimStockNo], [fieldName('mfr'), t.manufacturer],
+        [fieldName('type'), L(HSchema.TERMINAL_TYPES, t.type)], [fieldName('note'), t.note]
       ]);
       if (!hit) return;
       push('terminal', {
@@ -3061,8 +4835,8 @@
 
     (state.nodes || []).forEach((n) => {
       const hit = matchFields(q, [
-        ['Ref Des', n.refDes], ['Parça No', n.partNumber], ['EHSİM Stok No', n.ehsimStockNo],
-        ['Tip', L(HSchema.NODE_TYPES, n.type)], ['Not', n.note]
+        [fieldName('refDes'), n.refDes], [fieldName('partNumber'), n.partNumber], [fieldName('stock'), n.ehsimStockNo],
+        [fieldName('type'), L(HSchema.NODE_TYPES, n.type)], [fieldName('note'), n.note]
       ]);
       if (!hit) return;
       push('node', {
@@ -3075,9 +4849,9 @@
 
     (state.components || []).forEach((c) => {
       const hit = matchFields(q, [
-        ['Ref Des', c.refDes], ['Değer', c.value], ['Parça No', c.partNumber],
-        ['EHSİM Stok No', c.ehsimStockNo], ['Üretici', c.manufacturer],
-        ['Tip', L(HSchema.COMPONENT_TYPES, c.type)], ['Not', c.note]
+        [fieldName('refDes'), c.refDes], [fieldName('value'), c.value], [fieldName('partNumber'), c.partNumber],
+        [fieldName('stock'), c.ehsimStockNo], [fieldName('mfr'), c.manufacturer],
+        [fieldName('type'), L(HSchema.COMPONENT_TYPES, c.type)], [fieldName('note'), c.note]
       ]);
       if (!hit) return;
       push('component', {
@@ -3091,15 +4865,15 @@
     (state.wires || []).forEach((w) => {
       const net = HSchema.computeWireLabel(state, w);
       const hit = matchFields(q, [
-        ['Net Adı', net], ['Etiket', w.label], ['Parça No', w.partNumber],
-        ['EHSİM Stok No', w.ehsimStockNo], ['Kablo Tipi', L(HSchema.CABLE_TYPES, w.cableType)],
-        ['AWG', w.awg ? ('AWG' + w.awg) : ''], ['Etiket Metni', w.markerText], ['Not', w.notes]
+        [fieldName('netName'), net], [fieldName('label'), w.label], [fieldName('partNumber'), w.partNumber],
+        [fieldName('stock'), w.ehsimStockNo], [fieldName('cableType'), L(HSchema.CABLE_TYPES, w.cableType)],
+        [fieldName('awg'), w.awg ? ('AWG' + w.awg) : ''], [fieldName('markerText'), w.markerText], [fieldName('note'), w.notes]
       ]);
       if (!hit) return;
       push('wire', {
         kind: 'wire', id: w.id, sel: { type: 'wire', id: w.id },
         label: net,
-        detail: hit + ' · ' + (w.lengthMm ? w.lengthMm + ' mm' : 'uzunluk yok') +
+        detail: hit + ' · ' + (w.lengthMm ? w.lengthMm + ' mm' : T('ui.diag.search.noLength')) +
           (w.awg ? ' · AWG' + w.awg : ''),
         field: hit
       });
@@ -3107,29 +4881,30 @@
 
     (state.cables || []).forEach((c) => {
       const hit = matchFields(q, [
-        ['Ref Des', c.refDes], ['Ad', c.name], ['Parça No', c.partNumber],
-        ['EHSİM Stok No', c.ehsimStockNo], ['Üretici', c.manufacturer],
-        ['Tip', L(HSchema.CABLE_TYPES, c.type)]
+        [fieldName('refDes'), c.refDes], [fieldName('name'), c.name], [fieldName('partNumber'), c.partNumber],
+        [fieldName('stock'), c.ehsimStockNo], [fieldName('mfr'), c.manufacturer],
+        [fieldName('type'), L(HSchema.CABLE_TYPES, c.type)]
       ]);
       if (!hit) return;
       push('cable', {
         kind: 'cable', id: c.id, sel: null,
         label: c.refDes + (c.name ? ' · ' + c.name : ''),
-        detail: hit + ' · ' + ((c.conductors || []).length + ' damar'),
+        detail: hit + ' · ' + T('ui.diag.search.cores', { n: (c.conductors || []).length }),
         field: hit
       });
     });
 
     (HSchema.wireGroupList ? HSchema.wireGroupList(state) : []).forEach((g) => {
       const hit = matchFields(q, [
-        ['Ref Des', g.refDes], ['Tip', L(HSchema.WIRE_GROUP_TYPES, g.type)], ['Not', g.note]
+        [fieldName('refDes'), g.refDes], [fieldName('type'), L(HSchema.WIRE_GROUP_TYPES, g.type)], [fieldName('note'), g.note]
       ]);
       if (!hit) return;
       const first = (g.wireIds || [])[0];
       push('group', {
         kind: 'group', id: g.id, sel: first ? { type: 'wire', id: first } : null,
         label: g.refDes,
-        detail: hit + ' · ' + L(HSchema.WIRE_GROUP_TYPES, g.type) + ' · ' + (g.wireIds || []).length + ' damar',
+        detail: hit + ' · ' + L(HSchema.WIRE_GROUP_TYPES, g.type) + ' · ' +
+          T('ui.diag.search.cores', { n: (g.wireIds || []).length }),
         field: hit
       });
     });
@@ -3141,7 +4916,7 @@
       if (!b || !b.length) return;
       if (b.truncated) truncated = true;
       total += b.length;
-      groups.push({ kind: k, title: SEARCH_GROUP_TITLES[k] || k, items: b.slice() });
+      groups.push({ kind: k, title: SEARCH_GROUP_KEYS[k] ? T(SEARCH_GROUP_KEYS[k]) : k, items: b.slice() });
     });
 
     return { query: String(query == null ? '' : query), total: total, truncated: truncated, groups: groups };
@@ -3212,17 +4987,28 @@
      * yoksa bir sonraki karede sahipsiz bir giriş alanı çizilirdi. */
     if (inlineEdit && !HSchema.findConnector(state, inlineEdit.connId)) inlineEdit = null;
 
+    /* Açık uyarı balonu BAYAT bulgu gösteremez: proje değiştiyse kapanır.
+     * İmza YALNIZCA balon açıkken hesaplanır — kapalıyken (yani neredeyse her
+     * karede) fazladan hiçbir iş yapılmaz. */
+    if (warnPop && warnPopSig !== drcSignature(state)) closeWarnPopup();
+
     [wiresEl, entsEl].forEach((layer) => {
       while (layer.firstChild) layer.removeChild(layer.firstChild);
     });
 
     /* Kare başına bir kez kurulan yardımcı veriler */
     netCache = null;
+    /* Güzergâh ve şerit haritası da kare başına bir kez (bkz. invalidateRoutes
+     * üstündeki not): kutular taşınmış olabilir, eski yol geçersizdir. */
+    invalidateRoutes();
     warnMapThisFrame = getViewOption('showWarnings') ? warningMap(state) : null;
     const labelPlan = planWireLabels(state, {
       showLengths: getViewOption('showLengths'),
       showWireNames: getViewOption('showWireNames'),
-      showWireNumbers: getViewOption('showWireNumbers')
+      showWireNumbers: getViewOption('showWireNumbers'),
+      /* Sürükleme sürüyorsa hızlı yerleşim (bkz. planWireLabels `fast` notu).
+       * Eşiği aşmamış, yani GERÇEKTEN sürüklenmeyen bir tıklama bunu açmaz. */
+      fast: !!(drag && drag.active) || !!(wpDrag && wpDrag.active) || !!(marquee && marquee.active)
     });
 
     state.wires.forEach((w, i) => drawWire(state, w, i, labelPlan[w.id]));
@@ -3257,11 +5043,17 @@
     const pt = toWorld(evt);
     let tmp = overlayEl.querySelector('#pendingWireLine');
     if (!tmp) tmp = el('path', { id: 'pendingWireLine', class: 'pending-wire-line' }, overlayEl);
-    const n = normalOf(from.side);
-    const dist = Math.max(40, Math.hypot(pt.x - from.x, pt.y - from.y) * 0.4);
-    tmp.setAttribute('d', 'M ' + from.x + ' ' + from.y +
-      ' C ' + (from.x + n.nx * dist) + ' ' + (from.y + n.ny * dist) + ', ' +
-      pt.x + ' ' + pt.y + ', ' + pt.x + ' ' + pt.y);
+    /* Önizleme de ORTOGONAL: kullanıcı fareyi sürüklerken gördüğü hat, tıklama
+     * sonrası çizilecek hatla aynı dille konuşmalı. Serbest uç için yön yok,
+     * o yüzden tek köşeli L yeter. */
+    const n = endpointDir(state, pendingFrom, pt);
+    const pts = simplifyRoute((function () {
+      const arr = [{ x: from.x, y: from.y },
+        { x: from.x + n.nx * ROUTE_STUB, y: from.y + n.ny * ROUTE_STUB }];
+      pushOrth(arr, { x: pt.x, y: pt.y }, n.ny === 0);
+      return arr;
+    })());
+    tmp.setAttribute('d', routePathD(pts, ROUTE_CORNER_R));
   }
 
   /* ================= Ekleme işlemleri ================= */
@@ -3373,12 +5165,12 @@
    * birebir aynı şema API'si (HSchema.validateWireGroup / addWireGroup)
    * çağrılır; buradaki tek fark komutun nereden tetiklendiğidir. */
 
-  const GROUP_CMD_LABELS = {
-    'twisted-pair': 'Bükümlü Çift Yap',
-    'twisted-triple': 'Bükümlü Üçlü Yap',
-    'twisted-quad': 'Bükümlü Dörtlü Yap',
-    'bundle': 'Demet Olarak Grupla',
-    'shielded-group': 'Ortak Ekranlı Grup Yap'
+  const GROUP_CMD_KEYS = {
+    'twisted-pair': 'ui.diag.group.twisted-pair',
+    'twisted-triple': 'ui.diag.group.twisted-triple',
+    'twisted-quad': 'ui.diag.group.twisted-quad',
+    'bundle': 'ui.diag.group.bundle',
+    'shielded-group': 'ui.diag.group.shielded-group'
   };
 
   function selectedWireIds() {
@@ -3388,15 +5180,24 @@
   /* [{ type, label, ok, reason }] — seçili kablolar için uygulanabilir gruplar */
   function groupCommands(state, wireIds) {
     if (!window.HSchema || !HSchema.WIRE_GROUP_TYPES || wireIds.length < 2) return [];
+    const lang = uiLang();
     return HSchema.WIRE_GROUP_TYPES.map((def) => {
       const probe = { id: '__yeni__', type: def.id, wireIds: wireIds };
-      let val = { ok: false, errors: ['doğrulanamadı'] };
+      let val = { ok: false, errors: [T('ui.diag.group.unverified')] };
       try { val = HSchema.validateWireGroup(state, probe); } catch (e) { /* yoksay */ }
+      /* Tip adı ŞEMADAN okunur (HSchema.labelIn): grup tipleri core/schema.js'in
+       * verisidir, buraya kopyalanırsa iki kopya ayrışır. Bilinmeyen bir tip
+       * için komut adı o addan türetilir. */
+      const typeName = HSchema.labelIn
+        ? HSchema.labelIn(HSchema.WIRE_GROUP_TYPES, def.id, lang)
+        : def.tr;
       return {
         type: def.id,
-        label: GROUP_CMD_LABELS[def.id] || (def.tr.split(' (')[0] + ' Yap'),
+        label: GROUP_CMD_KEYS[def.id]
+          ? T(GROUP_CMD_KEYS[def.id])
+          : T('ui.diag.group.make', { name: typeName.split(' (')[0] }),
         ok: !!val.ok,
-        reason: val.ok ? def.tr : (val.errors || []).join(' · ')
+        reason: val.ok ? typeName : (val.errors || []).join(' · ')
       };
     });
   }
@@ -3405,7 +5206,9 @@
     const state = getState();
     const g = HSchema.addWireGroup(state, { type: type, wireIds: wireIds });
     onChange('grup-olustur');
-    toast(HSchema.wireGroupLabel(state, g) + ' oluşturuldu.');
+    /* Grup etiketi (TP1 …) KULLANICI/ŞEMA verisidir; çevrilmez, yalnızca
+     * cümlenin içine konur. */
+    toast(T('ui.diag.toast.group.created', { label: HSchema.wireGroupLabel(state, g) }));
     return g;
   }
 
@@ -3416,7 +5219,7 @@
     if (!groups.length) return 0;
     HSchema.detachWiresFromGroups(state, [wireId]);
     onChange('gruptan-cikar');
-    toast('Kablo ' + groups.length + ' gruptan çıkarıldı; kablo silinmedi.');
+    toast(T('ui.diag.toast.group.detached', { n: groups.length }));
     return groups.length;
   }
 
@@ -3507,7 +5310,7 @@
 
   /* Takım kurulduktan sonraki ortak son işlemler: bildirim, seçim, geri alma. */
   function finishAssembly(state, res, cableId) {
-    if (!res) { toast('Hazır kablaj eklenemedi: katalog kaydı bulunamadı.', 'error'); return null; }
+    if (!res) { toast(T('ui.diag.toast.asm.noEntry'), 'error'); return null; }
 
     /* Etiket kablo kimliğini taşır: art arda eklenen iki takım geçmişte
      * birleşmez, her biri ayrı Ctrl+Z adımı olur. */
@@ -3518,9 +5321,13 @@
     else setSelections(res.createdConnectors.map((c) => ({ type: 'connector', id: c.id })));
 
     const sig = res.wires.filter((w) => !w.shielded || w.conductorId).length;
-    toast(res.cable.refDes + ' hazır kablajı eklendi: ' + res.connectorA.refDes + ' ↔ ' +
-      res.connectorB.refDes + ' · ' + res.entry.name + ' · ' + res.wires.length + ' damar · ' +
-      res.lengthMm + ' mm.', null, 4600);
+    /* Ref Des'ler KULLANICI verisi, res.entry.name KATALOG verisidir; ikisi de
+     * olduğu gibi cümlenin içine girer. */
+    toast(T('ui.diag.toast.asm.added', {
+      ref: res.cable.refDes, a: res.connectorA.refDes, b: res.connectorB.refDes,
+      name: res.entry.name, n: res.wires.length, len: res.lengthMm
+    }), null, 4600);
+    /* res.notes data/cables.js'in HAZIR metnidir (başka modül) — olduğu gibi. */
     res.notes.forEach((n) => toast(n, 'warn', 6000));
 
     /* Bağımsız takım projeyi iki parçaya böler; bu BEKLENEN davranıştır,
@@ -3528,7 +5335,7 @@
     if (window.HDrc && HDrc.harnessGroups) {
       const groups = HDrc.harnessGroups(state);
       if (groups.length > 1) {
-        toast('Bu takım henüz ana demete bağlı değil; Kural Denetimi\'nde uyarı görürsünüz.', 'warn', 6500);
+        toast(T('ui.diag.toast.asm.detached'), 'warn', 6500);
       }
     }
     return res;
@@ -3844,32 +5651,71 @@
     const pos = autoArrangePositions(state);
     const ids = Object.keys(pos);
     if (!ids.length) {
-      setStatusText('Otomatik yerleşim: kanvasta düzenlenecek öğe yok.');
-      toast('Kanvasta düzenlenecek öğe yok.', 'warn');
+      setStatusText(T('ui.diag.status.arrange.empty'));
+      toast(T('ui.diag.toast.arrange.empty'), 'warn');
       return 0;
     }
 
     let moved = 0;
+    const movedIds = new Set();
     HSchema.placedEntities(state).forEach((it) => {
       const p = pos[it.obj.id];
       if (!p) return;
       if (it.obj.x === p.x && it.obj.y === p.y) return;
       it.obj.x = p.x;
       it.obj.y = p.y;
+      movedIds.add(it.obj.id);
       moved++;
     });
 
     if (!moved) {
-      setStatusText('Otomatik yerleşim: düzen zaten güncel (' + ids.length + ' öğe).');
-      toast('Yerleşim zaten düzenli.');
+      setStatusText(T('ui.diag.status.arrange.already', { n: ids.length }));
+      toast(T('ui.diag.toast.arrange.already'));
       return 0;
     }
 
+    /* ELLE KONMUŞ ARA NOKTALAR: UCU TAŞINAN kablolarda SİLİNİR.
+     *
+     * Ara nokta MUTLAK dünya koordinatıdır ve kullanıcı onu o günkü kutu
+     * yerleşimine bakarak koymuştur. Otomatik yerleşim kutuları bambaşka bir
+     * düzene taşır; nokta yerinde kalırsa hat, artık hiçbir anlamı olmayan bir
+     * yere doğru uzayıp geri döner — çoğu zaman bir kutunun içinden geçer.
+     *
+     * REDDEDİLEN ALTERNATİFLER:
+     *   · KORUMAK — sessizce bozuk güzergâh bırakır; kullanıcı önce hatanın
+     *     kendisinde olduğunu sanar. Görev tanımı bunu açıkça yasaklıyor.
+     *   · KUTUYLA BİRLİKTE ÖTELEMEK — bir kablonun iki ucu farklı yönlere
+     *     taşınıyor; "hangi ucun ötelemesi" sorusunun doğru yanıtı yok, ve
+     *     kutular arası mesafe değiştiği için ölçeklenmiş nokta da yanlış yere
+     *     düşer. Yarı doğru bir güzergâh, açıkça sıfırlanmış olandan kötüdür.
+     *   · SORMAK — komut zaten TEK Ctrl+Z ile tamamen geri alınabilir; geri
+     *     alınabilir bir işlemin önüne onay kutusu koymak, kullanıcıyı her
+     *     yerleşimde bir soruya mahkûm ederdi.
+     * Karar: sil, SÖYLE (durum satırı + bildirim), tek adımda geri alınabilir
+     * bırak — silme aynı onChange'e girer.
+     *
+     * İki ucu da yerinde kalan kablonun noktalarına DOKUNULMAZ: o güzergâh
+     * hâlâ doğrudur, silmek gereksiz bir kayıp olurdu. */
+    let cleared = 0;
+    (state.wires || []).forEach((w) => {
+      if (!waypointsOf(w).length) return;
+      const a = w.endA && w.endA.refId, b = w.endB && w.endB.refId;
+      if (!movedIds.has(a) && !movedIds.has(b)) return;
+      if (HSchema.clearWireWaypoints(w)) cleared++;
+    });
+
+    invalidateRoutes();
     onChange('otomatik-yerlesim');
     fitToView();
-    setStatusText('Otomatik yerleşim uygulandı — ' + moved + ' öğe yeniden konumlandırıldı. ' +
-      'Ctrl+Z ile geri alabilir, öğeleri elle taşımaya devam edebilirsiniz.');
-    toast(moved + ' öğe yeniden yerleştirildi.');
+    /* İki ayrı anahtar, cümle parçası birleştirmek yerine: parça birleştirme
+     * Türkçede işleyen ekiyle, İngilizcede sözdizimiyle çakışır. */
+    setStatusText(cleared
+      ? T('ui.diag.status.arrange.doneCleared', { n: moved, c: cleared })
+      : T('ui.diag.status.arrange.done', { n: moved }));
+    toast(cleared
+      ? T('ui.diag.toast.arrange.doneCleared', { n: moved, c: cleared })
+      : T('ui.diag.toast.arrange.done', { n: moved }),
+    cleared ? 'warn' : null);
     return moved;
   }
 
@@ -3952,14 +5798,87 @@
     return e;
   }
 
+  /* ================= Menü satırı simgeleri =================
+   *
+   * Simgeler BURADA ÇİZİLMEZ: uygulamanın tek simge seti render/icons.js'tir
+   * (HIcons) ve üst menü ile araç çubuğu zaten onu kullanıyor. İkinci bir set,
+   * aynı komutun menüde ve araç çubuğunda farklı görünmesiyle biterdi.
+   *
+   * EŞLEME TABLOSU NEDEN AYRI BİR SABİT: adı satırın içine gömmek, bir yazım
+   * hatasının SESSİZCE boş kutu çizmesi demekti (HIcons.svg bilinmeyen adda ''
+   * döndürür). Tablo tek yerde durunca test, kullanılan HER adın HIcons'ta
+   * gerçekten var olduğunu tek bakışta doğrulayabiliyor.
+   *
+   * KARŞILIĞI OLMAYAN SATIR SİMGESİZ KALIR — bilerek. Yanlış simge
+   * simgesizlikten kötüdür: kullanıcı satırı okumadan simgeye göre seçer ve
+   * yanlış komutu çalıştırır. Aşağıda BİLEREK boş bırakılanlar ve sebepleri:
+   *   · Çoğalt / Seçilenleri Çoğalt — sette "kopyala" simgesi yok.
+   *   · Uçları Yer Değiştir — "takas" simgesi yok; undo/redo okları bu işi
+   *     anlatmaz, üstelik geri almayla karıştırılır.
+   *   · Gruptan Çıkar — `link` "bağla" demek, yani TERSİ.
+   *   · Denetçide Düzenle — `id` denetçinin "Kimlik" BÖLÜMÜNÜN simgesi,
+   *     denetçinin kendisinin değil.
+   *   · Otomatik Yerleşim — `grid` kanvas ızgarası anahtarıdır; yerleşim
+   *     komutuna takmak iki farklı şeyi aynı simgeyle gösterirdi.
+   *   · Tümünü Seç — karşılığı yok.
+   *   · Damar grubu komutları — etiketleri veriden geliyor, güvenilir
+   *     eşleme kurulamaz.
+   */
+  const CTX_ICON = {
+    fit: 'fit',                    /* Ekrana Sığdır — araç çubuğundaki komutun aynısı */
+    del: 'trash',                  /* Sil — araç çubuğunda da trash */
+    search: 'search',              /* Ara… — araç çubuğundaki arama */
+    addConnector: 'connector',
+    addTerminal: 'terminal',
+    addNode: 'node',
+    addComponent: 'component',
+    library: 'library',            /* Kütüphaneden Uygula — kütüphane paneliyle aynı */
+    readyAssembly: 'wire',         /* Hazır Kablaj Ekle — eklenen şey bir kablodur */
+    /* "Aynı Adı Yay" ve "Netteki Kabloları Seç" ikisi de ELEKTRİKSEL NET
+     * üzerinde iş yapar; `net` simgesi tam olarak onu gösteriyor. */
+    propagate: 'net',
+    selectNet: 'net'
+  };
+
   /* opts.keepOpen: menüyü kapatmadan çalıştırır. Sayfa değiştiren girdiler
    * (katalog listesi, geri) bunu kullanır; menü kapatılsaydı sayfa DOM'dan
-   * kopmuş bir eleman üzerine kurulur ve hiç görünmezdi. */
+   * kopmuş bir eleman üzerine kurulur ve hiç görünmezdi.
+   *
+   * opts.icon:  HIcons adı (CTX_ICON üzerinden verilir).
+   * opts.plain: satır ALT SAYFAYA aittir (katalog / tip listesi / ‹ Geri).
+   *   Bunlar komut değil GEZİNMEdir, simge almazlar — ve simge sütunu da
+   *   almazlar: yüzlerce katalog satırının hepsinde boş bir sütun tutmak
+   *   yalnızca yeri daraltırdı, üstelik kütüphane satırlarının (.ctx-lib)
+   *   uyum rozeti mutlak konumlu ve o düzen bozulmamalı. */
   function ctxItem(label, hint, onPick, opts) {
-    const b = ctxEl('button', 'dropdown-item');
+    const plain = !!(opts && opts.plain);
+    const b = ctxEl('button', 'dropdown-item' + (plain ? '' : ' ctx-row'));
     b.type = 'button';
-    b.appendChild(ctxEl('span', null, label));
-    if (hint) b.appendChild(ctxEl('span', 'ctx-item-hint', hint));
+
+    if (plain) {
+      b.appendChild(ctxEl('span', null, label));
+      if (hint) b.appendChild(ctxEl('span', 'ctx-item-hint', hint));
+    } else {
+      /* Simge sütunu HER komut satırında vardır, simge olmasa bile: aksi
+       * hâlde simgeli ve simgesiz satırların metinleri farklı yerden başlar
+       * ve liste tırtıklı görünür. */
+      const ico = ctxEl('span', 'ctx-icon');
+      const name = opts && opts.icon;
+      if (name && window.HIcons && HIcons.has(name)) {
+        /* data-icon, üst çubuğun (app.js applyIcons) kullandığı sözleşmenin
+         * aynısı — hangi satırın hangi simgeyi istediği DOM'dan okunabilir
+         * kalsın diye yazılır; testin yazım hatasını yakalaması buna dayanır. */
+        ico.setAttribute('data-icon', name);
+        ico.innerHTML = HIcons.svg(name);
+      }
+      b.appendChild(ico);
+
+      const txt = ctxEl('span', 'ctx-text');
+      txt.appendChild(ctxEl('span', 'ctx-label', label));
+      if (hint) txt.appendChild(ctxEl('span', 'ctx-item-hint', hint));
+      b.appendChild(txt);
+    }
+
     if (opts && opts.title) b.title = opts.title;
     if (opts && opts.disabled) {
       b.disabled = true;
@@ -3976,7 +5895,7 @@
   /* Uzunluk alanı: menü içinde durur, seçim yapılınca o değer kullanılır. */
   function ctxLengthRow() {
     const wrap = ctxEl('div', 'ctx-len-row');
-    wrap.appendChild(ctxEl('label', null, 'Uzunluk (mm)'));
+    wrap.appendChild(ctxEl('label', null, T('ui.diag.ctx.len')));
     const inp = document.createElement('input');
     inp.type = 'number';
     inp.min = '1';
@@ -3992,14 +5911,16 @@
 
   /* Katalog listesi sayfası. pick(cableId) seçilen kaydı alır. */
   function ctxCatalogPage(body, opts) {
-    body.appendChild(ctxEl('div', 'dropdown-head', opts.title || 'Hazır Kablaj Ekle'));
+    body.appendChild(ctxEl('div', 'dropdown-head', opts.title || T('ui.diag.ctx.asm.title')));
     body.appendChild(ctxLengthRow());
 
     if (opts.recommended) {
       const e = HCables.findById(opts.recommended);
       if (e) {
-        body.appendChild(ctxEl('div', 'dropdown-head', 'Önerilen — konektöre uygun'));
-        body.appendChild(ctxItem(e.name, e.conductorCount + ' damar', () => opts.pick(e.id)));
+        body.appendChild(ctxEl('div', 'dropdown-head', T('ui.diag.ctx.asm.recommended')));
+        /* e.name ve HCables.categoryLabel KATALOG verisidir — çevrilmez. */
+        body.appendChild(ctxItem(e.name, T('ui.diag.ctx.asm.cores', { n: e.conductorCount }),
+          () => opts.pick(e.id), { plain: true }));
         body.appendChild(ctxEl('div', 'dropdown-sep'));
       }
     }
@@ -4012,8 +5933,9 @@
         const asm = HCables.assembliesForCable(e.id)[0];
         const lib = asm && window.HLibrary ? HLibrary.findById(asm.connectorId) : null;
         body.appendChild(ctxItem(e.name,
-          e.conductorCount + ' damar' + (lib ? ' · ' + lib.name + ' uçlu' : ''),
-          () => opts.pick(e.id)));
+          lib ? T('ui.diag.ctx.asm.coresEnds', { n: e.conductorCount, name: lib.name })
+            : T('ui.diag.ctx.asm.cores', { n: e.conductorCount }),
+          () => opts.pick(e.id), { plain: true }));
       });
     });
   }
@@ -4021,6 +5943,7 @@
   /* Menüyü kurar ve ekranda konumlandırır. */
   function openContextMenu(clientX, clientY, hit) {
     closeContextMenu();
+    closeWarnPopup();              /* iki geçici katman üst üste durmasın */
     const state = getState();
     const menu = ctxEl('div', 'ctx-menu');
     ctxMenu = menu;
@@ -4046,7 +5969,7 @@
     };
 
     const backRow = (body) => {
-      const back = ctxItem('‹ Geri', null, () => showPage(rootPage), { keepOpen: true });
+      const back = ctxItem(T('ui.diag.ctx.back'), null, () => showPage(rootPage), { keepOpen: true, plain: true });
       back.classList.add('ctx-back');
       body.appendChild(back);
     };
@@ -4060,8 +5983,13 @@
     const typePage = (opts) => showPage((body) => {
       backRow(body);
       body.appendChild(ctxEl('div', 'dropdown-head', opts.title));
+      /* Tip adları core/schema.js'in verisidir; İngilizce karşılığı orada
+       * tanımlıysa labelIn onu verir, değilse Türkçesine düşer. Buraya
+       * kopyalanmaz — iki kopya ayrışır. */
+      const lang = uiLang();
       (opts.list || []).forEach((t) => {
-        body.appendChild(ctxItem(t.tr, opts.hint || null, () => opts.pick(t.id)));
+        const name = HSchema.labelIn ? HSchema.labelIn(opts.list, t.id, lang) : t.tr;
+        body.appendChild(ctxItem(name, opts.hint || null, () => opts.pick(t.id), { plain: true }));
       });
     });
 
@@ -4081,23 +6009,40 @@
       backRow(body);
       const pinCount = HSchema.signalPins(conn).length;
       body.appendChild(ctxEl('div', 'dropdown-head',
-        conn.refDes + ' — Kütüphaneden Uygula · ' + pinCount + ' pin'));
+        T('ui.diag.ctx.lib.head', { ref: conn.refDes, n: pinCount })));
       if (!window.HLibrary) {
-        body.appendChild(ctxEl('div', 'ctx-item-hint', 'Kütüphane yüklenmedi.'));
+        body.appendChild(ctxEl('div', 'ctx-item-hint', T('ui.diag.ctx.lib.missing')));
         return;
       }
       const groups = libraryMenuGroups(HLibrary.all(), pinCount);
       groups.forEach((grp, gi) => {
         if (gi) body.appendChild(ctxEl('div', 'dropdown-sep'));
-        body.appendChild(ctxEl('div', 'dropdown-head', grp.title + ' (' + grp.items.length + ')'));
+        body.appendChild(ctxEl('div', 'dropdown-head',
+          T('ui.diag.ctx.lib.groupHead', { title: grp.title, n: grp.items.length })));
         grp.items.forEach((r) => {
           const e = r.entry;
           const pn = [e.manufacturer, e.partPattern].filter(Boolean).join(' · ');
+          /* plain: bu bir KATALOG satırıdır, komut değil — ayrıca uyum rozeti
+           * (.ctx-fit-badge) satıra mutlak konumlanıyor ve satırın dikey akışı
+           * bozulmamalı (bkz. app.css .ctx-lib). */
           const it = ctxItem(e.name, r.reason || pn, () => {
-            HLibrary.applyToConnector(conn, e);
+            /* HLibrary.applyToConnector DOĞRUDAN çağrılmaz: pin sayısı değişimi
+             * veri kaybı kapısından geçmelidir (kablolu pin siliniyorsa onay,
+             * çok seçenekli kayıtta soru). O karar HInspector.applyLibraryToConnector
+             * içinde tek yerde toplandı; buradan ikinci bir yol açmak kapıyı
+             * tekrar atlatır — nitekim eski hata tam olarak buydu. */
+            if (!window.HInspector || !HInspector.applyLibraryToConnector) {
+              toast(T('ui.diag.toast.lib.noLayer'), 'error');
+              return;
+            }
+            const rep = HInspector.applyLibraryToConnector(getState(), conn, e);
+            if (rep.cancelled) { toast(rep.message, 'warn'); return; }
+            /* onChange BURADAN çağrılır: applyLibraryToConnector bilerek
+             * çağırmıyor, böylece tek anlık görüntü alınır ve tek Ctrl+Z
+             * hem pin sayısını hem uygulanan alanları geri getirir. */
             onChange('kutuphane-uygula');
-            toast(conn.refDes + ' konektörüne "' + e.name + '" kaydı uygulandı.');
-          });
+            toast(rep.message, rep.needPinChoice ? 'warn' : null);
+          }, { plain: true });
           it.classList.add('ctx-lib', 'ctx-fit-' + r.fit);
           /* Rozet SATIRIN SONUNA eklenir ama CSS ile sağ üste konumlanır:
            * satır zaten dikey akışlı (ad / gerekçe), rozeti araya sokmak
@@ -4107,7 +6052,7 @@
            * bir alan. Modülün tam ifadesi ("Bu pin sayısını desteklemiyor")
            * oraya sığmaz, o yüzden ipucu olarak eklenir — sözlük yine tek,
            * yalnızca kısaltılmış hâli gösteriliyor. */
-          const badge = ctxEl('span', 'ctx-fit-badge', FIT_TR[r.fit] || r.fit);
+          const badge = ctxEl('span', 'ctx-fit-badge', fitShort(r.fit));
           badge.title = fitLabel(r.fit);
           it.appendChild(badge);
           if (r.reason && pn) it.appendChild(ctxEl('span', 'ctx-lib-pn', pn));
@@ -4121,7 +6066,7 @@
     const addGroupCommands = (body, wireIds) => {
       const cmds = groupCommands(state, wireIds);
       if (!cmds.length) return false;
-      body.appendChild(ctxEl('div', 'dropdown-head', 'Damar Grubu (' + wireIds.length + ' kablo)'));
+      body.appendChild(ctxEl('div', 'dropdown-head', T('ui.diag.ctx.group.head', { n: wireIds.length })));
       cmds.forEach((c) => {
         body.appendChild(ctxItem(c.label, c.ok ? null : c.reason,
           () => createWireGroup(c.type, wireIds),
@@ -4132,15 +6077,15 @@
 
     const addFitRow = (body) => {
       body.appendChild(ctxEl('div', 'dropdown-sep'));
-      body.appendChild(ctxItem('Ekrana Sığdır', 'Ctrl+0', () => fitToView()));
+      body.appendChild(ctxItem(T('ui.diag.ctx.fit'), 'Ctrl+0', () => fitToView(), { icon: CTX_ICON.fit }));
     };
 
     const addDeleteRow = (body, sel, label) => {
-      const del = ctxItem(label || 'Sil', null, () => {
+      const del = ctxItem(label || T('ui.diag.ctx.del'), null, () => {
         if (sel) setSelections(sel);
         const n = deleteSelection();
-        if (n) toast(n > 1 ? (n + ' öğe silindi.') : 'Seçili öğe silindi.');
-      });
+        if (n) toast(n > 1 ? T('ui.diag.toast.del.n', { n: n }) : T('ui.diag.toast.del.one'));
+      }, { icon: CTX_ICON.del });
       del.classList.add('ctx-danger');
       body.appendChild(del);
     };
@@ -4154,19 +6099,21 @@
     const runPropagate = (end, p) => {
       let overwrite = false;
       if (p.conflicts.length) {
+        /* c.label ve c.current KULLANICI verisidir (uç adı, mevcut sinyal adı):
+         * onay kutusunda da olduğu gibi görünmelidir. */
         const shown = p.conflicts.slice(0, 8)
           .map((c) => '  · ' + c.label + '  →  "' + c.current + '"').join('\n');
         overwrite = window.confirm(
-          p.conflicts.length + ' uçta FARKLI bir sinyal adı var:\n\n' + shown +
+          T('ui.diag.confirm.prop.head', { n: p.conflicts.length }) + '\n\n' + shown +
           (p.conflicts.length > 8 ? '\n  … (+' + (p.conflicts.length - 8) + ')' : '') +
-          '\n\nBunların üzerine "' + p.signal + '" yazılsın mı?\n' +
-          'Hayır: yalnızca boş olan ' + p.targets.length + ' uç doldurulur.');
-        if (!overwrite && !p.targets.length) { toast('Yayma yapılmadı.'); return; }
+          '\n\n' + T('ui.diag.confirm.prop.overwrite', { sig: p.signal }) + '\n' +
+          T('ui.diag.confirm.prop.no', { n: p.targets.length }));
+        if (!overwrite && !p.targets.length) { toast(T('ui.diag.toast.prop.none')); return; }
       }
       const n = HPinPropagate.apply(getState(), end, { overwrite: overwrite });
-      if (!n) { toast('Yazılacak uç kalmadı.'); return; }
+      if (!n) { toast(T('ui.diag.toast.prop.noTarget')); return; }
       onChange('pin-adi-yay');
-      toast(n + ' uca "' + p.signal + '" yazıldı.');
+      toast(T('ui.diag.toast.prop.done', { n: n, sig: p.signal }));
     };
 
     const addPropagateRow = (body, end) => {
@@ -4178,29 +6125,32 @@
       /* Yapılamıyorsa satır GİZLENMEZ, sebebiyle birlikte sönük gösterilir:
        * "önce ad girin" bilgisi, komutun hiç görünmemesinden yararlıdır. */
       if (!p.ok) {
-        body.appendChild(ctxItem('Aynı Adı Yay', p.reason, () => {},
-          { disabled: true, title: p.reason }));
+        /* p.reason core/pinpropagate.js'in HAZIR gerekçesidir (başka modül). */
+        body.appendChild(ctxItem(T('ui.diag.ctx.prop'), p.reason, () => {},
+          { icon: CTX_ICON.propagate, disabled: true, title: p.reason }));
         return;
       }
-      const bits = [p.targets.length + ' uca yazılacak'];
-      if (p.conflicts.length) bits.push(p.conflicts.length + ' çakışma');
-      if (p.sameName.length) bits.push(p.sameName.length + ' zaten aynı');
-      if (p.skipped.length) bits.push(p.skipped.length + ' atlandı');
+      const bits = [T('ui.diag.ctx.prop.targets', { n: p.targets.length })];
+      if (p.conflicts.length) bits.push(T('ui.diag.ctx.prop.conflicts', { n: p.conflicts.length }));
+      if (p.sameName.length) bits.push(T('ui.diag.ctx.prop.same', { n: p.sameName.length }));
+      if (p.skipped.length) bits.push(T('ui.diag.ctx.prop.skipped', { n: p.skipped.length }));
       /* Dallanma noktasında durulduysa söylenir; yoksa kullanıcı eksik yayma
        * sanır (bkz. core/pinpropagate.js "DALLANMA NOKTASI YAYMAYI DURDURUR"). */
       if (p.stoppedAtBreakout.length) {
-        bits.push(p.stoppedAtBreakout.join(', ') + ' dallanmasında durdu');
+        /* Dallanma noktalarının Ref Des'leri KULLANICI verisidir. */
+        bits.push(T('ui.diag.ctx.prop.stopped', { list: p.stoppedAtBreakout.join(', ') }));
       }
       const nothing = !p.targets.length && !p.conflicts.length;
       body.appendChild(ctxItem(
-        'Aynı Adı Yay — ' + p.signal,
+        T('ui.diag.ctx.prop.named', { sig: p.signal }),
         bits.join(' · '),
         () => runPropagate(end, p),
         {
+          icon: CTX_ICON.propagate,
           disabled: nothing,
           title: nothing
-            ? 'Bu netteki tüm uçlarda ad zaten doğru.'
-            : p.source.label + ' pinindeki adı aynı elektriksel netteki uçlara yazar.'
+            ? T('ui.diag.ctx.prop.nothing')
+            : T('ui.diag.ctx.prop.title', { src: p.source.label })
         }));
     };
 
@@ -4212,16 +6162,17 @@
       /* --- Çoklu seçim başlığı: grup komutları + toplu işlemler --- */
       if (multi) {
         body.appendChild(ctxEl('div', 'dropdown-head',
-          'Seçim · ' + selections.length + ' öğe' +
-          (wireIds.length ? ' (' + wireIds.length + ' kablo)' : '')));
+          T('ui.diag.ctx.sel.head', { n: selections.length }) +
+          (wireIds.length ? T('ui.diag.ctx.sel.head.wires', { n: wireIds.length }) : '')));
         if (wireIds.length >= 2) addGroupCommands(body, wireIds);
         if (entitySel.length) {
-          body.appendChild(ctxItem('Seçilenleri Çoğalt', entitySel.length + ' varlık', () => {
-            const n = duplicateEntities(entitySel);
-            if (n) toast(n + ' öğe çoğaltıldı.');
-          }));
+          body.appendChild(ctxItem(T('ui.diag.ctx.dup.multi'),
+            T('ui.diag.ctx.dup.multi.hint', { n: entitySel.length }), () => {
+              const n = duplicateEntities(entitySel);
+              if (n) toast(T('ui.diag.toast.dup.n', { n: n }));
+            }));
         }
-        addDeleteRow(body, null, 'Seçilenleri Sil');
+        addDeleteRow(body, null, T('ui.diag.ctx.del.multi'));
         body.appendChild(ctxEl('div', 'dropdown-sep'));
       }
 
@@ -4230,7 +6181,7 @@
         const w = HSchema.findWire(state, hit.id);
         if (!w) { closeContextMenu(); return; }
         body.appendChild(ctxEl('div', 'dropdown-head', HSchema.computeWireLabel(state, w)));
-        body.appendChild(ctxItem('Uçları Yer Değiştir', null, () => {
+        body.appendChild(ctxItem(T('ui.diag.ctx.swapEnds'), null, () => {
           const t = w.endA; w.endA = w.endB; w.endB = t;
           onChange('uc-degistir');
         }));
@@ -4246,21 +6197,44 @@
           const n = id ? info.nets[id] : null;
           return n ? Array.from(n.wires) : [w.id];
         })();
-        body.appendChild(ctxItem('Netteki Kabloları Seç', wireNet.length + ' kablo',
+        body.appendChild(ctxItem(T('ui.diag.ctx.selectNet'),
+          T('ui.diag.ctx.selectNet.hint', { n: wireNet.length }),
           () => {
             setSelections(wireNet.map((id) => ({ type: 'wire', id: id })));
-            toast(wireNet.length + ' kablo seçildi.');
+            toast(T('ui.diag.toast.netSelected', { n: wireNet.length }));
           },
           {
+            icon: CTX_ICON.selectNet,
             disabled: wireNet.length < 2,
             title: wireNet.length < 2
-              ? 'Bu kablo tek başına bir net; seçilecek başka kablo yok.'
-              : 'Bu hatla elektriksel olarak aynı nette olan tüm kabloları seçer.'
+              ? T('ui.diag.ctx.selectNet.alone')
+              : T('ui.diag.ctx.selectNet.title')
           }));
+        /* --- Güzergâh (ara noktalar) ---
+         * Sürükleme tutamakları seçili kabloda zaten görünüyor; menü satırı
+         * onları KEŞFEDİLEBİLİR kılmak ve "sıfırla" yolunu açmak için var —
+         * kullanıcı elle bozduğunu geri alabilmeli. */
+        const wpCount = waypointsOf(w).length;
+        body.appendChild(ctxItem(T('ui.diag.ctx.wp.add'),
+          wpCount ? T('ui.diag.ctx.wp.add.has', { n: wpCount }) : T('ui.diag.ctx.wp.add.none'),
+          () => addWaypointAt(w.id, toWorld({ clientX: clientX, clientY: clientY })),
+          { title: T('ui.diag.ctx.wp.add.title') }));
+        body.appendChild(ctxItem(T('ui.diag.ctx.wp.reset'),
+          wpCount ? T('ui.diag.ctx.wp.reset.has', { n: wpCount }) : T('ui.diag.ctx.wp.reset.none'),
+          () => {
+            const n = resetWireRoute([w.id]);
+            if (n) toast(T('ui.diag.toast.routeReset'));
+          },
+          {
+            disabled: !wpCount,
+            title: wpCount ? T('ui.diag.ctx.wp.reset.title') : T('ui.diag.ctx.wp.reset.empty')
+          }));
+
         if (!multi && wireIds.length >= 2) addGroupCommands(body, wireIds);
         const inGroups = HSchema.groupsOfWire(state, w.id);
         if (inGroups.length) {
-          body.appendChild(ctxItem('Gruptan Çıkar',
+          /* Grup Ref Des'leri KULLANICI verisi — ipucunda olduğu gibi. */
+          body.appendChild(ctxItem(T('ui.diag.ctx.ungroup'),
             inGroups.map((g) => g.refDes).join(', '),
             () => detachWireFromGroups(w.id)));
         }
@@ -4288,30 +6262,31 @@
         }
 
         if (rec) {
-          body.appendChild(ctxItem('Hazır Kablaj Ekle — ' + rec.name,
-            rec.conductorCount + ' damar · ' + ctxLengthMm + ' mm',
-            () => addReadyAssemblyFrom(conn.id, rec.id, ctxLengthMm)));
-          body.appendChild(ctxItem('Hazır Kablaj Ekle — başka kablo…', 'katalogdan seç',
+          body.appendChild(ctxItem(T('ui.diag.ctx.asm.named', { name: rec.name }),
+            T('ui.diag.ctx.asm.named.hint', { n: rec.conductorCount, len: ctxLengthMm }),
+            () => addReadyAssemblyFrom(conn.id, rec.id, ctxLengthMm),
+            { icon: CTX_ICON.readyAssembly }));
+          body.appendChild(ctxItem(T('ui.diag.ctx.asm.other'), T('ui.diag.ctx.asm.other.hint'),
             () => catalogPage({
-              title: conn.refDes + ' için hazır kablaj',
+              title: T('ui.diag.ctx.asm.page', { ref: conn.refDes }),
               recommended: rec.id,
               pick: (id) => addReadyAssemblyFrom(conn.id, id, ctxLengthMm)
-            }), { keepOpen: true }));
+            }), { keepOpen: true, icon: CTX_ICON.readyAssembly }));
         } else {
-          body.appendChild(ctxItem('Hazır Kablaj Ekle…',
-            'bu konektör için tanımlı eşleşme yok, katalogdan seçin',
+          body.appendChild(ctxItem(T('ui.diag.ctx.asm.pick'),
+            T('ui.diag.ctx.asm.pick.hint'),
             () => catalogPage({
-              title: conn.refDes + ' için hazır kablaj',
+              title: T('ui.diag.ctx.asm.page', { ref: conn.refDes }),
               pick: (id) => addReadyAssemblyFrom(conn.id, id, ctxLengthMm)
-            }), { keepOpen: true }));
+            }), { keepOpen: true, icon: CTX_ICON.readyAssembly }));
         }
         body.appendChild(ctxEl('div', 'dropdown-sep'));
-        body.appendChild(ctxItem('Kütüphaneden Uygula…', 'seri / parça numarası deseni',
-          () => libraryPage(conn), { keepOpen: true }));
-        body.appendChild(ctxItem('Çoğalt', 'kopyasını yanına koyar', () => {
-          if (duplicateEntities([{ type: 'connector', id: conn.id }])) toast('Konektör çoğaltıldı.');
+        body.appendChild(ctxItem(T('ui.diag.ctx.lib'), T('ui.diag.ctx.lib.hint'),
+          () => libraryPage(conn), { keepOpen: true, icon: CTX_ICON.library }));
+        body.appendChild(ctxItem(T('ui.diag.ctx.dup'), T('ui.diag.ctx.dup.hint'), () => {
+          if (duplicateEntities([{ type: 'connector', id: conn.id }])) toast(T('ui.diag.toast.dup.conn'));
         }));
-        body.appendChild(ctxItem('Denetçide Düzenle', null, () => {
+        body.appendChild(ctxItem(T('ui.diag.ctx.inspector'), null, () => {
           setSelection({ type: 'connector', id: conn.id });
         }));
         if (!multi) addDeleteRow(body, [{ type: 'connector', id: conn.id }]);
@@ -4322,8 +6297,10 @@
       /* --- Terminal / nokta / eleman üzerinde --- */
       if (hit) {
         const obj = HSchema.findEntity(state, hit.type, hit.id);
+        /* Tür adı core/schema.js'ten O DİLDE okunur (kindLabelIn). */
         body.appendChild(ctxEl('div', 'dropdown-head',
-          (HSchema.KIND_LABELS[hit.type] || '') + (obj ? ' · ' + obj.refDes : '')));
+          (HSchema.kindLabelIn ? HSchema.kindLabelIn(hit.type, uiLang()) : (HSchema.KIND_LABELS[hit.type] || ''))
+          + (obj ? ' · ' + obj.refDes : '')));
         /* Terminal ve eleman bacağı da birer uçtur; onların sinyal adı da
          * aynı net üzerinden yayılabilir (demet noktalarının adı yoktur —
          * addPropagateRow onları sönük satırla ve gerekçesiyle karşılar). */
@@ -4331,10 +6308,10 @@
           addPropagateRow(body, hit.end);
           body.appendChild(ctxEl('div', 'dropdown-sep'));
         }
-        body.appendChild(ctxItem('Çoğalt', 'kopyasını yanına koyar', () => {
-          if (duplicateEntities([{ type: hit.type, id: hit.id }])) toast('Öğe çoğaltıldı.');
+        body.appendChild(ctxItem(T('ui.diag.ctx.dup'), T('ui.diag.ctx.dup.hint'), () => {
+          if (duplicateEntities([{ type: hit.type, id: hit.id }])) toast(T('ui.diag.toast.dup.item'));
         }));
-        body.appendChild(ctxItem('Denetçide Düzenle', null, () => {
+        body.appendChild(ctxItem(T('ui.diag.ctx.inspector'), null, () => {
           setSelection({ type: hit.type, id: hit.id });
         }));
         if (!multi) addDeleteRow(body, [{ type: hit.type, id: hit.id }]);
@@ -4347,41 +6324,42 @@
         x: snapVal((clientX - svg.getBoundingClientRect().left - view.panX) / view.zoom),
         y: snapVal((clientY - svg.getBoundingClientRect().top - view.panY) / view.zoom)
       };
-      body.appendChild(ctxEl('div', 'dropdown-head', 'Kanvas'));
-      body.appendChild(ctxItem('Konektör Ekle', null, () => { addConnector(); toast('Konektör eklendi.'); }));
-      body.appendChild(ctxItem('Terminal Ekle…', 'tip seçin',
+      body.appendChild(ctxEl('div', 'dropdown-head', T('ui.diag.ctx.canvas')));
+      body.appendChild(ctxItem(T('ui.diag.ctx.addConnector'), null,
+        () => { addConnector(); toast(T('ui.diag.toast.connAdded')); }, { icon: CTX_ICON.addConnector }));
+      body.appendChild(ctxItem(T('ui.diag.ctx.addTerminal'), T('ui.diag.ctx.addTerminal.hint'),
         () => typePage({
-          title: 'Terminal Tipleri',
+          title: T('ui.diag.ctx.terminalTypes'),
           list: HSchema.TERMINAL_TYPES,
-          pick: (id) => { addTerminal(id); toast('Terminal eklendi.'); }
-        }), { keepOpen: true }));
-      body.appendChild(ctxItem('Demet Noktası Ekle…', 'ek / dallanma / şase',
+          pick: (id) => { addTerminal(id); toast(T('ui.diag.toast.termAdded')); }
+        }), { keepOpen: true, icon: CTX_ICON.addTerminal }));
+      body.appendChild(ctxItem(T('ui.diag.ctx.addNode'), T('ui.diag.ctx.addNode.hint'),
         () => typePage({
-          title: 'Demet Üzerindeki Noktalar',
+          title: T('ui.diag.ctx.nodeTypes'),
           list: HSchema.NODE_TYPES,
-          pick: (id) => { addNode(id); toast('Demet noktası eklendi.'); }
-        }), { keepOpen: true }));
-      body.appendChild(ctxItem('Eleman Ekle…', 'diyot / direnç / röle…',
+          pick: (id) => { addNode(id); toast(T('ui.diag.toast.nodeAdded')); }
+        }), { keepOpen: true, icon: CTX_ICON.addNode }));
+      body.appendChild(ctxItem(T('ui.diag.ctx.addComponent'), T('ui.diag.ctx.addComponent.hint'),
         () => typePage({
-          title: 'Hat Üstü Elemanlar',
+          title: T('ui.diag.ctx.componentTypes'),
           list: HSchema.COMPONENT_TYPES,
-          pick: (id) => { addComponent(id); toast('Eleman eklendi.'); }
-        }), { keepOpen: true }));
+          pick: (id) => { addComponent(id); toast(T('ui.diag.toast.compAdded')); }
+        }), { keepOpen: true, icon: CTX_ICON.addComponent }));
       body.appendChild(ctxEl('div', 'dropdown-sep'));
-      body.appendChild(ctxItem('Hazır Kablaj Ekle…',
-        'iki ucu konektörlü bağımsız takım',
+      body.appendChild(ctxItem(T('ui.diag.ctx.asm.pick'),
+        T('ui.diag.ctx.asm.free.hint'),
         () => catalogPage({
-          title: 'Hazır Kablaj Ekle',
+          title: T('ui.diag.ctx.asm.title'),
           pick: (id) => addReadyAssembly(id, ctxLengthMm, at)
-        }), { keepOpen: true }));
+        }), { keepOpen: true, icon: CTX_ICON.readyAssembly }));
       body.appendChild(ctxEl('div', 'dropdown-sep'));
       /* Araç çubuğundaki "Otomatik Yerleşim" düğmesiyle aynı komut. */
-      body.appendChild(ctxItem('Otomatik Yerleşim', 'Ctrl+L', () => autoArrange()));
-      body.appendChild(ctxItem('Tümünü Seç', 'Ctrl+A', () => { selectAll(); }));
-      body.appendChild(ctxItem('Ekrana Sığdır', 'Ctrl+0', () => fitToView()));
+      body.appendChild(ctxItem(T('ui.diag.ctx.autoArrange'), 'Ctrl+L', () => autoArrange()));
+      body.appendChild(ctxItem(T('ui.diag.ctx.selectAll'), 'Ctrl+A', () => { selectAll(); }));
+      body.appendChild(ctxItem(T('ui.diag.ctx.fit'), 'Ctrl+0', () => fitToView(), { icon: CTX_ICON.fit }));
       /* Arama katmanının ikinci giriş yolu; araç çubuğuna düğme eklenmedi. */
       if (window.HApp && HApp.openSearch) {
-        body.appendChild(ctxItem('Ara…', 'Ctrl+F', () => HApp.openSearch()));
+        body.appendChild(ctxItem(T('ui.diag.ctx.search'), 'Ctrl+F', () => HApp.openSearch(), { icon: CTX_ICON.search }));
       }
     };
 
@@ -4461,6 +6439,7 @@
       if (e.button === 1 || e.button === 2) {
         e.preventDefault();
         closeContextMenu();
+        closeWarnPopup();          /* kaydırma balonu yerinde bırakırdı */
         panMoved = false;
         panning = { sx: e.clientX, sy: e.clientY, px: view.panX, py: view.panY };
         svg.classList.add('panning');
@@ -4503,6 +6482,8 @@
     svg.addEventListener('wheel', (e) => {
       e.preventDefault();
       closeContextMenu();
+      /* Balon ekran uzayındadır, rozetle birlikte gidemez (bkz. openWarnPopup). */
+      closeWarnPopup();
       if (e.ctrlKey || e.metaKey || !e.shiftKey) {
         zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.12 : 1 / 1.12);
       } else {
@@ -4601,6 +6582,25 @@
     document.removeEventListener('mouseup', onPanEnd);
   }
 
+  /* ARAYÜZ DİLİ DEĞİŞİNCE KANVAS YENİDEN ÇİZİLİR.
+   *
+   * Buradaki metinlerin hemen hepsi ÇİZİM ANINDA üretiliyor (ipuçları, rozet
+   * yazıları, menü satırları). Yeniden çizmeden eski dil ekranda kalır ve
+   * kullanıcı dili değiştirdiğini ancak bir öğeye dokununca fark ederdi.
+   *
+   * Uyarı önbelleği de düşürülür: DRC bulgu metinleri HDrc.check'ten O DİLDE
+   * geliyor, imzası dili taşıyor (warningMap) — ama balon açıkken dil
+   * değişirse balon eski metni gösterirdi. */
+  if (typeof window !== 'undefined' && window.HI18n && HI18n.onUiLangChange) {
+    HI18n.onUiLangChange(() => {
+      if (!svg) return;
+      closeContextMenu();
+      closeWarnPopup();
+      invalidateWarnings();
+      try { render(); } catch (e) { /* yoksay */ }
+    });
+  }
+
   function setGrid(on) { view.grid = !!on; applyView(); }
   function setSnap(on) { view.snap = !!on; }
   function getView() { return view; }
@@ -4613,6 +6613,8 @@
     addConnector, addTerminal, addNode, addComponent,
     addReadyAssembly, addReadyAssemblyFrom,
     openContextMenu, closeContextMenu,
+    /* Uyarı rozeti balonu — kapatma dışarıdan da gerekebilir (sekme değişimi). */
+    openWarnPopup, closeWarnPopup,
     cancelPending, fitToView, onShown, setZoom, zoomAt, setGrid, setSnap, getView,
     computeLayout, endpointPos, entityBox,
     /* Otomatik yerleşim: autoArrangePositions saf hesaptır (state'i
@@ -4626,8 +6628,18 @@
     focusEntity, centerOn,
     /* Etiket yerleşimi (saf geometri — test edilebilir) */
     planWireLabels, buildNets,
+    /* Ortogonal güzergâh — saf geometri. wireRoutePoints nokta dizisini,
+     * wireRoutePath çizilen 'd'yi verir; ikisi de DOM'suz sınanabilir.
+     * Ara nokta komutları dışarı açık: sağ tık menüsü dışında bir yol
+     * (ör. denetçi düğmesi) açılırsa aynı kapıdan geçsin. */
+    wireRoutePoints, wireRoutePath, routePathD, buildLanes, invalidateRoutes,
+    addWaypointAt, removeWaypoint, resetWireRoute,
     /* Kanvas üstü düzenleme — saf kısımlar dışarıdan sınanabilsin diye açık.
      * libraryMenuGroups menü sıralamasını DOM kurmadan doğrulatır. */
-    libraryMenuGroups, nextPinCount
+    libraryMenuGroups, nextPinCount,
+    /* Menü simge eşlemesi dışarı açık: testin "kullanılan her ad HIcons'ta
+     * gerçekten var mı" sorusunu tek yerden sorabilmesi için (yazım hatası
+     * sessizce boş kutu çizer). */
+    CTX_ICON
   };
 })();

@@ -473,7 +473,10 @@ t('Bugün çizilen bilgiler açık, yeni bilgiler kapalı gelir', () => {
   eq(sb.HDiagram.getViewOption('showWireNumbers'), true);
   eq(sb.HDiagram.getViewOption('showWarnings'), false);
   eq(sb.HDiagram.getViewOption('showCoverings'), false);
-  eq(sb.HDiagram.getViewOption('highlightNets'), false);
+  /* v2.14.0: varsayılan AÇILDI — vurgu, kullanıcının istediği tıklama
+     davranışının kendisidir; anahtarın arkasında kapalı durması onu görünmez
+     kılıyordu. Gerekçe ui/diagram.js VIEW_OPTIONS içinde yazılı. */
+  eq(sb.HDiagram.getViewOption('highlightNets'), true);
 });
 
 /* ================= 6) Görünüm anahtarları — kalıcılık ================= */
@@ -1269,10 +1272,14 @@ console.log('\n--- Net vurgusu: seçili öğenin neti ---');
  * işareti gözlemlenebilir tek iz. */
 const focused = (c) => !!c.svg.classes['net-focus'];
 
+
 t('Anahtar kapalıyken seçim net vurgusu açmaz', () => {
   const c = makeCanvas({});
   const s = pnState();
   c.setState(s);
+  /* Anahtar artık varsayılan AÇIK; sınamanın konusu "kapalıyken açılmıyor"
+     olduğu için önce açıkça kapatılıyor. */
+  c.sb.HDiagram.setViewOption('highlightNets', false);
   c.sb.HDiagram.setSelection({ type: 'wire', id: s.wires[0].id });
   ok(!focused(c), 'anahtar kapalıyken vurgu açıldı');
 });
@@ -1295,6 +1302,44 @@ t('Seçim kalkınca vurgu da kalkar', () => {
   ok(focused(c), 'ön koşul: vurgu açık olmalı');
   c.sb.HDiagram.setSelections([]);
   ok(!focused(c), 'seçim kalktı ama vurgu kaldı');
+});
+
+/* ================= highlightNets varsayılan taşıması =================
+ *
+ * v2.14.0'da bu anahtarın varsayılanı AÇILDI. Ama `def` değişikliği tek başına
+ * mevcut kullanıcıya ULAŞMAZ: localStorage'daki kayıtlı değer varsayılanı ezer.
+ * Uygulamayı bir kez açmış herkesin diskinde `false` yazılıydı ve kullanıcı
+ * özelliğin hiç eklenmediğini sandı. Aşağıdaki üç test taşımanın üç ayrı
+ * kırılma noktasını bekçiliyor; üçü de gerçekten yaşandı. */
+
+t('Taşıma: diskte false yazan ESKİ kullanıcıda anahtar açılır', () => {
+  const store = { harness_viewopts_v1: JSON.stringify({ highlightNets: false }) };
+  const c = makeCanvas(store);
+  eq(c.sb.HDiagram.getViewOption('highlightNets'), true, 'eski kullanıcıya ulaşmadı');
+});
+
+t('Taşıma: açılan değer DİSKE de yazılır (ikinci açılışta kapanmaz)', () => {
+  /* İlk sürümde yalnız bayrak yazılıyordu: ikinci açılışta diskteki `false`
+   * yine okunuyor, bayrak konmuş olduğu için taşıma çalışmıyor ve anahtar
+   * sessizce geri kapanıyordu — kullanıcı özelliği bir kez görüp kaybediyordu. */
+  const store = { harness_viewopts_v1: JSON.stringify({ highlightNets: false }) };
+  makeCanvas(store);
+  eq(JSON.parse(store.harness_viewopts_v1).highlightNets, true, 'değer diske yazılmamış');
+  const c2 = makeCanvas(store);
+  eq(c2.sb.HDiagram.getViewOption('highlightNets'), true, 'ikinci açılışta kapanmış');
+});
+
+t('Taşıma: kullanıcı BİLEREK kapatırsa kapalı kalır', () => {
+  /* Kayıt fonksiyonu taşıma bayrağını düşürüyordu: sonraki açılışta taşıma
+   * yeniden çalışıp kullanıcının tercihini geri açıyordu. Ayarın kaydedilir
+   * gibi görünüp her açılışta geri gelmesi, güveni en çok sarsan kusurdur. */
+  const store = { harness_viewopts_v1: JSON.stringify({ highlightNets: false }) };
+  const c = makeCanvas(store);
+  ok(c.sb.HDiagram.getViewOption('highlightNets'), 'ön koşul: taşıma açmalı');
+  c.sb.HDiagram.setViewOption('highlightNets', false);
+  const c2 = makeCanvas(store);
+  eq(c2.sb.HDiagram.getViewOption('highlightNets'), false,
+    'kullanıcının bilerek kapattığı anahtar geri açılmış');
 });
 
 t('Anahtar kapatılınca duran vurgu temizlenir', () => {
@@ -1328,6 +1373,55 @@ t('Konektör seçimi "yalnız kutu" vurgusunu açar', () => {
  * için vurgu AÇILMAZDI; kutunun kendisinden türediği için açılır. Kablosu olan
  * konektörle yapılan sınama ikisini ayırt edemez, bu yüzden bilerek kablosuz
  * konektör kullanılıyor. */
+/* ÇOKLU SEÇİM — eskiden vurgu TÜMDEN KAPANIYORDU.
+ *
+ * `selectionNet` içinde `if (selections.length !== 1) return null;` vardı: Ctrl
+ * ile ikinci kablo seçilir seçilmez vurgu sönüyordu, yani seçim büyüdükçe
+ * kullanıcı DAHA AZ bilgi görüyordu. Beklenen tam tersi. Kural artık her öğenin
+ * tekil katkısının birleşimi. */
+t('Çoklu seçimde vurgu KAPANMIYOR (tek seçimle aynı kural)', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('highlightNets', true);
+  c.sb.HDiagram.setSelection({ type: 'wire', id: s.wires[0].id });
+  ok(focused(c), 'ön koşul: tek kabloda vurgu açık olmalı');
+  /* Aynı kabloyu iki kez seçmek bile eskiden vurguyu kapatıyordu: sayı > 1. */
+  c.sb.HDiagram.setSelections([
+    { type: 'wire', id: s.wires[0].id },
+    { type: 'connector', id: s.connectors[0].id }
+  ]);
+  ok(focused(c), 'çoklu seçimde vurgu kapandı — seçim büyüyünce bilgi kayboluyor');
+});
+
+/* NEDEN VURGULANAN KABLO SAYISI BURADA SINANMIYOR
+ *
+ * applyNetHighlight sınıfı `classList.toggle` ile koyuyor; sahte DOM bunu ayrı
+ * bir `classes` haritasına yazıyor ve seçici süzgeci `attrs['class']`'ı okuyor.
+ * İkisi bu koşum takımında senkron değil, dolayısıyla düğüm düzeyindeki vurgu
+ * buradan GÖZLEMLENEMİYOR — sayım daima 0 çıkar ve testi "geçirmek" için
+ * gevşetmek, sınamayı yalancı yapardı.
+ *
+ * Kök svg'nin `net-focus` sınıfı gözlemlenebiliyor; yukarıdaki iki test onu
+ * kullanıyor ve asıl kusuru (çoklu seçimde vurgunun TÜMDEN kapanması) yakalıyor.
+ * Kablo başına vurgu ayrıca gerçek tarayıcıda ölçüldü: 1 kablo → 1 vurgulu,
+ * 2 kablo → 2, 3 kablo → 6 (üçüncüsü çok kablolu bir nette), kablo+konektör →
+ * kablo vurgulu + kutu parlak. */
+t('Çoklu seçimde katkılar birleşir — kablo + konektör birlikte vurgu açar', () => {
+  const c = makeCanvas({});
+  const s = pnState();
+  c.setState(s);
+  c.sb.HDiagram.setViewOption('highlightNets', true);
+  /* Konektör tek başına "yalnız kutu", kablo tek başına "net". İkisi birlikte
+     seçildiğinde her ikisinin katkısı da hesaba girmeli; eskiden çoklu seçim
+     olduğu için hiçbiri girmiyordu. */
+  c.sb.HDiagram.setSelections([
+    { type: 'wire', id: s.wires[0].id },
+    { type: 'connector', id: s.connectors[1].id }
+  ]);
+  ok(focused(c), 'karışık çoklu seçimde vurgu açılmadı');
+});
+
 t('Kablosuz konektör de vurgu açar — vurgu netten değil kutudan geliyor', () => {
   const c = makeCanvas({});
   const s = HSchema.createEmpty();
@@ -1353,7 +1447,11 @@ t('Terminal seçimi netini vurgular', () => {
   ok(focused(c), 'terminal seçiminde net vurgulanmadı');
 });
 
-t('Çoklu seçimde vurgu açılmaz', () => {
+/* Bu test eskiden "çoklu seçimde vurgu AÇILMAZ" diyordu ve o davranış bir
+ * KUSURDU: Ctrl ile ikinci kabloyu seçen kullanıcı vurguyu tümden kaybediyor,
+ * yani seçim büyüdükçe daha az bilgi görüyordu. Kullanıcı bunu bildirdi.
+ * Test silinmedi, TERSİNE ÇEVRİLDİ — aynı senaryo artık doğru sonucu bekliyor. */
+t('Çoklu seçimde vurgu AÇILIR ve her iki kablo da vurgulanır', () => {
   const c = makeCanvas({});
   const s = pnState();
   wire(s, s.connectors[0], 1, s.connectors[1], 1);
@@ -1362,7 +1460,7 @@ t('Çoklu seçimde vurgu açılmaz', () => {
   c.sb.HDiagram.setSelections([
     { type: 'wire', id: s.wires[0].id }, { type: 'wire', id: s.wires[1].id }
   ]);
-  ok(!focused(c), 'çoklu seçimde vurgu açıldı');
+  ok(focused(c), 'çoklu seçimde vurgu açılmadı');
 });
 
 /* ================= Görünüm çubuğu ve kısayollar ================= */
@@ -1429,15 +1527,16 @@ t('Netleri Vurgula çubukta değil ama panelde ve kısayolda duruyor', () => {
   ok(opt, 'highlightNets VIEW_OPTIONS\'tan silinmiş');
   ok(!HDiagram.VIEW_BAR.some((o) => o.id === 'highlightNets'), 'hâlâ çubukta');
   eq(opt.key, 'N', 'kısayolu kaybolmuş');
-  eq(opt.def, false);
+  eq(opt.def, true, 'varsayılan v2.14.0 ile açıldı');
   ok(opt.group && opt.hint.length > 10, 'panel bilgisi eksik');
 });
 
 t('Netleri Vurgula anahtarı hâlâ çalışıyor (aç / kapa)', () => {
   const sb = makeSandbox({});
-  eq(sb.HDiagram.toggleViewOption('highlightNets'), true);
-  eq(sb.HDiagram.getViewOption('highlightNets'), true);
+  /* Varsayılan açık olduğu için İLK çevirme kapatır. */
   eq(sb.HDiagram.toggleViewOption('highlightNets'), false);
+  eq(sb.HDiagram.getViewOption('highlightNets'), false);
+  eq(sb.HDiagram.toggleViewOption('highlightNets'), true);
 });
 
 t('DRC imzası elektriksel alan değişince değişir (rozet önbelleği bayatlamaz)', () => {

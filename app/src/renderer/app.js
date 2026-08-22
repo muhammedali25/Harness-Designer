@@ -1,5 +1,535 @@
 /* Harness Designer - uygulama başlatma ve genel kabuk */
 (function () {
+
+  /* ================= Arayüz sözlüğü (ui.shell.*) =================
+   *
+   * NEDEN BURADA, TEK BİR SÖZLÜK DOSYASINDA DEĞİL
+   *   core/i18n.js'in kayıt defteri deseni: her alan kendi metnini kendi
+   *   dosyasında taşır ve yüklenince register() ile bildirir. Tek merkezi
+   *   sözlük, paralel çalışan herkesin çakıştığı tek dosya olurdu; ayrıca
+   *   silinen bir ekranın metni orada kimsenin silmeye cesaret edemediği ölü
+   *   satır olarak kalırdı (kim kullanıyor bilinmez).
+   *
+   * NEDEN t() BURADA BİR KEZ DAHA SARMALANIYOR
+   *   HI18n yüklenmemiş olabilir: betik sırası bozulursa ya da bir test
+   *   app.js'i tek başına yüklerse. O durumda ekranda ANAHTAR görünmemeli.
+   *   Sarmalayıcı kendi tr haritasına düşer — kaynak dil zaten Türkçedir,
+   *   yani en kötü durumda uygulama v2.13'teki gibi TÜRKÇE çalışır. Aynı
+   *   desen ui/library.js ve ui/diffui.js içinde de var; oradaki testler
+   *   (library-test, diffui-test) modülleri i18n YÜKLEMEDEN koşturuyor.
+   *
+   * NELER YOK: kullanıcı verisi (proje adı, Ref Des, sinyal, imalat notu) ve
+   * katalog verisi (parça adı, üretici, MIL-DTL-… standart adı). Gerekçe
+   * core/i18n.js başlığı bölüm 3'te; özeti: kablo etiketi, test cihazının
+   * nokta listesi ve müşteri belgesi birbirini TUTMAK ZORUNDA.
+   */
+  const TR = {
+    /* --- menü çubuğu --- */
+    'ui.shell.menu.aria': 'Uygulama menüsü',
+    'ui.shell.menu.pagesAria': 'Sayfalar',
+    'ui.shell.menu.file': 'Dosya',
+    'ui.shell.menu.edit': 'Düzen',
+    'ui.shell.menu.view': 'Görünüm',
+    'ui.shell.menu.library': 'Kütüphane',
+    'ui.shell.menu.help': 'Yardım',
+
+    /* --- sayfalar --- */
+    'ui.shell.page.diagram': 'Blok Şema',
+    'ui.shell.page.assembly': 'Montaj Çizimi',
+    'ui.shell.page.wiring': 'Wiring Diagram',
+    'ui.shell.page.faces': 'Konektör Yüzleri',
+    'ui.shell.page.crimp': 'Kıvırma Çizelgesi',
+    'ui.shell.page.drc': 'Kural Denetimi',
+    'ui.shell.page.notes': 'Montaj Notları',
+    'ui.shell.page.bom': 'Malzeme Listesi',
+    'ui.shell.page.testplan': 'Test Planı',
+    'ui.shell.page.cirris': 'Cirris Test',
+    'ui.shell.page.btnTitle': 'Sayfa: {name} — değiştirmek için tıklayın (Alt+1…0)',
+
+    /* --- menü satırları --- */
+    'ui.shell.mn.new': 'Yeni Proje',
+    'ui.shell.mn.open': 'Aç…',
+    'ui.shell.mn.diffProject': 'Revizyon Karşılaştır…',
+    'ui.shell.mn.save': 'Kaydet',
+    'ui.shell.mn.saveAs': 'Farklı Kaydet…',
+    'ui.shell.mn.recentHead': 'Son Açılanlar',
+    'ui.shell.mn.clearRecent': 'Listeyi Temizle',
+    'ui.shell.mn.antet': 'Antet / Başlık Bloğu…',
+    'ui.shell.mn.exportPdf': 'PDF Dışa Aktar…',
+    'ui.shell.mn.undo': 'Geri Al',
+    'ui.shell.mn.redo': 'Yinele',
+    'ui.shell.mn.selectAll': 'Tümünü Seç',
+    'ui.shell.mn.delete': 'Seçili Öğeyi Sil',
+    'ui.shell.mn.find': 'Ara…',
+    'ui.shell.mn.autoLayout': 'Otomatik Yerleşim',
+    'ui.shell.mn.fit': 'Ekrana Sığdır',
+    'ui.shell.mn.zoomIn': 'Yakınlaştır',
+    'ui.shell.mn.zoomOut': 'Uzaklaştır',
+    'ui.shell.mn.viewOpts': 'Görünüm Anahtarları…',
+    'ui.shell.mn.theme': 'Açık / Koyu Tema',
+    'ui.shell.mn.libManager': 'Kütüphane Yöneticisi…',
+    'ui.shell.mn.help': 'Klavye Kısayolları',
+    'ui.shell.mn.about': 'Hakkında',
+
+    /* --- üst çubuk --- */
+    'ui.shell.meta.projectName': 'Proje Adı',
+    'ui.shell.meta.drawingNo': 'Dok. No',
+    'ui.shell.btn.antet': 'Antet',
+    'ui.shell.btn.antetTitle': 'Antet / başlık bloğu bilgileri',
+    'ui.shell.btn.exportPdf': 'PDF Dışa Aktar',
+    'ui.shell.btn.exportPdfTitle': 'PDF dışa aktar (Ctrl+E)',
+    'ui.shell.btn.themeTitle': 'Açık / koyu tema (Ctrl+Shift+D)',
+    'ui.shell.btn.toLight': 'Açık temaya geç (Ctrl+Shift+D)',
+    'ui.shell.btn.toDark': 'Koyu temaya geç (Ctrl+Shift+D)',
+    'ui.shell.btn.close': 'Kapat',
+    'ui.shell.btn.cancel': 'Vazgeç',
+
+    /* --- blok şema araç çubuğu --- */
+    'ui.shell.tb.add': 'Ekle',
+    'ui.shell.tb.autoLayoutTitle': 'Otomatik yerleşim (Ctrl+L) — konektör, terminal, demet noktası ve ' +
+      'elemanları düzene sokar. Ctrl+Z ile geri alınır.',
+    'ui.shell.tb.undoTitle': 'Geri al (Ctrl+Z)',
+    'ui.shell.tb.redoTitle': 'Yinele (Ctrl+Y)',
+    'ui.shell.tb.cancelWire': 'Kablo çizimini iptal et (Esc)',
+
+    /* --- sayfa açıklama şeritleri --- */
+    'ui.shell.hint.diagram': 'Kanvasa sağ tıklayarak ekleyin ve düzenleyin · kablo için bir pine, ' +
+      'sonra hedef pine tıklayın · arama Ctrl+F.',
+    'ui.shell.hint.assembly': 'Bu teknik çizim, Blok Şema sayfasındaki konektör / kablo verisinden ' +
+      'otomatik üretilir ve PDF\'in 1. sayfası olarak basılır.',
+    'ui.shell.hint.wiring': 'Elektriksel bağlantı şeması; hatlar gerçek kablo renginde çizilir ve ' +
+      'bağlantılardan otomatik üretilir.',
+    'ui.shell.hint.faces': 'Her konektörün kavite yerleşimi, pin numaraları ve doluluk durumu. ' +
+      'Bir kaviteye tıklayarak o konektörü düzenleyebilirsiniz.',
+    'ui.shell.hint.crimp': 'Her kıvrılacak uç için kontak, alet, pozisyoner, soyma boyu ve kabul ' +
+      'kriteri. Üretim sahasına verilecek çizelge.',
+    'ui.shell.hint.drc': 'Tasarımı elektriksel, kontak, akım, ekran ve topoloji kurallarına göre ' +
+      'denetler. Bulgular kaynağına tıklanarak düzeltilebilir.',
+
+    /* --- arama --- */
+    'ui.shell.search.keyTitle': 'Aramayı Ctrl+F ile açarsınız',
+    'ui.shell.search.ph': 'Ref Des, sinyal, net, parça no, kablo tipi…',
+    'ui.shell.search.close': 'Aramayı kapat (Esc)',
+    'ui.shell.search.count': '{n} sonuç',
+    'ui.shell.search.empty': '"{q}" için sonuç yok.',
+    'ui.shell.search.noPlace': '{label} — kanvasta yeri yok (kayıt listesi öğesi).',
+    'ui.shell.search.at': 'Arama: {label}',
+    'ui.shell.search.gone': 'Öğe bulunamadı; proje değişmiş olabilir.',
+
+    /* --- görünüm anahtarları --- */
+    'ui.shell.vb.aria': 'Blok şema görünüm anahtarları',
+    'ui.shell.vb.all': 'Tüm Görünüm Anahtarları',
+    'ui.shell.view.btn': 'Görünüm',
+    'ui.shell.view.btnTitle': 'Blok şema görünüm anahtarları',
+    'ui.shell.state.on': 'açık',
+    'ui.shell.state.off': 'kapalı',
+    'ui.shell.status.viewOpt': '{name}: {state}',
+
+    /* --- alt bar --- */
+    'ui.shell.status.ready': 'Hazır.',
+    'ui.shell.status.demoLoaded': 'Hazır — örnek proje yüklendi. Yeni bir proje için Ctrl+N.',
+    'ui.shell.status.langChanged': 'Arayüz dili: {lang}. Belge dili değişmedi — o antette tutulur.',
+    'ui.shell.dirty.saved': 'Kaydedildi',
+    'ui.shell.dirty.dirty': 'Kaydedilmemiş değişiklik',
+    'ui.shell.dirty.never': 'Kaydedilmedi',
+    'ui.shell.stats': '{conn} konektör · {wire} kablo · {term} terminal · {node} nokta · ' +
+      '{comp} eleman · toplam {mm} mm',
+    'ui.shell.autosave.title': 'Otomatik kurtarma kaydı — kendi proje dosyanızın üzerine yazılmaz.',
+    'ui.shell.autosave.none': 'Oto. kayıt: —',
+    'ui.shell.autosave.at': 'Oto. kayıt: {time}',
+    'ui.shell.autosave.failed': 'Oto. kayıt: yazılamadı',
+    'ui.shell.autosave.failedTitle': 'Kurtarma kaydı yazılamadı (disk/kota). İşinizi Ctrl+S ile kaydedin.',
+    'ui.shell.autosave.savedTitle': 'Son otomatik kurtarma kaydı. Kendi proje dosyanızın üzerine ' +
+      'YAZILMAZ; yalnızca çökme durumunda işi geri getirmek içindir.',
+    'ui.shell.autosave.cleanTitle': 'Kaydedilmemiş değişiklik yok — kurtarma kaydı tutulmuyor.',
+
+    /* --- antet kipi --- */
+    'ui.shell.antet.title': 'Antet / Başlık Bloğu Bilgileri',
+    'ui.shell.antet.secDoc': 'Belge Bilgileri',
+    'ui.shell.antet.secApproval': 'Onay Blokları (Ad Soyad)',
+    'ui.shell.antet.secRev': 'Revizyon Geçmişi',
+    'ui.shell.antet.secNotes': 'İmalat Notları (Çizim Üzerinde Görünür)',
+    'ui.shell.antet.description': 'Tanım',
+    'ui.shell.antet.partNo': 'Parça No',
+    'ui.shell.antet.ehsimPartNo': 'EHSİM Parça No',
+    'ui.shell.antet.ehsimPartNoPh': 'EHSİM iç parça numarası',
+    'ui.shell.antet.revNo': 'Rev. No',
+    'ui.shell.antet.date': 'Tarih',
+    'ui.shell.antet.platform': 'Platform',
+    'ui.shell.antet.sheetSize': 'Syf. Boyutu',
+    'ui.shell.antet.sheetSizePh': 'ör. A3',
+    'ui.shell.antet.scale': 'Ölçek',
+    'ui.shell.antet.scalePh': 'ör. YOK',
+    'ui.shell.antet.cageCode': 'CAGE Kodu',
+    'ui.shell.antet.classification': 'Gizlilik Derecesi',
+    'ui.shell.antet.lengthTolerance': 'Uzunluk Toleransı',
+    'ui.shell.antet.lengthTolerancePh': 'ör. ±10',
+    'ui.shell.antet.formboard': 'Formboard (1:1 üretim şablonu) yapraklarını PDF\'e ekle',
+    'ui.shell.antet.formboardTitle': '1:1 üretim şablonu yaprakları PDF\'e eklenir. Gerçek ölçekli ' +
+      'olduğu için belge onlarca yaprak uzar; imalata inerken açın.',
+    'ui.shell.antet.drawnBy': 'Çizen (Tasarım)',
+    'ui.shell.antet.designerName': 'Tasarım',
+    'ui.shell.antet.groupLeader': 'Grup Lideri (Kontrol)',
+    'ui.shell.antet.configuration': 'Konfigürasyon (Kontrol)',
+    'ui.shell.antet.quality': 'Kalite (Kontrol)',
+    'ui.shell.antet.projectManager': 'Proje Yöneticisi (Onay)',
+    'ui.shell.antet.docLangSet': 'Belge dili: {lang}. Arayüz diliniz değişmedi.',
+    'ui.shell.antet.addRev': '＋ Revizyon Satırı Ekle',
+    'ui.shell.antet.addNote': '＋ Not Ekle',
+    'ui.shell.rev.no': 'No',
+    'ui.shell.rev.date': 'Tarih',
+    'ui.shell.rev.bs': 'B/S',
+    'ui.shell.rev.tr': 'Tr',
+    'ui.shell.rev.desc': 'Açıklama',
+
+    /* --- montaj çizimi yan tablosu --- */
+    'ui.shell.asm.no': 'NO',
+    'ui.shell.asm.labelDesc': 'ETİKET AÇIKLAMASI',
+
+    /* --- "Ekle" menüsü --- */
+    'ui.shell.add.connectorHead': 'Konektör',
+    'ui.shell.add.connector': 'Konektör Ekle',
+    'ui.shell.add.terminalHead': 'Terminal Tipleri',
+    'ui.shell.add.nodeHead': 'Demet Üzerindeki Noktalar',
+    'ui.shell.add.componentHead': 'Hat Üstü Elemanlar',
+    'ui.shell.add.cableHead': 'Hazır Kablo · {cat}',
+    'ui.shell.add.cableItem': '{name}  ·  {n} damar',
+    'ui.shell.toast.connectorAdded': 'Konektör eklendi.',
+    'ui.shell.toast.terminalAdded': 'Terminal eklendi.',
+    'ui.shell.toast.nodeAdded': 'Demet noktası eklendi.',
+    'ui.shell.toast.componentAdded': 'Eleman eklendi.',
+    'ui.shell.toast.cableAdded': '{ref} eklendi: {name} ({n} damar). Damarları bir kabloya atamak ' +
+      'için kabloyu seçin.',
+
+    /* --- proje işlemleri --- */
+    'ui.shell.confirm.newProject': 'Kaydedilmemiş değişiklikler kaybolacak. Yeni proje oluşturulsun mu?',
+    'ui.shell.confirm.discard': 'Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?',
+    'ui.shell.toast.newProject': 'Yeni proje oluşturuldu.',
+    'ui.shell.toast.downloaded': 'Proje indirildi (tarayıcı önizleme modu).',
+    'ui.shell.toast.saved': 'Kaydedildi: {file}',
+    'ui.shell.toast.migrated': 'Proje şema v{from} → v{to} sürümüne taşındı.',
+    'ui.shell.toast.opened': 'Proje açıldı.',
+    'ui.shell.toast.readFail': 'Dosya okunamadı: {msg}',
+    'ui.shell.toast.libMissing': 'Kütüphane modülü yüklenemedi.',
+    'ui.shell.toast.recentGone': 'Dosya bulunamadı, listeden çıkarıldı: {file}',
+    'ui.shell.toast.recentCleared': 'Son açılanlar listesi temizlendi.',
+    'ui.shell.recent.browser': 'Tarayıcı önizleme kipinde kullanılamaz: tarayıcı bir dosya yolunu ' +
+      'yeniden açamaz.',
+    'ui.shell.recent.empty': 'Henüz proje açılmadı.',
+    'ui.shell.status.formboardOn': 'Formboard yaprakları PDF\'e eklenecek — belge gerçek ölçek ' +
+      'nedeniyle uzayacaktır.',
+    'ui.shell.status.formboardOff': 'Formboard yaprakları PDF\'e eklenmeyecek.',
+
+    /* --- kurtarma kipi --- */
+    'ui.shell.rec.title': 'Kurtarılacak çalışma var',
+    'ui.shell.rec.lead': 'Uygulama en son düzgün kapatılmamış görünüyor. Aşağıdaki otomatik ' +
+      'kurtarma kaydı bulundu. Bu kayıt sizin proje dosyanıza YAZILMADI — dosyanız en son ' +
+      'kaydettiğiniz hâlindedir.',
+    'ui.shell.rec.project': 'Proje',
+    'ui.shell.rec.savedAt': 'Son otomatik kayıt',
+    'ui.shell.rec.content': 'İçerik',
+    'ui.shell.rec.file': 'Dosya',
+    'ui.shell.rec.noFile': 'Henüz kaydedilmemiş (dosya yolu yok)',
+    'ui.shell.rec.recover': 'Kurtar',
+    'ui.shell.rec.discard': 'Yoksay (sil)',
+    'ui.shell.rec.done': 'Kurtarıldı. İşiniz henüz dosyaya yazılmadı — Ctrl+S ile kaydedin.',
+    'ui.shell.rec.doneStatus': 'Otomatik kurtarma kaydından geri yüklendi — kaydedilmedi.',
+    'ui.shell.rec.failed': 'Kurtarma kaydı yüklenemedi: {msg}',
+
+    /* --- dışa aktarma kapısı --- */
+    'ui.shell.gate.blockedTitle': 'PDF oluşturulamaz',
+    'ui.shell.gate.warnTitle': 'PDF oluşturulmadan önce',
+    'ui.shell.gate.blockedLead': '{n} engel giderilmeden belge üretilmez. Bu belge imalata iner; ' +
+      'kritik hata veya eksik antet ile dışarı çıkamaz.',
+    'ui.shell.gate.warnLead': 'Engel yok. Aşağıdaki {n} eksik belgeyi durdurmaz, ancak ' +
+      'yayımlamadan önce gözden geçirilmelidir.',
+    'ui.shell.gate.blockers': 'Engeller — düzeltilmeden PDF üretilmez',
+    'ui.shell.gate.warnings': 'Uyarılar — belgeyi durdurmaz',
+    'ui.shell.gate.section': '{title} ({n})',
+    'ui.shell.gate.fixAntet': 'Antette düzelt',
+    'ui.shell.gate.goDrc': 'Denetime git',
+    'ui.shell.gate.proceed': 'Yine de Oluştur',
+    'ui.shell.pdf.noGate': 'Dışa aktarma denetimi yüklenemedi; PDF üretilmedi.',
+    'ui.shell.pdf.noGateStatus': 'PDF üretilmedi — denetim modülü yok.',
+    'ui.shell.pdf.blockedStatus': 'PDF üretilmedi — {n} engel var.',
+    'ui.shell.pdf.browser': 'Tarayıcı önizleme modu — Ctrl+P ile PDF olarak kaydedebilirsiniz.',
+    'ui.shell.pdf.building': 'PDF oluşturuluyor...',
+    'ui.shell.pdf.canceled': 'PDF dışa aktarma iptal edildi.',
+    'ui.shell.pdf.doneStatus': 'PDF oluşturuldu: {path}',
+    'ui.shell.pdf.done': 'PDF oluşturuldu.',
+
+    /* --- düzenleme / tema / yardım --- */
+    'ui.shell.toast.deleted': 'Seçili öğe silindi.',
+    'ui.shell.toast.selected': '{n} öğe seçildi.',
+    'ui.shell.toast.undone': 'Geri alındı.',
+    'ui.shell.toast.redone': 'Yinelendi.',
+    'ui.shell.toast.themeDark': 'Koyu tema',
+    'ui.shell.toast.themeLight': 'Açık tema',
+    'ui.shell.about.lead': 'Sürüm',
+    'ui.shell.about.text': 'Askeri kablo demeti (harness) tasarım, montaj çizimi, malzeme listesi ' +
+      've test planı üretim aracı.',
+    'ui.shell.help.title': 'Klavye Kısayolları',
+    'ui.shell.help.viewKeys': 'Görünüm anahtarları — yalnızca Blok Şema sayfasında',
+    'ui.shell.split.drcBtnTitle': 'Kopuk demetleri Kural Denetimi sayfasında görün'
+  };
+
+  const EN = {
+    'ui.shell.menu.aria': 'Application menu',
+    'ui.shell.menu.pagesAria': 'Pages',
+    'ui.shell.menu.file': 'File',
+    'ui.shell.menu.edit': 'Edit',
+    'ui.shell.menu.view': 'View',
+    'ui.shell.menu.library': 'Library',
+    'ui.shell.menu.help': 'Help',
+
+    'ui.shell.page.diagram': 'Block Diagram',
+    'ui.shell.page.assembly': 'Assembly Drawing',
+    'ui.shell.page.wiring': 'Wiring Diagram',
+    'ui.shell.page.faces': 'Connector Faces',
+    'ui.shell.page.crimp': 'Crimp Chart',
+    'ui.shell.page.drc': 'Design Rule Check',
+    'ui.shell.page.notes': 'Assembly Notes',
+    'ui.shell.page.bom': 'Bill of Materials',
+    'ui.shell.page.testplan': 'Test Plan',
+    'ui.shell.page.cirris': 'Cirris Test',
+    'ui.shell.page.btnTitle': 'Page: {name} — click to switch (Alt+1…0)',
+
+    'ui.shell.mn.new': 'New Project',
+    'ui.shell.mn.open': 'Open…',
+    'ui.shell.mn.diffProject': 'Compare Revisions…',
+    'ui.shell.mn.save': 'Save',
+    'ui.shell.mn.saveAs': 'Save As…',
+    'ui.shell.mn.recentHead': 'Recent Projects',
+    'ui.shell.mn.clearRecent': 'Clear List',
+    'ui.shell.mn.antet': 'Title Block…',
+    'ui.shell.mn.exportPdf': 'Export PDF…',
+    'ui.shell.mn.undo': 'Undo',
+    'ui.shell.mn.redo': 'Redo',
+    'ui.shell.mn.selectAll': 'Select All',
+    'ui.shell.mn.delete': 'Delete Selection',
+    'ui.shell.mn.find': 'Find…',
+    'ui.shell.mn.autoLayout': 'Auto Layout',
+    'ui.shell.mn.fit': 'Fit to Screen',
+    'ui.shell.mn.zoomIn': 'Zoom In',
+    'ui.shell.mn.zoomOut': 'Zoom Out',
+    'ui.shell.mn.viewOpts': 'View Switches…',
+    'ui.shell.mn.theme': 'Light / Dark Theme',
+    'ui.shell.mn.libManager': 'Library Manager…',
+    'ui.shell.mn.help': 'Keyboard Shortcuts',
+    'ui.shell.mn.about': 'About',
+
+    'ui.shell.meta.projectName': 'Project Name',
+    'ui.shell.meta.drawingNo': 'Doc. No',
+    'ui.shell.btn.antet': 'Title Block',
+    'ui.shell.btn.antetTitle': 'Title block information',
+    'ui.shell.btn.exportPdf': 'Export PDF',
+    'ui.shell.btn.exportPdfTitle': 'Export PDF (Ctrl+E)',
+    'ui.shell.btn.themeTitle': 'Light / dark theme (Ctrl+Shift+D)',
+    'ui.shell.btn.toLight': 'Switch to light theme (Ctrl+Shift+D)',
+    'ui.shell.btn.toDark': 'Switch to dark theme (Ctrl+Shift+D)',
+    'ui.shell.btn.close': 'Close',
+    'ui.shell.btn.cancel': 'Cancel',
+
+    'ui.shell.tb.add': 'Add',
+    'ui.shell.tb.autoLayoutTitle': 'Auto layout (Ctrl+L) — arranges connectors, terminals, harness ' +
+      'nodes and inline components. Undo with Ctrl+Z.',
+    'ui.shell.tb.undoTitle': 'Undo (Ctrl+Z)',
+    'ui.shell.tb.redoTitle': 'Redo (Ctrl+Y)',
+    'ui.shell.tb.cancelWire': 'Cancel wire drawing (Esc)',
+
+    'ui.shell.hint.diagram': 'Right-click the canvas to add and edit · click a pin, then the target ' +
+      'pin to draw a wire · press Ctrl+F to search.',
+    'ui.shell.hint.assembly': 'This technical drawing is generated automatically from the connector ' +
+      'and wire data on the Block Diagram page and is printed as page 1 of the PDF.',
+    'ui.shell.hint.wiring': 'Electrical connection diagram; lines are drawn in the actual wire ' +
+      'colour and generated automatically from the connections.',
+    'ui.shell.hint.faces': 'Cavity layout, pin numbers and fill state of every connector. Click a ' +
+      'cavity to edit that connector.',
+    'ui.shell.hint.crimp': 'Contact, tool, positioner, strip length and acceptance criterion for ' +
+      'every crimped end. The chart handed to the shop floor.',
+    'ui.shell.hint.drc': 'Checks the design against electrical, contact, current, shield and ' +
+      'topology rules. Click a finding to jump to its source and fix it.',
+
+    'ui.shell.search.keyTitle': 'Open search with Ctrl+F',
+    'ui.shell.search.ph': 'Ref Des, signal, net, part no, cable type…',
+    'ui.shell.search.close': 'Close search (Esc)',
+    'ui.shell.search.count': '{n} results',
+    'ui.shell.search.empty': 'No results for "{q}".',
+    'ui.shell.search.noPlace': '{label} — has no place on the canvas (record list item).',
+    'ui.shell.search.at': 'Search: {label}',
+    'ui.shell.search.gone': 'Item not found; the project may have changed.',
+
+    'ui.shell.vb.aria': 'Block diagram view switches',
+    'ui.shell.vb.all': 'All View Switches',
+    'ui.shell.view.btn': 'View',
+    'ui.shell.view.btnTitle': 'Block diagram view switches',
+    'ui.shell.state.on': 'on',
+    'ui.shell.state.off': 'off',
+    'ui.shell.status.viewOpt': '{name}: {state}',
+
+    'ui.shell.status.ready': 'Ready.',
+    'ui.shell.status.demoLoaded': 'Ready — sample project loaded. Press Ctrl+N for a new project.',
+    'ui.shell.status.langChanged': 'Interface language: {lang}. The document language is unchanged — ' +
+      'it lives in the title block.',
+    'ui.shell.dirty.saved': 'Saved',
+    'ui.shell.dirty.dirty': 'Unsaved changes',
+    'ui.shell.dirty.never': 'Not saved',
+    'ui.shell.stats': '{conn} connectors · {wire} wires · {term} terminals · {node} nodes · ' +
+      '{comp} components · {mm} mm total',
+    'ui.shell.autosave.title': 'Automatic recovery record — your own project file is never overwritten.',
+    'ui.shell.autosave.none': 'Auto-save: —',
+    'ui.shell.autosave.at': 'Auto-save: {time}',
+    'ui.shell.autosave.failed': 'Auto-save: write failed',
+    'ui.shell.autosave.failedTitle': 'The recovery record could not be written (disk/quota). Save ' +
+      'your work with Ctrl+S.',
+    'ui.shell.autosave.savedTitle': 'Last automatic recovery record. Your own project file is NEVER ' +
+      'overwritten; this exists only to bring the work back after a crash.',
+    'ui.shell.autosave.cleanTitle': 'No unsaved changes — no recovery record is kept.',
+
+    'ui.shell.antet.title': 'Title Block Information',
+    'ui.shell.antet.secDoc': 'Document Information',
+    'ui.shell.antet.secApproval': 'Approval Blocks (Full Name)',
+    'ui.shell.antet.secRev': 'Revision History',
+    'ui.shell.antet.secNotes': 'Manufacturing Notes (Shown on the Drawing)',
+    'ui.shell.antet.description': 'Description',
+    'ui.shell.antet.partNo': 'Part No',
+    'ui.shell.antet.ehsimPartNo': 'EHSİM Part No',
+    'ui.shell.antet.ehsimPartNoPh': 'EHSİM internal part number',
+    'ui.shell.antet.revNo': 'Rev. No',
+    'ui.shell.antet.date': 'Date',
+    'ui.shell.antet.platform': 'Platform',
+    'ui.shell.antet.sheetSize': 'Sheet Size',
+    'ui.shell.antet.sheetSizePh': 'e.g. A3',
+    'ui.shell.antet.scale': 'Scale',
+    'ui.shell.antet.scalePh': 'e.g. NONE',
+    'ui.shell.antet.cageCode': 'CAGE Code',
+    'ui.shell.antet.classification': 'Classification',
+    'ui.shell.antet.lengthTolerance': 'Length Tolerance',
+    'ui.shell.antet.lengthTolerancePh': 'e.g. ±10',
+    'ui.shell.antet.formboard': 'Append formboard (1:1 production template) sheets to the PDF',
+    'ui.shell.antet.formboardTitle': '1:1 production template sheets are appended to the PDF. Being ' +
+      'full scale, the document grows by dozens of sheets; enable it when releasing to production.',
+    'ui.shell.antet.drawnBy': 'Drawn By (Design)',
+    'ui.shell.antet.designerName': 'Design',
+    'ui.shell.antet.groupLeader': 'Group Leader (Check)',
+    'ui.shell.antet.configuration': 'Configuration (Check)',
+    'ui.shell.antet.quality': 'Quality (Check)',
+    'ui.shell.antet.projectManager': 'Project Manager (Approval)',
+    'ui.shell.antet.docLangSet': 'Document language: {lang}. Your interface language is unchanged.',
+    'ui.shell.antet.addRev': '＋ Add Revision Row',
+    'ui.shell.antet.addNote': '＋ Add Note',
+    'ui.shell.rev.no': 'No',
+    'ui.shell.rev.date': 'Date',
+    'ui.shell.rev.bs': 'A/D',
+    'ui.shell.rev.tr': 'By',
+    'ui.shell.rev.desc': 'Description',
+
+    'ui.shell.asm.no': 'NO',
+    'ui.shell.asm.labelDesc': 'LABEL DESCRIPTION',
+
+    'ui.shell.add.connectorHead': 'Connector',
+    'ui.shell.add.connector': 'Add Connector',
+    'ui.shell.add.terminalHead': 'Terminal Types',
+    'ui.shell.add.nodeHead': 'Points on the Harness',
+    'ui.shell.add.componentHead': 'Inline Components',
+    'ui.shell.add.cableHead': 'Ready-made Cable · {cat}',
+    'ui.shell.add.cableItem': '{name}  ·  {n} conductors',
+    'ui.shell.toast.connectorAdded': 'Connector added.',
+    'ui.shell.toast.terminalAdded': 'Terminal added.',
+    'ui.shell.toast.nodeAdded': 'Harness node added.',
+    'ui.shell.toast.componentAdded': 'Component added.',
+    'ui.shell.toast.cableAdded': '{ref} added: {name} ({n} conductors). Select the cable to assign ' +
+      'its conductors to a wire.',
+
+    'ui.shell.confirm.newProject': 'Unsaved changes will be lost. Create a new project?',
+    'ui.shell.confirm.discard': 'Unsaved changes will be lost. Continue?',
+    'ui.shell.toast.newProject': 'New project created.',
+    'ui.shell.toast.downloaded': 'Project downloaded (browser preview mode).',
+    'ui.shell.toast.saved': 'Saved: {file}',
+    'ui.shell.toast.migrated': 'Project migrated from schema v{from} to v{to}.',
+    'ui.shell.toast.opened': 'Project opened.',
+    'ui.shell.toast.readFail': 'File could not be read: {msg}',
+    'ui.shell.toast.libMissing': 'The library module could not be loaded.',
+    'ui.shell.toast.recentGone': 'File not found, removed from the list: {file}',
+    'ui.shell.toast.recentCleared': 'Recent projects list cleared.',
+    'ui.shell.recent.browser': 'Not available in browser preview mode: a browser cannot reopen a ' +
+      'file path.',
+    'ui.shell.recent.empty': 'No project opened yet.',
+    'ui.shell.status.formboardOn': 'Formboard sheets will be appended to the PDF — the document ' +
+      'will grow because they are full scale.',
+    'ui.shell.status.formboardOff': 'Formboard sheets will not be appended to the PDF.',
+
+    'ui.shell.rec.title': 'Recoverable work found',
+    'ui.shell.rec.lead': 'The application does not appear to have been closed properly. The ' +
+      'automatic recovery record below was found. It was NOT written to your project file — your ' +
+      'file is still as you last saved it.',
+    'ui.shell.rec.project': 'Project',
+    'ui.shell.rec.savedAt': 'Last auto-save',
+    'ui.shell.rec.content': 'Contents',
+    'ui.shell.rec.file': 'File',
+    'ui.shell.rec.noFile': 'Not saved yet (no file path)',
+    'ui.shell.rec.recover': 'Recover',
+    'ui.shell.rec.discard': 'Discard (delete)',
+    'ui.shell.rec.done': 'Recovered. Your work is not written to a file yet — save it with Ctrl+S.',
+    'ui.shell.rec.doneStatus': 'Restored from the automatic recovery record — not saved.',
+    'ui.shell.rec.failed': 'The recovery record could not be loaded: {msg}',
+
+    'ui.shell.gate.blockedTitle': 'PDF cannot be generated',
+    'ui.shell.gate.warnTitle': 'Before generating the PDF',
+    'ui.shell.gate.blockedLead': 'The document is not generated until {n} blocking issues are ' +
+      'resolved. This document goes to production; it cannot leave with a critical error or an ' +
+      'incomplete title block.',
+    'ui.shell.gate.warnLead': 'No blocking issues. The {n} items below do not stop the document, ' +
+      'but should be reviewed before release.',
+    'ui.shell.gate.blockers': 'Blocking issues — no PDF until they are fixed',
+    'ui.shell.gate.warnings': 'Warnings — they do not stop the document',
+    'ui.shell.gate.section': '{title} ({n})',
+    'ui.shell.gate.fixAntet': 'Fix in title block',
+    'ui.shell.gate.goDrc': 'Go to rule check',
+    'ui.shell.gate.proceed': 'Generate Anyway',
+    'ui.shell.pdf.noGate': 'The export check could not be loaded; no PDF was generated.',
+    'ui.shell.pdf.noGateStatus': 'No PDF generated — the check module is missing.',
+    'ui.shell.pdf.blockedStatus': 'No PDF generated — {n} blocking issues.',
+    'ui.shell.pdf.browser': 'Browser preview mode — use Ctrl+P to save as PDF.',
+    'ui.shell.pdf.building': 'Generating PDF...',
+    'ui.shell.pdf.canceled': 'PDF export canceled.',
+    'ui.shell.pdf.doneStatus': 'PDF generated: {path}',
+    'ui.shell.pdf.done': 'PDF generated.',
+
+    'ui.shell.toast.deleted': 'Selection deleted.',
+    'ui.shell.toast.selected': '{n} items selected.',
+    'ui.shell.toast.undone': 'Undone.',
+    'ui.shell.toast.redone': 'Redone.',
+    'ui.shell.toast.themeDark': 'Dark theme',
+    'ui.shell.toast.themeLight': 'Light theme',
+    'ui.shell.about.lead': 'Version',
+    'ui.shell.about.text': 'Design tool for military wire harnesses: block diagram, assembly ' +
+      'drawing, bill of materials and test plan.',
+    'ui.shell.help.title': 'Keyboard Shortcuts',
+    'ui.shell.help.viewKeys': 'View switches — Block Diagram page only',
+    'ui.shell.split.drcBtnTitle': 'See the disconnected harnesses on the Design Rule Check page'
+  };
+
+  if (window.HI18n) HI18n.register({ tr: TR, en: EN });
+
+  /* Yer tutucu doldurma — YALNIZCA HI18n yokken kullanılır (HI18n varsa aynı
+   * işi o yapar). Karşılığı olmayan yer tutucu olduğu gibi bırakılır: silmek
+   * metni sessizce bozar, ham '{n}' ise göze çarpar. */
+  function fillLocal(template, vars) {
+    if (!vars) return template;
+    return String(template).replace(/\{([A-Za-z0-9_]+)\}/g, (m, name) =>
+      (Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : m));
+  }
+
+  function t(key, vars) {
+    if (window.HI18n && HI18n.t) return HI18n.t(key, vars);
+    return fillLocal(Object.prototype.hasOwnProperty.call(TR, key) ? TR[key] : key, vars);
+  }
+
+  function uiLang() {
+    return (window.HI18n && HI18n.getUiLang) ? HI18n.getUiLang() : 'tr';
+  }
+
   let currentState = HSchema.createEmpty();
   let currentFilePath = null;
   let dirty = false;
@@ -51,16 +581,18 @@
     const el = document.getElementById('statsText');
     if (!el) return;
     const totalMm = s.wires.reduce((a, w) => a + (Number(w.lengthMm) || 0), 0);
-    el.textContent = s.connectors.length + ' konektör · ' + s.wires.length + ' kablo · ' +
-      s.terminals.length + ' terminal · ' + s.nodes.length + ' nokta · ' +
-      s.components.length + ' eleman · toplam ' + totalMm + ' mm';
+    el.textContent = t('ui.shell.stats', {
+      conn: s.connectors.length, wire: s.wires.length, term: s.terminals.length,
+      node: s.nodes.length, comp: s.components.length, mm: totalMm
+    });
   }
 
   function refreshDirtyIndicator() {
     const dot = document.getElementById('dirtyDot');
     const txt = document.getElementById('dirtyText');
     if (dot) dot.classList.toggle('dirty', dirty);
-    if (txt) txt.textContent = dirty ? 'Kaydedilmemiş değişiklik' : (currentFilePath ? 'Kaydedildi' : 'Kaydedilmedi');
+    if (txt) txt.textContent = t(dirty ? 'ui.shell.dirty.dirty'
+      : (currentFilePath ? 'ui.shell.dirty.saved' : 'ui.shell.dirty.never'));
   }
 
   /* Kanvas uyarı rozetleri DRC sonucunu önbelleğe alır. Önbellek kendi ucuz
@@ -130,21 +662,80 @@
     });
   }
 
-  /* ================= Sekmeler ================= */
+  /* ================= Sayfalar =================
+   *
+   * Sekme çubuğu (#tabbar) kaldırıldı, yerine menü çubuğundaki tek bir açılır
+   * "sayfa" menüsü geçti (index.html #ddPage). Gerekçesi orada; burada o
+   * kararın BEDELİ karşılanıyor.
+   *
+   * Sekme çubuğunun tek gerçek üstünlüğü, hangi sayfada olunduğunu SÜREKLİ
+   * göstermesiydi. Açılır menü kapalıyken hiçbir şey göstermez — bu yüzden
+   * menünün düğmesi etkin sayfanın adını ve simgesini taşır
+   * (updatePageButton). İkinci bedeli — tek tık yerine iki tık — Alt+1…0
+   * kısayolları karşılıyor (initShortcuts).
+   *
+   * Kısayol numaraları MENÜNÜN KENDİ SIRASINDAN türetilir; ikinci bir sayfa
+   * listesi tutulmaz. İki liste olsaydı, index.html'e eklenen yeni bir sayfa
+   * buradaki listeye eklenmeyi unuttuğunda sessizce kısayolsuz kalırdı. */
 
-  function moveTabIndicator() {
-    const ind = document.getElementById('tabIndicator');
-    const btn = document.querySelector('.tab-btn.active');
-    if (!ind || !btn) return;
-    ind.style.left = btn.offsetLeft + 'px';
-    ind.style.width = btn.offsetWidth + 'px';
+  const PAGE_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+  let pageByDigit = {};
+
+  function pageItems() {
+    return Array.from(document.querySelectorAll('#ddPageMenu .dropdown-item[data-tab]'));
   }
 
+  /* Menü düğmesi = "buradasınız" göstergesi. Simge, ad ve varsa BETA rozeti
+   * menüdeki satırın kendisinden kopyalanır; ikinci bir ad/simge tablosu
+   * tutmak, sayfa adı değiştiğinde düğmeyi bayat bırakırdı. */
+  function updatePageButton() {
+    const btn = document.getElementById('btnPageMenu');
+    const item = document.querySelector('#ddPageMenu .dropdown-item[data-tab="' + activeTab + '"]');
+    if (!btn || !item) return;
+    const nameEl = item.querySelector('.pg-name');
+    const name = nameEl ? nameEl.textContent : activeTab;
+    const icon = (window.HIcons && item.dataset.icon && HIcons.has(item.dataset.icon))
+      ? HIcons.svg(item.dataset.icon) : '';
+    const beta = item.querySelector('.beta-badge') ? '<span class="beta-badge">BETA</span>' : '';
+    btn.innerHTML = icon + '<span class="pg-name">' + escHtml(name) + '</span>' + beta +
+      '<span class="pg-caret" aria-hidden="true">▾</span>';
+    btn.title = t('ui.shell.page.btnTitle', { name: name });
+  }
+
+  function initPageMenu() {
+    pageByDigit = {};
+    pageItems().forEach((el, i) => {
+      const digit = PAGE_DIGITS[i];
+      el.addEventListener('click', () => switchTab(el.dataset.tab));
+      /* Onuncudan sonraki sayfa kısayolsuz kalır — var olan bir kısayolu
+         sessizce başka sayfaya taşımaktansa kısayolsuz sayfa yeğdir. */
+      if (!digit) return;
+      pageByDigit[digit] = el.dataset.tab;
+      const k = document.createElement('span');
+      k.className = 'dd-key';
+      k.textContent = 'Alt+' + digit;
+      el.appendChild(k);
+    });
+    /* Açılış durumu: switchTab henüz çağrılmadı, ama menü daha ilk saniyede
+       doğru sayfayı göstermeli. */
+    pageItems().forEach((b) => b.classList.toggle('page-active', b.dataset.tab === activeTab));
+    updatePageButton();
+  }
+
+  /* Sayfa değiştirmenin TEK giriş noktası. Dışarıdan da çağrılıyor
+   * (HApp.switchTab → ui/drc.js "Şemada göster", ui/diffui.js, dışa aktarma
+   * kapısının odak hedefleri); bu yüzden menüye özgü hiçbir şey burada
+   * varsayılmaz, menü de yalnızca bu işlevi çağırır. */
   function switchTab(tabName) {
     activeTab = tabName;
-    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+    pageItems().forEach((b) => {
+      const on = b.dataset.tab === tabName;
+      b.classList.toggle('page-active', on);
+      if (on) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + tabName));
-    moveTabIndicator();
+    updatePageButton();
     renderActiveTab();
   }
 
@@ -165,7 +756,9 @@
     boxEl.innerHTML = '<style>' + HAssembly.CSS + '</style>' + warn +
       '<div class="print-surface drawing-wrap">' + res.svg + '</div>' +
       '<div class="drawing-side">' +
-      '  <div class="drawing-col"><table class="data-table"><thead><tr><th style="width:38px">NO</th><th>ETİKET AÇIKLAMASI</th></tr></thead><tbody>' + labelRows + '</tbody></table></div>' +
+      '  <div class="drawing-col"><table class="data-table"><thead><tr><th style="width:38px">' +
+      escHtml(t('ui.shell.asm.no')) + '</th><th>' + escHtml(t('ui.shell.asm.labelDesc')) +
+      '</th></tr></thead><tbody>' + labelRows + '</tbody></table></div>' +
       '  <div class="drawing-col narrow print-surface drawing-wrap">' + HAssembly.buildCoveringGuide(currentState) + '</div>' +
       '</div>';
   }
@@ -200,8 +793,8 @@
       (sum.advice ? '<br />' + escHtml(sum.advice) : '');
     const btn = document.createElement('button');
     btn.className = 'tbtn';
-    btn.textContent = 'Kural Denetimi';
-    btn.title = 'Kopuk demetleri Kural Denetimi sayfasında görün';
+    btn.textContent = t('ui.shell.page.drc');
+    btn.title = t('ui.shell.split.drcBtnTitle');
     btn.addEventListener('click', () => switchTab('drc'));
     banner.appendChild(icon);
     banner.appendChild(text);
@@ -275,9 +868,7 @@
     box.addEventListener('change', () => {
       currentState.meta.includeFormboard = !!box.checked;
       onEdit('antet');
-      setStatus(box.checked
-        ? 'Formboard yaprakları PDF\'e eklenecek — belge gerçek ölçek nedeniyle uzayacaktır.'
-        : 'Formboard yaprakları PDF\'e eklenmeyecek.');
+      setStatus(t(box.checked ? 'ui.shell.status.formboardOn' : 'ui.shell.status.formboardOff'));
     });
   }
 
@@ -310,6 +901,10 @@
     });
     const fb = document.getElementById('metaIncludeFormboard');
     if (fb) fb.checked = !!currentState.meta.includeFormboard;
+    /* Belge dili de bir antet alanıdır ve PROJEDEN gelir: proje değişince
+     * (aç / yeni / kurtar / geri al) seçici de tazelenmeli, yoksa ekranda
+     * önceki projenin dili durur. */
+    refreshDocLangSelect();
   }
 
   function renderRevisionEditor() {
@@ -318,8 +913,11 @@
     const table = document.createElement('table');
     table.className = 'mini-table';
     const head = document.createElement('tr');
-    ['No', 'Tarih', 'B/S', 'Tr', 'Açıklama', ''].forEach((t) => {
-      const th = document.createElement('th'); th.textContent = t; head.appendChild(th);
+    /* Son sütun BOŞTUR (silme düğmesi): başlığı olmayan bir sütuna çeviri
+     * anahtarı uydurmak, sözlüğe hiçbir yerde görünmeyen bir satır eklerdi. */
+    [t('ui.shell.rev.no'), t('ui.shell.rev.date'), t('ui.shell.rev.bs'),
+      t('ui.shell.rev.tr'), t('ui.shell.rev.desc'), ''].forEach((label) => {
+      const th = document.createElement('th'); th.textContent = label; head.appendChild(th);
     });
     table.appendChild(head);
 
@@ -353,6 +951,7 @@
     const overlay = document.getElementById('antetModalOverlay');
     if (!overlay) return;
     overlay.style.display = 'flex';
+    refreshDocLangSelect();
     renderRevisionEditor();
     renderMfgNotesEditor();
   }
@@ -394,7 +993,7 @@
   }
 
   function openLibrary(tabId, focusId) {
-    if (!window.HLibraryUi) { toast('Kütüphane modülü yüklenemedi.', 'error'); return; }
+    if (!window.HLibraryUi) { toast(t('ui.shell.toast.libMissing'), 'error'); return; }
     HLibraryUi.open(tabId, focusId);
   }
 
@@ -574,27 +1173,35 @@
    * tıklayınca da çıkıyor. Kimlikler önekli, çünkü farklı listelerdeki
    * kimlikler çakışabilir. */
   function buildAddMenu() {
-    const items = [{ head: 'Konektör' }, { id: 'conn', tr: 'Konektör Ekle' }];
+    const items = [{ head: t('ui.shell.add.connectorHead') },
+      { id: 'conn', tr: t('ui.shell.add.connector') }];
 
-    items.push({ head: 'Terminal Tipleri' });
-    HSchema.TERMINAL_TYPES.forEach((t) => items.push({ id: 'term:' + t.id, tr: t.tr, symbol: t.symbol }));
+    items.push({ head: t('ui.shell.add.terminalHead') });
+    HSchema.TERMINAL_TYPES.forEach((x) => items.push({ id: 'term:' + x.id, tr: x.tr, symbol: x.symbol }));
 
-    items.push({ head: 'Demet Üzerindeki Noktalar' });
-    HSchema.NODE_TYPES.forEach((t) => items.push({ id: 'node:' + t.id, tr: t.tr }));
+    items.push({ head: t('ui.shell.add.nodeHead') });
+    HSchema.NODE_TYPES.forEach((x) => items.push({ id: 'node:' + x.id, tr: x.tr }));
 
-    items.push({ head: 'Hat Üstü Elemanlar' });
-    HSchema.COMPONENT_TYPES.forEach((t) => items.push({ id: 'comp:' + t.id, tr: t.tr }));
+    items.push({ head: t('ui.shell.add.componentHead') });
+    HSchema.COMPONENT_TYPES.forEach((x) => items.push({ id: 'comp:' + x.id, tr: x.tr }));
 
     /* Hazır kablo kataloğu: seçilen kayıttan damarları hazır bir kablo üretir.
      * Kablo kanvasa yerleşmez; damarları kablo denetçisinden atanır. (İki ucu
      * konektörlü hazır KABLAJ takımı için kanvasa sağ tıklayın.) */
     if (window.HCables) {
       HCables.categories().forEach((cat) => {
-        items.push({ head: 'Hazır Kablo · ' + (HCables.categoryLabel ? HCables.categoryLabel(cat) : cat) });
+        items.push({
+          head: t('ui.shell.add.cableHead',
+            { cat: HCables.categoryLabel ? HCables.categoryLabel(cat) : cat })
+        });
         HCables.byCategory(cat).forEach((e) => {
           items.push({
             id: 'cable:' + e.id,
-            tr: e.name + (e.conductorCount ? '  ·  ' + e.conductorCount + ' damar' : '')
+            /* e.name KATALOG VERİSİDİR — çevrilmez; yalnız "damar" sayacının
+             * çerçevesi çevrilir (bkz. dosya başı sözlük notu). */
+            tr: e.conductorCount
+              ? t('ui.shell.add.cableItem', { name: e.name, n: e.conductorCount })
+              : e.name
           });
         });
       });
@@ -605,17 +1212,19 @@
       const kind = sep < 0 ? id : id.slice(0, sep);
       const rest = sep < 0 ? '' : id.slice(sep + 1);
 
-      if (kind === 'conn') { HDiagram.addConnector(); toast('Konektör eklendi.'); return; }
-      if (kind === 'term') { HDiagram.addTerminal(rest); toast('Terminal eklendi.'); return; }
-      if (kind === 'node') { HDiagram.addNode(rest); toast('Demet noktası eklendi.'); return; }
-      if (kind === 'comp') { HDiagram.addComponent(rest); toast('Eleman eklendi.'); return; }
+      if (kind === 'conn') { HDiagram.addConnector(); toast(t('ui.shell.toast.connectorAdded')); return; }
+      if (kind === 'term') { HDiagram.addTerminal(rest); toast(t('ui.shell.toast.terminalAdded')); return; }
+      if (kind === 'node') { HDiagram.addNode(rest); toast(t('ui.shell.toast.nodeAdded')); return; }
+      if (kind === 'comp') { HDiagram.addComponent(rest); toast(t('ui.shell.toast.componentAdded')); return; }
       if (kind === 'cable' && window.HCables) {
         const entry = HCables.findById(rest);
         if (!entry) return;
         const cab = HCables.createCable(currentState, rest, {});
         onChange('kablo-katalog');
-        toast(cab.refDes + ' eklendi: ' + entry.name + ' (' + cab.conductors.length + ' damar). ' +
-          'Damarları bir kabloya atamak için kabloyu seçin.', null, 4200);
+        /* refDes ve entry.name KULLANICI / KATALOG verisidir: yer tutucudan
+         * geçer, çeviriye girmez. */
+        toast(t('ui.shell.toast.cableAdded',
+          { ref: cab.refDes, name: entry.name, n: cab.conductors.length }), null, 4200);
       }
     });
   }
@@ -643,9 +1252,9 @@
   }
 
   function newProject() {
-    if (dirty && !window.confirm('Kaydedilmemiş değişiklikler kaybolacak. Yeni proje oluşturulsun mu?')) return;
+    if (dirty && !window.confirm(t('ui.shell.confirm.newProject'))) return;
     loadState(HSchema.createEmpty(), null);
-    toast('Yeni proje oluşturuldu.');
+    toast(t('ui.shell.toast.newProject'));
   }
 
   function suggestedName(ext) {
@@ -664,7 +1273,7 @@
       a.download = name;
       a.click();
       clearDirty();
-      toast('Proje indirildi (tarayıcı önizleme modu).');
+      toast(t('ui.shell.toast.downloaded'));
       return;
     }
 
@@ -677,7 +1286,7 @@
     clearDirty();
     pushRecent(currentFilePath);
     setStatus(currentState.meta.projectName + '  —  ' + currentFilePath);
-    toast('Kaydedildi: ' + currentFilePath.split(/[\\/]/).pop());
+    toast(t('ui.shell.toast.saved', { file: currentFilePath.split(/[\\/]/).pop() }));
   }
 
   function openParsed(raw, filePath) {
@@ -685,14 +1294,14 @@
     const migrated = HMigrate.migrate(raw);
     loadState(migrated, filePath);
     if (before < HSchema.SCHEMA_VERSION) {
-      toast('Proje şema v' + before + ' → v' + HSchema.SCHEMA_VERSION + ' sürümüne taşındı.', null, 4200);
+      toast(t('ui.shell.toast.migrated', { from: before, to: HSchema.SCHEMA_VERSION }), null, 4200);
     } else {
-      toast('Proje açıldı.');
+      toast(t('ui.shell.toast.opened'));
     }
   }
 
   async function openProject() {
-    if (dirty && !window.confirm('Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?')) return;
+    if (dirty && !window.confirm(t('ui.shell.confirm.discard'))) return;
 
     if (!isElectron) {
       const input = document.createElement('input');
@@ -704,7 +1313,7 @@
         const reader = new FileReader();
         reader.onload = () => {
           try { openParsed(JSON.parse(reader.result), null); }
-          catch (e) { toast('Dosya okunamadı: ' + e.message, 'error', 5000); }
+          catch (e) { toast(t('ui.shell.toast.readFail', { msg: e.message }), 'error', 5000); }
         };
         reader.readAsText(file);
       });
@@ -715,7 +1324,7 @@
     const res = await window.harnessAPI.openProject();
     if (res.canceled) return;
     try { openParsed(JSON.parse(res.json), res.filePath); pushRecent(res.filePath); }
-    catch (e) { toast('Dosya okunamadı: ' + e.message, 'error', 5000); }
+    catch (e) { toast(t('ui.shell.toast.readFail', { msg: e.message }), 'error', 5000); }
   }
 
   /* ================= Otomatik kayıt ve kurtarma =================
@@ -839,21 +1448,21 @@
     if (autosaveFailed) {
       dot.classList.remove('saved');
       dot.classList.add('failed');
-      txt.textContent = 'Oto. kayıt: yazılamadı';
-      if (pill) pill.title = 'Kurtarma kaydı yazılamadı (disk/kota). İşinizi Ctrl+S ile kaydedin.';
+      txt.textContent = t('ui.shell.autosave.failed');
+      if (pill) pill.title = t('ui.shell.autosave.failedTitle');
       return;
     }
     dot.classList.remove('failed');
     if (autosaveLastWriteAt) {
       dot.classList.add('saved');
-      txt.textContent = 'Oto. kayıt: ' + HAutosave.formatTime(new Date(autosaveLastWriteAt).toISOString()).slice(11);
-      if (pill) pill.title = 'Son otomatik kurtarma kaydı. Kendi proje dosyanızın üzerine YAZILMAZ; ' +
-        'yalnızca çökme durumunda işi geri getirmek içindir.';
+      txt.textContent = t('ui.shell.autosave.at',
+        { time: HAutosave.formatTime(new Date(autosaveLastWriteAt).toISOString()).slice(11) });
+      if (pill) pill.title = t('ui.shell.autosave.savedTitle');
       return;
     }
     dot.classList.remove('saved');
-    txt.textContent = 'Oto. kayıt: —';
-    if (pill) pill.title = 'Kaydedilmemiş değişiklik yok — kurtarma kaydı tutulmuyor.';
+    txt.textContent = t('ui.shell.autosave.none');
+    if (pill) pill.title = t('ui.shell.autosave.cleanTitle');
   }
 
   async function runAutosave() {
@@ -908,23 +1517,24 @@
       overlay.appendChild(box);
 
       const h2 = document.createElement('h2');
-      h2.textContent = 'Kurtarılacak çalışma var';
+      h2.textContent = t('ui.shell.rec.title');
       box.appendChild(h2);
 
       const lead = document.createElement('div');
       lead.className = 'recovery-lead';
-      lead.textContent = 'Uygulama en son düzgün kapatılmamış görünüyor. Aşağıdaki otomatik ' +
-        'kurtarma kaydı bulundu. Bu kayıt sizin proje dosyanıza YAZILMADI — dosyanız en son ' +
-        'kaydettiğiniz hâlindedir.';
+      lead.textContent = t('ui.shell.rec.lead');
       box.appendChild(lead);
 
       const facts = document.createElement('dl');
       facts.className = 'recovery-facts';
+      /* Değerler (proje adı, doküman no, dosya yolu, içerik özeti) KULLANICI
+       * VERİSİDİR ve HAutosave'den geldiği gibi basılır; yalnız satır
+       * ETİKETLERİ çevrilir. */
       const rows = [
-        ['Proje', d.projectName + (d.drawingNumber ? '  ·  ' + d.drawingNumber : '')],
-        ['Son otomatik kayıt', d.savedAtText + (d.savedAtRelative ? '  (' + d.savedAtRelative + ')' : '')],
-        ['İçerik', d.itemsText],
-        ['Dosya', d.filePath || 'Henüz kaydedilmemiş (dosya yolu yok)']
+        [t('ui.shell.rec.project'), d.projectName + (d.drawingNumber ? '  ·  ' + d.drawingNumber : '')],
+        [t('ui.shell.rec.savedAt'), d.savedAtText + (d.savedAtRelative ? '  (' + d.savedAtRelative + ')' : '')],
+        [t('ui.shell.rec.content'), d.itemsText],
+        [t('ui.shell.rec.file'), d.filePath || t('ui.shell.rec.noFile')]
       ];
       rows.forEach(([k, v]) => {
         const dt = document.createElement('dt');
@@ -942,7 +1552,7 @@
       const finish = (choice) => { overlay.remove(); resolve(choice); };
 
       const recover = document.createElement('button');
-      recover.textContent = 'Kurtar';
+      recover.textContent = t('ui.shell.rec.recover');
       recover.addEventListener('click', () => finish('recover'));
       actions.appendChild(recover);
 
@@ -951,7 +1561,7 @@
        * düğmenin adı ile yaptığı iş ayrılırsa kipe güven kalmaz. */
       const discard = document.createElement('button');
       discard.className = 'btn-secondary';
-      discard.textContent = 'Yoksay (sil)';
+      discard.textContent = t('ui.shell.rec.discard');
       discard.addEventListener('click', () => finish('discard'));
       actions.appendChild(discard);
 
@@ -985,12 +1595,12 @@
            * ki kullanıcı Ctrl+S'e basana kadar "kaydedildi" yazmasın. */
           markDirty();
           loaded = true;
-          toast('Kurtarıldı. İşiniz henüz dosyaya yazılmadı — Ctrl+S ile kaydedin.', null, 5200);
-          setStatus('Otomatik kurtarma kaydından geri yüklendi — kaydedilmedi.');
+          toast(t('ui.shell.rec.done'), null, 5200);
+          setStatus(t('ui.shell.rec.doneStatus'));
         } catch (e) {
           /* Kayıt geçerli görünüp taşıma sırasında patlarsa: örnek proje
            * ekranda kalır, kullanıcı boş ekranla baş başa bırakılmaz. */
-          toast('Kurtarma kaydı yüklenemedi: ' + e.message, 'error', 5000);
+          toast(t('ui.shell.rec.failed', { msg: e.message }), 'error', 5000);
         }
       }
       /* Kayıt SİLİNİR: kurtarıldıysa artık ekranda, yoksayıldıysa kullanıcı
@@ -1056,14 +1666,14 @@
 
     if (!res || res.missing) {
       dropRecent(filePath);
-      toast('Dosya bulunamadı, listeden çıkarıldı: ' + HAutosave.fileLabel(filePath), 'error', 5000);
+      toast(t('ui.shell.toast.recentGone', { file: HAutosave.fileLabel(filePath) }), 'error', 5000);
       return;
     }
     try { openParsed(JSON.parse(res.json), filePath); pushRecent(filePath); }
-    catch (e) {
+    catch (e2) {
       /* Dosya YERİNDE ama içeriği bozuk: listeden DÜŞÜRÜLMEZ. Yol hâlâ
        * geçerlidir; kullanıcı dosyayı düzeltip yeniden deneyebilir. */
-      toast('Dosya okunamadı: ' + e.message, 'error', 5000);
+      toast(t('ui.shell.toast.readFail', { msg: e2.message }), 'error', 5000);
     }
   }
 
@@ -1081,14 +1691,14 @@
     };
 
     if (!isElectron) {
-      note('Tarayıcı önizleme kipinde kullanılamaz: tarayıcı bir dosya yolunu yeniden açamaz.');
+      note(t('ui.shell.recent.browser'));
       if (clearBtn) clearBtn.style.display = 'none';
       return;
     }
 
     const list = readRecent();
     if (!list.length) {
-      note('Henüz proje açılmadı.');
+      note(t('ui.shell.recent.empty'));
       if (clearBtn) clearBtn.style.display = 'none';
       return;
     }
@@ -1156,25 +1766,23 @@
     overlay.appendChild(box);
 
     const h2 = document.createElement('h2');
-    h2.textContent = blocked ? 'PDF oluşturulamaz' : 'PDF oluşturulmadan önce';
+    h2.textContent = t(blocked ? 'ui.shell.gate.blockedTitle' : 'ui.shell.gate.warnTitle');
     box.appendChild(h2);
 
     const lead = document.createElement('div');
     lead.className = 'gate-lead ' + (blocked ? 'sev-error' : 'sev-warning');
     lead.textContent = blocked
-      ? report.blockers.length + ' engel giderilmeden belge üretilmez. ' +
-        'Bu belge imalata iner; kritik hata veya eksik antet ile dışarı çıkamaz.'
-      : 'Engel yok. Aşağıdaki ' + report.warnings.length + ' eksik belgeyi durdurmaz, ' +
-        'ancak yayımlamadan önce gözden geçirilmelidir.';
+      ? t('ui.shell.gate.blockedLead', { n: report.blockers.length })
+      : t('ui.shell.gate.warnLead', { n: report.warnings.length });
     box.appendChild(lead);
 
     /* Bulgu listesi — DRC panelinin görsel diliyle aynı (drc-* sınıfları). */
     function section(title, list, sevCls) {
       if (!list.length) return;
-      const t = document.createElement('div');
-      t.className = 'modal-section-title';
-      t.textContent = title + ' (' + list.length + ')';
-      box.appendChild(t);
+      const head = document.createElement('div');
+      head.className = 'modal-section-title';
+      head.textContent = t('ui.shell.gate.section', { title: title, n: list.length });
+      box.appendChild(head);
 
       const group = document.createElement('div');
       group.className = 'drc-group ' + sevCls;
@@ -1194,7 +1802,7 @@
         if (f.focus) {
           const go = document.createElement('button');
           go.className = 'mini-btn';
-          go.textContent = f.focus.type === 'antet' ? 'Antette düzelt' : 'Denetime git';
+          go.textContent = t(f.focus.type === 'antet' ? 'ui.shell.gate.fixAntet' : 'ui.shell.gate.goDrc');
           go.addEventListener('click', () => { overlay.remove(); focusGateTarget(f.focus); });
           row.appendChild(go);
         }
@@ -1203,8 +1811,10 @@
       box.appendChild(group);
     }
 
-    section('Engeller — düzeltilmeden PDF üretilmez', report.blockers, 'sev-error');
-    section('Uyarılar — belgeyi durdurmaz', report.warnings, 'sev-warning');
+    /* Bulgu metinleri (f.message / f.hint) core/exportgate.js'ten HAZIR gelir
+     * ve burada çevrilmez — kapı kendi dilini kendi bilir. */
+    section(t('ui.shell.gate.blockers'), report.blockers, 'sev-error');
+    section(t('ui.shell.gate.warnings'), report.warnings, 'sev-warning');
 
     const actions = document.createElement('div');
     actions.className = 'modal-actions';
@@ -1213,14 +1823,14 @@
 
     if (!blocked) {
       const proceed = document.createElement('button');
-      proceed.textContent = 'Yine de Oluştur';
+      proceed.textContent = t('ui.shell.gate.proceed');
       proceed.addEventListener('click', () => { close(); onProceed(); });
       actions.appendChild(proceed);
     }
 
     const cancel = document.createElement('button');
     cancel.className = 'btn-secondary';
-    cancel.textContent = blocked ? 'Kapat' : 'Vazgeç';
+    cancel.textContent = t(blocked ? 'ui.shell.btn.close' : 'ui.shell.btn.cancel');
     cancel.addEventListener('click', close);
     actions.appendChild(cancel);
 
@@ -1237,14 +1847,14 @@
     /* Kapı modülü hiç yüklenmemişse üretim yapılmaz: kapıyı atlamak, kapıyı
      * hiç koymamakla aynı şeydir (core/exportgate.js — "fail closed"). */
     if (!window.HExportGate) {
-      toast('Dışa aktarma denetimi yüklenemedi; PDF üretilmedi.', 'error', 5000);
-      setStatus('PDF üretilmedi — denetim modülü yok.');
+      toast(t('ui.shell.pdf.noGate'), 'error', 5000);
+      setStatus(t('ui.shell.pdf.noGateStatus'));
       return;
     }
 
     const report = HExportGate.check(currentState);
     if (!report.ok) {
-      setStatus('PDF üretilmedi — ' + report.blockers.length + ' engel var.');
+      setStatus(t('ui.shell.pdf.blockedStatus', { n: report.blockers.length }));
       showExportGate(report, null);
       return;
     }
@@ -1265,15 +1875,15 @@
       const w = window.open('', '_blank');
       w.document.write(html);
       w.document.close();
-      toast('Tarayıcı önizleme modu — Ctrl+P ile PDF olarak kaydedebilirsiniz.', null, 5000);
+      toast(t('ui.shell.pdf.browser'), null, 5000);
       return;
     }
 
-    setStatus('PDF oluşturuluyor...');
+    setStatus(t('ui.shell.pdf.building'));
     const res = await window.harnessAPI.exportPdf({ html, suggestedName: name });
-    if (res.canceled) { setStatus('PDF dışa aktarma iptal edildi.'); return; }
-    setStatus('PDF oluşturuldu: ' + res.filePath);
-    toast('PDF oluşturuldu.');
+    if (res.canceled) { setStatus(t('ui.shell.pdf.canceled')); return; }
+    setStatus(t('ui.shell.pdf.doneStatus', { path: res.filePath }));
+    toast(t('ui.shell.pdf.done'));
   }
 
   /* ================= Görünüm anahtarları (alt bar paneli + kanvas çubuğu) ====
@@ -1364,15 +1974,15 @@
     Array.from(bar.querySelectorAll('[data-generated]')).forEach((n) => n.remove());
 
     const tip = (btn, text, key) => {
-      const t = document.createElement('span');
-      t.className = 'vb-tip';
-      t.textContent = text;
+      const box = document.createElement('span');
+      box.className = 'vb-tip';
+      box.textContent = text;
       if (key) {
         const k = document.createElement('kbd');
         k.textContent = key;
-        t.appendChild(k);
+        box.appendChild(k);
       }
-      btn.appendChild(t);
+      btn.appendChild(box);
     };
 
     HDiagram.VIEW_BAR.forEach((o) => {
@@ -1403,9 +2013,9 @@
     more.type = 'button';
     more.className = 'vb-btn';
     more.dataset.generated = '1';
-    more.setAttribute('aria-label', 'Tüm görünüm anahtarları');
+    more.setAttribute('aria-label', t('ui.shell.vb.all'));
     if (window.HIcons) HIcons.prepend(more, 'eye');
-    tip(more, 'Tüm Görünüm Anahtarları');
+    tip(more, t('ui.shell.vb.all'));
     more.addEventListener('click', (e) => {
       e.stopPropagation();
       const dd = document.getElementById('ddView');
@@ -1439,7 +2049,9 @@
       syncViewUi();
       const d = (e && e.detail) || {};
       const opt = window.HDiagram && HDiagram.VIEW_OPTIONS.find((o) => o.id === d.id);
-      if (opt) setStatus(opt.tr + ': ' + (d.on ? 'açık' : 'kapalı'));
+      /* opt.tr ui/diagram.js'in metnidir (başka ajan); yalnız çerçeve burada. */
+      if (opt) setStatus(t('ui.shell.status.viewOpt',
+        { name: opt.tr, state: t(d.on ? 'ui.shell.state.on' : 'ui.shell.state.off') }));
     });
   }
 
@@ -1505,7 +2117,7 @@
     HDiagram.setSearchHighlight(searchRes);
 
     e.count.textContent = q.trim()
-      ? (searchRes.total + ' sonuç' + (searchRes.truncated ? '+' : ''))
+      ? (t('ui.shell.search.count', { n: searchRes.total }) + (searchRes.truncated ? '+' : ''))
       : '';
 
     e.list.innerHTML = '';
@@ -1513,7 +2125,7 @@
     if (!searchRes.total) {
       const empty = document.createElement('div');
       empty.className = 'search-empty';
-      empty.textContent = '"' + q + '" için sonuç yok.';
+      empty.textContent = t('ui.shell.search.empty', { q: q });
       e.list.appendChild(empty);
       return;
     }
@@ -1529,12 +2141,12 @@
         b.type = 'button';
         b.className = 'search-item';
         b.dataset.idx = String(idx++);
-        const t = document.createElement('span');
-        t.textContent = it.label;
+        const label = document.createElement('span');
+        label.textContent = it.label;
         const d = document.createElement('span');
         d.className = 'si-detail';
         d.textContent = it.detail || '';
-        b.appendChild(t);
+        b.appendChild(label);
         b.appendChild(d);
         b.addEventListener('click', () => pickSearchItem(it));
         e.list.appendChild(b);
@@ -1546,10 +2158,11 @@
    * sonuçlar arasında gezinebilsin. */
   function pickSearchItem(it) {
     if (!it) return;
-    if (!it.sel) { toast(it.label + ' — kanvasta yeri yok (kayıt listesi öğesi).', 'warn'); return; }
+    /* it.label PROJE VERİSİDİR (Ref Des, sinyal adı): yer tutucudan geçer. */
+    if (!it.sel) { toast(t('ui.shell.search.noPlace', { label: it.label }), 'warn'); return; }
     if (activeTab !== 'diagram') switchTab('diagram');
-    if (HDiagram.focusEntity(it.sel)) setStatus('Arama: ' + it.label);
-    else toast('Öğe bulunamadı; proje değişmiş olabilir.', 'warn');
+    if (HDiagram.focusEntity(it.sel)) setStatus(t('ui.shell.search.at', { label: it.label }));
+    else toast(t('ui.shell.search.gone'), 'warn');
   }
 
   function moveSearchActive(dir) {
@@ -1588,16 +2201,23 @@
   /* ================= Klavye kısayolları ================= */
 
   function isTyping(e) {
-    const t = e.target;
-    if (!t) return false;
-    const tag = (t.tagName || '').toLowerCase();
-    return tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable;
+    const el = e.target;
+    if (!el) return false;
+    const tag = (el.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
   }
 
-  /* Masaüstü sürümde Ctrl'lü kısayollar uygulama menüsünün accelerator'ları
-   * tarafından karşılanır; burada tekrar işlenirse komut iki kez çalışır
-   * (ör. iki kaydetme penceresi). Bu yüzden Electron'da yalnızca menüsüz
-   * tuşlar (Esc, Delete, +/-) renderer tarafında ele alınır. */
+  /* ================= Kısayolların TEK yeri burasıdır =================
+   *
+   * Eskiden masaüstü sürümde Ctrl'lü kısayollar işletim sistemi menüsünün
+   * accelerator'larından geliyordu; bu blok da iki kez çalışmasınlar diye
+   * `!isElectron` ile kapatılmıştı. O menü artık komut taşımıyor (gerekçe:
+   * app/src/main.js menü başlığı) ve dolayısıyla kısayol da kaydetmiyor.
+   * Guard kaldırılmasaydı Electron'da Ctrl+S hiçbir şey yapmazdı.
+   *
+   * Tek yerde toplanmasının ikinci faydası ODAK denetimidir: menü
+   * accelerator'ı metin kutusuna yazarken de tetiklenir, odağın nerede
+   * olduğunu ayırt edemez. Burada ayırt edilebiliyor (isTyping). */
   function initShortcuts() {
     document.addEventListener('keydown', (e) => {
       const ctrl = e.ctrlKey || e.metaKey;
@@ -1623,7 +2243,28 @@
         return;
       }
 
-      if (ctrl && !isElectron) {
+      /* ---- Alt + 1…0 : sayfa geçişi ----
+       *
+       * NEDEN Alt, NEDEN Ctrl DEĞİL
+       *   Ctrl+1…9 Chrome ve Edge'de TARAYICI SEKMESİ değiştirir; sayfa bu
+       *   tuşları göremez, preventDefault edemez. Uygulama iç ağda tarayıcı
+       *   üzerinden de sunulacağı için (WEB-DAGITIM.md) Ctrl'lü bir şema tam
+       *   da açılır menünün iki tıklık bedelinin en çok battığı yerde ölü
+       *   kalırdı. Alt+rakam Chromium'da serbesttir; Electron'da da serbest,
+       *   çünkü işletim sistemi menüsü görünmez ve Alt onu geri getirmiyor
+       *   (main.js autoHideMenuBar: false).
+       *   Ctrl+0 zaten "ekrana sığdır"; Alt şeması onunla da çakışmaz.
+       *
+       * NEDEN METİN KUTUSUNDA ÇALIŞMAZ
+       *   Windows'ta Alt + rakam tuşları özel karakter girişidir (Alt kodları).
+       *   Metin kutusundayken sayfa değiştirmek, hem yazılanı yarıda keser hem
+       *   de o girişi bozardı. */
+      if (e.altKey && !ctrl && !isTyping(e)) {
+        const tab = pageByDigit[e.key];
+        if (tab) { e.preventDefault(); switchTab(tab); return; }
+      }
+
+      if (ctrl) {
         const k = e.key.toLowerCase();
         if (e.shiftKey && k === 'd') { e.preventDefault(); toggleTheme(); return; }
         if (k === 's') { e.preventDefault(); saveProject(e.shiftKey); return; }
@@ -1633,12 +2274,24 @@
         if (e.key === '0') { e.preventDefault(); HDiagram.fitToView(); return; }
         if (!e.shiftKey && k === 'z') { e.preventDefault(); doUndo(); return; }
         if (k === 'y' || (e.shiftKey && k === 'z')) { e.preventDefault(); doRedo(); return; }
+        /* Ctrl+A — yalnızca METİN dalı burada. Kanvas dalı ui/diagram.js'in
+         * kendi keydown'ında; "yalnızca blok şema görünürken" koşulu orada
+         * zaten var. İkisini de burada yapsaydık aynı seçim iki kez kurulur,
+         * biri de yanlış sayfada çalışırdı.
+         * Kaldırılan menüde bu komut bir `role` DEĞİLDİ (rol, kanvastayken
+         * sayfanın tüm metnini seçerdi); o ayrım burada da korunuyor. */
+        if (k === 'a') {
+          if (!isTyping(e)) return;
+          e.preventDefault();
+          doSelectAll();
+          return;
+        }
       }
 
       if (isTyping(e)) return;
 
       if (e.key === 'Delete') {
-        if (activeTab === 'diagram' && HDiagram.deleteSelection()) { e.preventDefault(); toast('Seçili öğe silindi.'); }
+        if (activeTab === 'diagram' && HDiagram.deleteSelection()) { e.preventDefault(); toast(t('ui.shell.toast.deleted')); }
         return;
       }
       if (e.key === 'F1') { e.preventDefault(); showHelp(); return; }
@@ -1659,12 +2312,13 @@
     }
     if (activeTab === 'diagram' && HDiagram.selectAll) {
       const n = HDiagram.selectAll();
-      toast((typeof n === 'number' ? n : HDiagram.getSelections().length) + ' öğe seçildi.', null, 1400);
+      toast(t('ui.shell.toast.selected',
+        { n: (typeof n === 'number' ? n : HDiagram.getSelections().length) }), null, 1400);
     }
   }
 
   function doDelete() {
-    if (HDiagram.deleteSelection()) toast('Seçili öğe silindi.');
+    if (HDiagram.deleteSelection()) toast(t('ui.shell.toast.deleted'));
   }
 
   function showAbout() {
@@ -1673,10 +2327,10 @@
     overlay.innerHTML = '<div class="modal-box" style="width:460px">' +
       '<h2>' + escHtml(HVersion.APP_NAME) + '</h2>' +
       '<div style="font-size:12.5px;line-height:1.6;color:var(--fg-muted)">' +
-      'Sürüm <b>' + escHtml(HVersion.APP_VERSION) + '</b><br />' +
-      'Askeri kablo demeti (harness) tasarım, montaj çizimi, malzeme listesi ve ' +
-      'test planı üretim aracı.</div>' +
-      '<div class="modal-actions"><button data-close>Kapat</button></div></div>';
+      escHtml(t('ui.shell.about.lead')) + ' <b>' + escHtml(HVersion.APP_VERSION) + '</b><br />' +
+      escHtml(t('ui.shell.about.text')) + '</div>' +
+      '<div class="modal-actions"><button data-close>' + escHtml(t('ui.shell.btn.close')) +
+      '</button></div></div>';
     document.body.appendChild(overlay);
     const close = () => overlay.remove();
     overlay.querySelector('[data-close]').addEventListener('click', close);
@@ -1685,11 +2339,13 @@
 
   /* ================= Menü çubuğu komutları =================
    *
-   * Buradaki harita, işletim sistemi menüsünün (app/src/main.js) ve
-   * initMenuBridge() içindeki commands nesnesinin AYNI komutlarını gösterir.
-   * Yeni komut icat edilmez: tarayıcı önizlemesinde işletim sistemi menüsü
-   * yoktur ve eskiden bu komutların çoğuna oradan hiç ulaşılamıyordu; menü
-   * çubuğu o boşluğu kapatır. */
+   * Bu harita artık komutların TEK menü kaynağıdır: işletim sistemi menüsü
+   * (app/src/main.js) komut taşımıyor, onun köprüsü de kaldırıldı. Menü
+   * çubuğu hem Electron'da hem tarayıcıda çalıştığı için taşınabilen yüzey
+   * odur; gerekçenin tamamı main.js menü başlığında.
+   *
+   * Buradaki her satırın klavye karşılığı initShortcuts()'ta, listesi de
+   * SHORTCUTS'tadır — üçü birlikte güncellenir. */
   function bindMenubar() {
     const map = {
       mnAntet: openAntet,
@@ -1737,28 +2393,17 @@
     }
   }
 
-  /* Uygulama menüsünden gelen komutlar */
-  function initMenuBridge() {
-    if (!isElectron || !window.harnessAPI.onMenuCommand) return;
-    const commands = {
-      new: newProject,
-      open: openProject,
-      save: () => saveProject(false),
-      saveAs: () => saveProject(true),
-      exportPdf: exportPdf,
-      undo: doUndo,
-      redo: doRedo,
-      theme: toggleTheme,
-      fit: () => HDiagram.fitToView(),
-      zoomIn: () => HDiagram.setZoom(HDiagram.getView().zoom * 1.2),
-      zoomOut: () => HDiagram.setZoom(HDiagram.getView().zoom / 1.2),
-      help: showHelp,
-      delete: doDelete,
-      selectAll: doSelectAll
-    };
-    window.harnessAPI.onMenuCommand((cmd) => { if (commands[cmd]) commands[cmd](); });
-    window.harnessAPI.onMenuTab((tab) => switchTab(tab));
-  }
+  /* KALDIRILDI: initMenuBridge().
+   *
+   * İşletim sistemi menüsünden gelen 'menu:command' / 'menu:tab' iletilerini
+   * buradaki işleyicilere bağlıyordu. O menü artık komut taşımadığı için
+   * (gerekçe: app/src/main.js menü başlığı) kanala GÖNDEREN kalmadı; köprü
+   * hiç çağrılmayan bir dinleyici olurdu. Ölü kod bırakmak yerine preload'daki
+   * karşılığıyla (onMenuCommand / onMenuTab) birlikte silindi.
+   *
+   * Taşıdığı komutların hepsi duruyor ve hepsine iki yoldan ulaşılıyor:
+   * menü çubuğu satırı (bindMenubar / index.html #menubar) ve klavye kısayolu
+   * (initShortcuts). Kaybolan komut yok. */
 
   const SHORTCUTS = [
     ['Ctrl + N', 'Yeni proje'],
@@ -1769,10 +2414,14 @@
     ['Ctrl + Z / Ctrl + Y', 'Geri al / yinele'],
     ['Ctrl + A', 'Tümünü seç'],
     ['Ctrl + L', 'Otomatik yerleşim'],
-    ['Ctrl + 1…6', 'Sayfalar arasında geçiş'],
+    /* Sayfa geçişi Ctrl+1…6 iken Alt+1…0 oldu: artık ON sayfanın hepsi
+       kapsanıyor ve tuşlar tarayıcı sürümünde de çalışıyor (Ctrl+rakam'ı
+       Chrome kendi sekmeleri için ayırıyor). Gerekçe initShortcuts()'ta. */
+    ['Alt + 1…0', 'Sayfalar arasında geçiş (menüdeki sırayla)'],
     ['Ctrl + 0', 'Çizimi ekrana sığdır'],
     ['Ctrl + Shift + D', 'Açık / koyu tema'],
     ['Ctrl + F', 'Blok şemada / kablajda ara'],
+    ['F1', 'Bu pencere — klavye kısayolları'],
     ['Delete', 'Seçili öğeyi sil'],
     ['Esc', 'Kablo çizimini / pencereyi iptal et'],
     ['+ / −', 'Yakınlaştır / uzaklaştır'],
@@ -1781,10 +2430,95 @@
     ['Pine tıkla → hedefe tıkla', 'Kablo çiz']
   ];
 
+  /* ---- Kısayol metinlerinin çevirisi ----
+   *
+   * TÜRKÇESİ YUKARIDAKİ LİSTEDEN ÜRETİLİR, sözlüğe ikinci bir Türkçe kopya
+   * YAZILMAZ. İki kopya olsaydı biri değiştiğinde yardım ekranı ile sözlük
+   * sessizce ayrışır ve hangisinin doğru olduğu belli olmazdı. Üstelik bu
+   * liste yalnız ekran metni değil, bir SÖZLEŞMEDİR: tests/menubridge-test.js
+   * onu okuyup her satırın gerçekten bir işleyicisi olduğunu sınıyor.
+   *
+   * ANAHTAR TUŞ DİZİSİNDEN TÜRETİLMEZ: '+ / −' gibi satırlar okunabilir bir
+   * ada dönüşmez (slug boş kalır), 'Fare tekerleği' ise Türkçe bir anahtar
+   * üretirdi. Bu yüzden eşleme açıkça yazılıyor; eksik satırı hem konsol
+   * uyarısı hem tests/i18n-shell-test.js yakalar. */
+  const SHORTCUT_ID = {
+    'Ctrl + N': 'new',
+    'Ctrl + O': 'open',
+    'Ctrl + S': 'save',
+    'Ctrl + Shift + S': 'saveAs',
+    'Ctrl + E': 'exportPdf',
+    'Ctrl + Z / Ctrl + Y': 'undoRedo',
+    'Ctrl + A': 'selectAll',
+    'Ctrl + L': 'autoLayout',
+    'Alt + 1…0': 'pages',
+    'Ctrl + 0': 'fit',
+    'Ctrl + Shift + D': 'theme',
+    'Ctrl + F': 'find',
+    'F1': 'help',
+    'Delete': 'del',
+    'Esc': 'cancel',
+    '+ / −': 'zoom',
+    'Fare tekerleği': 'wheel',
+    'Sağ tuşla sürükle': 'pan',
+    'Pine tıkla → hedefe tıkla': 'drawWire'
+  };
+
+  /* Sol sütunu TUŞ DEĞİL Türkçe cümle olan satırlar: onların sol sütunu da
+   * çevrilmeli. Tuş adları ('Ctrl + N') çevrilmez — klavyede öyle yazıyor. */
+  const MOUSE_ROWS = { wheel: 1, pan: 1, drawWire: 1 };
+
+  function shortcutKey(k) { return 'ui.shell.sc.' + (SHORTCUT_ID[k] || 'tanimsiz'); }
+
+  function shortcutLabel(k) {
+    const id = SHORTCUT_ID[k];
+    return (id && MOUSE_ROWS[id]) ? t('ui.shell.sck.' + id) : k;
+  }
+
+  (function registerShortcutTexts() {
+    const tr = {};
+    SHORTCUTS.forEach(([k, desc]) => {
+      const id = SHORTCUT_ID[k];
+      if (!id) { try { console.warn('[i18n] kısayol satırı anahtarsız: ' + k); } catch (e) { /* yoksay */ } return; }
+      tr['ui.shell.sc.' + id] = desc;
+      if (MOUSE_ROWS[id]) tr['ui.shell.sck.' + id] = k;
+    });
+    const en = {
+      'ui.shell.sc.new': 'New project',
+      'ui.shell.sc.open': 'Open project',
+      'ui.shell.sc.save': 'Save',
+      'ui.shell.sc.saveAs': 'Save as',
+      'ui.shell.sc.exportPdf': 'Export PDF',
+      'ui.shell.sc.undoRedo': 'Undo / redo',
+      'ui.shell.sc.selectAll': 'Select all',
+      'ui.shell.sc.autoLayout': 'Auto layout',
+      'ui.shell.sc.pages': 'Switch pages (in menu order)',
+      'ui.shell.sc.fit': 'Fit drawing to screen',
+      'ui.shell.sc.theme': 'Light / dark theme',
+      'ui.shell.sc.find': 'Search the block diagram / harness',
+      'ui.shell.sc.help': 'This window — keyboard shortcuts',
+      'ui.shell.sc.del': 'Delete selection',
+      'ui.shell.sc.cancel': 'Cancel wire drawing / close window',
+      'ui.shell.sc.zoom': 'Zoom in / out',
+      'ui.shell.sc.wheel': 'Zoom',
+      'ui.shell.sc.pan': 'Pan the canvas',
+      'ui.shell.sc.drawWire': 'Draw a wire',
+      'ui.shell.sck.wheel': 'Mouse wheel',
+      'ui.shell.sck.pan': 'Drag with right button',
+      'ui.shell.sck.drawWire': 'Click a pin → click the target'
+    };
+    /* Yerel harita da beslenir: HI18n hiç yüklenmemişse yardım ekranı yine
+     * Türkçe çalışmalı (bkz. dosya başındaki t() sarmalayıcısı). */
+    Object.keys(tr).forEach((k) => { TR[k] = tr[k]; });
+    Object.keys(en).forEach((k) => { EN[k] = en[k]; });
+    if (window.HI18n) HI18n.register({ tr: tr, en: en });
+  })();
+
   function showHelp() {
     let rows = '';
-    SHORTCUTS.forEach(([k, d]) => {
-      rows += '<tr><td style="white-space:nowrap;font-weight:600">' + escHtml(k) + '</td><td>' + escHtml(d) + '</td></tr>';
+    SHORTCUTS.forEach(([k]) => {
+      rows += '<tr><td style="white-space:nowrap;font-weight:600">' + escHtml(shortcutLabel(k)) +
+        '</td><td>' + escHtml(t(shortcutKey(k))) + '</td></tr>';
     });
 
     /* Görünüm anahtarı kısayolları listeden ÜRETİLİR; yeni bir anahtar
@@ -1793,7 +2527,7 @@
     const viewKeys = ((window.HDiagram && HDiagram.VIEW_OPTIONS) || []).filter((o) => o.key);
     if (viewKeys.length) {
       rows += '<tr><td colspan="2" style="padding-top:12px;font-weight:700;color:var(--fg-muted)">' +
-        'Görünüm anahtarları — yalnızca Blok Şema sayfasında</td></tr>';
+        escHtml(t('ui.shell.help.viewKeys')) + '</td></tr>';
       viewKeys.forEach((o) => {
         rows += '<tr><td style="white-space:nowrap;font-weight:600">' + escHtml(o.key) +
           '</td><td>' + escHtml(o.tr) + '</td></tr>';
@@ -1802,9 +2536,10 @@
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.innerHTML = '<div class="modal-box" style="width:520px">' +
-      '<h2>Klavye Kısayolları</h2>' +
+      '<h2>' + escHtml(t('ui.shell.help.title')) + '</h2>' +
       '<table class="mini-table"><tbody>' + rows + '</tbody></table>' +
-      '<div class="modal-actions"><button data-close>Kapat</button></div></div>';
+      '<div class="modal-actions"><button data-close>' + escHtml(t('ui.shell.btn.close')) +
+      '</button></div></div>';
     document.body.appendChild(overlay);
     const close = () => overlay.remove();
     overlay.querySelector('[data-close]').addEventListener('click', close);
@@ -1812,26 +2547,217 @@
   }
 
   function doUndo() {
-    if (HHistory.undo()) { toast('Geri alındı.', null, 1400); }
+    if (HHistory.undo()) { toast(t('ui.shell.toast.undone'), null, 1400); }
   }
   function doRedo() {
-    if (HHistory.redo()) { toast('Yinelendi.', null, 1400); }
+    if (HHistory.redo()) { toast(t('ui.shell.toast.redone'), null, 1400); }
   }
 
   /* ================= Tema ================= */
 
   function toggleTheme() {
-    const t = HTheme.toggle();
+    /* Değişken adı 'theme': t() artık çeviri işlevidir, gölgelenmemeli. */
+    const theme = HTheme.toggle();
     updateThemeButton();
     renderActiveTab();
-    toast(t === 'dark' ? 'Koyu tema' : 'Açık tema', null, 1400);
+    toast(t(theme === 'dark' ? 'ui.shell.toast.themeDark' : 'ui.shell.toast.themeLight'), null, 1400);
   }
 
   function updateThemeButton() {
     const b = document.getElementById('btnTheme');
     if (!b || !window.HIcons) return;
     b.innerHTML = HIcons.svg(HTheme.get() === 'dark' ? 'sun' : 'moon');
-    b.title = (HTheme.get() === 'dark' ? 'Açık' : 'Koyu') + ' temaya geç (Ctrl+Shift+D)';
+    b.title = t(HTheme.get() === 'dark' ? 'ui.shell.btn.toLight' : 'ui.shell.btn.toDark');
+  }
+
+  /* ================= HTML'deki sabit metinler =================
+   *
+   * YÖNTEM: `data-i18n` öznitelikleri + TEK tazeleme geçişi (applyI18nDom).
+   *
+   * REDDEDİLEN ALTERNATİF — app.js'ten tek tek atama
+   *   `document.getElementById('mnUndo').textContent = t('…')` biçiminde ~90
+   *   satır. Ölçüt "dil değişince TEK çağrıyla hepsi tazelenebilmeli" idi ve
+   *   bu yol onu ancak elle yazılmış 90 satırlık bir tazeleme işleviyle
+   *   sağlıyor: yeni bir menü satırı eklendiğinde o listeye eklenmeyi unutmak
+   *   SESSİZ bir kusurdur — satır ilk dilde doğru görünür, dil değişince
+   *   Türkçe kalır. Üstelik her metin için bir de id uydurmak gerekirdi
+   *   (bugün id'siz olan onlarca etiket var).
+   *
+   * SEÇİLEN YOLUN GEREKÇESİ
+   *   - Metin, onu gösteren düğümün YANINDA duruyor; anahtar HTML'de görünür.
+   *   - Tazeleme tek geçiş: `[data-i18n]` seç, çöz, yaz. Yeni satır özniteliği
+   *     taşıdığı anda kendiliğinden kapsanır.
+   *   - HTML'de KAYNAK Türkçe metin DURUYOR: betikler hiç çalışmasa bile
+   *     (dosya yolu hatası, eski tarayıcı) ekran boş değil, v2.13'teki gibi
+   *     Türkçedir. Anahtar adı yazan bir arayüz teslim edilemez.
+   *   - tests/i18n-shell-test.js index.html'deki her görünür metnin bir
+   *     data-i18n taşıdığını sınıyor; "çevirdim" demek ile çevirmek arasındaki
+   *     farkı yakalayan asıl bekçi budur.
+   *
+   * SADECE İLK METİN DÜĞÜMÜ değiştirilir, textContent DEĞİL: satırların içinde
+   * simge <svg>'si, kısayol rozeti (<span class="dd-key">) ve <input> gibi
+   * KARDEŞ düğümler var; textContent yazmak onları silerdi. */
+
+  function firstTextNode(el) {
+    const kids = el.childNodes || [];
+    for (let i = 0; i < kids.length; i++) {
+      if (kids[i].nodeType === 3 && String(kids[i].nodeValue).trim()) return kids[i];
+    }
+    return null;
+  }
+
+  const I18N_ATTRS = [
+    ['data-i18n-title', 'title'],
+    ['data-i18n-ph', 'placeholder'],
+    ['data-i18n-aria', 'aria-label']
+  ];
+
+  function applyI18nDom(root) {
+    const scope = root || document;
+    Array.prototype.forEach.call(scope.querySelectorAll('[data-i18n]'), (el) => {
+      const text = t(el.getAttribute('data-i18n'));
+      const node = firstTextNode(el);
+      if (!node) { el.appendChild(document.createTextNode(text)); return; }
+      /* Kaynak metnin çevresindeki boşluk KORUNUR: "Proje Adı <input>"
+       * satırında etiketle kutu arasındaki tek boşluk yerleşimin parçasıdır. */
+      const raw = String(node.nodeValue);
+      node.nodeValue = (raw.match(/^\s*/) || [''])[0] + text + (raw.match(/\s*$/) || [''])[0];
+    });
+    I18N_ATTRS.forEach(([attr, target]) => {
+      Array.prototype.forEach.call(scope.querySelectorAll('[' + attr + ']'), (el) => {
+        el.setAttribute(target, t(el.getAttribute(attr)));
+      });
+    });
+    /* Belgenin dil özniteliği: ekran okuyucu ve tarayıcı yazım denetimi bunu
+     * okur. Arayüz dilini takip eder, BELGE dilini değil — bu ekranın dilidir. */
+    if (document.documentElement) document.documentElement.lang = uiLang();
+  }
+
+  /* ================= Dil seçicileri =================
+   *
+   * İKİSİ AYRI YERDEDİR VE BU BİLEREKTİR (core/i18n.js başlığı, bölüm 1):
+   *
+   *   ARAYÜZ DİLİ → Görünüm menüsü. Kişisel tercihtir, localStorage'da durur,
+   *     projeye yazılmaz. Görünüm menüsünde durmasının sebebi orada zaten aynı
+   *     cinsten bir ayarın olmasıdır: açık/koyu tema. İkisi de "bu makinede
+   *     ekran nasıl görünsün" sorusunun cevabı; ikisi de projeyi kirletmez.
+   *     REDDEDİLEN YER — Dosya menüsü: orası PROJEYE dokunan komutların yeri;
+   *     dil oraya konsaydı kullanıcı arayüz dilini değiştirmenin belgeyi de
+   *     etkilediğini sanırdı ki bu tam da kaçınmak istediğimiz karışıklık.
+   *
+   *   BELGE DİLİ → Antet kipi. Proje verisidir (state.meta.docLang), dosyayla
+   *     taşınır, revizyonla gider. Antet belgenin KİMLİK alanlarının yeridir
+   *     (parça no, CAGE, gizlilik derecesi); belgenin dili de o kimliğin
+   *     parçasıdır. Değiştirmek projeyi KİRLETİR (onEdit) — çünkü kaydedilmesi
+   *     gereken bir değişikliktir.
+   *
+   * İki ayrı yerde durmaları kullanıcıya farkı ANLATAN ilk şeydir; ikisinin
+   * yanında core/i18n.js'in hazır yardım metinleri (lang.ui.help / lang.doc.help)
+   * de yazılı. Yeni bir yardım metni YAZILMADI: aynı cümleyi iki dosyada iki
+   * kez yazmak, biri düzeltilince ötekini bayat bırakır. */
+
+  function langName(id) {
+    /* Dil adı KENDİ dilinde yazılır (Türkçe / English). Arayüz dili ne olursa
+     * olsun kullanıcı kendi dilini listede tanıyabilmeli — İngilizce arayüzde
+     * "Turkish" yazsaydı Türkçe bilen ama İngilizce bilmeyen operatör geri
+     * dönüş yolunu bulamazdı. */
+    const rec = ((window.HI18n && HI18n.LANGS) || []).find((l) => l.id === id);
+    return rec ? rec.native : id;
+  }
+
+  function buildUiLangMenu() {
+    const host = document.getElementById('uiLangList');
+    if (!host) return;
+    host.innerHTML = '';
+    const langs = (window.HI18n && HI18n.LANGS) || [];
+    const cur = uiLang();
+    langs.forEach((l) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dropdown-item lang-item' + (l.id === cur ? ' lang-active' : '');
+      b.dataset.uiLang = l.id;
+      const mark = document.createElement('span');
+      mark.className = 'lang-check';
+      mark.textContent = l.id === cur ? '✓' : '';
+      const name = document.createElement('span');
+      name.textContent = l.native;
+      b.appendChild(mark);
+      b.appendChild(name);
+      /* Menüyü kapatma bağlayıcısı initDropdowns() içinde yalnızca AÇILIŞTA
+       * var olan satırlara kuruluyor; bu satırlar sonradan üretiliyor. */
+      b.addEventListener('click', () => { closeMenubar(); setUiLanguage(l.id); });
+      host.appendChild(b);
+    });
+  }
+
+  /* Dil değişiminin TEK giriş noktası. Sayfa YENİLENMEZ: yenileme açık projeyi,
+   * seçimi, yakınlaştırmayı ve kaydedilmemiş işi riske atardı — dil değiştirmek
+   * gibi geri alınabilir bir tercihin bedeli olamaz. */
+  function setUiLanguage(id) {
+    if (!window.HI18n || !HI18n.setUiLang) return;
+    if (id === uiLang()) return;
+    HI18n.setUiLang(id);            /* dinleyici zinciri refreshShellTexts'i çağırır */
+  }
+
+  /* Dil değişince YENİDEN ÇİZİLECEKLER. Statik HTML tek geçişte tazelenir;
+   * geri kalanı JS ile yazılmış metinlerdir ve kendi üreticileri yeniden
+   * çağrılır. Kütüphane ve karşılaştırma kipleri KENDİ dinleyicilerini kurar
+   * (metinleri onların dosyasında). */
+  function refreshShellTexts() {
+    applyI18nDom(document);
+    updateThemeButton();
+    updatePageButton();
+    buildUiLangMenu();
+    refreshDocLangSelect();
+    refreshMetaFields();
+    refreshDirtyIndicator();
+    updateAutosavePill();
+    refreshStats();
+    renderRecentMenu();
+    buildAddMenu();
+    buildViewMenu();
+    buildViewBar();
+    if (document.getElementById('revisionEditor')) renderRevisionEditor();
+    if (isSearchOpen()) runSearch();
+    renderActiveTab();
+    /* Durum çubuğunda o an duran cümle geçmiş bir olayın metnidir; onu hedef
+     * dile çevirmenin yolu yok (hangi olaydı bilinmiyor). Bayat bir cümle
+     * bırakmak yerine dil değişiminin kendisi yazılıyor — ve aynı satırda
+     * belge dilinin DEĞİŞMEDİĞİ söyleniyor, çünkü kullanıcının bu noktada
+     * sorduğu asıl soru odur. */
+    setStatus(t('ui.shell.status.langChanged', { lang: langName(uiLang()) }));
+  }
+
+  /* ---- Belge dili (antet kipindeki açılır liste) ---- */
+
+  function refreshDocLangSelect() {
+    const sel = document.getElementById('metaDocLang');
+    if (!sel) return;
+    const langs = (window.HI18n && HI18n.LANGS) || [];
+    const cur = (window.HI18n && HI18n.docLangOf) ? HI18n.docLangOf(currentState) : 'tr';
+    sel.innerHTML = '';
+    langs.forEach((l) => {
+      const opt = document.createElement('option');
+      opt.value = l.id;
+      /* Liste ARAYÜZ dilinde okunur ("İngilizce" / "English"): kullanıcı
+       * belgenin hangi dilde basılacağını kendi dilinde seçer. */
+      opt.textContent = t('lang.name.' + l.id) + ' (' + l.native + ')';
+      sel.appendChild(opt);
+    });
+    sel.value = cur;
+  }
+
+  function bindDocLang() {
+    const sel = document.getElementById('metaDocLang');
+    if (!sel) return;
+    sel.addEventListener('change', () => {
+      currentState.meta.docLang = sel.value;
+      /* PROJE VERİSİ değişti: onEdit projeyi kirletir ve geçmişe adım ekler.
+       * Arayüz dili için bu YAPILMAZ — o kişisel tercihtir, projeye yazılmaz.
+       * İki seçicinin kodu da bu satırda ayrışıyor. */
+      onEdit('antet');
+      setStatus(t('ui.shell.antet.docLangSet', { lang: t('lang.name.' + sel.value) }));
+    });
   }
 
   /* ================= Başlatma ================= */
@@ -1855,14 +2781,24 @@
 
   function init() {
     HTheme.init();
+    /* Metinler EN ÖNCE yerleşir: simgeler, düğme bağları ve ilk çizim hepsi
+     * ekrandaki metni okuyup kopyalayabiliyor (updatePageButton menü satırının
+     * adını alıyor). Sonraya bırakılsaydı ilk karede yanlış dil görünürdü. */
+    applyI18nDom(document);
     applyIcons();
     updateThemeButton();
     applyVersionBadge();
     bindMetaFields();
+    bindDocLang();
+    buildUiLangMenu();
+    /* Dil değişince sayfa YENİLENMEZ, arayüz yeniden çizilir. Dinleyici tek
+     * yerde: her modül kendi metnini kendi tazeler (ui/library.js ve
+     * ui/diffui.js de aynı olaya kendi abone oluyor). */
+    if (window.HI18n && HI18n.onUiLangChange) HI18n.onUiLangChange(refreshShellTexts);
 
-    document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
+    /* Sayfa menüsü: satırların tıklaması ve Alt+rakam eşlemesi burada kurulur
+     * (eski sekme çubuğunun yerine geçen menü — index.html #ddPage). */
+    initPageMenu();
 
     document.getElementById('btnNew').addEventListener('click', newProject);
     document.getElementById('btnOpen').addEventListener('click', openProject);
@@ -1879,7 +2815,7 @@
       clearRecentBtn.addEventListener('click', () => {
         writeRecent([]);
         renderRecentMenu();
-        toast('Son açılanlar listesi temizlendi.', null, 1800);
+        toast(t('ui.shell.toast.recentCleared'), null, 1800);
       });
     }
 
@@ -1909,7 +2845,6 @@
     initDropdowns();
     applyIcons();
     initShortcuts();
-    initMenuBridge();
     initSearch();
 
     const antetOverlay = document.getElementById('antetModalOverlay');
@@ -1957,11 +2892,13 @@
     buildViewMenu();
     buildViewBar();
 
-    window.addEventListener('resize', moveTabIndicator);
+    /* KALDIRILDI: window.addEventListener('resize', moveTabIndicator) ve
+       moveTabIndicator() çağrısı. Gösterge şeridi sekme çubuğuna aitti;
+       çubuk açılır menüye dönüşünce ölçülecek bir sekme kalmadı. Etkin
+       sayfayı artık menü düğmesinin kendi metni gösteriyor. */
 
     loadState(HDemo.build(), null);
-    moveTabIndicator();
-    setStatus('Hazır — örnek proje yüklendi. Yeni bir proje için Ctrl+N.');
+    setStatus(t('ui.shell.status.demoLoaded'));
 
     /* Otomatik kayıt EN SONDA kurulur: kurtarma kipi, örnek proje yüklendikten
      * sonra açılmalı ki kullanıcı "Yoksay" derse arkasında çalışan bir ekran
@@ -1975,7 +2912,13 @@
     toast, getState, renderActiveTab, renderAll, switchTab, openSearch, closeSearch,
     /* Denetçideki "Kütüphanede göster" bağlantısı buradan geçer — ui/inspector.js
      * HLibraryUi'yi doğrudan çağırmasın diye kabuk üzerinden veriliyor. */
-    openLibrary
+    openLibrary,
+    /* Sabit metinlerin TEK tazeleme kapısı. Dışa veriliyor çünkü (1) sonradan
+     * DOM'a eklenen bir parça da data-i18n taşıyorsa aynı geçişten geçmeli,
+     * (2) tests/i18n-shell-test.js gerçek işlevi sınıyor — kaynak metnini
+     * regex'le yoklayan bir test, çevirinin ÇALIŞTIĞINI değil YAZILDIĞINI
+     * ölçerdi. */
+    applyI18nDom
   };
 
   document.addEventListener('DOMContentLoaded', init);

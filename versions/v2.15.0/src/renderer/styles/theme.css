@@ -1,0 +1,118 @@
+/* Harness Designer - Tema değişkenleri (açık / koyu)
+ *
+ * Uygulama kabuğu ve blok şema kanvası temaya uyar.
+ * Teknik çizim yüzeyleri (.print-surface) her zaman baskıya uygun beyaz kalır.
+ */
+
+:root,
+:root[data-theme="light"] {
+  /* Yüzeyler */
+  --bg-app: #eef1f5;
+  --bg-panel: #ffffff;
+  --bg-panel-alt: #f6f8fa;
+  --bg-sunken: #e8edf2;
+  --bg-canvas: #ffffff;
+  --bg-topbar: #16222f;
+  --bg-input: #ffffff;
+  --bg-hover: #f0f5fa;
+
+  /* Metin */
+  --fg: #17212b;
+  --fg-muted: #5b6a78;
+  --fg-faint: #8d9aa6;
+  --fg-invert: #ffffff;
+  --fg-topbar: #ffffff;
+  --fg-topbar-muted: #a8bbcc;
+
+  /* Çizgi ve kenarlık */
+  --border: #d3dbe3;
+  --border-strong: #b6c1cc;
+  --grid-minor: #e9edf1;
+  --grid-major: #dbe2e9;
+
+  /* Vurgu renkleri */
+  --accent: #2f7fd8;
+  --accent-hover: #4093ea;
+  --accent-soft: #e8f1fc;
+  --success: #1e8a45;
+  --success-hover: #26a352;
+  --warn: #c9820b;
+  --warn-soft: #fdf3e0;
+  --danger: #c0392b;
+  --danger-hover: #d9503f;
+  --danger-soft: #fdecea;
+  --balloon: #b93a3a;
+
+  /* Kanvas öğeleri */
+  --node-fill: #ffffff;
+  --node-stroke: #33475c;
+  --node-title: #2b3e52;
+  --wire-default: #46566a;
+  --pin-fill: #ffffff;
+  --pin-stroke: #3b4d60;
+  --shell-color: #1e8a45;
+
+  --shadow-sm: 0 1px 2px rgba(16, 26, 36, 0.08);
+  --shadow-md: 0 4px 14px rgba(16, 26, 36, 0.12);
+  --shadow-lg: 0 14px 46px rgba(16, 26, 36, 0.26);
+
+  --radius: 6px;
+  --radius-sm: 4px;
+  --speed: 160ms;
+  --ease: cubic-bezier(0.34, 0.9, 0.35, 1);
+}
+
+:root[data-theme="dark"] {
+  --bg-app: #12181f;
+  --bg-panel: #1a222c;
+  --bg-panel-alt: #202a36;
+  --bg-sunken: #151c24;
+  --bg-canvas: #131a22;
+  --bg-topbar: #0e141b;
+  --bg-input: #222d3a;
+  --bg-hover: #26323f;
+
+  --fg: #e4eaf0;
+  --fg-muted: #9aa9b8;
+  --fg-faint: #6b7c8c;
+  --fg-invert: #10161d;
+  --fg-topbar: #eef3f8;
+  --fg-topbar-muted: #7f93a6;
+
+  --border: #2c3947;
+  --border-strong: #3d4d5e;
+  --grid-minor: #1b232c;
+  --grid-major: #232e3a;
+
+  --accent: #4a9cf0;
+  --accent-hover: #66aefa;
+  --accent-soft: #1d2c3c;
+  --success: #35b467;
+  --success-hover: #45c777;
+  --warn: #e0a233;
+  --warn-soft: #2c2517;
+  --danger: #e05a4a;
+  --danger-hover: #ea6f60;
+  --danger-soft: #2e1a18;
+  --balloon: #e07a72;
+
+  --node-fill: #212c38;
+  --node-stroke: #52687e;
+  --node-title: #33465b;
+  --wire-default: #8397ab;
+  --pin-fill: #2b3846;
+  --pin-stroke: #7089a0;
+  --shell-color: #47c47c;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 16px 50px rgba(0, 0, 0, 0.6);
+}
+
+/* Teknik çizim yüzeyi — tema ne olursa olsun baskı görünümü */
+.print-surface {
+  background: #ffffff;
+  color: #14202c;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}

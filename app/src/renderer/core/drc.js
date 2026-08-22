@@ -74,6 +74,337 @@
     return bundled ? row.bundled : row.freeAir;
   }
 
+  /* ================= ÇEVİRİ =================
+   *
+   * BULGU ÜRETİMİ DİLDEN BAĞIMSIZDIR.
+   *
+   * Bir kural çalışırken hangi dilde gösterileceğini BİLMEZ ve bilmemelidir:
+   * aynı bulgu aynı anda Türkçe ekranda ve İngilizce PDF kapısında görünebilir
+   * (core/exportgate.js). Bu yüzden kural, hazır metin değil bir ÇEVİRİ
+   * ANAHTARI ve DEĞİŞKENLER üretir; metin gösterim anında kurulur.
+   *
+   * GERİYE DÖNÜK UYUM — neden `message` alanı hâlâ hazır metin
+   *   Üç tüketici doğrudan `f.message` / `f.hint` okuyor: ui/drc.js,
+   *   core/exportgate.js, ui/cirris.js. Bu alanları anahtar nesnesine
+   *   çevirmek üçünü birden "[object Object]" basar hâle getirirdi — üstelik
+   *   PDF kapısı bir teslim kapısıdır, sessizce bozulması kabul edilemez.
+   *
+   *   Bu yüzden bulgu HER İKİSİNİ birden taşır:
+   *     message, hint     → HAZIR METİN (eski alanlar, aynen duruyor)
+   *     msg, hintMsg      → { key, vars } (yeni; dilden bağımsız kaynak)
+   *
+   *   `message` hangi dilde kurulur? check(state, { lang }) ne derse. VARSAYILAN
+   *   'tr' — yani bugünkü davranış birebir korunur ve hiçbir çağıran
+   *   değişmeden çalışır. Arayüz İngilizce metin istediğinde ya
+   *   check(state, { lang: HI18n.getUiLang() }) çağırır, ya da elindeki
+   *   bulguyu HDrc.findingText(f, lang) ile yeniden kurar.
+   *
+   *   REDDEDİLEN ALTERNATİFLER
+   *     - message'ı doğrudan { key, vars } yapmak: üç tüketici de kırılırdı.
+   *     - message'ı arayüz diline göre üretmek (opts'suz): denetim modülünün
+   *       kişisel bir tercihi okuması demekti; aynı state için check() iki
+   *       makinede iki farklı sonuç verirdi ve testler dile bağımlı olurdu.
+   *     - Eski alanları bırakıp yenilerini eklememek: bulgu dilden bağımsız
+   *       olmazdı, İngilizce PDF kapısı Türkçe mesaj basardı.
+   *
+   * SÖZLÜK BURADA DURUR (core/i18n.js'te değil): kural ile mesajı birlikte
+   * yaşar, birlikte silinir; ayrıca bu dosya testlerde HI18n olmadan da
+   * yükleniyor ve o hâlde metinsiz kalmamalı (bkz. TX yedeği).
+   *
+   * ÇEVRİLMEYEN: bulgu içindeki Ref Des'ler, pin/sinyal adları, kablo
+   * etiketleri, parça numaraları, ölçüler — hepsi KULLANICI VERİSİDİR ve
+   * değişken olarak olduğu gibi geçer. */
+  const TEXT = {
+    tr: {
+      /* --- Ortak parçalar (mesajların içine gömülür) --- */
+      'drc.endWithKind': '{label} — {kind}',
+      'drc.val.unresolved': 'çözülemedi',
+      'drc.val.rangeUnknown': 'aralık bilinmiyor',
+      'drc.val.suitableSize': 'AWG değerine uygun bir boyut',
+      'drc.val.notEntered': 'girilmemiş',
+      'drc.val.undefined': 'tanımsız',
+      'drc.val.mm': '{n} mm',
+      'drc.mode.bundled': 'demet içi',
+      'drc.mode.freeAir': 'serbest hava',
+      'drc.bond.shell': 'konektör gövdesi (SH pini)',
+      'drc.bond.ground': 'topraklama noktası',
+      'drc.bond.shieldTie': 'ekran bağlantı noktası',
+      'drc.tp.noRefDes': 'Ref Des boş',
+      'drc.tp.noPinNum': 'Pin numarası boş',
+      'drc.what.terminal': 'terminalin',
+      'drc.what.node': 'ek noktasının',
+      'drc.what.component': 'hat üstü elemanın',
+      'drc.ruleFailed': '{rule} kuralı çalıştırılamadı: {err}',
+      'drc.ruleFailed.hint': 'Bu kural atlandı; proje verisinde beklenmeyen bir alan olabilir.',
+
+      /* --- Bulgu mesajları ve ipuçları --- */
+      'drc.msg.pin-multi-wire': '{pin} pinine {n} kablo bağlı: {list}',
+      'drc.hint.pin-multi-wire': 'Fazla kabloyu boş bir kaviteye taşıyın veya bağlantıları bir ek noktası (splice) üzerinden birleştirin.',
+      'drc.msg.pin-unused': '{refDes}: {free} / {total} kavite boş ({list})',
+      'drc.hint.pin-unused': 'Boş kavitelere sızdırmazlık tıpası takın veya konektörü daha küçük kaviteli bir tiple değiştirin.',
+      'drc.msg.pin-unused.component': '{refDes}: {free} / {total} uç bağlanmamış ({list})',
+      'drc.hint.pin-unused.component': 'Elemanın bağlanmamış uçlarını devreye bağlayın veya kullanılmayan elemanı çizimden çıkarın.',
+      'drc.msg.wire-dangling-end': '{wire} kablosunun {end} ucu geçersiz: {reason}',
+      'drc.hint.wire-dangling-end': 'Kablonun {end} ucunu geçerli bir varlık ve pin ile yeniden eşleştirin ya da kabloyu silin.',
+      'drc.msg.wire-duplicate': '{a} ↔ {b} arasında {n} ayrı kablo tanımlı: {list}',
+      'drc.hint.wire-duplicate': 'Yinelenen kabloyu silin; çift iletken gerçekten isteniyorsa farklı pinlere veya ayrı devreye taşıyın.',
+      'drc.msg.wire-self-loop': '{wire} kablosunun iki ucu da {point} noktasına bağlı',
+      'drc.hint.wire-self-loop': 'Kablonun uçlarından birini doğru hedef pine taşıyın veya bu kabloyu silin.',
+
+      'drc.msg.contact-awg-mismatch': '{pin}: kontak boyutu {size} ({range}) ile AWG{awg} kablo uyumsuz',
+      'drc.hint.contact-awg-mismatch': 'Kontak boyutunu {suggest} olarak değiştirin veya kablo kesitini kontak aralığına getirin.',
+      'drc.msg.contact-size-missing': '{pin}: bağlı pinde kontak boyutu tanımlı değil',
+      'drc.msg.contact-size-missing.awg': '{pin}: bağlı pinde kontak boyutu tanımlı değil (kablo AWG{awg})',
+      'drc.hint.contact-size-missing': 'Pinin kontak boyutunu konektör veri sayfasına göre girin.',
+      'drc.hint.contact-size-missing.suggest': 'Kontak boyutunu {suggest} olarak girin (AWG{awg} için önerilen boyut).',
+      'drc.msg.contact-pn-missing': '{pin}: kontak boyutu {size} girili ama parça numarası boş',
+      'drc.hint.contact-pn-missing': 'Kontak parça numarasını konektör üreticisinin veri sayfasından girin.',
+      'drc.hint.contact-pn-missing.suggest': 'Referans tablodan {pn} parça numarasıyla doldurabilir, sonra üretici veri sayfasından doğrulayabilirsiniz.',
+      'drc.msg.cavity-contact-size-mismatch': '{pin}: kaviteye {expected} kontak girer, pinde {actual} yazılı ({code} düzeni)',
+      'drc.hint.cavity-contact-size-mismatch': 'Kontak boyutunu {expected} yapın veya bu bağlantıyı {actual} kontak kabul eden bir kaviteye taşıyın.',
+      'drc.msg.cavity-contact-size-mismatch.notInInsert': '{pin}: {code} düzeninde {actual} boyutunda kavite yok (düzendeki boyutlar: {have})',
+      'drc.hint.cavity-contact-size-mismatch.notInInsert': 'Kontak boyutunu düzenin kabul ettiği bir boyutla değiştirin veya konektörün insert düzenini düzeltin.',
+      'drc.msg.cavity-size-capacity': '{refDes}: {code} düzeninde {size} boyutunda {have} kavite var, {used} pine bu boyut yazılmış',
+      'drc.hint.cavity-size-capacity': '{size} boyutundaki pin sayısını en çok {have} yapın veya kavite sayısı yeterli bir insert düzeni seçin.',
+
+      'drc.msg.current-over-awg': '{wire}: {cur} A akım, AWG{awg} kablonun {cap} A {mode} kapasitesini aşıyor',
+      'drc.hint.current-over-awg': 'Kablo kesitini kalınlaştırın (daha küçük AWG) veya akımı birden fazla iletkene paylaştırın.',
+      'drc.msg.current-over-contact': '{pin}: {cur} A akım, boyut {size} kontağın {limit} A sınırını aşıyor ({wire})',
+      'drc.hint.current-over-contact': 'Daha büyük kesitli bir kontak boyutu seçin veya akımı paralel kontaklara bölün.',
+      'drc.msg.net-voltage-conflict': 'Aynı elektriksel ağda farklı gerilim seviyeleri: {list}',
+      'drc.hint.net-voltage-conflict': 'Farklı gerilim seviyeleri aynı hatta birleşmemelidir; hatları ayırın ya da yanlış girilmiş gerilim değerini / sinyal adını düzeltin.',
+      'drc.msg.wire-voltage-over-cable': '{wire}: {v} V çalışma gerilimi, {cable} kablosunun {rating} V yalıtım gerilimini aşıyor',
+      'drc.hint.wire-voltage-over-cable': 'Daha yüksek yalıtım gerilimli bir kablo tipi seçin veya kablonun çalışma gerilimini düzeltin.',
+      'drc.msg.net-awg-mismatch': 'Aynı elektriksel ağda AWG{thick} ({thickLabel}) ile AWG{thin} ({thinLabel}) bir arada — {diff} kademe kesit farkı var',
+      'drc.hint.net-awg-mismatch': 'İnce kabloyu kalınlaştırın veya ince kolu ayrı bir sigorta/koruma ile besleyin; aksi hâlde arıza akımında yalnızca ince kablo yanar.',
+      'drc.msg.splice-current-imbalance': '{refDes}: en yüklü kol {feed} A ({feedLabel}), diğer kolların toplamı {rest} A — fark {diff} A',
+      'drc.hint.splice-current-imbalance': 'Ek noktasında giren akım çıkan akımların toplamına eşit olmalıdır (Kirchhoff); kabloların akım değerlerini gözden geçirin veya eksik kolu ekleyin.',
+
+      'drc.msg.shield-not-terminated': '{wire}: ekranlı kablonun hiçbir ucu gövde (SH) pinine, topraklama noktasına veya ekran bağlantı noktasına gitmiyor',
+      'drc.hint.shield-not-terminated': 'Ekranı sonlandırın: gövde (SH) pininden drenaj teli çekin, topraklama / ekran bağlantı noktasına bağlayın veya konektöre EMI bantlı backshell tanımlayın.',
+      'drc.msg.shell-pin-no-shell': '{refDes}: gövdesi tanımlı olmayan konektörde gövde (SH) pinine {n} bağlantı var',
+      'drc.hint.shell-pin-no-shell': 'Konektörün gövde tanımını açın (metal kabuk) veya SH pinindeki bağlantıyı bir topraklama noktasına taşıyın.',
+      'drc.msg.net-power-ground-short': 'Besleme ve toprak aynı elektriksel ağda: {power} ile {ground} {n} kablo üzerinden birbirine bağlı ({net})',
+      'drc.hint.net-power-ground-short': 'Bu bağlantı besleme hattını doğrudan toprağa kısa devre eder: kabloların birini ayırın veya uçların sinyal adlarını / net sınıflarını düzeltin.',
+      'drc.msg.net-power-to-ground-point': 'Besleme hattı {power}, {point} ({kind}) ile aynı elektriksel ağda',
+      'drc.hint.net-power-to-ground-point': 'Besleme hattı gövdeye, ekrana veya şase topraklamasına bağlanamaz — bu doğrudan kısa devredir. Bağlantıyı ayırın. (Toprak hattının şaseye bağlanması normaldir.)',
+      'drc.msg.net-multiple-ground-points': 'Aynı elektriksel ağ {n} ayrı topraklama noktasına bağlı: {list}',
+      'drc.hint.net-multiple-ground-points': 'Çok noktalı topraklama şase üzerinden dolaşan akıma (toprak döngüsü) yol açar; tek nokta topraklama isteniyorsa fazla bağı ayırın.',
+
+      'drc.msg.net-no-access-point': 'Bu ağın hiçbir ucu erişilebilir değil ({ends}): {n} kablo tamamen demetin içinde kalıyor ({net})',
+      'drc.hint.net-no-access-point': 'Bu ağ üretimde ölçülemez: uçlarından en az ikisini bir konektör kavitesine veya serbest uç terminaline çıkarın; gerekiyorsa geçici bir test ucu ekleyin.',
+      'drc.msg.net-single-access-point': '{point}: ağın tek erişim noktası bu; diğer uçlar demetin içinde ({buried})',
+      'drc.hint.net-single-access-point': 'Süreklilik ölçümü iki nokta ister. Ağın karşı ucunu da bir konektör kavitesine veya terminale çıkarın; çıkaramıyorsanız bu ağı test planında "ölçülemez" olarak işaretleyin.',
+      'drc.msg.net-behind-component': 'Bu ağın karşı ucu {list} eleman bacağında; erişim noktası sayısı {n} ({net})',
+      'drc.hint.net-behind-component': 'Ölçüm elemanın kendi karakteristiğinden (diyot yön/ileri gerilim, direnç değeri, sigorta) geçer. Test cihazında düz süreklilik yerine eleman testi tanımlayın; beklenen değer eleman veri sayfasından alınmalıdır.',
+      'drc.msg.shield-no-test-access': '{wire}: ekran sonlandırması ({terms}) tamamen demetin içinde kalan bir ağa gidiyor; ekran sürekliliği test cihazından ölçülemez',
+      'drc.hint.shield-no-test-access': 'Ekran sonlandırma ağına erişilebilir bir uç ekleyin (konektör gövde pini, topraklama saplaması ya da serbest uç terminali) ki ekran sürekliliği sınanabilsin.',
+      'drc.msg.test-point-unnamed': '{reason}: {point} erişim noktası test cihazı nokta listesinde adreslenemez',
+      'drc.hint.test-point-unnamed': 'Varlığa bir Ref Des (ör. J1) ve konektör pinlerine numara verin; otomatik test programı noktaları bu adreslerle tanır.',
+
+      'drc.msg.cavity-overflow': '{refDes}: {cavities} kaviteli konektörde {used} bağlantı var',
+      'drc.hint.cavity-overflow': 'Konektörün kavite sayısını artırın veya fazla bağlantıları başka bir konektöre/ek noktasına taşıyın.',
+      'drc.msg.sealing-plug-missing': '{refDes}: {free} boş kavite var, tanımlı sızdırmazlık tıpası adedi {qty}',
+      'drc.hint.sealing-plug-missing': 'Aksesuarlar bölümünde sızdırmazlık tıpası adedini en az {free} yapın ve parça numarasını girin.',
+      'drc.msg.pin-label-duplicate': '{refDes}: "{label}" pin etiketi {n} kez kullanılmış',
+      'drc.hint.pin-label-duplicate': 'Yinelenen pin etiketlerini benzersiz yapın; numaralandırma şemasını yeniden uygulamak da düzeltir.',
+      'drc.msg.refdes-duplicate': '"{refDes}" Ref Des {n} varlıkta kullanılmış ({kinds})',
+      'drc.hint.refdes-duplicate': 'Referans tanımlayıcıları benzersiz yapın; aksi hâlde malzeme listesi ve test planı satırları karışır.',
+      'drc.msg.backshell-missing': '{refDes}: ekranlı/sızdırmaz konektörde backshell tanımlı değil',
+      'drc.hint.backshell-missing': 'Aksesuarlar bölümünde uygun bir backshell seçin (ekran sonlandırması için EMI bantlı tip önerilir).',
+
+      'drc.msg.library-link-missing.withPn': '{refDes}: konektör kütüphane kaydına bağlı değil — parça tanımsız (parça numarası elle girilmiş: {pn})',
+      'drc.msg.library-link-missing.noPn': '{refDes}: konektör kütüphane kaydına bağlı değil — parça tanımsız, parça numarası da boş',
+      'drc.hint.library-link-missing': 'Denetçideki "Kütüphane Kaydı" alanından parçayı seçin veya kütüphaneye ekleyin. Kayıt olmadan kavite/insert boyutu denetimi ve karşılık konektör satırı sessizce çalışmaz; elle girilen numara da hiçbir katalogla doğrulanmaz.',
+      'drc.msg.part-number-missing.connector': '{refDes}: konektörün parça numarası girilmemiş — malzeme listesinde tanımsız kalem',
+      'drc.hint.part-number-missing.connector': 'Konektörün parça numarasını girin ya da kütüphane kaydını seçin; seçim numarayı da getirir.',
+      'drc.msg.part-number-missing.accessories': '{refDes}: {n} aksesuarın parça numarası boş ({list})',
+      'drc.hint.part-number-missing.accessories': 'Aksesuarlar bölümünde bu kalemlerin parça numarasını girin; her biri malzeme listesinde ayrı bir sipariş satırıdır ve numarasız sipariş edilemez.',
+      'drc.msg.part-number-missing.entity': '{refDes}: {what} parça numarası girilmemiş — malzeme listesinde tanımsız kalem',
+      'drc.hint.part-number-missing.entity': 'Parça numarasını denetçiden girin; numarasız kalem tedarik listesine boş gider.',
+
+      'drc.msg.entity-unconnected': '{kind} {refDes} hiçbir kabloya bağlı değil',
+      'drc.hint.entity-unconnected': 'Varlığı devreye bağlayın veya kullanılmıyorsa çizimden silin.',
+      'drc.msg.harness-split': 'Proje tek parça değil: {groups} ayrı demete ayrılmış. Bu kopuk grupta {size} varlık var ({list}). En büyük demet {mainSize} varlık içeriyor ({mainList}).',
+      'drc.hint.harness-split': 'Bu grubu bir kabloyla ana demete bağlayın ya da ayrı bir proje olarak kaydedin. Henüz ana demete bağlanmamış hazır kablaj takımı eklediyseniz bu uyarı beklenen davranıştır ve çalışmanızı engellemez.',
+      'drc.msg.splice-underused': '{refDes}: ek noktasında {n} bağlantı var (en az 2 olmalı)',
+      'drc.hint.splice-underused': 'Ek noktasına birleşmesi gereken kabloları bağlayın veya gereksizse noktayı silin.',
+      'drc.msg.length-missing': '{wire}: kablo uzunluğu {len}',
+      'drc.hint.length-missing': 'Kablonun uzunluğunu mm cinsinden girin; uzunluk olmadan kesim listesi ve malzeme miktarı hesaplanamaz.',
+      'drc.msg.length-inconsistent': '{a} ↔ {b} arasındaki {n} kablonun uzunlukları farklı: {lens} mm',
+      'drc.hint.length-inconsistent': 'Aynı yolu izleyen kabloları en uzun değere ({max} mm) eşitleyin.'
+    },
+
+    en: {
+      /* --- Shared fragments --- */
+      'drc.endWithKind': '{label} — {kind}',
+      'drc.val.unresolved': 'could not be resolved',
+      'drc.val.rangeUnknown': 'range unknown',
+      'drc.val.suitableSize': 'a size suited to the wire gauge',
+      'drc.val.notEntered': 'not entered',
+      /* "undefined" YAZILMAZ: doldurulmamış bir değişken de ekrana tam olarak
+       * bu kelimeyi basar. İkisini birbirinden ayırt edemezsek, gerçek bir
+       * veri kaybını "normal metin" sanıp geçeriz. */
+      'drc.val.undefined': 'not defined',
+      'drc.val.mm': '{n} mm',
+      'drc.mode.bundled': 'in-bundle',
+      'drc.mode.freeAir': 'free-air',
+      'drc.bond.shell': 'connector shell (SH pin)',
+      'drc.bond.ground': 'ground stud',
+      'drc.bond.shieldTie': 'shield tie point',
+      'drc.tp.noRefDes': 'Ref Des is empty',
+      'drc.tp.noPinNum': 'Pin number is empty',
+      'drc.what.terminal': 'terminal',
+      'drc.what.node': 'splice',
+      'drc.what.component': 'in-line component',
+      'drc.ruleFailed': 'Rule "{rule}" could not be executed: {err}',
+      'drc.ruleFailed.hint': 'This rule was skipped; the project data may contain an unexpected field.',
+
+      /* --- Finding messages and hints --- */
+      'drc.msg.pin-multi-wire': '{n} wires are connected to pin {pin}: {list}',
+      'drc.hint.pin-multi-wire': 'Move the extra wire to a free cavity, or join the connections through a splice.',
+      'drc.msg.pin-unused': '{refDes}: {free} of {total} cavities are empty ({list})',
+      'drc.hint.pin-unused': 'Fit sealing plugs into the empty cavities, or change to a connector with fewer cavities.',
+      'drc.msg.pin-unused.component': '{refDes}: {free} of {total} terminals are unconnected ({list})',
+      'drc.hint.pin-unused.component': 'Connect the free terminals of the component into the circuit, or remove the unused component from the drawing.',
+      'drc.msg.wire-dangling-end': 'End {end} of wire {wire} is invalid: {reason}',
+      'drc.hint.wire-dangling-end': 'Re-map end {end} of the wire to a valid entity and pin, or delete the wire.',
+      'drc.msg.wire-duplicate': '{n} separate wires are defined between {a} ↔ {b}: {list}',
+      'drc.hint.wire-duplicate': 'Delete the duplicate wire; if a redundant conductor is genuinely required, move it to different pins or a separate circuit.',
+      'drc.msg.wire-self-loop': 'Both ends of wire {wire} are connected to {point}',
+      'drc.hint.wire-self-loop': 'Move one end of the wire to its correct target pin, or delete this wire.',
+
+      'drc.msg.contact-awg-mismatch': '{pin}: contact size {size} ({range}) is incompatible with an AWG{awg} wire',
+      'drc.hint.contact-awg-mismatch': 'Change the contact size to {suggest}, or bring the wire gauge within the contact range.',
+      'drc.msg.contact-size-missing': '{pin}: no contact size is defined on a loaded pin',
+      'drc.msg.contact-size-missing.awg': '{pin}: no contact size is defined on a loaded pin (wire AWG{awg})',
+      'drc.hint.contact-size-missing': 'Enter the pin contact size from the connector data sheet.',
+      'drc.hint.contact-size-missing.suggest': 'Enter contact size {suggest} (recommended for AWG{awg}).',
+      'drc.msg.contact-pn-missing': '{pin}: contact size {size} is entered but the part number is empty',
+      'drc.hint.contact-pn-missing': 'Enter the contact part number from the connector manufacturer data sheet.',
+      'drc.hint.contact-pn-missing.suggest': 'You may fill it from the reference table as {pn}, then verify against the manufacturer data sheet.',
+      'drc.msg.cavity-contact-size-mismatch': '{pin}: the cavity accepts a {expected} contact but the pin states {actual} ({code} arrangement)',
+      'drc.hint.cavity-contact-size-mismatch': 'Set the contact size to {expected}, or move this connection to a cavity that accepts a {actual} contact.',
+      'drc.msg.cavity-contact-size-mismatch.notInInsert': '{pin}: arrangement {code} has no cavity of size {actual} (sizes in the arrangement: {have})',
+      'drc.hint.cavity-contact-size-mismatch.notInInsert': 'Change the contact size to one the arrangement accepts, or correct the connector insert arrangement.',
+      'drc.msg.cavity-size-capacity': '{refDes}: arrangement {code} has {have} cavities of size {size}, but {used} pins are marked with that size',
+      'drc.hint.cavity-size-capacity': 'Reduce the number of size {size} pins to at most {have}, or choose an insert arrangement with enough cavities.',
+
+      'drc.msg.current-over-awg': '{wire}: {cur} A exceeds the {cap} A {mode} capacity of an AWG{awg} wire',
+      'drc.hint.current-over-awg': 'Increase the wire gauge (lower AWG), or split the current across several conductors.',
+      'drc.msg.current-over-contact': '{pin}: {cur} A exceeds the {limit} A limit of a size {size} contact ({wire})',
+      'drc.hint.current-over-contact': 'Select a larger contact size, or split the current across parallel contacts.',
+      'drc.msg.net-voltage-conflict': 'Different voltage levels on one electrical net: {list}',
+      'drc.hint.net-voltage-conflict': 'Different voltage levels must not meet on one line; separate the lines, or correct the mis-entered voltage value / signal name.',
+      'drc.msg.wire-voltage-over-cable': '{wire}: {v} V working voltage exceeds the {rating} V insulation rating of cable {cable}',
+      'drc.hint.wire-voltage-over-cable': 'Select a cable type with a higher insulation rating, or correct the working voltage of the wire.',
+      'drc.msg.net-awg-mismatch': 'AWG{thick} ({thickLabel}) and AWG{thin} ({thinLabel}) share one electrical net — a gauge difference of {diff} steps',
+      'drc.hint.net-awg-mismatch': 'Increase the gauge of the thin wire, or feed the thin branch through its own fuse / protection; otherwise only the thin wire burns under fault current.',
+      'drc.msg.splice-current-imbalance': '{refDes}: the most loaded branch carries {feed} A ({feedLabel}), the remaining branches total {rest} A — a difference of {diff} A',
+      'drc.hint.splice-current-imbalance': 'At a splice the incoming current must equal the sum of the outgoing currents (Kirchhoff); review the wire current values, or add the missing branch.',
+
+      'drc.msg.shield-not-terminated': '{wire}: no end of this shielded wire reaches a shell (SH) pin, a ground stud or a shield tie point',
+      'drc.hint.shield-not-terminated': 'Terminate the shield: run a drain wire from the shell (SH) pin, bond it to a ground stud / shield tie point, or specify an EMI band-strap backshell on the connector.',
+      'drc.msg.shell-pin-no-shell': '{refDes}: {n} connections are made to the shell (SH) pin of a connector that has no shell defined',
+      'drc.hint.shell-pin-no-shell': 'Enable the connector shell definition (metal shell), or move the connection on the SH pin to a ground stud.',
+      'drc.msg.net-power-ground-short': 'Power and ground share one electrical net: {power} and {ground} are connected through {n} wires ({net})',
+      'drc.hint.net-power-ground-short': 'This connection shorts the supply line straight to ground: disconnect one of the wires, or correct the signal names / net classes of the ends.',
+      'drc.msg.net-power-to-ground-point': 'Supply line {power} shares an electrical net with {point} ({kind})',
+      'drc.hint.net-power-to-ground-point': 'A supply line must not be bonded to a shell, a shield or chassis ground — that is a direct short. Break the connection. (Bonding the ground line to chassis is normal.)',
+      'drc.msg.net-multiple-ground-points': 'One electrical net is bonded to {n} separate ground studs: {list}',
+      'drc.hint.net-multiple-ground-points': 'Multi-point grounding creates current circulating through the chassis (a ground loop); if single-point grounding is intended, remove the extra bond.',
+
+      'drc.msg.net-no-access-point': 'No end of this net is accessible ({ends}): {n} wires stay entirely inside the harness ({net})',
+      'drc.hint.net-no-access-point': 'This net cannot be measured in production: bring at least two of its ends out to a connector cavity or a free-end terminal; add a temporary test point if required.',
+      'drc.msg.net-single-access-point': '{point}: this is the only access point of the net; the other ends stay inside the harness ({buried})',
+      'drc.hint.net-single-access-point': 'A continuity measurement needs two points. Bring the far end of the net out to a connector cavity or a terminal as well; if that is impossible, mark this net as not measurable in the test plan.',
+      'drc.msg.net-behind-component': 'The far end of this net sits on the leg of component {list}; access point count is {n} ({net})',
+      'drc.hint.net-behind-component': 'The measurement passes through the characteristic of the component (diode polarity / forward voltage, resistance value, fuse). Define a component test on the tester instead of plain continuity; the expected value must be taken from the component data sheet.',
+      'drc.msg.shield-no-test-access': '{wire}: the shield termination ({terms}) goes to a net that stays entirely inside the harness; shield continuity cannot be measured on the tester',
+      'drc.hint.shield-no-test-access': 'Add an accessible end to the shield termination net (a connector shell pin, a ground stud or a free-end terminal) so that shield continuity can be verified.',
+      'drc.msg.test-point-unnamed': '{reason}: access point {point} cannot be addressed in the tester point list',
+      'drc.hint.test-point-unnamed': 'Give the entity a Ref Des (e.g. J1) and number the connector pins; the automatic test program identifies points by these addresses.',
+
+      'drc.msg.cavity-overflow': '{refDes}: {used} connections on a connector with {cavities} cavities',
+      'drc.hint.cavity-overflow': 'Increase the cavity count of the connector, or move the excess connections to another connector / splice.',
+      'drc.msg.sealing-plug-missing': '{refDes}: {free} cavities are empty, the defined sealing plug quantity is {qty}',
+      'drc.hint.sealing-plug-missing': 'Set the sealing plug quantity to at least {free} in the Accessories section and enter its part number.',
+      'drc.msg.pin-label-duplicate': '{refDes}: pin label "{label}" is used {n} times',
+      'drc.hint.pin-label-duplicate': 'Make duplicate pin labels unique; re-applying the numbering scheme also fixes this.',
+      'drc.msg.refdes-duplicate': 'Ref Des "{refDes}" is used on {n} entities ({kinds})',
+      'drc.hint.refdes-duplicate': 'Make reference designators unique; otherwise bill of materials and test plan rows get mixed up.',
+      'drc.msg.backshell-missing': '{refDes}: no backshell is defined on a shielded / sealed connector',
+      'drc.hint.backshell-missing': 'Select a suitable backshell in the Accessories section (an EMI band-strap type is recommended for shield termination).',
+
+      'drc.msg.library-link-missing.withPn': '{refDes}: connector is not linked to a library record — the part is unidentified (part number entered manually: {pn})',
+      'drc.msg.library-link-missing.noPn': '{refDes}: connector is not linked to a library record — the part is unidentified, and the part number is empty as well',
+      'drc.hint.library-link-missing': 'Select the part from the "Library Record" field in the inspector, or add it to the library. Without a record the cavity / insert size check and the mating connector row silently do not run; a manually entered number is not verified against any catalogue either.',
+      'drc.msg.part-number-missing.connector': '{refDes}: the connector part number is not entered — an unidentified item in the bill of materials',
+      'drc.hint.part-number-missing.connector': 'Enter the connector part number, or select its library record; the selection brings the number with it.',
+      'drc.msg.part-number-missing.accessories': '{refDes}: {n} accessories have no part number ({list})',
+      'drc.hint.part-number-missing.accessories': 'Enter the part numbers of these items in the Accessories section; each is a separate order line in the bill of materials and cannot be ordered without a number.',
+      'drc.msg.part-number-missing.entity': '{refDes}: the {what} part number is not entered — an unidentified item in the bill of materials',
+      'drc.hint.part-number-missing.entity': 'Enter the part number in the inspector; an item without a number goes to the procurement list empty.',
+
+      'drc.msg.entity-unconnected': '{kind} {refDes} is not connected to any wire',
+      'drc.hint.entity-unconnected': 'Connect the entity into the circuit, or delete it from the drawing if it is unused.',
+      'drc.msg.harness-split': 'The project is not a single harness: it is split into {groups} separate harnesses. This detached group holds {size} entities ({list}). The largest harness holds {mainSize} entities ({mainList}).',
+      'drc.hint.harness-split': 'Connect this group to the main harness with a wire, or save it as a separate project. If you have added a ready-made cable assembly that is not yet connected to the main harness, this warning is expected and does not block your work.',
+      'drc.msg.splice-underused': '{refDes}: the splice has {n} connections (at least 2 required)',
+      'drc.hint.splice-underused': 'Connect the wires that should join at this splice, or delete the node if it is unnecessary.',
+      'drc.msg.length-missing': '{wire}: wire length is {len}',
+      'drc.hint.length-missing': 'Enter the wire length in mm; without a length the cut list and the material quantities cannot be computed.',
+      'drc.msg.length-inconsistent': 'The {n} wires between {a} ↔ {b} have different lengths: {lens} mm',
+      'drc.hint.length-inconsistent': 'Equalise wires that follow the same route to the longest value ({max} mm).'
+    }
+  };
+
+  /* Metin üretimi.
+   *
+   * HI18n varsa oraya devredilir (eksik çeviri kaydı ve anahtar denetimi tek
+   * yerden yürüsün diye). YOKSA yerel yedek çalışır: bu dosya elektriksel
+   * denetim testlerinde HI18n olmadan yükleniyor ve o hâlde bulgu metinsiz
+   * kalmamalı — eksik bir betik yüzünden PDF kapısının boş mesaj basması,
+   * yanlış mesaj basmasından daha tehlikelidir.
+   *
+   * Yedek, HI18n ile AYNI değişken biçimlerini destekler (iç içe { key, vars }
+   * ve kısaltmalı liste { $join, max }); aksi hâlde aynı bulgu HI18n varken
+   * ve yokken farklı görünürdü — hata ayıklanması en zor tutarsızlık türü. */
+  let REGISTERED = false;
+  function localVar(v, lang, depth) {
+    if (v == null) return '';
+    if (typeof v !== 'object') return String(v);
+    if (depth > 8) return String(v);
+    if (Array.isArray(v)) return v.map((x) => localVar(x, lang, depth + 1)).join(', ');
+    if (Array.isArray(v.$join)) {
+      const max = v.max > 0 ? v.max : 8;
+      const parts = v.$join.map((x) => localVar(x, lang, depth + 1));
+      const head = parts.slice(0, max).join(', ');
+      return parts.length > max ? (head + ' … (+' + (parts.length - max) + ')') : head;
+    }
+    if (typeof v.key === 'string') return localText(v.key, lang, v.vars, depth + 1);
+    return String(v);
+  }
+  function localText(key, lang, vars, depth) {
+    const map = TEXT[lang] || TEXT.tr;
+    const tpl = (key in map) ? map[key] : (key in TEXT.tr ? TEXT.tr[key] : key);
+    if (!vars) return tpl;
+    return String(tpl).replace(/\{([A-Za-z0-9_]+)\}/g, (m, n) =>
+      (n in vars ? localVar(vars[n], lang, depth || 0) : m));
+  }
+  function ensureRegistered() {
+    if (REGISTERED || typeof window === 'undefined' || !window.HI18n) return;
+    HI18n.register(TEXT);
+    REGISTERED = true;
+  }
+  function TX(key, lang, vars) {
+    if (typeof window !== 'undefined' && window.HI18n) {
+      ensureRegistered();
+      return HI18n.d(key, lang, vars);
+    }
+    return localText(key, lang, vars, 0);
+  }
+
   /* ================= Kategoriler ve kural tanımları ================= */
 
   const CATEGORIES = [
@@ -445,11 +776,12 @@
       if (links.length < 2) return;
       const end = entries[0].end;
       add('pin-multi-wire',
-        end.label + ' pinine ' + links.length + ' kablo bağlı: ' +
-        joinShort(links.map((l) => l.label), 5),
+        /* pin ve kablo etiketleri KULLANICI VERİSİDİR — değişken olarak geçer. */
+        { key: 'drc.msg.pin-multi-wire', vars: { pin: end.label, n: links.length,
+          list: joinShort(links.map((l) => l.label), 5) } },
         { kind: end.kind, refId: end.refId, pinId: end.pin.id },
         end.refDes,
-        'Fazla kabloyu boş bir kaviteye taşıyın veya bağlantıları bir ek noktası (splice) üzerinden birleştirin.');
+        { key: 'drc.hint.pin-multi-wire' });
     });
   };
 
@@ -462,11 +794,11 @@
       const free = sig.filter((p) => !(ctx.endsAtPin.get(pinKeyOf('connector', c.id, p.id)) || []).length);
       if (!free.length) return;
       add('pin-unused',
-        refDesOf(c) + ': ' + free.length + ' / ' + sig.length + ' kavite boş (' +
-        joinShort(free.map(pinNum), 10) + ')',
+        { key: 'drc.msg.pin-unused', vars: { refDes: refDesOf(c), free: free.length,
+          total: sig.length, list: joinShort(free.map(pinNum), 10) } },
         { kind: 'connector', refId: c.id },
         refDesOf(c),
-        'Boş kavitelere sızdırmazlık tıpası takın veya konektörü daha küçük kaviteli bir tiple değiştirin.');
+        { key: 'drc.hint.pin-unused' });
     });
     ctx.components.forEach((c) => {
       if (!c || !c.id) return;
@@ -475,11 +807,11 @@
       const free = pins.filter((p) => !(ctx.endsAtPin.get(pinKeyOf('component', c.id, p.id)) || []).length);
       if (!free.length) return;
       add('pin-unused',
-        refDesOf(c) + ': ' + free.length + ' / ' + pins.length + ' uç bağlanmamış (' +
-        joinShort(free.map(pinNum), 10) + ')',
+        { key: 'drc.msg.pin-unused.component', vars: { refDes: refDesOf(c), free: free.length,
+          total: pins.length, list: joinShort(free.map(pinNum), 10) } },
         { kind: 'component', refId: c.id },
         refDesOf(c),
-        'Elemanın bağlanmamış uçlarını devreye bağlayın veya kullanılmayan elemanı çizimden çıkarın.');
+        { key: 'drc.hint.pin-unused.component' });
     });
   };
 
@@ -489,10 +821,13 @@
         const tag = pair[0], e = pair[1];
         if (e.valid) return;
         add('wire-dangling-end',
-          l.label + ' kablosunun ' + tag + ' ucu geçersiz: ' + (e.reason || 'çözülemedi'),
+          /* e.reason resolveEnd()'in ürettiği Türkçe gerekçedir; şimdilik
+           * değişken olarak geçer (bkz. rapor: 2. aşama uç gerekçeleri). */
+          { key: 'drc.msg.wire-dangling-end', vars: { wire: l.label, end: tag,
+            reason: e.reason || { key: 'drc.val.unresolved' } } },
           { kind: 'wire', refId: l.wire.id },
           l.label,
-          'Kablonun ' + tag + ' ucunu geçerli bir varlık ve pin ile yeniden eşleştirin ya da kabloyu silin.');
+          { key: 'drc.hint.wire-dangling-end', vars: { end: tag } });
       });
     });
   };
@@ -509,11 +844,11 @@
       if (links.length < 2) return;
       const l = links[0];
       add('wire-duplicate',
-        l.a.label + ' ↔ ' + l.b.label + ' arasında ' + links.length + ' ayrı kablo tanımlı: ' +
-        joinShort(links.map((x) => x.label), 5),
+        { key: 'drc.msg.wire-duplicate', vars: { a: l.a.label, b: l.b.label, n: links.length,
+          list: joinShort(links.map((x) => x.label), 5) } },
         { kind: 'wire', refId: l.wire.id },
         l.a.label + '↔' + l.b.label,
-        'Yinelenen kabloyu silin; çift iletken gerçekten isteniyorsa farklı pinlere veya ayrı devreye taşıyın.');
+        { key: 'drc.hint.wire-duplicate' });
     });
   };
 
@@ -522,10 +857,10 @@
       if (!l.a.valid || !l.b.valid) return;
       if (l.a.key !== l.b.key) return;
       add('wire-self-loop',
-        l.label + ' kablosunun iki ucu da ' + l.a.label + ' noktasına bağlı',
+        { key: 'drc.msg.wire-self-loop', vars: { wire: l.label, point: l.a.label } },
         { kind: 'wire', refId: l.wire.id },
         l.a.refDes,
-        'Kablonun uçlarından birini doğru hedef pine taşıyın veya bu kabloyu silin.');
+        { key: 'drc.hint.wire-self-loop' });
     });
   };
 
@@ -556,12 +891,16 @@
         if (reported.has(awg)) return;
         reported.add(awg);
         add('contact-awg-mismatch',
-          refDesOf(c) + '-' + pinNum(p) + ': kontak boyutu ' + size + ' (' +
-          (HContacts.awgRangeLabel(size) || 'aralık bilinmiyor') + ') ile AWG' + awg + ' kablo uyumsuz',
+          { key: 'drc.msg.contact-awg-mismatch', vars: {
+            pin: refDesOf(c) + '-' + pinNum(p), size: size, awg: awg,
+            /* awgRangeLabel data/contacts.js'ten gelir (bu ajanın kapsamı
+             * dışında); teknik bir aralık ifadesidir ("AWG 20-24"), dile
+             * duyarlı değildir. Bulunamazsa çevrilebilir yedeğe düşer. */
+            range: HContacts.awgRangeLabel(size) || { key: 'drc.val.rangeUnknown' } } },
           { kind: 'connector', refId: c.id, pinId: p.id },
           refDesOf(c),
-          'Kontak boyutunu ' + (HContacts.suggestSize(awg) ? HContacts.suggestSize(awg) : 'AWG değerine uygun bir boyut') +
-          ' olarak değiştirin veya kablo kesitini kontak aralığına getirin.');
+          { key: 'drc.hint.contact-awg-mismatch', vars: {
+            suggest: HContacts.suggestSize(awg) || { key: 'drc.val.suitableSize' } } });
       });
     });
   };
@@ -571,14 +910,17 @@
       if (String(p.contactSize || '').trim()) return;
       const awg = wireAwg(ctx, entries[0].link.wire);
       const suggest = awg ? HContacts.suggestSize(awg) : null;
+      /* AWG'li ve AWG'siz biçim AYRI anahtarlardır; cümle parçasını metin
+       * birleştirmesiyle eklemek İngilizcede yanlış yere düşerdi. */
       add('contact-size-missing',
-        refDesOf(c) + '-' + pinNum(p) + ': bağlı pinde kontak boyutu tanımlı değil' +
-        (awg ? ' (kablo AWG' + awg + ')' : ''),
+        awg
+          ? { key: 'drc.msg.contact-size-missing.awg', vars: { pin: refDesOf(c) + '-' + pinNum(p), awg: awg } }
+          : { key: 'drc.msg.contact-size-missing', vars: { pin: refDesOf(c) + '-' + pinNum(p) } },
         { kind: 'connector', refId: c.id, pinId: p.id },
         refDesOf(c),
         suggest
-          ? ('Kontak boyutunu ' + suggest + ' olarak girin (AWG' + awg + ' için önerilen boyut).')
-          : 'Pinin kontak boyutunu konektör veri sayfasına göre girin.');
+          ? { key: 'drc.hint.contact-size-missing.suggest', vars: { suggest: suggest, awg: awg } }
+          : { key: 'drc.hint.contact-size-missing' });
     });
   };
 
@@ -590,12 +932,12 @@
       const type = p.contactType === 'socket' ? 'socket' : 'pin';
       const pn = HContacts.partNumberFor(size, type);
       add('contact-pn-missing',
-        refDesOf(c) + '-' + pinNum(p) + ': kontak boyutu ' + size + ' girili ama parça numarası boş',
+        { key: 'drc.msg.contact-pn-missing', vars: { pin: refDesOf(c) + '-' + pinNum(p), size: size } },
         { kind: 'connector', refId: c.id, pinId: p.id },
         refDesOf(c),
         pn
-          ? ('Referans tablodan ' + pn + ' parça numarasıyla doldurabilir, sonra üretici veri sayfasından doğrulayabilirsiniz.')
-          : 'Kontak parça numarasını konektör üreticisinin veri sayfasından girin.');
+          ? { key: 'drc.hint.contact-pn-missing.suggest', vars: { pn: pn } }
+          : { key: 'drc.hint.contact-pn-missing' });
     });
   };
 
@@ -636,22 +978,23 @@
         const p = row.pin;
         if (row.status === 'mismatch') {
           add('cavity-contact-size-mismatch',
-            refDesOf(c) + '-' + pinNum(p) + ': kaviteye ' + row.expected +
-            ' kontak girer, pinde ' + row.actual + ' yazılı (' + code + ' düzeni)',
+            { key: 'drc.msg.cavity-contact-size-mismatch', vars: {
+              pin: refDesOf(c) + '-' + pinNum(p), expected: row.expected,
+              actual: row.actual, code: code } },
             { kind: 'connector', refId: c.id, pinId: p.id },
             refDesOf(c),
-            'Kontak boyutunu ' + row.expected + ' yapın veya bu bağlantıyı ' +
-            row.actual + ' kontak kabul eden bir kaviteye taşıyın.');
+            { key: 'drc.hint.cavity-contact-size-mismatch', vars: {
+              expected: row.expected, actual: row.actual } });
           return;
         }
         /* not-in-insert: kavite bazında karar veremesek de bu boyut düzende hiç yok */
         const have = (rep.arrangement.sizeGroups || []).map((g) => g.size).join(', ');
         add('cavity-contact-size-mismatch',
-          refDesOf(c) + '-' + pinNum(p) + ': ' + code + ' düzeninde ' + row.actual +
-          ' boyutunda kavite yok (düzendeki boyutlar: ' + have + ')',
+          { key: 'drc.msg.cavity-contact-size-mismatch.notInInsert', vars: {
+            pin: refDesOf(c) + '-' + pinNum(p), code: code, actual: row.actual, have: have } },
           { kind: 'connector', refId: c.id, pinId: p.id },
           refDesOf(c),
-          'Kontak boyutunu düzenin kabul ettiği bir boyutla değiştirin veya konektörün insert düzenini düzeltin.');
+          { key: 'drc.hint.cavity-contact-size-mismatch.notInInsert' });
       });
     });
   };
@@ -663,12 +1006,11 @@
       if (!rep || !rep.arrangement || !rep.capacity.length) return;
       rep.capacity.forEach((cap) => {
         add('cavity-size-capacity',
-          refDesOf(c) + ': ' + rep.arrangement.code + ' düzeninde ' + cap.size +
-          ' boyutunda ' + cap.have + ' kavite var, ' + cap.used + ' pine bu boyut yazılmış',
+          { key: 'drc.msg.cavity-size-capacity', vars: { refDes: refDesOf(c),
+            code: rep.arrangement.code, size: cap.size, have: cap.have, used: cap.used } },
           { kind: 'connector', refId: c.id },
           refDesOf(c),
-          cap.size + ' boyutundaki pin sayısını en çok ' + cap.have +
-          ' yapın veya kavite sayısı yeterli bir insert düzeni seçin.');
+          { key: 'drc.hint.cavity-size-capacity', vars: { size: cap.size, have: cap.have } });
       });
     });
   };
@@ -685,11 +1027,11 @@
       if (cap === null) return;                        // tabloda olmayan kesit
       if (cur <= cap) return;
       add('current-over-awg',
-        l.label + ': ' + cur + ' A akım, AWG' + awg + ' kablonun ' + cap + ' A ' +
-        (bundled ? 'demet içi' : 'serbest hava') + ' kapasitesini aşıyor',
+        { key: 'drc.msg.current-over-awg', vars: { wire: l.label, cur: cur, awg: awg, cap: cap,
+          mode: { key: bundled ? 'drc.mode.bundled' : 'drc.mode.freeAir' } } },
         { kind: 'wire', refId: l.wire.id },
         l.label,
-        'Kablo kesitini kalınlaştırın (daha küçük AWG) veya akımı birden fazla iletkene paylaştırın.');
+        { key: 'drc.hint.current-over-awg' });
     });
   };
 
@@ -706,11 +1048,11 @@
         if (reported.has(e.link.wire.id)) return;
         reported.add(e.link.wire.id);
         add('current-over-contact',
-          refDesOf(c) + '-' + pinNum(p) + ': ' + cur + ' A akım, boyut ' + size +
-          ' kontağın ' + limit + ' A sınırını aşıyor (' + e.link.label + ')',
+          { key: 'drc.msg.current-over-contact', vars: { pin: refDesOf(c) + '-' + pinNum(p),
+            cur: cur, size: size, limit: limit, wire: e.link.label } },
           { kind: 'connector', refId: c.id, pinId: p.id },
           refDesOf(c),
-          'Daha büyük kesitli bir kontak boyutu seçin veya akımı paralel kontaklara bölün.');
+          { key: 'drc.hint.current-over-contact' });
       });
     });
   };
@@ -756,10 +1098,10 @@
       if (!isShielded(ctx, l.wire)) return;
       if (shieldTerminatedAt(ctx, l.a) || shieldTerminatedAt(ctx, l.b)) return;
       add('shield-not-terminated',
-        l.label + ': ekranlı kablonun hiçbir ucu gövde (SH) pinine, topraklama noktasına veya ekran bağlantı noktasına gitmiyor',
+        { key: 'drc.msg.shield-not-terminated', vars: { wire: l.label } },
         { kind: 'wire', refId: l.wire.id },
         l.label,
-        'Ekranı sonlandırın: gövde (SH) pininden drenaj teli çekin, topraklama / ekran bağlantı noktasına bağlayın veya konektöre EMI bantlı backshell tanımlayın.');
+        { key: 'drc.hint.shield-not-terminated' });
     });
   };
 
@@ -772,10 +1114,10 @@
         const entries = ctx.endsAtPin.get(pinKeyOf('connector', c.id, p.id)) || [];
         if (!entries.length) return;
         add('shell-pin-no-shell',
-          refDesOf(c) + ': gövdesi tanımlı olmayan konektörde gövde (SH) pinine ' + entries.length + ' bağlantı var',
+          { key: 'drc.msg.shell-pin-no-shell', vars: { refDes: refDesOf(c), n: entries.length } },
           { kind: 'connector', refId: c.id, pinId: p.id },
           refDesOf(c),
-          'Konektörün gövde tanımını açın (metal kabuk) veya SH pinindeki bağlantıyı bir topraklama noktasına taşıyın.');
+          { key: 'drc.hint.shell-pin-no-shell' });
       });
     });
   };
@@ -999,12 +1341,14 @@
           n.groundEnds.push(e);
         }
         if (e.pin && e.pin.isShell) {
-          n.bondEnds.push({ end: e, tr: 'konektör gövdesi (SH pini)' });
+          /* tr alanı GERİYE DÖNÜK UYUM için duruyor (dışarıdan okuyan olabilir);
+           * mesajda artık `key` kullanılır, böylece bağ türü de çevrilebilir. */
+          n.bondEnds.push({ end: e, tr: 'konektör gövdesi (SH pini)', key: 'drc.bond.shell' });
         } else if (e.kind === 'node' && e.entity && e.entity.type === 'ground') {
-          n.bondEnds.push({ end: e, tr: 'topraklama noktası' });
+          n.bondEnds.push({ end: e, tr: 'topraklama noktası', key: 'drc.bond.ground' });
           n.groundNodes.push(e);
         } else if (e.kind === 'node' && e.entity && e.entity.type === 'shieldTie') {
-          n.bondEnds.push({ end: e, tr: 'ekran bağlantı noktası' });
+          n.bondEnds.push({ end: e, tr: 'ekran bağlantı noktası', key: 'drc.bond.shieldTie' });
         }
       });
       n.label = joinShort(n.links.map((l) => l.label), 4);
@@ -1027,14 +1371,13 @@
       if (!net.powerEnds.length || !net.groundEnds.length) return;
       const target = netTarget(net.powerEnds);
       add('net-power-ground-short',
-        'Besleme ve toprak aynı elektriksel ağda: ' +
-        joinShort(endLabels(net.powerEnds), 4) + ' ile ' +
-        joinShort(endLabels(net.groundEnds), 4) + ' ' +
-        net.links.length + ' kablo üzerinden birbirine bağlı (' + net.label + ')',
+        { key: 'drc.msg.net-power-ground-short', vars: {
+          power: joinShort(endLabels(net.powerEnds), 4),
+          ground: joinShort(endLabels(net.groundEnds), 4),
+          n: net.links.length, net: net.label } },
         entityRefOf(target),
         target ? target.refDes : '',
-        'Bu bağlantı besleme hattını doğrudan toprağa kısa devre eder: kabloların birini ' +
-        'ayırın veya uçların sinyal adlarını / net sınıflarını düzeltin.');
+        { key: 'drc.hint.net-power-ground-short' });
     });
   };
 
@@ -1058,12 +1401,11 @@
       rows.sort((a, b) => b.v - a.v);
       const target = netTarget(net.powerEnds.length ? net.powerEnds : net.ends);
       add('net-voltage-conflict',
-        'Aynı elektriksel ağda farklı gerilim seviyeleri: ' +
-        joinShort(rows.map((r) => r.v + ' V (' + r.src + ')'), 5),
+        { key: 'drc.msg.net-voltage-conflict', vars: {
+          list: joinShort(rows.map((r) => r.v + ' V (' + r.src + ')'), 5) } },
         entityRefOf(target),
         target ? target.refDes : '',
-        'Farklı gerilim seviyeleri aynı hatta birleşmemelidir; hatları ayırın ya da ' +
-        'yanlış girilmiş gerilim değerini / sinyal adını düzeltin.');
+        { key: 'drc.hint.net-voltage-conflict' });
     });
   };
 
@@ -1083,11 +1425,11 @@
       }
       if (rating === null || rating <= 0 || v <= rating) return;
       add('wire-voltage-over-cable',
-        l.label + ': ' + v + ' V çalışma gerilimi, ' + refDesOf(cab) +
-        ' kablosunun ' + rating + ' V yalıtım gerilimini aşıyor',
+        { key: 'drc.msg.wire-voltage-over-cable', vars: { wire: l.label, v: v,
+          cable: refDesOf(cab), rating: rating } },
         { kind: 'wire', refId: l.wire.id },
         l.label,
-        'Daha yüksek yalıtım gerilimli bir kablo tipi seçin veya kablonun çalışma gerilimini düzeltin.');
+        { key: 'drc.hint.wire-voltage-over-cable' });
     });
   };
 
@@ -1120,13 +1462,11 @@
       const thick = rows[0], thin = rows[rows.length - 1];
       if (thin.awg - thick.awg < AWG_SPREAD_LIMIT) return;
       add('net-awg-mismatch',
-        'Aynı elektriksel ağda AWG' + thick.awg + ' (' + thick.label + ') ile AWG' +
-        thin.awg + ' (' + thin.label + ') bir arada — ' + (thin.awg - thick.awg) +
-        ' kademe kesit farkı var',
+        { key: 'drc.msg.net-awg-mismatch', vars: { thick: thick.awg, thickLabel: thick.label,
+          thin: thin.awg, thinLabel: thin.label, diff: thin.awg - thick.awg } },
         { kind: 'wire', refId: thin.wireId },
         thin.label,
-        'İnce kabloyu kalınlaştırın veya ince kolu ayrı bir sigorta/koruma ile besleyin; ' +
-        'aksi hâlde arıza akımında yalnızca ince kablo yanar.');
+        { key: 'drc.hint.net-awg-mismatch' });
     });
   };
 
@@ -1156,13 +1496,12 @@
       const tol = Math.max(0.1, feed.cur * 0.05);
       if (diff <= tol) return;
       add('splice-current-imbalance',
-        refDesOf(n) + ': en yüklü kol ' + feed.cur + ' A (' + feed.label +
-        '), diğer kolların toplamı ' + (Math.round(rest * 100) / 100) + ' A — fark ' +
-        (Math.round(diff * 100) / 100) + ' A',
+        { key: 'drc.msg.splice-current-imbalance', vars: { refDes: refDesOf(n),
+          feed: feed.cur, feedLabel: feed.label,
+          rest: Math.round(rest * 100) / 100, diff: Math.round(diff * 100) / 100 } },
         { kind: 'node', refId: n.id },
         refDesOf(n),
-        'Ek noktasında giren akım çıkan akımların toplamına eşit olmalıdır (Kirchhoff); ' +
-        'kabloların akım değerlerini gözden geçirin veya eksik kolu ekleyin.');
+        { key: 'drc.hint.splice-current-imbalance' });
     });
   };
 
@@ -1171,12 +1510,13 @@
       if (!net.powerEnds.length || !net.bondEnds.length) return;
       const bond = net.bondEnds[0];
       add('net-power-to-ground-point',
-        'Besleme hattı ' + joinShort(endLabels(net.powerEnds), 3) + ', ' +
-        bond.end.label + ' (' + bond.tr + ') ile aynı elektriksel ağda',
+        { key: 'drc.msg.net-power-to-ground-point', vars: {
+          power: joinShort(endLabels(net.powerEnds), 3),
+          point: bond.end.label,
+          kind: bond.key ? { key: bond.key } : bond.tr } },
         entityRefOf(bond.end),
         bond.end.refDes,
-        'Besleme hattı gövdeye, ekrana veya şase topraklamasına bağlanamaz — bu doğrudan ' +
-        'kısa devredir. Bağlantıyı ayırın. (Toprak hattının şaseye bağlanması normaldir.)');
+        { key: 'drc.hint.net-power-to-ground-point' });
     });
   };
 
@@ -1185,12 +1525,11 @@
       if (net.groundNodes.length < 2) return;
       const target = net.groundNodes[0];
       add('net-multiple-ground-points',
-        'Aynı elektriksel ağ ' + net.groundNodes.length + ' ayrı topraklama noktasına bağlı: ' +
-        joinShort(net.groundNodes.map((e) => e.label), 5),
+        { key: 'drc.msg.net-multiple-ground-points', vars: { n: net.groundNodes.length,
+          list: joinShort(net.groundNodes.map((e) => e.label), 5) } },
         entityRefOf(target),
         target.refDes,
-        'Çok noktalı topraklama şase üzerinden dolaşan akıma (toprak döngüsü) yol açar; ' +
-        'tek nokta topraklama isteniyorsa fazla bağı ayırın.');
+        { key: 'drc.hint.net-multiple-ground-points' });
     });
   };
 
@@ -1235,6 +1574,15 @@
     buried: 'gömülü birleşme'
   };
 
+  /* "J1-3 — konektör kavitesi" parçası, DİLDEN BAĞIMSIZ biçimde.
+   *
+   * Uç etiketi (e.label) kullanıcı verisidir ve olduğu gibi geçer; uç sınıfı
+   * adı çevrilebilir bir anahtardır. İkisi gösterim anında birleşir. Bulguyu
+   * üreten kural hangi dile gideceğini bilmediği için burada metin KURULMAZ. */
+  function endWithKind(e) {
+    return { key: 'drc.endWithKind', vars: { label: e.label, kind: { key: 'drc.access.' + accessKind(e) } } };
+  }
+
   /* Uç sınıfı — yukarıdaki tabloya bakınız. Geçersiz uç 'invalid' döner. */
   function accessKind(end) {
     if (!end || !end.valid) return 'invalid';
@@ -1275,14 +1623,17 @@
       if (a.breakout.length) return;      /* hat dallanma noktasında sürüyor */
       if (a.component.length) return;     /* ayrı bilgi bulgusu verilir */
       const target = net.ends[0] || null;
+      /* Uç listesi ÇEVRİLEBİLİR PARÇA içerir (uç sınıfı adı), bu yüzden hazır
+       * metin olarak değil, $join listesi olarak taşınır: her eleman gösterim
+       * anında hedef dilde çözülür. joinShort ile aynı kısaltma biçimini
+       * ('… (+N)') üretir, böylece Türkçe çıktı birebir aynı kalır. */
       add('net-no-access-point',
-        'Bu ağın hiçbir ucu erişilebilir değil (' +
-        joinShort(net.ends.map((e) => e.label + ' — ' + ACCESS_KIND_TR[accessKind(e)]), 4) +
-        '): ' + net.links.length + ' kablo tamamen demetin içinde kalıyor (' + net.label + ')',
+        { key: 'drc.msg.net-no-access-point', vars: {
+          ends: { $join: net.ends.map(endWithKind), max: 4 },
+          n: net.links.length, net: net.label } },
         entityRefOf(target),
         target ? target.refDes : '',
-        'Bu ağ üretimde ölçülemez: uçlarından en az ikisini bir konektör kavitesine ' +
-        'veya serbest uç terminaline çıkarın; gerekiyorsa geçici bir test ucu ekleyin.');
+        { key: 'drc.hint.net-no-access-point' });
     });
   };
 
@@ -1294,13 +1645,11 @@
       if (a.component.length) return;     /* eleman arkası: ayrı bilgi bulgusu */
       const target = a.access[0];
       add('net-single-access-point',
-        target.label + ': ağın tek erişim noktası bu; diğer uçlar demetin içinde (' +
-        joinShort(a.buried.map((e) => e.label + ' — ' + ACCESS_KIND_TR[accessKind(e)]), 4) +
-        ')',
+        { key: 'drc.msg.net-single-access-point', vars: { point: target.label,
+          buried: { $join: a.buried.map(endWithKind), max: 4 } } },
         entityRefOf(target),
         target.refDes,
-        'Süreklilik ölçümü iki nokta ister. Ağın karşı ucunu da bir konektör kavitesine ' +
-        'veya terminale çıkarın; çıkaramıyorsanız bu ağı test planında "ölçülemez" olarak işaretleyin.');
+        { key: 'drc.hint.net-single-access-point' });
     });
   };
 
@@ -1311,14 +1660,12 @@
       if (a.access.length >= 2) return;   /* iki erişim noktası var: düz ölçüm mümkün */
       const target = a.access[0] || a.component[0];
       add('net-behind-component',
-        'Bu ağın karşı ucu ' + joinShort(a.component.map((e) => e.label), 3) +
-        ' eleman bacağında; erişim noktası sayısı ' + a.access.length +
-        ' (' + net.label + ')',
+        { key: 'drc.msg.net-behind-component', vars: {
+          list: joinShort(a.component.map((e) => e.label), 3),
+          n: a.access.length, net: net.label } },
         entityRefOf(target),
         target ? target.refDes : '',
-        'Ölçüm elemanın kendi karakteristiğinden (diyot yön/ileri gerilim, direnç değeri, ' +
-        'sigorta) geçer. Test cihazında düz süreklilik yerine eleman testi tanımlayın; ' +
-        'beklenen değer eleman veri sayfasından alınmalıdır.');
+        { key: 'drc.hint.net-behind-component' });
     });
   };
 
@@ -1345,12 +1692,11 @@
       if (reported.has(l.wire.id)) return;
       reported.add(l.wire.id);
       add('shield-no-test-access',
-        l.label + ': ekran sonlandırması (' + joinShort(terms.map((e) => e.label), 2) +
-        ') tamamen demetin içinde kalan bir ağa gidiyor; ekran sürekliliği test cihazından ölçülemez',
+        { key: 'drc.msg.shield-no-test-access', vars: { wire: l.label,
+          terms: joinShort(terms.map((e) => e.label), 2) } },
         { kind: 'wire', refId: l.wire.id },
         l.label,
-        'Ekran sonlandırma ağına erişilebilir bir uç ekleyin (konektör gövde pini, ' +
-        'topraklama saplaması ya da serbest uç terminali) ki ekran sürekliliği sınanabilsin.');
+        { key: 'drc.hint.shield-no-test-access' });
     });
   };
 
@@ -1368,12 +1714,12 @@
         if (seen.has(k)) return;
         seen.add(k);
         add('test-point-unnamed',
-          (noRefDes ? 'Ref Des boş' : 'Pin numarası boş') + ': ' + e.label +
-          ' erişim noktası test cihazı nokta listesinde adreslenemez',
+          { key: 'drc.msg.test-point-unnamed', vars: {
+            reason: { key: noRefDes ? 'drc.tp.noRefDes' : 'drc.tp.noPinNum' },
+            point: e.label } },
           entityRefOf(e),
           e.refDes,
-          'Varlığa bir Ref Des (ör. J1) ve konektör pinlerine numara verin; ' +
-          'otomatik test programı noktaları bu adreslerle tanır.');
+          { key: 'drc.hint.test-point-unnamed' });
       });
     });
   };
@@ -1388,10 +1734,10 @@
       const used = entries.filter((e) => e.end.pin && !e.end.pin.isShell).length;
       if (used <= cavities) return;
       add('cavity-overflow',
-        refDesOf(c) + ': ' + cavities + ' kaviteli konektörde ' + used + ' bağlantı var',
+        { key: 'drc.msg.cavity-overflow', vars: { refDes: refDesOf(c), cavities: cavities, used: used } },
         { kind: 'connector', refId: c.id },
         refDesOf(c),
-        'Konektörün kavite sayısını artırın veya fazla bağlantıları başka bir konektöre/ek noktasına taşıyın.');
+        { key: 'drc.hint.cavity-overflow' });
     });
   };
 
@@ -1406,11 +1752,11 @@
       const qty = toNum(plug.qty);
       if (qty !== null && qty >= free.length) return;
       add('sealing-plug-missing',
-        refDesOf(c) + ': ' + free.length + ' boş kavite var, tanımlı sızdırmazlık tıpası adedi ' +
-        (qty === null ? 'girilmemiş' : qty),
+        { key: 'drc.msg.sealing-plug-missing', vars: { refDes: refDesOf(c), free: free.length,
+          qty: (qty === null ? { key: 'drc.val.notEntered' } : qty) } },
         { kind: 'connector', refId: c.id },
         refDesOf(c),
-        'Aksesuarlar bölümünde sızdırmazlık tıpası adedini en az ' + free.length + ' yapın ve parça numarasını girin.');
+        { key: 'drc.hint.sealing-plug-missing', vars: { free: free.length } });
     });
   };
 
@@ -1427,10 +1773,11 @@
         seen.forEach((pins, label) => {
           if (pins.length < 2) return;
           add('pin-label-duplicate',
-            refDesOf(o) + ': "' + pinNum(pins[0]) + '" pin etiketi ' + pins.length + ' kez kullanılmış',
+            { key: 'drc.msg.pin-label-duplicate', vars: { refDes: refDesOf(o),
+              label: pinNum(pins[0]), n: pins.length } },
             { kind: kind, refId: o.id, pinId: pins[1].id },
             refDesOf(o),
-            'Yinelenen pin etiketlerini benzersiz yapın; numaralandırma şemasını yeniden uygulamak da düzeltir.');
+            { key: 'drc.hint.pin-label-duplicate' });
         });
       });
     };
@@ -1454,12 +1801,14 @@
 
     seen.forEach((items) => {
       if (items.length < 2) return;
-      const kinds = items.map((i) => kindLabel(i.kind));
+      /* Varlık türü adları çevrilebilir; liste $join ile taşınır. */
+      const kinds = items.map((i) => ({ key: 'drc.kind.' + i.kind }));
       add('refdes-duplicate',
-        '"' + refDesOf(items[0].obj) + '" Ref Des ' + items.length + ' varlıkta kullanılmış (' + joinShort(kinds, 5) + ')',
+        { key: 'drc.msg.refdes-duplicate', vars: { refDes: refDesOf(items[0].obj),
+          n: items.length, kinds: { $join: kinds, max: 5 } } },
         { kind: items[1].kind, refId: items[1].obj.id },
         refDesOf(items[0].obj),
-        'Referans tanımlayıcıları benzersiz yapın; aksi hâlde malzeme listesi ve test planı satırları karışır.');
+        { key: 'drc.hint.refdes-duplicate' });
     });
   };
 
@@ -1481,10 +1830,10 @@
       const needs = shieldedAt.has(c.id) || (shell.present && shell.groundable) || sealedHousing;
       if (!needs) return;
       add('backshell-missing',
-        refDesOf(c) + ': ekranlı/sızdırmaz konektörde backshell tanımlı değil',
+        { key: 'drc.msg.backshell-missing', vars: { refDes: refDesOf(c) } },
         { kind: 'connector', refId: c.id },
         refDesOf(c),
-        'Aksesuarlar bölümünde uygun bir backshell seçin (ekran sonlandırması için EMI bantlı tip önerilir).');
+        { key: 'drc.hint.backshell-missing' });
     });
   };
 
@@ -1549,13 +1898,12 @@
        * eksik olan doğrulanabilirliktir. */
       const pn = String((c.partNumber == null ? '' : c.partNumber)).trim();
       add('library-link-missing',
-        refDesOf(c) + ': konektör kütüphane kaydına bağlı değil — parça tanımsız' +
-        (pn ? ' (parça numarası elle girilmiş: ' + pn + ')' : ', parça numarası da boş'),
+        pn
+          ? { key: 'drc.msg.library-link-missing.withPn', vars: { refDes: refDesOf(c), pn: pn } }
+          : { key: 'drc.msg.library-link-missing.noPn', vars: { refDes: refDesOf(c) } },
         { kind: 'connector', refId: c.id },
         refDesOf(c),
-        'Denetçideki "Kütüphane Kaydı" alanından parçayı seçin veya kütüphaneye ekleyin. ' +
-        'Kayıt olmadan kavite/insert boyutu denetimi ve karşılık konektör satırı sessizce ' +
-        'çalışmaz; elle girilen numara da hiçbir katalogla doğrulanmaz.');
+        { key: 'drc.hint.library-link-missing' });
     });
   };
 
@@ -1565,10 +1913,10 @@
       if (!c || !c.id) return;
       if (hasText(c.partNumber)) return;
       add('part-number-missing',
-        refDesOf(c) + ': konektörün parça numarası girilmemiş — malzeme listesinde tanımsız kalem',
+        { key: 'drc.msg.part-number-missing.connector', vars: { refDes: refDesOf(c) } },
         { kind: 'connector', refId: c.id },
         refDesOf(c),
-        'Konektörün parça numarasını girin ya da kütüphane kaydını seçin; seçim numarayı da getirir.');
+        { key: 'drc.hint.part-number-missing.connector' });
     });
 
     /* --- 2. Aksesuarlar: konektör başına TEK bulgu ---
@@ -1584,12 +1932,11 @@
       });
       if (!miss.length) return;
       add('part-number-missing',
-        refDesOf(c) + ': ' + miss.length + ' aksesuarın parça numarası boş (' +
-        miss.map((d) => d.tr).join(', ') + ')',
+        { key: 'drc.msg.part-number-missing.accessories', vars: { refDes: refDesOf(c),
+          n: miss.length, list: miss.map((d) => ({ key: 'drc.acc.' + d.key })) } },
         { kind: 'connector', refId: c.id },
         refDesOf(c),
-        'Aksesuarlar bölümünde bu kalemlerin parça numarasını girin; her biri malzeme ' +
-        'listesinde ayrı bir sipariş satırıdır ve numarasız sipariş edilemez.');
+        { key: 'drc.hint.part-number-missing.accessories' });
     });
 
     /* --- 3. Terminal / ek noktası / hat üstü eleman --- */
@@ -1598,16 +1945,19 @@
       if (want && !want(o)) return;
       if (hasText(o.partNumber)) return;
       add('part-number-missing',
-        refDesOf(o) + ': ' + what + ' parça numarası girilmemiş — malzeme listesinde tanımsız kalem',
+        { key: 'drc.msg.part-number-missing.entity', vars: { refDes: refDesOf(o),
+          what: { key: what } } },
         { kind: kind, refId: o.id },
         refDesOf(o),
-        'Parça numarasını denetçiden girin; numarasız kalem tedarik listesine boş gider.');
+        { key: 'drc.hint.part-number-missing.entity' });
     });
-    scan('terminal', ctx.terminals, null, 'terminalin');
+    /* `what` artık metin değil ANAHTAR: "terminalin" tamlaması İngilizcede
+     * başka yere düşer, bu yüzden parça da çevrilebilir olmalıdır. */
+    scan('terminal', ctx.terminals, null, 'drc.what.terminal');
     /* Yalnızca BOM satırı üreten düğümler: dallanma / topraklama / ekran
      * bağlantı noktası sipariş kalemi değildir. */
-    scan('node', ctx.nodes, (n) => n.type === 'splice' || n.type === 'junction', 'ek noktasının');
-    scan('component', ctx.components, null, 'hat üstü elemanın');
+    scan('node', ctx.nodes, (n) => n.type === 'splice' || n.type === 'junction', 'drc.what.node');
+    scan('component', ctx.components, null, 'drc.what.component');
   };
 
   /* ---------------- TOPOLOJİ ---------------- */
@@ -1620,10 +1970,11 @@
       if (!o || !o.id) return;
       if (entityConnectionCount(ctx, kind, o.id) > 0) return;
       add('entity-unconnected',
-        kindLabel(kind) + ' ' + refDesOf(o) + ' hiçbir kabloya bağlı değil',
+        { key: 'drc.msg.entity-unconnected', vars: { kind: { key: 'drc.kind.' + kind },
+          refDes: refDesOf(o) } },
         { kind: kind, refId: o.id },
         refDesOf(o),
-        'Varlığı devreye bağlayın veya kullanılmıyorsa çizimden silin.');
+        { key: 'drc.hint.entity-unconnected' });
     });
     scan('connector', ctx.connectors);
     scan('terminal', ctx.terminals);
@@ -1716,14 +2067,12 @@
     groups.slice(1).forEach((g) => {
       const target = g.entities[0] || null;
       add('harness-split',
-        'Proje tek parça değil: ' + groups.length + ' ayrı demete ayrılmış. ' +
-        'Bu kopuk grupta ' + g.size + ' varlık var (' + joinShort(g.refDesList, 6) + '). ' +
-        'En büyük demet ' + main.size + ' varlık içeriyor (' + joinShort(main.refDesList, 6) + ').',
+        { key: 'drc.msg.harness-split', vars: { groups: groups.length, size: g.size,
+          list: joinShort(g.refDesList, 6), mainSize: main.size,
+          mainList: joinShort(main.refDesList, 6) } },
         target ? { kind: target.kind, refId: target.refId } : null,
         target ? target.refDes : '',
-        'Bu grubu bir kabloyla ana demete bağlayın ya da ayrı bir proje olarak kaydedin. ' +
-        'Henüz ana demete bağlanmamış hazır kablaj takımı eklediyseniz bu uyarı beklenen davranıştır ' +
-        've çalışmanızı engellemez.');
+        { key: 'drc.hint.harness-split' });
     });
   };
 
@@ -1734,10 +2083,10 @@
       const cnt = entityConnectionCount(ctx, 'node', n.id);
       if (cnt >= 2) return;
       add('splice-underused',
-        refDesOf(n) + ': ek noktasında ' + cnt + ' bağlantı var (en az 2 olmalı)',
+        { key: 'drc.msg.splice-underused', vars: { refDes: refDesOf(n), n: cnt } },
         { kind: 'node', refId: n.id },
         refDesOf(n),
-        'Ek noktasına birleşmesi gereken kabloları bağlayın veya gereksizse noktayı silin.');
+        { key: 'drc.hint.splice-underused' });
     });
   };
 
@@ -1748,10 +2097,11 @@
       const len = toNum(l.wire.lengthMm);
       if (len !== null && len > 0) return;
       add('length-missing',
-        l.label + ': kablo uzunluğu ' + (len === null ? 'tanımsız' : len + ' mm'),
+        { key: 'drc.msg.length-missing', vars: { wire: l.label,
+          len: (len === null ? { key: 'drc.val.undefined' } : { key: 'drc.val.mm', vars: { n: len } }) } },
         { kind: 'wire', refId: l.wire.id },
         l.label,
-        'Kablonun uzunluğunu mm cinsinden girin; uzunluk olmadan kesim listesi ve malzeme miktarı hesaplanamaz.');
+        { key: 'drc.hint.length-missing' });
     });
   };
 
@@ -1774,29 +2124,71 @@
       lens.sort((x, y) => x - y);
       const l = items[0].link;
       add('length-inconsistent',
-        l.a.refDes + ' ↔ ' + l.b.refDes + ' arasındaki ' + items.length +
-        ' kablonun uzunlukları farklı: ' + lens.join(' / ') + ' mm',
+        { key: 'drc.msg.length-inconsistent', vars: { a: l.a.refDes, b: l.b.refDes,
+          n: items.length, lens: lens.join(' / ') } },
         { kind: 'wire', refId: l.wire.id },
         l.a.refDes + '↔' + l.b.refDes,
-        'Aynı yolu izleyen kabloları en uzun değere (' + lens[lens.length - 1] + ' mm) eşitleyin.');
+        { key: 'drc.hint.length-inconsistent', vars: { max: lens[lens.length - 1] } });
     });
   };
 
   /* ================= Denetim girişi ================= */
 
-  function makeAdder(findings) {
+  /* Bir mesaj tanımı (string ya da { key, vars }) → hazır metin.
+   * String geçilirse olduğu gibi döner: eski çağrı biçimi kırılmaz. */
+  function renderMsg(m, lang) {
+    if (m == null) return '';
+    if (typeof m === 'string') return m;
+    if (typeof m.key === 'string') return TX(m.key, lang, m.vars);
+    return String(m);
+  }
+
+  /* Bulgu üretici.
+   *
+   * message / hint parametreleri artık { key, vars } TAŞIYABİLİR. Bulgu her
+   * iki biçimi de saklar:
+   *   f.message / f.hint  → HAZIR METİN (lang dilinde) — eski tüketiciler için
+   *   f.msg / f.hintMsg   → { key, vars } — dilden bağımsız kaynak; başka bir
+   *                         dilde yeniden kurmak isteyen buradan kurar
+   * Çağrı yeri düz metin verdiyse f.msg null olur (dönüştürülmemiş kalıntı
+   * olduğu buradan anlaşılır — sessizce "çevrildi" görünmez). */
+  function makeAdder(findings, lang) {
     return function (ruleId, message, entity, refDes, hint) {
       const r = RULE_BY_ID[ruleId];
       findings.push({
         ruleId: ruleId,
         severity: r ? r.severity : 'info',
         category: r ? r.category : '',
-        message: message,
+        message: renderMsg(message, lang),
+        msg: (message && typeof message === 'object' && message.key) ? message : null,
         entity: entity || null,
         refDes: refDes || '',
-        hint: hint || ''
+        hint: renderMsg(hint, lang),
+        hintMsg: (hint && typeof hint === 'object' && hint.key) ? hint : null
       });
     };
+  }
+
+  /* Bir bulgunun metinlerini BAŞKA bir dilde kur.
+   *
+   * Anahtar taşımayan (henüz dönüştürülmemiş ya da dışarıdan gelen) bulgu için
+   * mevcut metin AYNEN döner: yanlış dilde bir cümle, boş bir cümleden iyidir. */
+  function findingText(f, lang) {
+    if (!f) return { message: '', hint: '' };
+    return {
+      message: f.msg ? TX(f.msg.key, lang, f.msg.vars) : (f.message || ''),
+      hint: f.hintMsg ? TX(f.hintMsg.key, lang, f.hintMsg.vars) : (f.hint || '')
+    };
+  }
+
+  /* Bulgu listesinin KOPYASINI istenen dilde döner. Özgün liste değişmez:
+   * aynı denetim sonucu hem Türkçe ekranda hem İngilizce belgede kullanılabilsin
+   * diye — tek listeyi yerinde çevirmek ikisinden birini bozardı. */
+  function localize(findings, lang) {
+    return (findings || []).map((f) => {
+      const t = findingText(f, lang);
+      return Object.assign({}, f, { message: t.message, hint: t.hint });
+    });
   }
 
   function sortFindings(findings) {
@@ -1816,12 +2208,17 @@
    *   only / rules : yalnızca bu kural kimlikleri çalıştırılır
    *   skip         : bu kural kimlikleri atlanır
    *   bundled      : akım denetimi demet içi (bundled) değerlere göre yapılır
+   *   lang         : f.message / f.hint alanlarının HAZIR METİN dili.
+   *                  VARSAYILAN 'tr' — bugünkü davranış birebir korunur ve
+   *                  mevcut çağıranların hiçbiri değişmek zorunda kalmaz.
+   *                  Dil bir denetim SONUCUNU değiştirmez; yalnızca sunumu.
    */
   function check(state, opts) {
     opts = opts || {};
+    const lang = (opts.lang === 'en') ? 'en' : 'tr';
     const ctx = buildContext(state, opts);
     const findings = [];
-    const add = makeAdder(findings);
+    const add = makeAdder(findings, lang);
     const only = toSet(opts.only || opts.rules);
     const skip = toSet(opts.skip);
 
@@ -1833,12 +2230,19 @@
       try {
         fn(ctx, add);
       } catch (e) {
-        /* Bir kuralın hatası tüm denetimi durdurmamalı. */
+        /* Bir kuralın hatası tüm denetimi durdurmamalı. Bu bulgu da anahtar
+         * taşır: kural adı iç içe çözülür, hata metni değişkendir (çevrilmez —
+         * altyapının ürettiği ham metindir). */
+        const failMsg = {
+          key: 'drc.ruleFailed',
+          vars: { rule: { key: 'drc.rule.' + r.id }, err: (e && e.message) || String(e) }
+        };
+        const failHint = { key: 'drc.ruleFailed.hint' };
         findings.push({
           ruleId: r.id, severity: 'warning', category: r.category,
-          message: r.tr + ' kuralı çalıştırılamadı: ' + ((e && e.message) || e),
+          message: renderMsg(failMsg, lang), msg: failMsg,
           entity: null, refDes: '',
-          hint: 'Bu kural atlandı; proje verisinde beklenmeyen bir alan olabilir.'
+          hint: renderMsg(failHint, lang), hintMsg: failHint
         });
       }
     });
@@ -1855,9 +2259,12 @@
 
   function ruleById(id) { return RULE_BY_ID[id] || null; }
 
-  function categoryLabel(id) {
+  /* lang isteğe bağlı: verilmezse Türkçe. Eski tek parametreli çağrılar
+   * (ui/drc.js, ui/cirris.js) aynen çalışır. */
+  function categoryLabel(id, lang) {
     const c = CATEGORIES.find((x) => x.id === id);
-    return c ? c.tr : (id || '');
+    if (!c) return id || '';
+    return TX('drc.cat.' + id, lang || 'tr');
   }
 
   /* Elektriksel ağların listesi — DIŞARIYA AÇILIR (core/cirris.js kullanır).
@@ -1873,9 +2280,142 @@
     return netsOf(buildContext(state, opts || {}));
   }
 
+  /* ================= Etiket sözlüğünün tamamlanması =================
+   *
+   * Kural adları, kategori adları, aksesuar adları, uç sınıfları ve varlık
+   * türleri BU DOSYADA (ya da HSchema'da) ZATEN Türkçe olarak tanımlı. Aynı
+   * metni sözlüğe ikinci kez YAZMAK yerine, sözlüğün Türkçe tarafı bu
+   * tanımlardan ÜRETİLİR; yalnızca İngilizce karşılıklar elle yazılır.
+   *
+   * NEDEN: aynı metnin iki kopyası kaçınılmaz olarak ayrışır — kural adı
+   * değişir, sözlükteki eski ad ekranda kalır ve kimse fark etmez. Tek kaynak
+   * RULES/CATEGORIES dizileridir; sözlük onların bir görünümüdür.
+   *
+   * Anahtar kümesi denetimi (tests/i18n-test.js) yine çalışır: bir kurala
+   * İngilizce ad yazılmayı unutulursa 'en' tarafında o anahtar EKSİK kalır ve
+   * test bunu yakalar. */
+  const RULE_EN = {
+    'pin-multi-wire': 'More than one wire connected to the same pin',
+    'pin-unused': 'Unconnected pin / empty cavity',
+    'wire-dangling-end': 'Wire end points to an invalid entity or pin',
+    'wire-duplicate': 'Duplicate wire between the same two points',
+    'wire-self-loop': 'Both ends of a wire on the same point',
+    'net-power-ground-short': 'Power and ground on the same electrical net — short circuit',
+    'contact-awg-mismatch': 'Contact size incompatible with the wire AWG',
+    'contact-size-missing': 'Contact size not defined on a loaded pin',
+    'contact-pn-missing': 'Contact part number is empty',
+    'cavity-contact-size-mismatch': 'Contact size does not match the size the cavity accepts',
+    'cavity-size-capacity': 'More contacts of one size than the insert has cavities',
+    'current-over-awg': 'Wire current exceeds the AWG carrying capacity',
+    'current-over-contact': 'Wire current exceeds the current limit of the contact size',
+    'net-voltage-conflict': 'Different voltage levels on the same electrical net',
+    'wire-voltage-over-cable': 'Wire voltage exceeds the cable insulation rating',
+    'net-awg-mismatch': 'Widely different conductor gauges on the same electrical net',
+    'splice-current-imbalance': 'Current in and out of a splice does not balance',
+    'shield-not-terminated': 'Shield of a shielded wire is not terminated at any end',
+    'shell-pin-no-shell': 'Connection to the shell (SH) pin of a connector without a shell',
+    'net-power-to-ground-point': 'Supply line bonded to a shell, a shield or a ground stud',
+    'net-multiple-ground-points': 'One electrical net bonded to several ground studs (ground loop)',
+    'cavity-overflow': 'More connections than cavities on a connector',
+    'sealing-plug-missing': 'Sealing plug quantity missing or not defined for the empty cavities',
+    'pin-label-duplicate': 'Duplicate pin label on the same connector',
+    'refdes-duplicate': 'The same Ref Des used on more than one entity',
+    'backshell-missing': 'Backshell not defined on a shielded / sealed connector',
+    'library-link-missing': 'Connector not linked to a library record — part unidentified',
+    'part-number-missing': 'Part number of an order item is not entered',
+    'entity-unconnected': 'Entity not connected to any wire',
+    'harness-split': 'Project is not a single harness — disconnected bundles exist',
+    'splice-underused': 'Fewer than two connections at a splice',
+    'length-missing': 'Wire with zero or undeclared length',
+    'length-inconsistent': 'Wires between the same two points have different lengths',
+    'net-no-access-point': 'No end of the net is accessible — cannot be tested',
+    'net-single-access-point': 'The net has a single access point — continuity cannot be measured',
+    'net-behind-component': 'The far end of the net sits behind an in-line component',
+    'shield-no-test-access': 'Shield is terminated but its termination net has no access point',
+    'test-point-unnamed': 'Access point has no Ref Des or pin number — cannot be addressed in the test list'
+  };
+
+  const CATEGORY_EN = {
+    electrical: 'Electrical',
+    contact: 'Contact / Crimp',
+    current: 'Current / Voltage',
+    shield: 'Shield / Grounding',
+    connector: 'Connector',
+    library: 'Library / Part Definition',
+    topology: 'Topology',
+    length: 'Length',
+    testability: 'Testability'
+  };
+
+  const ACCESS_KIND_EN = {
+    connector: 'connector cavity',
+    terminal: 'free-end terminal',
+    ground: 'ground stud',
+    breakout: 'breakout point (continues)',
+    component: 'in-line component leg',
+    buried: 'buried junction'
+  };
+
+  const ACCESSORY_EN = {
+    boot: 'Boot',
+    backshell: 'Backshell',
+    dustCover: 'Dust cover',
+    lockRing: 'Lock ring',
+    jamNut: 'Jam nut',
+    grommet: 'Grommet',
+    sealingPlug: 'Cavity plug'
+  };
+
+  RULES.forEach((r) => {
+    TEXT.tr['drc.rule.' + r.id] = r.tr;
+    if (RULE_EN[r.id]) TEXT.en['drc.rule.' + r.id] = RULE_EN[r.id];
+  });
+  CATEGORIES.forEach((c) => {
+    TEXT.tr['drc.cat.' + c.id] = c.tr;
+    if (CATEGORY_EN[c.id]) TEXT.en['drc.cat.' + c.id] = CATEGORY_EN[c.id];
+  });
+  Object.keys(ACCESS_KIND_TR).forEach((k) => {
+    TEXT.tr['drc.access.' + k] = ACCESS_KIND_TR[k];
+    if (ACCESS_KIND_EN[k]) TEXT.en['drc.access.' + k] = ACCESS_KIND_EN[k];
+  });
+  /* accessKind() geçersiz uç için 'invalid' döndürebilir; ACCESS_KIND_TR'de
+   * karşılığı YOKTUR (o tablo yalnızca geçerli uçları sınıflar) ve eskiden
+   * mesaja "undefined" olarak basılırdı. Anahtarı burada tanımlıyoruz —
+   * kullanıcıya "undefined" göstermek çeviri kusurundan beterdir. */
+  TEXT.tr['drc.access.invalid'] = 'geçersiz uç';
+  TEXT.en['drc.access.invalid'] = 'invalid end';
+  ACCESSORY_DEFS.forEach((d) => {
+    TEXT.tr['drc.acc.' + d.key] = d.tr;
+    if (ACCESSORY_EN[d.key]) TEXT.en['drc.acc.' + d.key] = ACCESSORY_EN[d.key];
+  });
+  /* Varlık türü adları HSchema'da; iki dili de oradan alırız (bkz.
+   * HSchema.KIND_LABELS / KIND_LABELS_EN). HSchema yüklü değilse bu anahtarlar
+   * hiç oluşmaz ve iki dilde de eksik olur — parite bozulmaz. */
+  if (typeof HSchema !== 'undefined' && HSchema.KIND_LABELS) {
+    Object.keys(HSchema.KIND_LABELS).forEach((k) => {
+      TEXT.tr['drc.kind.' + k] = HSchema.KIND_LABELS[k];
+      TEXT.en['drc.kind.' + k] = (HSchema.KIND_LABELS_EN && HSchema.KIND_LABELS_EN[k]) || HSchema.KIND_LABELS[k];
+    });
+  }
+
+  /* Sözlük ancak ÜRETİLEN anahtarlar da eklendikten SONRA kaydedilir; yükleme
+   * anında kaydetmenin gerekçesi için bkz. pdf-template.js ensureRegistered. */
+  ensureRegistered();
+
+  /* Kural / kategori adı, belirtilen dilde. lang verilmezse Türkçe —
+   * categoryLabel'ın ESKİ imzası (tek parametre) böylece korunur; ui/drc.js ve
+   * ui/cirris.js değişmeden çalışmayı sürdürür. */
+  function ruleLabel(id, lang) {
+    const r = RULE_BY_ID[id];
+    if (!r) return id || '';
+    return TX('drc.rule.' + id, lang || 'tr');
+  }
+
   window.HDrc = {
     RULES, CATEGORIES, AMPACITY, ACCESS_KIND_TR, ACCESSORY_DEFS,
     check, checkRule, ruleById, categoryLabel, ampacity, harnessGroups,
-    nets, accessKind, isAccessPoint, netAccess
+    nets, accessKind, isAccessPoint, netAccess,
+    /* --- Çeviri arayüzü (2. aşamada arayüz buraya bağlanacak) --- */
+    ruleLabel, findingText, localize, TEXT
   };
 })();

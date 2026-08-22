@@ -8,7 +8,11 @@ const suites = ['model-test.js', 'numbering-test.js', 'face-test.js', 'assembly-
   /* v2.14.0 — kütüphane verisi ve kanvas düzenleme */
   'libdata-connectors-test.js', 'libdata-contacts-test.js', 'libdata-cables-test.js',
   'libdata-inserts-test.js', 'libdata-backshells-test.js',
-  'connectorfit-test.js', 'canvasedit-test.js', 'undefpart-test.js'];
+  'connectorfit-test.js', 'canvasedit-test.js', 'undefpart-test.js',
+  /* v2.14.0 — menü birleştirme, sayfa menüsü ve kısayollar */
+  'menubridge-test.js',
+  /* v2.15.0 — ortogonal kablo güzergâhı ve ara noktalar */
+  'wireroute-test.js'];
 let failed = 0;
 
 suites.forEach((s) => {

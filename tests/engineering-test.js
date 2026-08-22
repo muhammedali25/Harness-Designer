@@ -281,9 +281,13 @@ t('sivil aileler kütüphanede', () => {
     .forEach((f) => ok(fams.indexOf(f) >= 0, f + ' ailesi yok'));
 });
 t('USB ve RJ45 kayıtları doğru kavite sayısıyla uygulanır', () => {
+  /* Konektör kaydın kavite sayısıyla KURULUR, applyToConnector'a resize
+     ettirilmez: o fonksiyon artık pin sayısına dokunmuyor (veri kaybı kapısını
+     atlıyordu; gerekçe data/library.js içinde, bekçi test model-test.js'te).
+     Bu sınamanın konusu kavite ETİKETLERİ ve yerleşimin doğru üretilmesi. */
   [['usb-a', 4], ['usb-c', 24], ['rj45', 8], ['iec-c13', 3], ['xlr3', 3]].forEach(([id, n]) => {
     const s = HSchema.createEmpty();
-    const c = HSchema.addConnector(s, { pinCount: 2 });
+    const c = HSchema.addConnector(s, { pinCount: n });
     HLibrary.applyToConnector(c, HLibrary.findById(id));
     eq(HSchema.signalPins(c).length, n, id + ' kavite sayısı');
   });
@@ -302,7 +306,8 @@ t('klemenslerde gövde yok, USB/RJ45-STP gövdeli', () => {
 });
 t('özel etiketli kayıtlar doğru pin adlarını verir', () => {
   const s = HSchema.createEmpty();
-  const c = HSchema.addConnector(s, { pinCount: 2 });
+  /* IEC C13 üç kaviteli (L / N / PE); konektör o sayıyla kurulur. */
+  const c = HSchema.addConnector(s, { pinCount: 3 });
   HLibrary.applyToConnector(c, HLibrary.findById('iec-c13'));
   const nums = HSchema.signalPins(c).map((p) => p.num);
   ok(nums.indexOf('L') >= 0 && nums.indexOf('PE') >= 0, 'L/N/PE etiketleri yok: ' + nums.join(','));

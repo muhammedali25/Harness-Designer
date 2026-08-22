@@ -194,15 +194,17 @@ t('D38999 kaydı MIL harf numaralandırması uygular', () => {
 });
 t('D-Sub kaydı sayısal numaralandırma uygular', () => {
   const s = HSchema.createEmpty();
-  const c = HSchema.addConnector(s, { pinCount: 4 });
+  /* Pin sayısı hedefte kurulur: applyToConnector artık pin sayısına dokunmuyor
+     (gerekçe data/library.js içinde ve model-test.js'teki bekçi testte). */
+  const c = HSchema.addConnector(s, { pinCount: 9 });
   HLibrary.applyToConnector(c, HLibrary.findById('dsub-9'));
   eq(c.numbering.scheme, 'numeric');
   deq(HSchema.signalPins(c).map((p) => p.num).slice(0, 3), ['1', '2', '3']);
-  eq(HSchema.signalPins(c).length, 9, 'sabit pin sayısı uygulanmadı');
+  eq(HSchema.signalPins(c).length, 9, 'pin sayısı bozuldu');
 });
 t('koaksiyel kaydı özel etiket kullanır', () => {
   const s = HSchema.createEmpty();
-  const c = HSchema.addConnector(s, { pinCount: 4 });
+  const c = HSchema.addConnector(s, { pinCount: 1 });
   HLibrary.applyToConnector(c, HLibrary.findById('sma'));
   eq(HSchema.signalPins(c).length, 1);
   eq(HSchema.signalPins(c)[0].num, 'C');

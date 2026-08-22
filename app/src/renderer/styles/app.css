@@ -75,8 +75,6 @@ button { font-family: inherit; }
 .btn .icn, .tbtn .icn { opacity: 0.85; }
 .btn:hover .icn, .tbtn:hover .icn { opacity: 1; }
 .btn.icon .icn, .tbtn.icon .icn { width: 18px; height: 18px; }
-.tab-btn .icn { width: 16px; height: 16px; opacity: 0.7; transition: opacity var(--speed) var(--ease); }
-.tab-btn:hover .icn, .tab-btn.active .icn { opacity: 1; }
 .dropdown-item .icn { width: 16px; height: 16px; opacity: 0.7; }
 .insp-section-head .icn { width: 15px; height: 15px; opacity: 0.6; }
 
@@ -88,42 +86,26 @@ button { font-family: inherit; }
 }
 .dropdown-menu .dropdown-item { gap: 10px; padding: 8px 10px; }
 
-/* ================= Sekmeler ================= */
-
-#tabbar { display: flex; background: var(--bg-tabbar); padding: 0 10px; position: relative; }
-.tab-btn {
-  display: inline-flex; align-items: center; gap: 7px;
-  background: transparent; border: none; color: var(--fg-topbar-muted);
-  padding: 11px 16px; cursor: pointer; font-size: 12.5px;
-  border-bottom: 2px solid transparent; position: relative;
-  transition: color var(--speed) var(--ease);
-}
-.tab-btn:hover { color: var(--fg-topbar); }
-.tab-btn.active { color: var(--fg-topbar); font-weight: 600; }
-
-/* Sekme başlığındaki BETA rozeti.
+/* ================= BETA rozeti =================
  *
- * Sekme adının PARÇASI değil, yanına iliştirilen bir işarettir: metne
- * "(BETA)" diye yazılsaydı sekme adı uzar ve sekme çubuğunun hizası
- * bozulurdu; ayrıca özellik doğrulandığında adı düzeltmek gerekirdi.
- * Rozet ayrı bir düğüm olduğu için o gün silinmesi yeter.
+ * Sayfa adının PARÇASI değil, yanına iliştirilen bir işarettir: metne
+ * "(BETA)" diye yazılsaydı ad uzar ve menü satırının hizası bozulurdu;
+ * ayrıca özellik doğrulandığında adı düzeltmek gerekirdi. Rozet ayrı bir
+ * düğüm olduğu için o gün silinmesi yeter.
  *
- * Rengi danger'dır, sayfa afişiyle aynı: kullanıcı sekmede gördüğü işaretin
+ * Rengi danger'dır, sayfa afişiyle aynı: kullanıcı menüde gördüğü işaretin
  * karşılığını sayfanın en üstünde AYNI renkte bulur.
  *
- * `.tab-btn` bir flex kutudur ve `gap` uygular; rozetin kendi margin'i yoktur.
- * app.js'in applyIcons'ı simgeyi BAŞA ekler (prepend), bu yüzden sondaki
- * rozet yerinde kalır. */
+ * NEREDE DURUYOR: sekme çubuğu kaldırıldı, on sayfa üst menüdeki "Sayfa"
+ * açılır listesine taşındı; rozet artık oradaki Cirris satırında ve menü
+ * düğmesinde görünür. `.dropdown-item` bir flex kutudur ve `gap` uygular,
+ * rozetin kendi margin'i yoktur. app.js'in applyIcons'ı simgeyi BAŞA ekler
+ * (prepend), bu yüzden sondaki rozet yerinde kalır. */
 .beta-badge {
   font-size: 9px; font-weight: 700; letter-spacing: 0.5px; line-height: 1;
   padding: 2px 4px; border-radius: 3px;
   background: var(--danger-soft); color: var(--danger);
   border: 1px solid var(--danger);
-}
-#tabIndicator {
-  position: absolute; bottom: 0; height: 2.5px; background: var(--accent);
-  border-radius: 2px 2px 0 0; transition: left 240ms var(--ease), width 240ms var(--ease);
-  pointer-events: none;
 }
 
 /* ================= İçerik ================= */
@@ -212,6 +194,34 @@ button { font-family: inherit; }
 }
 .ctx-menu .dropdown-item { flex-direction: column; align-items: flex-start; gap: 2px; }
 .ctx-item-hint { font-size: 10.5px; color: var(--fg-faint); }
+
+/* --- Menü satırı simgeleri ---
+ *
+ * Komut satırları (.ctx-row) YATAY akar: solda sabit genişlikte simge sütunu,
+ * sağda metin sütunu (etiket + ipucu alt alta). Alt sayfa satırları (katalog,
+ * tip listesi, ‹ Geri) bu sınıfı ALMAZ ve eski dikey düzenlerinde kalır —
+ * onlar komut değil gezinmedir ve simge sütunu yalnızca yer yerdi.
+ *
+ * SÜTUN, SİMGE OLMASA DA VARDIR: simgesiz satırların metni aynı yerden
+ * başlasın diye. Aksi hâlde liste tırtıklı görünür. */
+.ctx-menu .dropdown-item.ctx-row {
+  flex-direction: row; align-items: flex-start; gap: 9px;
+}
+.ctx-icon {
+  flex: 0 0 16px; width: 16px; height: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-top: 1px;
+}
+/* min-width:0 ZORUNLU: flex çocuğu varsayılan olarak içeriğinden daralmaz;
+ * onsuz uzun etiketler ("Hazır Kablaj Ekle — başka kablo…") satırı taşırır
+ * ve simgeyi dışarı iterdi. */
+.ctx-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.ctx-label { overflow-wrap: anywhere; }
+/* Simge satır metniyle aynı rengi izler (currentColor): .ctx-danger kırmızıya
+ * dönünce çöp kutusu simgesi de döner, sabit renk yazılmaz. */
+.ctx-menu .ctx-row .icn { width: 16px; height: 16px; opacity: 0.75; }
+.ctx-menu .ctx-row:hover .icn { opacity: 1; }
+.ctx-menu .ctx-row.ctx-disabled .icn { opacity: 0.35; }
 .ctx-menu .ctx-back { color: var(--fg-muted); font-size: 11.5px; padding-top: 4px; padding-bottom: 4px; }
 .ctx-menu .ctx-danger { color: var(--danger); }
 .ctx-menu .ctx-danger:hover { background: var(--danger-soft, var(--bg-hover)); }
@@ -426,9 +436,27 @@ button { font-family: inherit; }
 .conn-edit-strip .pc-btn.disabled:hover .pc-hit { fill: transparent; }
 .conn-edit-strip .pin-counter.fixed .strip-btn { stroke-dasharray: 3 2; }
 
-/* Pin satırının görünmez çift tık bandı — çizimde HİÇBİR iz bırakmaz. */
+/* Pin satırının görünmez tıklama bandı — çizimde HİÇBİR iz bırakmaz. */
 .pin-row-hit { fill: transparent; stroke: none; cursor: default; }
 .conn-group .pin-row-hit:hover { fill: var(--accent-soft); opacity: 0.5; }
+/* Konektör SEÇİLİYKEN bant tek tıkla düzenleme açar; imleç bunu söylemeli.
+ * Seçili değilken imleç değişmez — orada tıklama yalnızca seçer, "yazılabilir"
+ * ipucu vermek yalan olurdu. */
+.conn-group .pin-row-hit.editable { cursor: text; }
+
+/* Başlıktaki Ref Des / Ad isabet alanları. Yalnızca SEÇİLİ konektörde
+ * çizilirler (bkz. drawConnector). Görünmezdirler ama üzerine gelince hafif
+ * bir zemin verirler: tek tıkla düzenlenebildiklerinin tek görsel işareti bu.
+ * Sürükleme de buradan başlayabildiği için imleç 'text', grab DEĞİL — baskın
+ * eylem düzenlemedir, taşımak isteyen zaten çubuğun boş kısmını kullanır. */
+.title-field-hit { fill: transparent; stroke: none; cursor: text; }
+.conn-group .title-field-hit:hover {
+  fill: rgba(255, 255, 255, 0.16);
+  rx: 3;
+}
+/* Adı boş konektörde seçiliyken görünen sönük yer tutucu. */
+.conn-name-text { font-weight: 500; }
+.conn-name-text.empty { fill: rgba(255, 255, 255, 0.42); font-style: italic; font-weight: 400; }
 
 /* --- Yerinde (inline) metin düzenleme --- */
 .inline-edit { overflow: visible; }
@@ -531,6 +559,27 @@ button { font-family: inherit; }
 .wire-twist-badge-bg { fill: var(--bg-canvas); stroke: var(--accent); stroke-width: 0.8; opacity: 0.95; }
 .wire-twist-badge { font-size: 8.5px; fill: var(--accent); font-weight: 700; letter-spacing: 0.4px; }
 .wire-shield-outline { stroke: var(--fg-faint); stroke-width: 5.6; fill: none; stroke-dasharray: 6 4; opacity: 0.4; }
+
+/* ---- Güzergâh tutamakları (yalnızca seçili kabloda çizilir) ----
+ *
+ * İki tutamak BİLEREK farklı biçimde: dolu kare = VAR OLAN ara nokta (veri),
+ * içi boş yuvarlak = henüz olmayan, sürükleyince doğacak nokta (davet).
+ * Aynı biçimi taşısalardı kullanıcı hangisinin projede kayıtlı olduğunu
+ * ayırt edemezdi.
+ *
+ * Hayalet, üstüne gelinene kadar soluktur: seçili her kablonun her parçasında
+ * bir tane var, hepsi tam parlaklıkta olsaydı hat noktalarla kaplanırdı. */
+.wire-wp {
+  fill: var(--accent); stroke: var(--bg-canvas); stroke-width: 1.4;
+  cursor: move;
+}
+.wire-wp:hover { fill: var(--warn); }
+.wire-wp-add {
+  fill: var(--bg-canvas); stroke: var(--accent); stroke-width: 1.4;
+  opacity: 0.35; cursor: copy;
+  transition: opacity var(--speed) var(--ease);
+}
+.wire-wp-add:hover { opacity: 1; }
 @keyframes wireDraw {
   from { stroke-dasharray: 1200; stroke-dashoffset: 1200; }
   to { stroke-dasharray: 1200; stroke-dashoffset: 0; }
@@ -1137,6 +1186,65 @@ button { font-family: inherit; }
 .warn-badge.sev-error path { fill: var(--danger); }
 .warn-badge.sev-info path { fill: var(--accent); }
 .warn-badge-text { fill: #ffffff; font-size: 8px; font-weight: 700; }
+/* Rozet artık tıklanabilir (bkz. drawWarnBadge): imleç bunu söylemeli, üstüne
+ * gelince de hafifçe büyür — küçük bir üçgenin tıklanabilir olduğu başka türlü
+ * anlaşılmıyordu, kullanıcının bildirdiği kusur tam olarak buydu. */
+.warn-badge.clickable { cursor: pointer; }
+.warn-badge.clickable path { transition: transform 90ms var(--ease, ease); transform-box: fill-box; transform-origin: center; }
+.warn-badge.clickable:hover path { transform: scale(1.18); }
+
+/* --- Uyarı balonu (rozete tıklayınca) ---
+ *
+ * Ekran uzayında HTML katmanı; sağ tık menüsüyle AYNI görsel dil ve aynı
+ * kapanma sözleşmesi (dışarı tık / Esc / tekerlek / boyut değişimi).
+ * NEDEN foreignObject DEĞİL: bkz. ui/diagram.js openWarnPopup — yazı zoom ile
+ * küçülmemeli, panel her yakınlaştırmada okunur kalmalı. */
+.warn-pop {
+  position: fixed; z-index: 92;
+  background: var(--bg-panel); border: 1px solid var(--border);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius); box-shadow: var(--shadow-md);
+  min-width: 260px; max-width: 400px;
+  max-height: 60vh; overflow-y: auto;
+  animation: menuIn 120ms var(--ease);
+}
+.warn-pop.sev-error { border-left-color: var(--danger); }
+.warn-pop.sev-info { border-left-color: var(--accent); }
+
+.warn-pop-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 8px 10px 6px; border-bottom: 1px solid var(--border);
+}
+.warn-pop-title { font-weight: 700; font-size: 12.5px; color: var(--fg); }
+.warn-pop-count { font-size: 10.5px; color: var(--fg-faint); white-space: nowrap; }
+
+.warn-pop-list { padding: 4px 0; }
+.warn-pop-row { display: flex; gap: 8px; padding: 6px 10px; align-items: flex-start; }
+.warn-pop-row + .warn-pop-row { border-top: 1px solid var(--border-soft, var(--border)); }
+/* Renk TEK ayırt edici değil: nokta hem renk hem konum taşır ve önem sırası
+ * zaten listeyi hataların üstte olduğu şekilde diziyor. */
+.warn-pop-dot {
+  flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%;
+  margin-top: 4px; background: var(--warn);
+}
+.warn-pop-row.sev-error .warn-pop-dot { background: var(--danger); }
+.warn-pop-row.sev-info .warn-pop-dot { background: var(--accent); }
+.warn-pop-body { min-width: 0; }
+.warn-pop-msg { font-size: 11.5px; color: var(--fg); line-height: 1.35; }
+/* "Ne yapmalıyım" satırı — kullanıcının rozete tıklarken aradığı şey budur. */
+.warn-pop-hint { font-size: 10.5px; color: var(--fg-muted); line-height: 1.35; margin-top: 2px; }
+.warn-pop-rule { font-size: 9.5px; color: var(--fg-faint); font-family: var(--mono, monospace); margin-top: 2px; }
+.warn-pop-more { padding: 5px 10px; font-size: 10.5px; color: var(--fg-faint); font-style: italic; }
+
+.warn-pop-foot { padding: 6px 8px; border-top: 1px solid var(--border); }
+.warn-pop-link {
+  width: 100%; text-align: left; cursor: pointer;
+  background: transparent; border: 1px solid var(--border);
+  border-radius: 4px; padding: 5px 8px;
+  color: var(--accent); font-size: 11.5px; font-weight: 600;
+  font-family: inherit;
+}
+.warn-pop-link:hover { background: var(--bg-hover); border-color: var(--accent); }
 
 /* Arama sonucu vurgusu */
 .conn-group.search-hit .conn-box,
