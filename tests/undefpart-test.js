@@ -621,11 +621,16 @@ console.log('\n=== 8. Kaynak bekçileri ===');
 
 t('ui/bom.js işaretlemeyi render() yolunda uyguluyor', () => {
   const code = BOM_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  ok(/undefRows\(state\)/.test(code), 'sayaç render dışında hesaplanıyor');
+  /* Çağrının ARGÜMAN LİSTESİNE bağlanma: eskiden `undefRows\(state\)` diye
+     birebir aranıyordu ve dil desteği `undefRows(state, lang)` yapınca test
+     kırıldı — oysa davranış bozulmamıştı. Sınamanın konusu sayacın render
+     yolunda HESAPLANMASI; kaç parametre aldığı değil. */
+  ok(/undefRows\(\s*state\b/.test(code), 'sayaç render dışında hesaplanıyor');
   ok(/bom-undef/.test(code), 'satır sınıfı hiç kullanılmıyor');
   const iRender = code.indexOf('function render()');
   ok(iRender >= 0, 'render() bulunamadı');
-  ok(code.indexOf('undefOf(r)', iRender) > iRender, 'satır işaretlemesi render() içinde değil');
+  /* Aynı gerekçe: argüman listesine değil, ÇAĞRININ YERİNE bakılır. */
+  ok(/undefOf\(\s*r\b/.test(code.slice(iRender)), 'satır işaretlemesi render() içinde değil');
 });
 
 t('toCsv işareti dosyaya yazıyor (ekranda kalmıyor)', () => {

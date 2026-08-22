@@ -26,9 +26,9 @@
   /* ================= Sabit listeler ================= */
 
   const GENDERS = [
-    { id: 'pin', tr: 'Erkek (Pin)' },
-    { id: 'socket', tr: 'Dişi (Soket)' },
-    { id: 'herm', tr: 'Hermafrodit' }
+    { id: 'pin', tr: 'Erkek (Pin)', en: 'Male (Pin)' },
+    { id: 'socket', tr: 'Dişi (Soket)', en: 'Female (Socket)' },
+    { id: 'herm', tr: 'Hermafrodit', en: 'Hermaphroditic' }
   ];
 
   const MOUNT_TYPES = [
@@ -44,16 +44,16 @@
   ];
 
   const CABLE_TYPES = [
-    { id: 'single', tr: 'Tek Damar', cond: 1, shielded: false, twisted: false },
-    { id: 'twisted-pair', tr: 'Bükümlü Çift (Twisted Pair)', cond: 2, shielded: false, twisted: true },
-    { id: 'stp', tr: 'Ekranlı Bükümlü Çift (STP)', cond: 2, shielded: true, twisted: true },
-    { id: 'twisted-triple', tr: 'Bükümlü Üçlü (Twisted Triple)', cond: 3, shielded: false, twisted: true },
-    { id: 'shielded-triple', tr: 'Ekranlı Bükümlü Üçlü', cond: 3, shielded: true, twisted: true },
-    { id: 'coax', tr: 'Koaksiyel / RF (Coax)', cond: 1, shielded: true, twisted: false },
-    { id: 'ribbon', tr: 'Ribbon (Şerit) Kablo', cond: 10, shielded: false, twisted: false },
-    { id: 'shielded-single', tr: 'Ekranlı Tek Damar', cond: 1, shielded: true, twisted: false },
-    { id: 'multicore', tr: 'Çok Damarlı (Multicore)', cond: 4, shielded: false, twisted: false },
-    { id: 'shielded-multicore', tr: 'Ekranlı Çok Damarlı', cond: 4, shielded: true, twisted: false }
+    { id: 'single', tr: 'Tek Damar', en: 'Single Conductor', cond: 1, shielded: false, twisted: false },
+    { id: 'twisted-pair', tr: 'Bükümlü Çift (Twisted Pair)', en: 'Twisted Pair', cond: 2, shielded: false, twisted: true },
+    { id: 'stp', tr: 'Ekranlı Bükümlü Çift (STP)', en: 'Shielded Twisted Pair (STP)', cond: 2, shielded: true, twisted: true },
+    { id: 'twisted-triple', tr: 'Bükümlü Üçlü (Twisted Triple)', en: 'Twisted Triple', cond: 3, shielded: false, twisted: true },
+    { id: 'shielded-triple', tr: 'Ekranlı Bükümlü Üçlü', en: 'Shielded Twisted Triple', cond: 3, shielded: true, twisted: true },
+    { id: 'coax', tr: 'Koaksiyel / RF (Coax)', en: 'Coaxial / RF (Coax)', cond: 1, shielded: true, twisted: false },
+    { id: 'ribbon', tr: 'Ribbon (Şerit) Kablo', en: 'Ribbon Cable', cond: 10, shielded: false, twisted: false },
+    { id: 'shielded-single', tr: 'Ekranlı Tek Damar', en: 'Shielded Single Conductor', cond: 1, shielded: true, twisted: false },
+    { id: 'multicore', tr: 'Çok Damarlı (Multicore)', en: 'Multicore', cond: 4, shielded: false, twisted: false },
+    { id: 'shielded-multicore', tr: 'Ekranlı Çok Damarlı', en: 'Shielded Multicore', cond: 4, shielded: true, twisted: false }
   ];
 
   const AWG_OPTIONS = ['32', '30', '28', '26', '24', '22', '20', '18', '16', '14', '12', '10', '8'];
@@ -95,18 +95,18 @@
 
   /* Demet üzerindeki nokta tipleri */
   const NODE_TYPES = [
-    { id: 'breakout', tr: 'Dallanma Noktası (Breakout)' },
-    { id: 'splice', tr: 'Ek Noktası (Splice)' },
-    { id: 'junction', tr: 'Birleşme Noktası (Junction)' },
-    { id: 'ground', tr: 'Topraklama Noktası (Ground Stud)' },
-    { id: 'shieldTie', tr: 'Ekran Bağlantı Noktası (Shield Tie)' }
+    { id: 'breakout', tr: 'Dallanma Noktası (Breakout)', en: 'Breakout' },
+    { id: 'splice', tr: 'Ek Noktası (Splice)', en: 'Splice' },
+    { id: 'junction', tr: 'Birleşme Noktası (Junction)', en: 'Junction' },
+    { id: 'ground', tr: 'Topraklama Noktası (Ground Stud)', en: 'Ground Stud' },
+    { id: 'shieldTie', tr: 'Ekran Bağlantı Noktası (Shield Tie)', en: 'Shield Tie' }
   ];
 
   const SPLICE_METHODS = [
-    { id: 'crimp', tr: 'Kıvırma (Crimp - Raychem/DR25)' },
-    { id: 'solder', tr: 'Lehim + Isıyla Daralan' },
-    { id: 'ultrasonic', tr: 'Ultrasonik Kaynak' },
-    { id: 'solder-sleeve', tr: 'Lehimli Manşon (Solder Sleeve)' }
+    { id: 'crimp', tr: 'Kıvırma (Crimp - Raychem/DR25)', en: 'Crimp (Raychem/DR25)' },
+    { id: 'solder', tr: 'Lehim + Isıyla Daralan', en: 'Solder + Heat Shrink' },
+    { id: 'ultrasonic', tr: 'Ultrasonik Kaynak', en: 'Ultrasonic Weld' },
+    { id: 'solder-sleeve', tr: 'Lehimli Manşon (Solder Sleeve)', en: 'Solder Sleeve' }
   ];
 
   /* Hat üstü elemanlar */
@@ -129,23 +129,23 @@
   };
 
   const BOOT_TYPES = [
-    { id: 'none', tr: 'Yok' },
-    { id: 'straight', tr: 'Düz Buşon (Straight Boot)', angle: 0 },
-    { id: 'angle45', tr: '45° Buşon', angle: 45 },
-    { id: 'angle90', tr: '90° Buşon', angle: 90 },
-    { id: 'heatshrink', tr: 'Isıyla Daralan Buşon (Heat Shrink Boot)', angle: 0 },
-    { id: 'molded', tr: 'Kalıplı Buşon (Molded Boot)', angle: 0 }
+    { id: 'none', tr: 'Yok', en: 'None' },
+    { id: 'straight', tr: 'Düz Buşon (Straight Boot)', en: 'Straight Boot', angle: 0 },
+    { id: 'angle45', tr: '45° Buşon', en: '45° Boot', angle: 45 },
+    { id: 'angle90', tr: '90° Buşon', en: '90° Boot', angle: 90 },
+    { id: 'heatshrink', tr: 'Isıyla Daralan Buşon (Heat Shrink Boot)', en: 'Heat Shrink Boot', angle: 0 },
+    { id: 'molded', tr: 'Kalıplı Buşon (Molded Boot)', en: 'Molded Boot', angle: 0 }
   ];
 
   const BACKSHELL_TYPES = [
-    { id: 'none', tr: 'Yok' },
-    { id: 'straight', tr: 'Düz Backshell', angle: 0 },
-    { id: 'angle45', tr: '45° Backshell', angle: 45 },
-    { id: 'angle90', tr: '90° Backshell', angle: 90 },
-    { id: 'emi-band', tr: 'EMI Bantlı Backshell (Band-Strap)', angle: 0, emi: true },
-    { id: 'emi-shrink', tr: 'EMI Isıyla Daralan Sonlandırma', angle: 0, emi: true },
-    { id: 'strain-relief', tr: 'Gerilim Azaltıcılı Backshell (Strain Relief)', angle: 0 },
-    { id: 'self-locking', tr: 'Kendinden Kilitli Backshell', angle: 0 }
+    { id: 'none', tr: 'Yok', en: 'None' },
+    { id: 'straight', tr: 'Düz Backshell', en: 'Straight Backshell', angle: 0 },
+    { id: 'angle45', tr: '45° Backshell', en: '45° Backshell', angle: 45 },
+    { id: 'angle90', tr: '90° Backshell', en: '90° Backshell', angle: 90 },
+    { id: 'emi-band', tr: 'EMI Bantlı Backshell (Band-Strap)', en: 'EMI Band-Strap Backshell', angle: 0, emi: true },
+    { id: 'emi-shrink', tr: 'EMI Isıyla Daralan Sonlandırma', en: 'EMI Heat-Shrink Termination', angle: 0, emi: true },
+    { id: 'strain-relief', tr: 'Gerilim Azaltıcılı Backshell (Strain Relief)', en: 'Strain Relief Backshell', angle: 0 },
+    { id: 'self-locking', tr: 'Kendinden Kilitli Backshell', en: 'Self-Locking Backshell', angle: 0 }
   ];
 
   const SLEEVE_TYPES = [
@@ -162,6 +162,22 @@
   function labelOf(list, id, fallback) {
     const e = list.find((x) => x.id === id);
     return e ? e.tr : (fallback != null ? fallback : (id || ''));
+  }
+
+  /* Aynı listeden BELİRTİLEN DİLDE etiket.
+   *
+   * labelOf() BİLEREK olduğu gibi bırakıldı: arayüzün her yerinde çağrılıyor ve
+   * üçüncü parametresi 'fallback'tir — oraya dil eklemek her çağrıyı sessizce
+   * bozardı (dil kodu fallback sanılırdı). Bu yüzden dil isteyen çağıran ayrı
+   * bir fonksiyon kullanır; iki fonksiyon AYNI listeyi okur, veri tek yerdedir.
+   *
+   * İngilizce karşılığı (en) tanımlı değilse TÜRKÇESİ döner: yarım çevrilmiş
+   * bir liste yüzünden boş etiket basmaktansa Türkçe etiket basmak yeğdir
+   * (aynı gerekçe için bkz. core/i18n.js, eksik çeviri politikası). */
+  function labelIn(list, id, lang, fallback) {
+    const e = list.find((x) => x.id === id);
+    if (!e) return fallback != null ? fallback : (id || '');
+    return (lang === 'en' && e.en) ? e.en : e.tr;
   }
 
   /* ================= Fabrika fonksiyonları ================= */
@@ -661,6 +677,45 @@
     return cable;
   }
 
+  /* ---- Güzergâh ara noktaları (kanvasta elle bükülen hat) ----
+   *
+   * Üç işlev de SAVUNMACI okur: alan hiç yoksa, dizi değilse ya da içinde
+   * sayı olmayan bir girdi varsa boş dizi döner. Nedeni: bu alan v2.15.0'da
+   * eklendi ve eski proje dosyalarında BULUNMAZ; açılışta dönüştürme
+   * yapılmadığı için (bkz. addWire notu) tek savunma hattı okuyan taraftır. */
+
+  function normWaypoints(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    list.forEach((p) => {
+      if (!p) return;
+      const x = Number(p.x), y = Number(p.y);
+      if (!isFinite(x) || !isFinite(y)) return;
+      out.push({ x: x, y: y });
+    });
+    return out;
+  }
+
+  function wireWaypoints(wire) {
+    return normWaypoints(wire && wire.waypoints);
+  }
+
+  /* Yeni listeyi kabloya YAZAR; dönen değer, listenin gerçekten değişip
+   * değişmediğidir (çağıran tarafın gereksiz onChange atmaması için). */
+  function setWireWaypoints(wire, list) {
+    if (!wire) return false;
+    const next = normWaypoints(list);
+    const cur = wireWaypoints(wire);
+    const same = cur.length === next.length &&
+      cur.every((p, i) => p.x === next[i].x && p.y === next[i].y);
+    wire.waypoints = next;
+    return !same;
+  }
+
+  function clearWireWaypoints(wire) {
+    return setWireWaypoints(wire, []);
+  }
+
   function addWire(state, opts) {
     opts = opts || {};
     const w = {
@@ -692,6 +747,22 @@
       /* Telin geçtiği ARA noktaların varlık kimlikleri, uçtan uca sırayla
          (ör. J1 → [BP1] → J2). Uçlar burada YER ALMAZ. */
       route: opts.route || [],
+      /* ELLE KONMUŞ GÜZERGÂH ARA NOKTALARI — dünya koordinatı, uçtan uca sırayla.
+       *
+       * `route` ile KARIŞTIRILMAMALI: o, telin geçtiği VARLIKLARIN kimlik
+       * listesidir (imalat verisi, uzunluk hesabına girer); bu ise kanvasta
+       * çizilen hattın nereden büküleceğidir (çizim verisi, hiçbir hesaba
+       * girmez). İkisi aynı alanda toplansaydı "bu nokta bir ek yeri mi yoksa
+       * yalnızca çizim kıvrımı mı" sorusu bir daha ayrılamazdı.
+       *
+       * VARSAYILAN BOŞ DİZİ: alan boşken güzergâh kendiliğinden hesaplanır
+       * (ortogonal otomatik yol). Eski projelerde alan HİÇ BULUNMAZ; okuyan
+       * taraf `[]` varsaymalıdır — wireWaypoints() bunun için var.
+       *
+       * core/migrate.js'e EKLENMEDİ: gerekçe oradaki kütle alanı notuyla aynı.
+       * Doldurmak hiçbir şey kazandırmaz (okuyan taraf zaten savunmacı okur),
+       * karşılığında salt okuma beklenen bir açılışta her kabloyu değiştirir. */
+      waypoints: normWaypoints(opts.waypoints),
       partNumber: opts.partNumber || '',
       ehsimStockNo: opts.ehsimStockNo || '',
       /* BİRİM KÜTLE — GRAM / METRE. Kullanıcının kendi tarttığı ya da üretici
@@ -1475,6 +1546,26 @@
     wire: 'Kablo Bağlantısı'
   };
 
+  /* KIND_LABELS'ın İngilizcesi AYRI bir nesnede tutulur; KIND_LABELS içine
+   * { tr, en } nesneleri KONMADI: KIND_LABELS[kind] doğrudan METİN bekleyen
+   * çağıranlar var (ör. core/drc.js kindLabel). Yapıyı değiştirmek onları
+   * "[object Object]" basar hâle getirirdi — sessiz ve her yerde. */
+  const KIND_LABELS_EN = {
+    connector: 'Connector',
+    terminal: 'Terminal',
+    node: 'Harness Node',
+    component: 'Component',
+    cable: 'Cable',
+    wire: 'Wire'
+  };
+
+  /* Varlık türü etiketi, belirtilen dilde. Bilinmeyen tür kendi kimliğiyle
+   * döner (boş metin DEĞİL — bkz. core/i18n.js eksik çeviri politikası). */
+  function kindLabelIn(kind, lang) {
+    const map = (lang === 'en') ? KIND_LABELS_EN : KIND_LABELS;
+    return map[kind] || KIND_LABELS[kind] || kind || '';
+  }
+
   function findEntity(state, kind, id) {
     const key = COLLECTIONS[kind];
     if (!key || !state[key]) return null;
@@ -1636,6 +1727,26 @@
         scale: 'YOK',
         cageCode: '',
         classification: 'HİZMETE ÖZEL',
+        /* BELGE DİLİ — çıktı belgelerinin (PDF, antet, tablo başlıkları) dili.
+         *
+         * NEDEN PROJE VERİSİ, KİŞİSEL AYAR DEĞİL
+         *   Belge dili antetin bir alanıdır: hangi dilde basıldığı, o çizimin
+         *   kendi özelliğidir — onu açan kişinin tercihi değil. Bu yüzden
+         *   proje dosyasıyla birlikte taşınır ve revizyonla birlikte gider.
+         *   Rev C'si İngilizce basılmış bir çizimin Rev D'si, onu kimin
+         *   açtığından bağımsız olarak İngilizce basılmalıdır; aksi hâlde aynı
+         *   doküman numarasının iki dilde iki farklı belgesi dolaşıma girer.
+         *
+         *   Kişisel ayar olsaydı: Türk personel arayüzü Türkçe kullandığı için
+         *   müşteriye giden İngilizce çizim, PDF'i kimin aldığına göre Türkçe
+         *   basılırdı. Arayüz dili AYRI ve kişiseldir (bkz. core/i18n.js).
+         *
+         * VARSAYILAN 'tr': v2.14.0'a kadar üretilmiş her belge Türkçedir; yeni
+         * proje de aynı yerde açılır, davranış değişmez.
+         *
+         * ESKİ PROJELER: core/migrate.js bu alanı EKLEMEZ; alanı bulamayan
+         * okuyucu 'tr' varsayar (bkz. HI18n.docLangOf). Varsayım tek yerdedir. */
+        docLang: 'tr',
         /* PDF'e 1:1 formboard yapraklarını ekle. VARSAYILAN KAPALI: gerçek
          * ölçekli şablon doğası gereği onlarca yaprak eder ve gözden geçirme
          * amaçlı çıktıyı kullanılamaz hale getirir. Tezgâha inerken açılır.
@@ -1702,6 +1813,8 @@
 
   window.HSchema = {
     SCHEMA_VERSION, nextId, clone, labelOf,
+    /* Dilli karşılıklar — labelOf/KIND_LABELS aynen duruyor (bkz. labelIn notu) */
+    labelIn, kindLabelIn, KIND_LABELS_EN,
     GENDERS, MOUNT_TYPES, VIEW_SIDES, CABLE_TYPES, AWG_OPTIONS,
     TERMINAL_TYPES, NODE_TYPES, SPLICE_METHODS, COMPONENT_TYPES, COMP_PREFIX,
     BOOT_TYPES, BACKSHELL_TYPES, SLEEVE_TYPES, WIRE_GROUP_TYPES, COLLECTIONS, KIND_LABELS,
@@ -1709,6 +1822,8 @@
     addConnector, resizeConnectorPins, setPinCount, addTerminal, addNode, addComponent, addCable, addWire, addSegment,
     findEntity, findConnector, findTerminal, findNode, findComponent, findCable, findWire, findPin,
     endpointInfo, computeWireLabel, removeEntity, removeWire, wiresAtPin, wiresAtEntity,
+    /* Güzergâh ara noktaları — eski projede alan yok, hepsi savunmacı okur */
+    wireWaypoints, setWireWaypoints, clearWireWaypoints,
     placedEntities, wireColor, wireAwg,
     allRefDes, nextRefDes, refDesKey, refDesPrefixOf, isRefDesTaken, uniqueRefDes,
     setRefDes, refDesConflicts,

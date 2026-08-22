@@ -372,8 +372,19 @@ t('index.html data/backshells.js\'i ui/library.js\'ten ÖNCE yüklüyor', () => 
 t('yeni terminal sembolleri kullanıcı formundan seçilebiliyor (ölü çizim yok)', () => {
   const s = src('ui/library.js');
   ok(/terminalSymbolOptions/.test(s), 'terminal sembol seçeneği yok');
-  ok(/key: 'symbol', tr: 'Çizim Sembolü', opts: terminalSymbolOptions/.test(s),
-    'terminal formunda sembol alanı yok — Terminal grubu semboller erişilemez');
+  /* Sınamanın konusu ETİKET DEĞİL, ALANIN SEMBOL SEÇENEKLERİNE BAĞLI olması:
+   * `terminalSymbolOptions` bir yerde tanımlanıp hiçbir forma bağlanmazsa yeni
+   * terminal sembolleri uygulamanın hiçbir yerinden seçilemeyen ölü çizim olur.
+   *
+   * Eskiden `tr: 'Çizim Sembolü'` metni birebir aranıyordu; dil desteği o
+   * etiketi bir çeviri anahtarına çevirince test kırıldı — oysa bağ yerindeydi.
+   * Etiketin metni bu sınamanın konusu değil, o yüzden aradan çıkarıldı. */
+  /* Desen ALAN TANIMININ BİÇİMİNDEN bağımsız: `key: 'symbol', … opts: …`
+     de olabilir, `fld('symbol', …, { opts: … })` de. Konu, 'symbol' alanının
+     yakınında sembol seçeneklerinin geçmesi. */
+  ok(/'symbol'[\s\S]{0,160}?terminalSymbolOptions/.test(s),
+    'terminal formunda sembol alanı sembol seçeneklerine bağlı değil — ' +
+    'Terminal grubu semboller erişilemez kalır');
 });
 
 console.log('\n' + (fail === 0 ? '✅ ' : '❌ ') + pass + ' geçti, ' + fail + ' başarısız');

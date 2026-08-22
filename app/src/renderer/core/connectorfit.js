@@ -11,6 +11,10 @@
  *   HConnectorFit.pinCountChange(conn, n, entry, o)   değişimin sonucu
  *   HConnectorFit.pinCountLimits(conn, entry)         { min, max, step, snap, fixed }
  *   HConnectorFit.detachPlan(conn, entry)             bağ koparsa TEMİZLENECEK alanlar
+ *   HConnectorFit.applyPlan(conn, entry, o)           kayıt uygulanınca pin sayısı ne olmalı
+ *   HConnectorFit.bulkRead(entities, kind)            çoklu seçimde alanların ortak değeri
+ *   HConnectorFit.bulkPlan(entities, kind, edits)     çoklu seçimde YAZILACAK olanlar
+ *   HConnectorFit.pinPastePlan(conn, text, o)         yapıştırılan adların pinlere dağılımı
  *
  * NEDEN AYRI DOSYA
  *   Aynı karar üç ayrı yerden soruluyor: kanvastaki +/− düğmeleri, denetçideki
@@ -611,8 +615,421 @@
       parts.join(', ayrıca ') + '.';
   }
 
+  /* ================= applyPlan =================
+   *
+   * "Bu kütüphane kaydı bu konektöre uygulanırsa pin sayısı NE OLMALI?"
+   *
+   *   applyPlan(conn, entry, opts) -> {
+   *     pinCount     KARAR: uygulanacak sinyal pini sayısı. Karar YOKSA null.
+   *     needsResize  pinCount kararı mevcut sayıdan farklı mı
+   *     fixed        hedef `fixedPinCount`tan mı geldi (yani tartışılmaz mı)
+   *     ask          kullanıcıya SORULMALI mı (çok seçenekli kayıt)
+   *     options      sorulacaksa seçenekler (kaydın tipik kavite sayıları)
+   *     from, to     mevcut / hedef sayı (karar yoksa to === from)
+   *     lostPins     azaltmada silinecek pinler
+   *     wiredLost    o pinlerden KABLOSU OLANLAR — veri kaybı kapısının girdisi
+   *     wiredKnown   kablo denetimi yapılabildi mi
+   *     warning      kullanıcıya gösterilecek Türkçe cümle | null
+   *     reason       kararın (ya da kararsızlığın) gerekçesi
+   *   }
+   *
+   * ============ NEDEN BU FONKSİYON VAR ============
+   * data/library.js applyToConnector, kayıtta `fixedPinCount` varsa
+   * HSchema.resizeConnectorPins'i DOĞRUDAN çağırıyor: pin sayısı değişiyor ama
+   * VERİ KAYBI KAPISI ATLANIYOR — 25 pinli, kabloları çizilmiş bir konektöre
+   * D-Sub 9 uygulandığında 16 pin ve onların kabloları hiçbir şey sorulmadan
+   * gidiyor. Kayıtta yalnızca `commonPinCounts` varsa ise TERSİ oluyor: hiçbir
+   * şey değişmiyor, 4 pinli konektör 9 kaviteli bir parça numarasını üstünde
+   * taşıyor. İkisi de aynı sessiz yalanın iki yüzü: parça numarası ile şema
+   * birbirini yalanlıyor.
+   *
+   * Bu fonksiyon KARARI verir, uygulamayı DEĞİL. Uygulayan taraf yine
+   * HSchema.setPinCount'tur; kapı orada kurulu ve burada YENİDEN YAZILMADI —
+   * `pinCountChange` çağrılarak aynı kapının raporu alınır. İki ayrı kapı
+   * olsaydı biri "kablo var" derken öteki sessiz kalırdı.
+   *
+   * ============ NE ZAMAN KARAR VERİLİR, NE ZAMAN SORULUR ============
+   *   fixedPinCount           -> KARAR. Kayıt "ben tam bu kadar kaviteliyim"
+   *                              diyor; başka bir sayı zaten o parça numarası
+   *                              değildir. Sormak, tek cevabı olan bir soruyu
+   *                              sormaktır.
+   *   commonPinCounts tek     -> KARAR. Kayıt yalnızca o hâl için yazılmış
+   *                              (denetçinin "Kütüphaneye Ekle" düğmesi tam
+   *                              böyle kayıt üretir).
+   *   commonPinCounts çok +
+   *   mevcut sayı listede     -> KARAR YOK ama SORU DA YOK: kayıt konektörün
+   *                              şu anki kavite sayısını zaten tanıyor.
+   *                              Değiştirmek, kullanıcının seçmediği bir düzeni
+   *                              dayatmak olurdu.
+   *   commonPinCounts çok +
+   *   mevcut sayı listede yok -> SORULUR. 3, 6, 8, 10, 13… arasından hangisinin
+   *                              istendiğini bu modül BİLEMEZ; "en yakını" gibi
+   *                              bir tahmin, 55 kaviteli bir parça numarasını
+   *                              66 kaviteli bir şemaya yapıştırabilir.
+   *   pin sayısı bilgisi yok  -> KARAR YOK, SORU YOK. Susan kayıt hiçbir şey
+   *                              istememiştir (dosya başındaki duruş).
+   */
+  function applyPlan(conn, entry, opts) {
+    const out = {
+      pinCount: null, needsResize: false, fixed: false, ask: false, options: [],
+      from: 0, to: 0, lostPins: [], wiredLost: [], wiredKnown: false,
+      warning: null, reason: ''
+    };
+
+    if (!conn || typeof conn !== 'object') {
+      out.warning = 'Konektör okunamadı; kayıt uygulanamaz.';
+      out.reason = out.warning;
+      return out;
+    }
+    out.from = signalPinsOf(conn).length;
+    out.to = out.from;
+
+    if (!entry || typeof entry !== 'object') {
+      out.reason = 'Kütüphane kaydı okunamadı; pin sayısına dokunulmaz.';
+      return out;
+    }
+
+    const fixed = fixedOf(entry);
+    const common = numList(entry.commonPinCounts);
+
+    if (fixed != null) {
+      out.fixed = true;
+      out.pinCount = fixed;
+      out.reason = 'Kayıt sabit ' + fixed + ' kaviteli bir parçayı tanımlıyor; ' +
+        'başka bir pin sayısı bu parça numarası değildir.';
+    } else if (common.length === 1) {
+      out.pinCount = common[0];
+      out.reason = 'Kayıt yalnızca ' + common[0] + ' pinli hâl için yazılmış.';
+    } else if (common.length > 1) {
+      if (common.indexOf(out.from) >= 0) {
+        /* Kayıt mevcut sayıyı zaten tanıyor: değiştirilecek bir şey yok. */
+        out.pinCount = out.from;
+        out.reason = out.from + ' pin, bu kaydın tipik kavite sayılarından biri (' +
+          common.join(', ') + '); pin sayısı değişmiyor.';
+      } else {
+        out.ask = true;
+        out.options = common;
+        out.reason = 'Kayıt birden çok kavite sayısı tanıyor (' + common.join(', ') +
+          '); hangisinin isteneceğine bu modül KARAR VEREMEZ, kullanıcıya sorulmalıdır.';
+        out.warning = 'Bu kayıt ' + common.join(', ') + ' kaviteli hâllerde üretiliyor. ' +
+          'Konektör şu an ' + out.from + ' pinli; hangi kavite sayısı isteniyor?';
+      }
+    } else {
+      out.reason = 'Kayıtta pin sayısı bilgisi yok; pin sayısına DOKUNULMAZ ' +
+        '(bilgi eksikliği, değiştirme emri değildir).';
+    }
+
+    if (out.pinCount == null || out.pinCount === out.from) return out;
+
+    out.needsResize = true;
+    out.to = out.pinCount;
+
+    /* VERİ KAYBI KAPISI BURADA YENİDEN YAZILMAZ: mevcut rapor çağrılır.
+     * Kapının kuralı (kablolu pin siliniyorsa onay şart) tek yerde durur;
+     * ikinci bir kopya, kural değiştiğinde birinin güncellenmemesi demektir. */
+    const chg = pinCountChange(conn, out.pinCount, entry, opts);
+    out.lostPins = chg.lostPins;
+    out.wiredLost = chg.wiredLost;
+    out.wiredKnown = chg.wiredKnown;
+    out.warning = chg.warning;
+    return out;
+  }
+
+  /* ================= ÇOKLU SEÇİMDE TOPLU DÜZENLEME =================
+   *
+   * NEDEN BU DOSYADA (saf mantık modülünde)
+   *   "Beş konektörün cinsiyeti ortak mı, karışık mı" sorusu bir OKUMA
+   *   sorusudur ve cevabı arayüzden bağımsızdır. DOM'un içine gömülseydi
+   *   test edilemezdi; bu bölümün ASIL amacı ise tam olarak test edilmek:
+   *   sessiz ezme (karışık alanın ilkinin değeriyle doldurulup kaydedilmesi)
+   *   ekrana bakarak fark edilmesi en zor hatalardan biridir.
+   *
+   * SAFLIK KORUNUYOR: burada hiçbir şey YAZILMAZ. bulkPlan "şunlar
+   * yazılacak" diyen bir liste döndürür; yazan taraf ui/inspector.js'tir
+   * (tek onChange -> tek Ctrl+Z, gerekçesi orada).
+   *
+   * ================== KARIŞIK DEĞER GÖSTERİLMEZ ==================
+   * bulkRead karışık alanda `value: null` döndürür — İLKİNİN DEĞERİNİ ASLA
+   * DÖNDÜRMEZ. Gerekçe: kullanıcı dokunmadığı bir alanda bir değer görürse
+   * onu "hepsinin değeri" sanır; kaydederken o alan da yazılır ve diğer dördün
+   * verisi sessizce ezilir. `mixed: true`, "sana söyleyemem" demektir ve
+   * bilinçli olarak boş bir kutuya karşılık gelir.
+   */
+
+  /* Nokta yolu okuma/yazma — 'accessories.backshell.type' gibi alanlar için. */
+  function readPath(obj, path) {
+    return String(path).split('.').reduce((x, k) => (x == null ? x : x[k]), obj);
+  }
+
+  /* Alanın karşılaştırma anahtarı. null / undefined / '' AYNI kovaya girer:
+   * ekranda üçü de "boş" görünür, farklıymış gibi "karışık" demek kullanıcıya
+   * olmayan bir fark bildirmek olurdu. Sayılar metne çevrilir (12 ile "12"
+   * aynı kütledir). */
+  function bulkKey(v) {
+    if (v == null) return '';
+    return String(v).trim();
+  }
+
+  /* Toplu düzenlenebilir alanlar — VARLIK TÜRÜNE GÖRE.
+   *
+   * NEDEN TÜRE GÖRE, "ortak alanların kesişimi" DEĞİL: konektör + terminal
+   * seçiminde kesişim yalnızca kütle ve stok numarasına inerdi; kullanıcı
+   * panelin asıl geldiği alanları (cinsiyet, backshell) hiç göremezdi ve
+   * gördüğü şeyin neden bu kadar az olduğunu da anlayamazdı. Tür tür gruplamak
+   * her alanı TEK bir gruba bağlar: bir yazının hangi varlıklara gittiği
+   * tartışmasızdır.
+   *
+   *   type: 'select' -> optionsKey, HSchema üzerindeki liste adıdır
+   *         'text'   -> düz metin
+   *         'mass'   -> kütle: boş = null (BİLİNMİYOR, sıfır değil), negatif REDDEDİLİR
+   *   side: uygulayan tarafın ek olarak yapması gereken iş (bkz. inspector). */
+  const BULK_FIELDS = {
+    connector: [
+      { id: 'gender', tr: 'Cinsiyet', path: 'gender', type: 'select', optionsKey: 'GENDERS',
+        side: 'contactType',
+        hint: 'Kontak tipleri (pin / soket) de birlikte güncellenir.' },
+      { id: 'backshell', tr: 'Backshell Tipi', path: 'accessories.backshell.type',
+        type: 'select', optionsKey: 'BACKSHELL_TYPES', side: 'backshell',
+        hint: 'EMI bandı ve gerilim azaltıcı bayrakları tipe göre tazelenir.' },
+      { id: 'boot', tr: 'Buşon (Boot) Tipi', path: 'accessories.boot.type',
+        type: 'select', optionsKey: 'BOOT_TYPES' },
+      { id: 'mountType', tr: 'Montaj Tipi', path: 'mountType', type: 'select', optionsKey: 'MOUNT_TYPES' },
+      { id: 'massG', tr: 'Kütle (g)', path: 'massG', type: 'mass' },
+      { id: 'manufacturer', tr: 'Üretici', path: 'manufacturer', type: 'text' },
+      { id: 'ehsimStockNo', tr: 'EHSİM Stok No', path: 'ehsimStockNo', type: 'text' }
+    ],
+    terminal: [
+      { id: 'type', tr: 'Terminal Tipi', path: 'type', type: 'select', optionsKey: 'TERMINAL_TYPES' },
+      { id: 'massG', tr: 'Kütle (g)', path: 'massG', type: 'mass' },
+      { id: 'manufacturer', tr: 'Üretici', path: 'manufacturer', type: 'text' },
+      { id: 'ehsimStockNo', tr: 'EHSİM Stok No', path: 'ehsimStockNo', type: 'text' }
+    ],
+    node: [
+      { id: 'type', tr: 'Nokta Tipi', path: 'type', type: 'select', optionsKey: 'NODE_TYPES' },
+      { id: 'massG', tr: 'Kütle (g)', path: 'massG', type: 'mass' },
+      { id: 'ehsimStockNo', tr: 'EHSİM Stok No', path: 'ehsimStockNo', type: 'text' }
+    ],
+    component: [
+      { id: 'massG', tr: 'Kütle (g)', path: 'massG', type: 'mass' },
+      { id: 'manufacturer', tr: 'Üretici', path: 'manufacturer', type: 'text' },
+      { id: 'ehsimStockNo', tr: 'EHSİM Stok No', path: 'ehsimStockNo', type: 'text' }
+    ]
+  };
+
+  function bulkFields(kind) {
+    return (BULK_FIELDS[kind] || []).slice();
+  }
+
+  /* Seçili varlıkların her alandaki durumu.
+   * -> { fieldId: { mixed, value, filled, count } }
+   *
+   *   mixed=true  -> DEĞER VERİLMEZ (value: null). Bkz. bölüm başlığı.
+   *   mixed=false -> value ortak değerdir (hepsi boşsa null). */
+  function bulkRead(entities, kind) {
+    const list = Array.isArray(entities) ? entities.filter(Boolean) : [];
+    const out = {};
+    bulkFields(kind).forEach((f) => {
+      const st = { mixed: false, value: null, filled: 0, count: list.length };
+      if (!list.length) { out[f.id] = st; return; }
+      let key = null, first = true, raw = null;
+      list.forEach((e) => {
+        const v = readPath(e, f.path);
+        const k = bulkKey(v);
+        if (k !== '') st.filled++;
+        if (first) { key = k; raw = v; first = false; }
+        else if (k !== key) st.mixed = true;
+      });
+      /* Ortak değer YALNIZCA karışık değilken verilir. */
+      st.value = st.mixed ? null : (bulkKey(raw) === '' ? null : raw);
+      out[f.id] = st;
+    });
+    return out;
+  }
+
+  /* Toplu düzenlemenin YAZMA LİSTESİ.
+   *
+   *   bulkPlan(entities, kind, edits) -> {
+   *     writes    [{ entity, refDes, field, tr, path, from, to, side }]
+   *     counts    { fieldId: yazılacak varlık sayısı }
+   *     fields    dokunulan alanların kimlikleri
+   *     rejected  [{ field, tr, value, reason }]  geçersiz giriş (ör. negatif kütle)
+   *     total     yazılacak varlık-alan çifti sayısı
+   *   }
+   *
+   * `edits` YALNIZCA DOKUNULAN alanları taşır: panelin AÇILMASI hiçbir alanı
+   * edits'e sokmaz, dolayısıyla hiçbir şey yazılmaz. Reddedilen alternatif —
+   * "panelin bütün alanlarını oku, değişenleri bul": karışık bir alan boş
+   * görünür, boş değer de geçerli bir değerdir (kütlede "bilinmiyor", metinde
+   * "silinsin"); ayrım yapılamaz ve dokunulmamış alan kaydederken herkesin
+   * verisini boşaltırdı.
+   *
+   * Değeri ZATEN AYNI olan varlık listeye GİRMEZ: yazılmayan bir yazıyı
+   * "3 öğeye uygulandı" diye saymak, kullanıcıya olmamış bir işi bildirmektir.
+   */
+  function bulkPlan(entities, kind, edits) {
+    const list = Array.isArray(entities) ? entities.filter(Boolean) : [];
+    const defs = bulkFields(kind);
+    const out = { writes: [], counts: {}, fields: [], rejected: [], total: 0 };
+    if (!edits || typeof edits !== 'object') return out;
+
+    defs.forEach((f) => {
+      if (!Object.prototype.hasOwnProperty.call(edits, f.id)) return;   // DOKUNULMADI
+      let val = edits[f.id];
+
+      if (f.type === 'mass') {
+        /* Boş = BİLİNMİYOR (null), sıfır DEĞİL — core/mass.js'in duruşu. */
+        if (val === '' || val == null) val = null;
+        else {
+          const n = Number(val);
+          if (!isFinite(n) || n < 0) {
+            out.rejected.push({
+              field: f.id, tr: f.tr, value: val,
+              reason: 'Kütle negatif ya da sayı olmayan bir değer olamaz; alan yazılmadı.'
+            });
+            return;
+          }
+          val = n;
+        }
+      } else if (val == null) {
+        val = '';
+      }
+
+      out.fields.push(f.id);
+      out.counts[f.id] = 0;
+      list.forEach((e) => {
+        const from = readPath(e, f.path);
+        if (bulkKey(from) === bulkKey(val)) return;   // zaten aynı; yazı değil
+        out.writes.push({
+          entity: e, refDes: e.refDes || '', field: f.id, tr: f.tr,
+          path: f.path, from: from, to: val, side: f.side || null
+        });
+        out.counts[f.id]++;
+        out.total++;
+      });
+    });
+    return out;
+  }
+
+  /* ================= PİN ADLARINI YAPIŞTIRMA =================
+   *
+   *   pinPastePlan(conn, text, opts) -> önizleme (hiçbir şey yazılmaz)
+   *     opts.field : 'signal' (varsayılan) | 'num'
+   *
+   * ============ SATIR VE SÜTUN AYRACI ============
+   * SATIR ayracı yeni satırdır. Bir satır içinde SEKME ve NOKTALI VİRGÜL
+   * SÜTUN ayracı sayılır ve YALNIZCA İLK SÜTUN alınır: Excel'den çok sütunlu
+   * bir seçim kopyalandığında sütunlar sekmeyle gelir ve kullanıcının istediği
+   * neredeyse her zaman ilk sütundur.
+   *
+   * VİRGÜL BİLEREK AYRAÇ DEĞİLDİR: sinyal adları virgül içerebilir
+   * ("28V, RTN" gibi bir açıklama) ve virgülü ayraç saymak o adı sessizce
+   * yarım keserdi. Sekme ile noktalı virgül metinsel bir ad içinde pratikte
+   * bulunmaz; virgül bulunur.
+   *
+   * ============ SONDAKİ BOŞ SATIRLAR ATILIR, ARADAKİLER ATILMAZ ============
+   * Excel kopyası sonda bir boş satır bırakır; onu "bu pini atla" saymak,
+   * hiç istenmemiş bir atlama üretirdi. ARADAKİ boş satır ise kullanıcının
+   * bilerek boş bıraktığı bir hücredir.
+   *
+   * ============ BOŞ SATIR = ATLA, BOŞALT DEĞİL ============
+   * Boş bir satır o pine DOKUNMAZ; mevcut adı OLDUĞU GİBİ KALIR. Boşaltma
+   * anlamı verilseydi, Excel'de doldurulmamış tek bir hücre kullanıcının
+   * elle yazdığı adı silerdi ve bu kayıp önizlemede "değişiklik yok" gibi
+   * görünürdü. Silmek isteyen kullanıcı pini tek tek temizleyebilir; bu,
+   * yapıştırmanın işi değildir.
+   *
+   * ============ FAZLA / EKSİK SATIR ============
+   * Satır sayısı pin sayısından FAZLAysa fazlası YOK SAYILIR ve sayısı
+   * raporlanır (sessizce atmak, 61 pinlik bir listeden 4 satırın kaybolduğunu
+   * gizlerdi). AZSA kalan pinlere DOKUNULMAZ — boşaltılmaz.
+   *
+   * Gövde (SH) pini hedef DEĞİLDİR: o bir kavite değil, gövde bağlantısıdır ve
+   * pin sayısına da dahil değildir (bkz. HSchema.signalPins).
+   */
+  function pasteRows(text) {
+    if (text == null) return [];
+    const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+    return lines.map((l) => String(l).split(/[\t;]/)[0].trim());
+  }
+
+  function pinPastePlan(conn, text, opts) {
+    const field = (opts && opts.field === 'num') ? 'num' : 'signal';
+    const out = {
+      ok: false, field: field, rows: [], targets: [],
+      writes: 0, skips: 0, same: 0, overwrites: [],
+      extraRows: 0, untouchedPins: 0, pinCount: 0, warning: null, summary: ''
+    };
+    if (!conn || !Array.isArray(conn.pins)) {
+      out.warning = 'Konektör okunamadı; yapıştırma yapılamaz.';
+      return out;
+    }
+    const pins = signalPinsOf(conn);
+    out.pinCount = pins.length;
+
+    const rows = pasteRows(text);
+    out.rows = rows;
+    if (!rows.length) {
+      out.warning = 'Yapıştırılan metinde satır yok; yapılacak bir şey bulunamadı.';
+      return out;
+    }
+
+    out.ok = true;
+    out.extraRows = Math.max(0, rows.length - pins.length);
+    out.untouchedPins = Math.max(0, pins.length - rows.length);
+
+    const n = Math.min(rows.length, pins.length);
+    for (let i = 0; i < n; i++) {
+      const p = pins[i];
+      const cur = p[field] == null ? '' : String(p[field]);
+      const val = rows[i];
+      let action;
+      if (val === '') action = 'skip';            // boş satır: DOKUNMA
+      else if (val === cur) action = 'same';      // aynı değer: yazı değil
+      else action = 'write';
+
+      if (action === 'write') {
+        out.writes++;
+        /* EZİLECEK adlar ayrıca listelenir: 61 pinlik bir ezme geri
+         * alınabilir olsa bile şaşırtıcıdır; kullanıcı NEYİ kaybedeceğini
+         * onaydan ÖNCE görmelidir. */
+        if (cur !== '') {
+          out.overwrites.push({
+            pinId: p.id, index: i, num: p.num || ('#' + (i + 1)), from: cur, to: val
+          });
+        }
+      } else if (action === 'skip') out.skips++;
+      else out.same++;
+
+      out.targets.push({
+        pinId: p.id, index: i, num: p.num || ('#' + (i + 1)),
+        current: cur, next: val, action: action
+      });
+    }
+
+    out.summary = pasteSummary(out, field);
+    return out;
+  }
+
+  function pasteSummary(r, field) {
+    const what = field === 'num' ? 'pin etiketi' : 'sinyal adı';
+    const parts = [];
+    parts.push(r.rows.length + ' satır okundu; ' + r.writes + ' pinin ' + what + ' yazılacak');
+    if (r.overwrites.length) {
+      parts.push(r.overwrites.length + ' pinin MEVCUT adı EZİLECEK (' +
+        r.overwrites.slice(0, 6).map((o) => o.num + ': "' + o.from + '" → "' + o.to + '"').join(', ') +
+        (r.overwrites.length > 6 ? ', …' : '') + ')');
+    }
+    if (r.same) parts.push(r.same + ' pinde değer zaten aynı');
+    if (r.skips) parts.push(r.skips + ' satır BOŞ olduğu için o pinler ATLANACAK (adları silinmez)');
+    if (r.extraRows) parts.push('satır sayısı pin sayısından fazla: son ' + r.extraRows + ' satır YOK SAYILACAK');
+    if (r.untouchedPins) parts.push('satır sayısı pin sayısından az: son ' + r.untouchedPins + ' pine DOKUNULMAYACAK (boşaltılmaz)');
+    return parts.join('; ') + '.';
+  }
+
   window.HConnectorFit = {
-    FIT_ORDER, FIT_TR, MATCHING_FITS, MIN_PINS, MAX_PINS,
-    fitFor, rankLibrary, pinCountChange, pinCountLimits, detachPlan
+    FIT_ORDER, FIT_TR, MATCHING_FITS, MIN_PINS, MAX_PINS, BULK_FIELDS,
+    fitFor, rankLibrary, pinCountChange, pinCountLimits, detachPlan,
+    applyPlan, bulkFields, bulkRead, bulkPlan, pinPastePlan, pasteRows, readPath
   };
 })();

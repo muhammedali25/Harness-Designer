@@ -136,6 +136,431 @@
       'tarafından elle doğrulanmalıdır.'
   };
 
+  /* ================= Çeviri sözlüğü =================
+   *
+   * Desen ui/bom.js ile aynı: sözlük bu dosyada durur (core/i18n.js bölüm 4),
+   * HI18n varsa ona kaydedilir, yoksa yerel yedekten TÜRKÇE okunur —
+   * tests/cirris-test.js ve tests/cirrisbeta-test.js bu dosyayı core/i18n.js
+   * OLMADAN yükleyip sayfayı gerçekten çizdiriyor; yedeği olmayan bir sözlük
+   * o paketlerde ham anahtar basardı.
+   *
+   * ---- BU DOSYADA NELER ÇEVRİLMEZ VE NEDEN ----
+   *
+   * (1) CSV ÇIKTISI (toCsv) TEK SATIRI BİLE ÇEVRİLMEZ.
+   *     Dosya bir ekran görünümü değil, tezgâha giden sabit bir çalışma
+   *     kâğıdıdır: sütun adlarını okuyan Excel tabloları ve değerleri cihaza
+   *     elle girecek kişi hep aynı başlıkları bekler. Arayüz dili dosyayı
+   *     değiştirseydi aynı projeden iki farklı belge çıkardı.
+   *     ui/bom.js'te CSV BELGE diline (docLang) bağlandı; burada hiçbir dile
+   *     bağlanmadı ve Türkçe sabitlendi. Fark bilinçlidir: BOM müşteriye giden
+   *     bir TESLİM belgesidir, bu dosya ise tezgâhta kalan bir ARA kâğıttır ve
+   *     içinde ADP-1:14 gibi cihaz adresleri vardır. Dolayısıyla ekrandaki
+   *     'haritada yok' arayüz dilinde, CSV'deki 'haritada yok' TÜRKÇE olur —
+   *     addrOf() bu yüzden çevirici işlevi PARAMETRE alır.
+   *
+   * (2) BETA UYARISI (BETA sabiti) ÇEVRİLMEZ — EKRANDAKİ AFİŞ DÂHİL.
+   *     Bunu tercih değil, uyarının TEK KAYNAK olma zorunluluğu belirliyor:
+   *     afiş, indirme onayı ve dosyanın içi AYNI metni taşımak zorundadır
+   *     (dosya başındaki "üç ayrı yer" notu). Afişi çevirseydik ekrandaki
+   *     uyarı ile dosyadaki uyarı iki ayrı metne dönüşürdü; biri güncellenip
+   *     öteki unutulduğunda ortaya çıkacak durum tam olarak bu bloğun
+   *     engellemek için var olduğu durumdur. Güvenlik metninin dilden bağımsız
+   *     durması ayrıca istenir: dosya elden ele dolaşır ve uyarıyı okuyacak
+   *     kişi bu ekranı hiç görmemiş olabilir.
+   *     ÇEVRİLEN tek parça onay kutusunun SORUSUDUR ('…kabul ediyor musunuz?')
+   *     — o bir uyarı değil, kullanıcıdan istenen KARARDIR ve kararın
+   *     kullanıcının dilinde sorulması gerekir.
+   *
+   * (3) ÇEKİRDEKTEN GELEN ADLAR: HCirris.PARAM_DEFS (d.tr/d.hint),
+   *     ADAPTER_ISSUE_TR, COMPONENT_TEST_FIELDS (f.tr/f.hint), c.typeTr,
+   *     c.modeTr, c.expectTr, c.direction.tr, a.kindTr. Bunların İngilizcesi
+   *     core/cirris.js'te YOKTUR; buraya kopyalansaydı iki kopya zamanla
+   *     ayrışırdı. İngilizce arayüzde Türkçe kalırlar — bilinen ve bildirilen
+   *     sınırdır (ui/bom.js'teki HMass/HCutLength notuyla aynı gerekçe).
+   *     DRC bulguları bunun İSTİSNASIDIR: core/drc.js kendi çeviri arayüzünü
+   *     veriyor (check({lang}), ruleLabel(id, lang)) ve metin ORADAN okunur;
+   *     bulgu metni burada YENİDEN yazılmaz.
+   *
+   * (4) KULLANICI VERİSİ: Ref Des, konektör adı, sinyal adı, pin numarası,
+   *     parça numarası, adaptör adı, nokta numarası.
+   */
+  const TEXT = {
+    tr: {
+      /* --- sayfa --- */
+      'ui.cirris.title': 'Cirris Test',
+      'ui.cirris.sub': 'Adaptör / nokta haritası, gömülü bileşen parametreleri, süreklilik direnç limitleri ve ' +
+        'test edilebilirlik denetimi',
+      'ui.cirris.csvBtn': '⤓ CSV (BETA)',
+      'ui.cirris.csvBtn.title': 'Nokta haritasını, bileşen parametrelerini, ağ tablosunu ve kullanılan ' +
+        'parametreleri CSV olarak indir. BETA: çıktı doğrulanmamıştır, üretim testinde ' +
+        'kullanılmamalıdır.',
+      'ui.cirris.intro': 'Her elektriksel ağ için beklenen döngü direnci ve Cirris süreklilik testine girecek üst limit önerisi. ' +
+        'Direnç, data/wirespec.js AWG tablosundan (20 °C, tavlanmış bakır) hesaplanır: R = Ω/km × mm / 1.000.000. ' +
+        'Üst limit = (bakır direnci × örgü düzeltmesi × sıcaklık düzeltmesi + kontak sayısı × kontak payı) × (1 + ölçüm payı). ' +
+        'Ağlar Kural Denetimi ile aynı kurallarla kurulur: pin düzeyinde birleşme, elemanın iki yakası ayrı ağ, ' +
+        'dallanma noktası birleştirilmez.',
+      'ui.cirris.noDeviceNote': 'Bu sayfa cihaza PROGRAM DOSYASI ÜRETMEZ. Hangi Cirris cihazını ve yazılım sürümünü kullandığınız ' +
+        'henüz belirtilmediği için içe aktarma biçimi varsayılmadı — biçimi uydurmak yanlış test programı ' +
+        'üretirdi. Nokta haritası ve bileşen parametreleri dâhil bütün değerler cihaz arayüzüne elle ' +
+        'girilmek üzere verilir; CSV dışa aktarımı vardır. Cihaz/sürüm bilgisini paylaştığınızda dosya ' +
+        'çıktısı eklenebilir.',
+      /* --- BETA onayının SORUSU (uyarı metni değil, bkz. yukarıdaki not) --- */
+      'ui.cirris.beta.confirmQ': 'Bu dosyanın DOĞRULANMAMIŞ bir taslak olduğunu ve üretim testinde ' +
+        'kullanılmayacağını kabul ediyor musunuz?',
+      /* --- bildirimler --- */
+      'ui.cirris.toast.gateMissing': 'Dışa aktarma denetimi yüklenemedi; CSV üretilmedi.',
+      'ui.cirris.toast.gateBlocked': 'CSV üretilmedi — {n} engel var.',
+      'ui.cirris.toast.cancelled': 'CSV indirilmedi.',
+      'ui.cirris.toast.downloaded': 'Cirris tablosu indirildi — BETA, doğrulanmamıştır.',
+      'ui.cirris.toast.paramsReset': 'Cirris parametreleri varsayılana döndü.',
+      'ui.cirris.toast.noAuto': 'Yazılacak otomatik numara yok.',
+      'ui.cirris.toast.written': '{n} test noktası projeye yazıldı.',
+      'ui.cirris.toast.cleared': 'Adaptör / nokta haritası temizlendi.',
+      /* --- ağırlık etiketleri (DRC ve adaptör bulguları ortak) --- */
+      'ui.cirris.sev.error': 'HATA',
+      'ui.cirris.sev.warning': 'UYARI',
+      'ui.cirris.sev.info': 'BİLGİ',
+      /* --- cihaz adresi yerine geçen notlar (ekran; CSV Türkçe kalır) --- */
+      'ui.cirris.addr.manual': 'elle klipslenir',
+      'ui.cirris.addr.none': 'adaptörsüz',
+      'ui.cirris.addr.unmapped': 'haritada yok',
+      /* --- parametre kutusu --- */
+      'ui.cirris.params.title': 'Hesap Parametreleri',
+      'ui.cirris.params.bench': 'Tezgâh Donanımı',
+      'ui.cirris.params.reset': '↺ Varsayılanlara Dön',
+      'ui.cirris.params.reset.title': 'Parametreleri modülün gerekçeli varsayılanlarına döndürür. ' +
+        'Adaptör / nokta haritasına DOKUNMAZ (o proje verisidir).',
+      /* --- test edilebilirlik denetimi --- */
+      'ui.cirris.find.title': 'Test Edilebilirlik Denetimi',
+      'ui.cirris.find.ok': '✓ Test edilebilirlik bulgusu yok: her ağın uçları erişilebilir ve adreslenebilir.',
+      'ui.cirris.find.count': '{n} ağ',
+      'ui.cirris.find.more': '… (+{n})',
+      'ui.cirris.find.goDrc': 'Kural Denetimi sayfasında aç',
+      /* --- adaptör / nokta haritası --- */
+      'ui.cirris.ad.title': 'Adaptör / Test Noktası Haritası',
+      'ui.cirris.ad.hint': 'Cirris konektör adıyla değil KENDİ nokta numarasıyla çalışır: her konektör bir adaptöre takılır ve ' +
+        'her pin o adaptörde bir nokta numarası alır (J1-A → adaptör 1, nokta 14). Numaralar adaptör başına ' +
+        '1\'den başlayarak ardışık önerilir; elle girdiğiniz numaralar korunur ve otomatik atama onların ' +
+        'üzerinden atlar. Kablo bağlanmamış kaviteler de haritalanır — izolasyon denetimi haritada olmayan ' +
+        'bir noktaya kaçmış teli göremez. Bu harita PROJE VERİSİDİR ve dosyayla birlikte taşınır.',
+      'ui.cirris.ad.empty': 'Konektör yok. Blok Şema sayfasında konektör eklediğinizde adaptör haritası burada üretilir.',
+      'ui.cirris.ad.card.cap': ' · kapasite {n}',
+      'ui.cirris.ad.card.title': 'En yüksek nokta: {max}, elle atanmış: {manual}',
+      'ui.cirris.ad.card.noCap': ' · kapasite girilmedi, denetim yapılmadı',
+      'ui.cirris.ad.noStored': 'Bu projede henüz kayıtlı nokta ataması yok; tablodaki numaraların tamamı ÖNERİDİR. ' +
+        '"Önerilen numaraları projeye yaz" düğmesi bunları sabitler, ondan sonra otomatik atama ' +
+        'onlara dokunmaz.',
+      'ui.cirris.ad.ok': '✓ Nokta haritasında çakışma, eksik atama veya kapasite aşımı yok.',
+      'ui.cirris.ad.noCapHint': 'Adaptör kapasitesi girilmediği için kapasite aşımı DENETLENMEDİ. Değer uydurulmaz: ' +
+        'Cirris adaptörleri farklı nokta sayılarında gelir, yukarıdaki "Adaptör nokta sayısı" ' +
+        'alanına tezgâhınızdaki donanımın değerini girin.',
+      'ui.cirris.ad.apply': '✓ Önerilen numaraları projeye yaz',
+      'ui.cirris.ad.apply.title': 'Tablodaki otomatik numaraları projeye kaydeder; bundan sonra elle atanmış sayılırlar.',
+      'ui.cirris.ad.clear': '↺ Haritayı temizle',
+      'ui.cirris.ad.clear.title': 'Kayıtlı adaptör adlarını ve nokta atamalarını siler; tablo tümüyle otomatiğe döner.',
+      /* --- harita tablosu --- */
+      'ui.cirris.ad.col.conn': 'Konektör',
+      'ui.cirris.ad.col.pin': 'Pin',
+      'ui.cirris.ad.col.signal': 'Sinyal',
+      'ui.cirris.ad.col.adapter': 'Adaptör',
+      'ui.cirris.ad.col.point': 'Nokta',
+      'ui.cirris.ad.col.state': 'Durum',
+      'ui.cirris.ad.shell': ' (gövde)',
+      'ui.cirris.ad.unwired.title': 'Bu kavitede kablo yok. Yine de haritalanır: Cirris izolasyon ' +
+        'denetimi haritada olmayan bir noktaya kaçmış teli göremez.',
+      'ui.cirris.ad.autoPh': '{id} (otomatik)',
+      'ui.cirris.ad.adapterInput.title': 'Bu konektörün takıldığı adaptör. Aynı plakayı paylaşan konektörlere ' +
+        'AYNI adı verin; nokta numaraları adaptör içinde benzersizdir.',
+      'ui.cirris.ad.pointManual.title': 'Elle atanmış nokta. Alanı boşaltırsanız otomatik numaraya döner.',
+      'ui.cirris.ad.pointAuto.title': 'Otomatik öneri ({n}). Buraya yazarsanız numara sabitlenir ve ' +
+        'otomatik atama bu numaraya dokunmaz.',
+      'ui.cirris.src.manual': 'elle',
+      'ui.cirris.src.auto': 'otomatik',
+      /* --- gömülü bileşen parametreleri --- */
+      'ui.cirris.comp.title': 'Gömülü Bileşen Test Parametreleri',
+      'ui.cirris.comp.hint': 'Cihaza "burada diyot var, yönü şu, ileri gerilimi şu" denmezse o bağlantı kopuk ya da tek yönlü ' +
+        'kaçak sayılır ve HER KOŞUMDA hata verir. Hangi parametrenin anlamlı olduğu eleman tipinden gelir; ' +
+        'yön modelden türetilir, ayrıca sorulmaz. Yıldızlı (*) alanlar girilmeden test programı üretilemez. ' +
+        'Değerlerin VARSAYILANI YOKTUR ve uydurulmaz — eleman veri sayfasından girilmelidir. İleri gerilim ' +
+        'serbest metinden hiç okunmaz: "1 A / 1000 V" gibi bir künyedeki gerilim ters dayanma gerilimidir.',
+      'ui.cirris.comp.empty': 'Projede hat üstü eleman yok; tanımlanacak bileşen test parametresi de yok.',
+      'ui.cirris.comp.card.total': 'hat üstü eleman',
+      'ui.cirris.comp.card.ready': 'tanımlı',
+      'ui.cirris.comp.card.blocking': 'eksik — program üretilemez',
+      'ui.cirris.comp.banner': '⚠ {n} elemanın test parametresi girilmemiş. Bu elemanlar ' +
+        'tanımlanmadan test programı üretilemez; cihaz o bağlantıları her koşumda hatalı gösterir. ' +
+        'Değerler bilinçli olarak UYDURULMAMIŞTIR, eleman veri sayfasından girilmelidir.',
+      'ui.cirris.comp.col.name': 'Eleman',
+      'ui.cirris.comp.col.expect': 'Beklenen Davranış',
+      'ui.cirris.comp.col.dir': 'Yön',
+      'ui.cirris.comp.col.legs': 'Bacaklar (adaptör:nokta)',
+      'ui.cirris.comp.col.params': 'Test Parametreleri',
+      'ui.cirris.comp.col.state': 'Durum',
+      'ui.cirris.comp.noDir': 'yönsüz',
+      'ui.cirris.comp.dir.title': '{dir} — yön eleman tipinden türetildi, ayrıca sorulmaz.',
+      'ui.cirris.comp.leg.none': '{num} → erişim noktası yok',
+      'ui.cirris.comp.ph.sug': 'değerden okunabilen: {v} — doğrulayın',
+      'ui.cirris.comp.ph.need': 'veri sayfasından girilmelidir',
+      'ui.cirris.comp.takeSug': '↧ {v} (değerden al)',
+      'ui.cirris.comp.takeSug.title': '"{v}" alanından KESİN olarak okunabildi. Otomatik ' +
+        'yazılmaz; onaylamak için tıklayın.',
+      'ui.cirris.comp.noParams': 'parametre gerekmez',
+      'ui.cirris.comp.blocking': 'TANIMLANMADAN TEST PROGRAMI ÜRETİLEMEZ',
+      'ui.cirris.comp.advisory': 'test koşulu eksik',
+      'ui.cirris.comp.ready': '✓ tanımlı',
+      /* --- ağ tablosu --- */
+      'ui.cirris.net.col.no': '#',
+      'ui.cirris.net.col.net': 'Ağ / Sinyal',
+      'ui.cirris.net.col.access': 'Erişim Noktaları',
+      'ui.cirris.net.col.wires': 'Damar',
+      'ui.cirris.net.col.length': 'Toplam Uzunluk',
+      'ui.cirris.net.col.awg': 'AWG',
+      'ui.cirris.net.col.ohm': 'Yol Direnci',
+      'ui.cirris.net.col.contact': 'Kontak',
+      'ui.cirris.net.col.limit': 'Önerilen Üst Limit',
+      'ui.cirris.net.col.comp': 'Bileşen',
+      'ui.cirris.net.noAccess': 'yok',
+      'ui.cirris.net.ap.title': '{kind} · bağlantı: {probe} · cihaz adresi: {addr}',
+      'ui.cirris.net.ap.titleNoAdapter': '{kind} · bağlantı: {probe} · adaptöre takılmaz',
+      'ui.cirris.net.breakout': '+{n} dallanma',
+      'ui.cirris.net.breakout.title': 'Hat dallanma noktasında sürüyor; ölçüm karşı taraftaki ağla birlikte yapılır.',
+      'ui.cirris.net.path.title': 'Ölçüm yolu: {a} ↔ {b} (en kötü hâl). 20 °C iletken direnci.',
+      'ui.cirris.net.seg.title': 'Ölçülebilir bir yol yok; bu, ağdaki kabloların toplam iletken direncidir.',
+      'ui.cirris.net.limit.noContact': 'Kontak direnci payı girilmedi; limit uydurulmaz.',
+      'ui.cirris.net.limit.noAccess': 'İki erişim noktası yok; ölçülecek yol tanımlı değil.',
+      'ui.cirris.net.limit.noWire': 'Kablo verisi eksik.',
+      'ui.cirris.net.comp.title': 'Bu ağda hat üstü eleman bacağı var; saf iletken direnci ölçüme esas değildir.',
+      'ui.cirris.sum.nets': 'elektriksel ağ',
+      'ui.cirris.sum.measurable': 'ölçülebilir (≥2 erişim)',
+      'ui.cirris.sum.withLimit': 'limit önerildi',
+      'ui.cirris.sum.withComponent': 'bileşen içeren',
+      'ui.cirris.res.noContact': '⚠ Kontak direnci payı girilmediği için üst limit HESAPLANMADI. Bu değer bilinçli olarak ' +
+        'uydurulmamıştır: kullanacağınız kontağın veri sayfasındaki milivolt düşümünü test akımına ' +
+        'bölerek elde edin ve yukarıdaki alana girin. Alan doldurulduğu anda tablo güncellenir.',
+      'ui.cirris.res.noTemp': 'Sıcaklık düzeltmesi UYGULANMADI: direnç tablosu 20 °C içindir. Ölçümü belirgin farklı bir ' +
+        'sıcaklıkta yapıyorsanız "Ölçüm sıcaklığı" alanını doldurun.',
+      'ui.cirris.res.empty': 'Elektriksel ağ yok. Blok Şema sayfasında konektörler arasına kablo çizdiğinizde bu tablo dolar.',
+      /* --- denetim kapısı kipi --- */
+      'ui.cirris.gate.titleBlocked': 'Cirris test çıktısı üretilemez',
+      'ui.cirris.gate.titleOk': 'Cirris test çıktısından önce',
+      'ui.cirris.gate.leadBlocked': '{n} engel giderilmeden test çıktısı üretilmez. ' +
+        'Bu dosyayı insan değil MAKİNE okur ve uygular: ölçülemeyen ya da hatalı bir ' +
+        'tasarımdan üretilen test programı, hatalı kablajı GEÇTİ diye onaylar.',
+      'ui.cirris.gate.leadOk': 'Engel yok. Aşağıdaki {n} bulgu çıktıyı durdurmaz, ' +
+        'ancak değerleri cihaza girmeden önce gözden geçirilmelidir.',
+      'ui.cirris.gate.sec.test': 'Ölçülemez — test edilebilirlik engelleri',
+      'ui.cirris.gate.sec.other': 'Diğer engeller — düzeltilmeden çıktı üretilmez',
+      'ui.cirris.gate.sec.warn': 'Uyarılar — çıktıyı durdurmaz',
+      'ui.cirris.gate.fixAntet': 'Antette düzelt',
+      'ui.cirris.gate.goDrc': 'Denetime git',
+      'ui.cirris.gate.proceed': 'Devam Et',
+      'ui.cirris.gate.close': 'Kapat',
+      'ui.cirris.gate.cancel': 'Vazgeç'
+    },
+    en: {
+      /* --- sayfa --- */
+      'ui.cirris.title': 'Cirris Test',
+      'ui.cirris.sub': 'Adapter / point map, embedded component parameters, continuity resistance limits and ' +
+        'testability check',
+      'ui.cirris.csvBtn': '⤓ CSV (BETA)',
+      'ui.cirris.csvBtn.title': 'Download the point map, component parameters, net table and the parameters ' +
+        'used as CSV. BETA: the output is unverified and must not be used in production testing.',
+      'ui.cirris.intro': 'Expected loop resistance and the suggested continuity-test upper limit for every electrical net. ' +
+        'Resistance is computed from the AWG table in data/wirespec.js (20 °C, annealed copper): R = Ω/km × mm / 1,000,000. ' +
+        'Upper limit = (copper resistance × strand factor × temperature factor + contact count × contact allowance) × (1 + measurement allowance). ' +
+        'Nets are built with the same rules as the Design Rule Check: merging at pin level, the two sides of a component are separate nets, ' +
+        'a breakout point does not merge them.',
+      'ui.cirris.noDeviceNote': 'This page DOES NOT PRODUCE A DEVICE PROGRAM FILE. Since you have not yet stated which Cirris ' +
+        'device and software version you use, the import format was not assumed — inventing a format would produce a wrong ' +
+        'test program. Every value, including the point map and the component parameters, is given to be entered manually ' +
+        'in the device interface; CSV export is available. Once you share the device/version information a file output can ' +
+        'be added.',
+      'ui.cirris.beta.confirmQ': 'Do you accept that this file is an UNVERIFIED draft and will not be used ' +
+        'in production testing?',
+      /* --- bildirimler --- */
+      'ui.cirris.toast.gateMissing': 'The export check could not be loaded; no CSV was produced.',
+      'ui.cirris.toast.gateBlocked': 'No CSV produced — {n} blocker(s).',
+      'ui.cirris.toast.cancelled': 'CSV was not downloaded.',
+      'ui.cirris.toast.downloaded': 'Cirris table downloaded — BETA, unverified.',
+      'ui.cirris.toast.paramsReset': 'Cirris parameters restored to defaults.',
+      'ui.cirris.toast.noAuto': 'No automatic number to write.',
+      'ui.cirris.toast.written': '{n} test point(s) written to the project.',
+      'ui.cirris.toast.cleared': 'Adapter / point map cleared.',
+      /* --- ağırlık etiketleri --- */
+      'ui.cirris.sev.error': 'ERROR',
+      'ui.cirris.sev.warning': 'WARNING',
+      'ui.cirris.sev.info': 'INFO',
+      /* --- cihaz adresi yerine geçen notlar --- */
+      'ui.cirris.addr.manual': 'clipped manually',
+      'ui.cirris.addr.none': 'no adapter',
+      'ui.cirris.addr.unmapped': 'not in the map',
+      /* --- parametre kutusu --- */
+      'ui.cirris.params.title': 'Calculation Parameters',
+      'ui.cirris.params.bench': 'Bench Hardware',
+      'ui.cirris.params.reset': '↺ Restore Defaults',
+      'ui.cirris.params.reset.title': 'Restores the parameters to the module\'s reasoned defaults. ' +
+        'DOES NOT TOUCH the adapter / point map (that is project data).',
+      /* --- test edilebilirlik denetimi --- */
+      'ui.cirris.find.title': 'Testability Check',
+      'ui.cirris.find.ok': '✓ No testability finding: every net has accessible and addressable ends.',
+      'ui.cirris.find.count': '{n} net(s)',
+      'ui.cirris.find.more': '… (+{n})',
+      'ui.cirris.find.goDrc': 'Open on the Design Rule Check page',
+      /* --- adaptör / nokta haritası --- */
+      'ui.cirris.ad.title': 'Adapter / Test Point Map',
+      'ui.cirris.ad.hint': 'Cirris works with ITS OWN point numbers, not with connector names: every connector is fitted to an ' +
+        'adapter and every pin gets a point number on that adapter (J1-A → adapter 1, point 14). Numbers are suggested ' +
+        'consecutively starting from 1 per adapter; numbers you enter by hand are kept and automatic assignment skips ' +
+        'over them. Cavities with no wire are mapped as well — an insulation check cannot see a wire that has strayed to ' +
+        'a point outside the map. This map is PROJECT DATA and travels with the file.',
+      'ui.cirris.ad.empty': 'No connector. Once you add connectors on the Block Diagram page, the adapter map is produced here.',
+      'ui.cirris.ad.card.cap': ' · capacity {n}',
+      'ui.cirris.ad.card.title': 'Highest point: {max}, manually assigned: {manual}',
+      'ui.cirris.ad.card.noCap': ' · capacity not entered, not checked',
+      'ui.cirris.ad.noStored': 'This project has no stored point assignment yet; every number in the table is a SUGGESTION. ' +
+        'The "Write suggested numbers to the project" button fixes them, after which automatic assignment ' +
+        'leaves them alone.',
+      'ui.cirris.ad.ok': '✓ No conflict, missing assignment or capacity overflow in the point map.',
+      'ui.cirris.ad.noCapHint': 'Capacity overflow was NOT CHECKED because the adapter capacity was not entered. The value is ' +
+        'not invented: Cirris adapters come with different point counts, enter the value of your own bench hardware in ' +
+        'the "Adapter point count" field above.',
+      'ui.cirris.ad.apply': '✓ Write suggested numbers to the project',
+      'ui.cirris.ad.apply.title': 'Saves the automatic numbers in the table to the project; from then on they count as manually assigned.',
+      'ui.cirris.ad.clear': '↺ Clear the map',
+      'ui.cirris.ad.clear.title': 'Deletes the stored adapter names and point assignments; the table returns fully to automatic.',
+      /* --- harita tablosu --- */
+      'ui.cirris.ad.col.conn': 'Connector',
+      'ui.cirris.ad.col.pin': 'Pin',
+      'ui.cirris.ad.col.signal': 'Signal',
+      'ui.cirris.ad.col.adapter': 'Adapter',
+      'ui.cirris.ad.col.point': 'Point',
+      'ui.cirris.ad.col.state': 'State',
+      'ui.cirris.ad.shell': ' (shell)',
+      'ui.cirris.ad.unwired.title': 'There is no wire in this cavity. It is mapped anyway: a Cirris insulation ' +
+        'check cannot see a wire that has strayed to a point outside the map.',
+      'ui.cirris.ad.autoPh': '{id} (automatic)',
+      'ui.cirris.ad.adapterInput.title': 'The adapter this connector is fitted to. Give connectors sharing the same plate ' +
+        'the SAME name; point numbers are unique within an adapter.',
+      'ui.cirris.ad.pointManual.title': 'Manually assigned point. If you clear the field it returns to the automatic number.',
+      'ui.cirris.ad.pointAuto.title': 'Automatic suggestion ({n}). If you type here the number is fixed and ' +
+        'automatic assignment will not touch it.',
+      'ui.cirris.src.manual': 'manual',
+      'ui.cirris.src.auto': 'automatic',
+      /* --- gömülü bileşen parametreleri --- */
+      'ui.cirris.comp.title': 'Embedded Component Test Parameters',
+      'ui.cirris.comp.hint': 'Unless the device is told "there is a diode here, this is its direction, this is its forward voltage", ' +
+        'that connection counts as open or as a one-way leak and fails on EVERY run. Which parameter is meaningful comes from the ' +
+        'component type; direction is derived from the model and is not asked separately. No test program can be produced until the ' +
+        'starred (*) fields are filled. The values have NO DEFAULT and are not invented — they must be taken from the component ' +
+        'datasheet. Forward voltage is never read from free text: in a marking such as "1 A / 1000 V" the voltage is the reverse ' +
+        'withstand voltage.',
+      'ui.cirris.comp.empty': 'There is no in-line component in the project; there is no component test parameter to define either.',
+      'ui.cirris.comp.card.total': 'in-line component(s)',
+      'ui.cirris.comp.card.ready': 'defined',
+      'ui.cirris.comp.card.blocking': 'missing — no program can be produced',
+      'ui.cirris.comp.banner': '⚠ Test parameters are missing for {n} component(s). No test program can be produced until they ' +
+        'are defined; the device will report those connections as faulty on every run. The values were deliberately NOT INVENTED, ' +
+        'they must be taken from the component datasheet.',
+      'ui.cirris.comp.col.name': 'Component',
+      'ui.cirris.comp.col.expect': 'Expected Behaviour',
+      'ui.cirris.comp.col.dir': 'Direction',
+      'ui.cirris.comp.col.legs': 'Legs (adapter:point)',
+      'ui.cirris.comp.col.params': 'Test Parameters',
+      'ui.cirris.comp.col.state': 'State',
+      'ui.cirris.comp.noDir': 'non-directional',
+      'ui.cirris.comp.dir.title': '{dir} — direction is derived from the component type, not asked separately.',
+      'ui.cirris.comp.leg.none': '{num} → no access point',
+      'ui.cirris.comp.ph.sug': 'readable from the value: {v} — verify',
+      'ui.cirris.comp.ph.need': 'must be taken from the datasheet',
+      'ui.cirris.comp.takeSug': '↧ {v} (take from value)',
+      'ui.cirris.comp.takeSug.title': 'Read UNAMBIGUOUSLY from the "{v}" field. It is not written ' +
+        'automatically; click to confirm.',
+      'ui.cirris.comp.noParams': 'no parameter needed',
+      'ui.cirris.comp.blocking': 'NO TEST PROGRAM CAN BE PRODUCED UNTIL DEFINED',
+      'ui.cirris.comp.advisory': 'test condition missing',
+      'ui.cirris.comp.ready': '✓ defined',
+      /* --- ağ tablosu --- */
+      'ui.cirris.net.col.no': '#',
+      'ui.cirris.net.col.net': 'Net / Signal',
+      'ui.cirris.net.col.access': 'Access Points',
+      'ui.cirris.net.col.wires': 'Conductors',
+      'ui.cirris.net.col.length': 'Total Length',
+      'ui.cirris.net.col.awg': 'AWG',
+      'ui.cirris.net.col.ohm': 'Path Resistance',
+      'ui.cirris.net.col.contact': 'Contacts',
+      'ui.cirris.net.col.limit': 'Suggested Upper Limit',
+      'ui.cirris.net.col.comp': 'Component',
+      'ui.cirris.net.noAccess': 'none',
+      'ui.cirris.net.ap.title': '{kind} · connection: {probe} · device address: {addr}',
+      'ui.cirris.net.ap.titleNoAdapter': '{kind} · connection: {probe} · not fitted to an adapter',
+      'ui.cirris.net.breakout': '+{n} breakout',
+      'ui.cirris.net.breakout.title': 'The run continues at the breakout point; the measurement is made together with the net on the other side.',
+      'ui.cirris.net.path.title': 'Measurement path: {a} ↔ {b} (worst case). Conductor resistance at 20 °C.',
+      'ui.cirris.net.seg.title': 'There is no measurable path; this is the total conductor resistance of the cables in the net.',
+      'ui.cirris.net.limit.noContact': 'The contact resistance allowance was not entered; the limit is not invented.',
+      'ui.cirris.net.limit.noAccess': 'There are not two access points; no path to measure is defined.',
+      'ui.cirris.net.limit.noWire': 'Cable data is missing.',
+      'ui.cirris.net.comp.title': 'This net has an in-line component leg; pure conductor resistance is not the basis of the measurement.',
+      'ui.cirris.sum.nets': 'electrical net(s)',
+      'ui.cirris.sum.measurable': 'measurable (≥2 access)',
+      'ui.cirris.sum.withLimit': 'limit suggested',
+      'ui.cirris.sum.withComponent': 'containing a component',
+      'ui.cirris.res.noContact': '⚠ The upper limit was NOT CALCULATED because the contact resistance allowance was not entered. ' +
+        'This value was deliberately not invented: divide the millivolt drop on the datasheet of the contact you will use by the ' +
+        'test current and enter it in the field above. The table updates as soon as the field is filled.',
+      'ui.cirris.res.noTemp': 'Temperature correction was NOT APPLIED: the resistance table is for 20 °C. If you measure at a ' +
+        'markedly different temperature, fill in the "Measurement temperature" field.',
+      'ui.cirris.res.empty': 'No electrical net. Once you draw cables between connectors on the Block Diagram page this table fills up.',
+      /* --- denetim kapısı kipi --- */
+      'ui.cirris.gate.titleBlocked': 'The Cirris test output cannot be produced',
+      'ui.cirris.gate.titleOk': 'Before the Cirris test output',
+      'ui.cirris.gate.leadBlocked': 'No test output is produced until {n} blocker(s) are cleared. ' +
+        'This file is read and applied by a MACHINE, not a human: a test program produced from an unmeasurable or faulty ' +
+        'design approves a faulty harness as PASSED.',
+      'ui.cirris.gate.leadOk': 'No blockers. The {n} finding(s) below do not stop the output, ' +
+        'but the values should be reviewed before they are entered into the device.',
+      'ui.cirris.gate.sec.test': 'Unmeasurable — testability blockers',
+      'ui.cirris.gate.sec.other': 'Other blockers — no output until fixed',
+      'ui.cirris.gate.sec.warn': 'Warnings — do not stop the output',
+      'ui.cirris.gate.fixAntet': 'Fix in the title block',
+      'ui.cirris.gate.goDrc': 'Go to the check',
+      'ui.cirris.gate.proceed': 'Continue',
+      'ui.cirris.gate.close': 'Close',
+      'ui.cirris.gate.cancel': 'Cancel'
+    }
+  };
+
+  let REGISTERED = false;
+  function ensureRegistered() {
+    if (REGISTERED || typeof window === 'undefined' || !window.HI18n) return;
+    HI18n.register(TEXT);
+    REGISTERED = true;
+  }
+  function localText(key, lang, vars) {
+    const map = TEXT[lang] || TEXT.tr;
+    const tpl = Object.prototype.hasOwnProperty.call(map, key) ? map[key]
+      : (Object.prototype.hasOwnProperty.call(TEXT.tr, key) ? TEXT.tr[key] : key);
+    if (!vars) return tpl;
+    return String(tpl).replace(/\{([A-Za-z0-9_]+)\}/g, (m, n) =>
+      (Object.prototype.hasOwnProperty.call(vars, n) ? String(vars[n] == null ? '' : vars[n]) : m));
+  }
+  /* ARAYÜZ metni — ekran */
+  function T(key, vars) {
+    if (typeof window !== 'undefined' && window.HI18n) { ensureRegistered(); return HI18n.t(key, vars); }
+    return localText(key, 'tr', vars);
+  }
+  /* CSV metni — HER ZAMAN TÜRKÇE, arayüz dilinden bağımsız.
+   * HI18n.d() KULLANILMAZ: bu dosya belge diline de bağlı değildir (yukarıdaki
+   * not, madde 1). Yerel sözlükten okunur ki HI18n hiç yüklenmemişken de aynı
+   * metni versin — dosyanın içeriği ortamdan etkilenmemelidir. */
+  function CSVT(key, vars) { return localText(key, 'tr', vars); }
+  function uiLang() {
+    if (typeof window !== 'undefined' && window.HI18n && HI18n.getUiLang) return HI18n.getUiLang();
+    return 'tr';
+  }
+
+  ensureRegistered();
+
   /* ================= Küçük yardımcılar ================= */
 
   function h(tag, cls, text) {
@@ -184,12 +609,16 @@
     return map;
   }
 
-  function addrOf(map, ap) {
+  /* `tx` çeviriciyi ÇAĞIRAN verir: ekran T() geçer (arayüz dili), toCsv ise
+   * CSVT() geçer (her zaman Türkçe). İki ayrı işlev yazmak yerine parametre
+   * seçildi çünkü adres kurma mantığı tek satır bile ayrışmamalıdır — asıl
+   * değer ('ADP-1:14') zaten dilsizdir, yalnız yerine geçen not değişir. */
+  function addrOf(map, ap, tx) {
     if (!ap || !ap.ref || ap.ref.kind !== 'connector' || !ap.ref.pinId) {
-      return ap && ap.probe === 'manuel' ? 'elle klipslenir' : 'adaptörsüz';
+      return tx(ap && ap.probe === 'manuel' ? 'ui.cirris.addr.manual' : 'ui.cirris.addr.none');
     }
     const r = map.get(ap.ref.refId + ':' + ap.ref.pinId);
-    return r ? (r.adapterId + ':' + r.point) : 'haritada yok';
+    return r ? (r.adapterId + ':' + r.point) : tx('ui.cirris.addr.unmapped');
   }
 
   function toCsv(state) {
@@ -246,9 +675,9 @@
         n.label,
         n.signals.join(' / '),
         n.accessPoints.map((a) => a.label).join(' · '),
-        n.accessPoints.map((a) => addrOf(pmap, a)).join(' · '),
+        n.accessPoints.map((a) => addrOf(pmap, a, CSVT)).join(' · '),
         n.pathFrom ? (n.pathFrom.label + ' ↔ ' + n.pathTo.label) : '',
-        n.pathFrom ? (addrOf(pmap, n.pathFrom) + ' ↔ ' + addrOf(pmap, n.pathTo)) : '',
+        n.pathFrom ? (addrOf(pmap, n.pathFrom, CSVT) + ' ↔ ' + addrOf(pmap, n.pathTo, CSVT)) : '',
         n.wireCount,
         n.totalLengthMm == null ? '' : n.totalLengthMm,
         n.awgList.join(' / '),
@@ -355,8 +784,10 @@
       BETA.why + '\n' +
       BETA.risk + '\n\n' +
       BETA.rule + '\n\n' +
-      'Bu dosyanın DOĞRULANMAMIŞ bir taslak olduğunu ve üretim testinde ' +
-      'kullanılmayacağını kabul ediyor musunuz?');
+      /* Uyarının kendisi ÇEVRİLMEZ (tek kaynak), ama kullanıcıdan istenen
+       * KARAR onun dilinde sorulur: anlamadığı bir dilde onay tıklatmak,
+       * onayı yeniden bir tıklama gürültüsüne çevirirdi. */
+      T('ui.cirris.beta.confirmQ'));
   }
 
   /* ================= Denetim kapısı kipi =================
@@ -406,20 +837,17 @@
     box.style.width = '640px';
     overlay.appendChild(box);
 
-    box.appendChild(h('h2', null, blocked
-      ? 'Cirris test çıktısı üretilemez'
-      : 'Cirris test çıktısından önce'));
+    box.appendChild(h('h2', null, T(blocked
+      ? 'ui.cirris.gate.titleBlocked'
+      : 'ui.cirris.gate.titleOk')));
 
     /* Giriş metni NİÇİN durdurulduğunu söyler. "3 engel var" tek başına bir
      * bürokrasi cümlesidir; asıl anlaşılması gereken, bu dosyayı MAKİNENİN
      * okuyup uygulayacağıdır. */
     box.appendChild(h('div', 'gate-lead ' + (blocked ? 'sev-error' : 'sev-warning'),
       blocked
-        ? report.blockers.length + ' engel giderilmeden test çıktısı üretilmez. ' +
-          'Bu dosyayı insan değil MAKİNE okur ve uygular: ölçülemeyen ya da hatalı bir ' +
-          'tasarımdan üretilen test programı, hatalı kablajı GEÇTİ diye onaylar.'
-        : 'Engel yok. Aşağıdaki ' + report.warnings.length + ' bulgu çıktıyı durdurmaz, ' +
-          'ancak değerleri cihaza girmeden önce gözden geçirilmelidir.'));
+        ? T('ui.cirris.gate.leadBlocked', { n: report.blockers.length })
+        : T('ui.cirris.gate.leadOk', { n: report.warnings.length })));
 
     /* Test edilebilirlik bulguları AYRI ve ÖNCE: bu kapının asıl konusu odur.
      * Diğer hatalarla aynı yığında dursalardı, "ağ ölçülemez" satırı bir
@@ -434,7 +862,7 @@
         if (f.hint) row.appendChild(h('div', 'drc-hint', f.hint));
         if (f.focus) {
           const go = h('button', 'mini-btn',
-            f.focus.type === 'antet' ? 'Antette düzelt' : 'Denetime git');
+            T(f.focus.type === 'antet' ? 'ui.cirris.gate.fixAntet' : 'ui.cirris.gate.goDrc'));
           go.addEventListener('click', () => { overlay.remove(); goToFocus(f.focus); });
           row.appendChild(go);
         }
@@ -444,21 +872,21 @@
     }
 
     const isTest = (f) => f.kind === 'testability';
-    section('Ölçülemez — test edilebilirlik engelleri',
+    section(T('ui.cirris.gate.sec.test'),
       report.blockers.filter(isTest), 'sev-error');
-    section('Diğer engeller — düzeltilmeden çıktı üretilmez',
+    section(T('ui.cirris.gate.sec.other'),
       report.blockers.filter((f) => !isTest(f)), 'sev-error');
-    section('Uyarılar — çıktıyı durdurmaz', report.warnings, 'sev-warning');
+    section(T('ui.cirris.gate.sec.warn'), report.warnings, 'sev-warning');
 
     const actions = h('div', 'modal-actions');
     const close = () => overlay.remove();
 
     if (!blocked) {
-      const proceed = h('button', null, 'Devam Et');
+      const proceed = h('button', null, T('ui.cirris.gate.proceed'));
       proceed.addEventListener('click', () => { close(); onProceed(); });
       actions.appendChild(proceed);
     }
-    const cancel = h('button', 'btn-secondary', blocked ? 'Kapat' : 'Vazgeç');
+    const cancel = h('button', 'btn-secondary', T(blocked ? 'ui.cirris.gate.close' : 'ui.cirris.gate.cancel'));
     cancel.addEventListener('click', close);
     actions.appendChild(cancel);
 
@@ -491,7 +919,7 @@
     /* Onay ALINMADAN dosya üretilmez. Blob ve URL onaydan SONRA kurulur:
      * vazgeçilen bir indirmenin arkada nesne bırakmaması için. */
     if (!confirmBeta()) {
-      if (window.HApp) HApp.toast('CSV indirilmedi.');
+      if (window.HApp) HApp.toast(T('ui.cirris.toast.cancelled'));
       return;
     }
     const blob = new Blob([toCsv(state)], { type: 'text/csv;charset=utf-8' });
@@ -499,7 +927,7 @@
     a.href = URL.createObjectURL(blob);
     a.download = csvFileName(state);
     a.click();
-    if (window.HApp) HApp.toast('Cirris tablosu indirildi — BETA, doğrulanmamıştır.');
+    if (window.HApp) HApp.toast(T('ui.cirris.toast.downloaded'));
   }
 
   /* ================= Parametre alanları ================= */
@@ -539,22 +967,23 @@
 
   function buildParams() {
     const box = h('div', 'cirris-params');
-    box.appendChild(h('div', 'cirris-params-title', 'Hesap Parametreleri'));
+    box.appendChild(h('div', 'cirris-params-title', T('ui.cirris.params.title')));
+    /* PARAM_DEFS etiketleri (d.tr / d.hint) ÇEKİRDEKTEN gelir ve İngilizcesi
+     * yoktur; buraya kopyalanmaz (dosya başındaki çeviri notu, madde 3). */
     box.appendChild(paramGrid(HCirris.PARAM_DEFS));
 
     /* Adaptör donanımı ayrı başlık: kablaja değil TEZGÂHA aittir, bu yüzden
      * aşağıdaki nokta haritasının aksine projeye değil tercihe yazılır. */
-    box.appendChild(h('div', 'cirris-params-title', 'Tezgâh Donanımı'));
+    box.appendChild(h('div', 'cirris-params-title', T('ui.cirris.params.bench')));
     box.appendChild(paramGrid(HCirris.ADAPTER_PARAM_DEFS));
 
-    const reset = h('button', 'mini-btn', '↺ Varsayılanlara Dön');
-    reset.title = 'Parametreleri modülün gerekçeli varsayılanlarına döndürür. ' +
-      'Adaptör / nokta haritasına DOKUNMAZ (o proje verisidir).';
+    const reset = h('button', 'mini-btn', T('ui.cirris.params.reset'));
+    reset.title = T('ui.cirris.params.reset.title');
     reset.addEventListener('click', () => {
       params = HCirris.normalizeParams(HCirris.DEFAULTS);
       saveParams();
       render();
-      if (window.HApp) HApp.toast('Cirris parametreleri varsayılana döndü.');
+      if (window.HApp) HApp.toast(T('ui.cirris.toast.paramsReset'));
     });
     box.appendChild(reset);
     return box;
@@ -578,8 +1007,10 @@
     const table = document.createElement('table');
     table.className = 'data-table cirris-table';
     const thead = document.createElement('tr');
-    ['Konektör', 'Pin', 'Sinyal', 'Adaptör', 'Nokta', 'Durum'].forEach((t) => {
-      const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
+    ['conn', 'pin', 'signal', 'adapter', 'point', 'state'].forEach((k) => {
+      const th = document.createElement('th');
+      th.textContent = T('ui.cirris.ad.col.' + k);
+      thead.appendChild(th);
     });
     table.appendChild(thead);
 
@@ -605,10 +1036,10 @@
         }
 
         const cPin = document.createElement('td');
-        cPin.textContent = r.pinNum + (r.isShell ? ' (gövde)' : '');
+        /* r.pinNum KULLANICI VERİSİDİR; yalnız yanındaki not çevrilir. */
+        cPin.textContent = r.pinNum + (r.isShell ? T('ui.cirris.ad.shell') : '');
         if (!r.wired) {
-          cPin.title = 'Bu kavitede kablo yok. Yine de haritalanır: Cirris izolasyon ' +
-            'denetimi haritada olmayan bir noktaya kaçmış teli göremez.';
+          cPin.title = T('ui.cirris.ad.unwired.title');
           cPin.className = 'cirris-faint';
         }
         trow.appendChild(cPin);
@@ -623,9 +1054,8 @@
           const ai = document.createElement('input');
           ai.type = 'text';
           ai.value = r.adapterAuto ? '' : r.adapterId;
-          ai.placeholder = r.adapterId + ' (otomatik)';
-          ai.title = 'Bu konektörün takıldığı adaptör. Aynı plakayı paylaşan konektörlere ' +
-            'AYNI adı verin; nokta numaraları adaptör içinde benzersizdir.';
+          ai.placeholder = T('ui.cirris.ad.autoPh', { id: r.adapterId });
+          ai.title = T('ui.cirris.ad.adapterInput.title');
           ai.addEventListener('change', () => {
             const conn = findConn(r.connId);
             if (!conn) return;
@@ -650,9 +1080,8 @@
         pi.value = r.source === 'manual' ? String(r.point) : '';
         pi.placeholder = String(r.point);
         pi.title = r.source === 'manual'
-          ? 'Elle atanmış nokta. Alanı boşaltırsanız otomatik numaraya döner.'
-          : ('Otomatik öneri (' + r.point + '). Buraya yazarsanız numara sabitlenir ve ' +
-            'otomatik atama bu numaraya dokunmaz.');
+          ? T('ui.cirris.ad.pointManual.title')
+          : T('ui.cirris.ad.pointAuto.title', { n: r.point });
         if (r.source === 'auto') pi.classList.add('inherited');
         pi.addEventListener('change', () => {
           const conn = findConn(r.connId);
@@ -666,7 +1095,7 @@
         const cSt = document.createElement('td');
         if (r.issues.length) cSt.appendChild(issueChips(r.issues));
         else cSt.appendChild(h('span', 'cirris-ap' + (r.source === 'auto' ? ' cont' : ''),
-          r.source === 'manual' ? 'elle' : 'otomatik'));
+          T(r.source === 'manual' ? 'ui.cirris.src.manual' : 'ui.cirris.src.auto')));
         trow.appendChild(cSt);
 
         table.appendChild(trow);
@@ -701,17 +1130,11 @@
     const ad = res.adapters;
     adapterBox.innerHTML = '';
 
-    adapterBox.appendChild(h('div', 'cirris-params-title', 'Adaptör / Test Noktası Haritası'));
-    adapterBox.appendChild(h('div', 'cirris-param-hint',
-      'Cirris konektör adıyla değil KENDİ nokta numarasıyla çalışır: her konektör bir adaptöre takılır ve ' +
-      'her pin o adaptörde bir nokta numarası alır (J1-A → adaptör 1, nokta 14). Numaralar adaptör başına ' +
-      '1\'den başlayarak ardışık önerilir; elle girdiğiniz numaralar korunur ve otomatik atama onların ' +
-      'üzerinden atlar. Kablo bağlanmamış kaviteler de haritalanır — izolasyon denetimi haritada olmayan ' +
-      'bir noktaya kaçmış teli göremez. Bu harita PROJE VERİSİDİR ve dosyayla birlikte taşınır.'));
+    adapterBox.appendChild(h('div', 'cirris-params-title', T('ui.cirris.ad.title')));
+    adapterBox.appendChild(h('div', 'cirris-param-hint', T('ui.cirris.ad.hint')));
 
     if (!ad.rows.length) {
-      adapterBox.appendChild(h('div', 'empty-note',
-        'Konektör yok. Blok Şema sayfasında konektör eklediğinizde adaptör haritası burada üretilir.'));
+      adapterBox.appendChild(h('div', 'empty-note', T('ui.cirris.ad.empty')));
       return;
     }
 
@@ -720,19 +1143,18 @@
     ad.adapters.forEach((a) => {
       const c = h('div', 'cirris-sum-card' + (a.over ? ' warn' : (a.manualCount ? ' good' : ' muted')));
       c.appendChild(h('div', 'cirris-sum-n', String(a.pointCount)));
+      /* a.id ve a.connectors KULLANICI VERİSİDİR — çevrilmez, aralarındaki
+       * bağlaçlar dilsizdir. */
       c.appendChild(h('div', 'cirris-sum-l', a.id + ' · ' + a.connectors.join(' + ') +
-        (a.capacity == null ? '' : (' · kapasite ' + a.capacity))));
-      c.title = 'En yüksek nokta: ' + a.maxPoint + ', elle atanmış: ' + a.manualCount +
-        (a.capacity == null ? ' · kapasite girilmedi, denetim yapılmadı' : '');
+        (a.capacity == null ? '' : T('ui.cirris.ad.card.cap', { n: a.capacity }))));
+      c.title = T('ui.cirris.ad.card.title', { max: a.maxPoint, manual: a.manualCount }) +
+        (a.capacity == null ? T('ui.cirris.ad.card.noCap') : '');
       bar.appendChild(c);
     });
     adapterBox.appendChild(bar);
 
     if (!ad.summary.storedCount) {
-      adapterBox.appendChild(h('div', 'panel-hint',
-        'Bu projede henüz kayıtlı nokta ataması yok; tablodaki numaraların tamamı ÖNERİDİR. ' +
-        '"Önerilen numaraları projeye yaz" düğmesi bunları sabitler, ondan sonra otomatik atama ' +
-        'onlara dokunmaz.'));
+      adapterBox.appendChild(h('div', 'panel-hint', T('ui.cirris.ad.noStored')));
     }
 
     const errs = ad.issues.filter((f) => f.severity === 'error');
@@ -740,28 +1162,27 @@
     [].concat(errs, warns).forEach((f) => {
       const b = h('div', 'cirris-finding sev-' + (f.severity === 'error' ? 'error' : 'warning'));
       const head = h('div', 'cirris-finding-head');
-      head.appendChild(h('span', 'drc-sev-tag sev-' + f.severity, f.severity === 'error' ? 'HATA' : 'UYARI'));
+      head.appendChild(h('span', 'drc-sev-tag sev-' + f.severity,
+        T('ui.cirris.sev.' + (f.severity === 'error' ? 'error' : 'warning'))));
+      /* f.tr ve f.message core/cirris.js'ten HAZIR METİN olarak gelir ve
+       * İngilizcesi yoktur (bkz. çeviri notu, madde 3). */
       head.appendChild(h('span', 'cirris-finding-name', f.tr || f.id));
       b.appendChild(head);
       b.appendChild(h('div', 'cirris-finding-msg', f.message));
       adapterBox.appendChild(b);
     });
     if (!errs.length && !warns.length) {
-      adapterBox.appendChild(h('div', 'cirris-ok',
-        '✓ Nokta haritasında çakışma, eksik atama veya kapasite aşımı yok.'));
+      adapterBox.appendChild(h('div', 'cirris-ok', T('ui.cirris.ad.ok')));
     }
     if (ad.capacity == null) {
-      adapterBox.appendChild(h('div', 'panel-hint',
-        'Adaptör kapasitesi girilmediği için kapasite aşımı DENETLENMEDİ. Değer uydurulmaz: ' +
-        'Cirris adaptörleri farklı nokta sayılarında gelir, yukarıdaki "Adaptör nokta sayısı" ' +
-        'alanına tezgâhınızdaki donanımın değerini girin.'));
+      adapterBox.appendChild(h('div', 'panel-hint', T('ui.cirris.ad.noCapHint')));
     }
 
     adapterBox.appendChild(buildAdapterTable(res));
 
     const tools = h('div', 'panel-actions');
-    const apply = h('button', 'mini-btn', '✓ Önerilen numaraları projeye yaz');
-    apply.title = 'Tablodaki otomatik numaraları projeye kaydeder; bundan sonra elle atanmış sayılırlar.';
+    const apply = h('button', 'mini-btn', T('ui.cirris.ad.apply'));
+    apply.title = T('ui.cirris.ad.apply.title');
     apply.addEventListener('click', () => {
       const st = getState();
       let n = 0;
@@ -773,14 +1194,14 @@
         HCirris.setPoint(conn, r.pinId, r.point);
         n++;
       });
-      if (!n) { if (window.HApp) HApp.toast('Yazılacak otomatik numara yok.'); return; }
+      if (!n) { if (window.HApp) HApp.toast(T('ui.cirris.toast.noAuto')); return; }
       commit('cirris-harita-yaz');
-      if (window.HApp) HApp.toast(n + ' test noktası projeye yazıldı.');
+      if (window.HApp) HApp.toast(T('ui.cirris.toast.written', { n: n }));
     });
     tools.appendChild(apply);
 
-    const clear = h('button', 'mini-btn', '↺ Haritayı temizle');
-    clear.title = 'Kayıtlı adaptör adlarını ve nokta atamalarını siler; tablo tümüyle otomatiğe döner.';
+    const clear = h('button', 'mini-btn', T('ui.cirris.ad.clear'));
+    clear.title = T('ui.cirris.ad.clear.title');
     clear.addEventListener('click', () => {
       const st = getState();
       (Array.isArray(st.connectors) ? st.connectors : []).forEach((c) => {
@@ -791,7 +1212,7 @@
         ta.pointMap = {};
       });
       commit('cirris-harita-temizle');
-      if (window.HApp) HApp.toast('Adaptör / nokta haritası temizlendi.');
+      if (window.HApp) HApp.toast(T('ui.cirris.toast.cleared'));
     });
     tools.appendChild(clear);
     adapterBox.appendChild(tools);
@@ -803,10 +1224,11 @@
     const table = document.createElement('table');
     table.className = 'data-table cirris-table';
     const thead = document.createElement('tr');
-    ['Eleman', 'Beklenen Davranış', 'Yön', 'Bacaklar (adaptör:nokta)',
-      'Test Parametreleri', 'Durum'].forEach((t) => {
-        const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
-      });
+    ['name', 'expect', 'dir', 'legs', 'params', 'state'].forEach((k) => {
+      const th = document.createElement('th');
+      th.textContent = T('ui.cirris.comp.col.' + k);
+      thead.appendChild(th);
+    });
     table.appendChild(thead);
 
     cm.rows.forEach((c) => {
@@ -826,11 +1248,13 @@
 
       const cDir = document.createElement('td');
       if (c.direction.text) {
+        /* c.direction.text ('A→K' gibi) pin adlarından kurulur: KULLANICI
+         * VERİSİ. c.direction.tr çekirdekten hazır metindir. */
         const chip = h('span', 'cirris-ap', c.direction.text);
-        chip.title = c.direction.tr + ' — yön eleman tipinden türetildi, ayrıca sorulmaz.';
+        chip.title = T('ui.cirris.comp.dir.title', { dir: c.direction.tr });
         cDir.appendChild(chip);
       } else {
-        cDir.appendChild(h('span', 'cirris-ap cont', 'yönsüz'));
+        cDir.appendChild(h('span', 'cirris-ap cont', T('ui.cirris.comp.noDir')));
       }
       trow.appendChild(cDir);
 
@@ -838,7 +1262,7 @@
       c.legs.forEach((l) => {
         const line = h('div', 'cirris-net-note');
         if (!l.accessPoints.length) {
-          line.textContent = l.num + ' → erişim noktası yok';
+          line.textContent = T('ui.cirris.comp.leg.none', { num: l.num });
         } else {
           line.textContent = l.num + ' → ' + l.accessPoints.map((lbl) => {
             const hit = ad.rows.find((r) => r.label === lbl);
@@ -866,8 +1290,8 @@
         inp.title = f.hint;
         const sug = c.suggestions[f.key];
         inp.placeholder = sug != null
-          ? ('değerden okunabilen: ' + sug + ' — doğrulayın')
-          : (c.needs.indexOf(f.key) >= 0 ? 'veri sayfasından girilmelidir' : '');
+          ? T('ui.cirris.comp.ph.sug', { v: sug })
+          : (c.needs.indexOf(f.key) >= 0 ? T('ui.cirris.comp.ph.need') : '');
         if (c.invalid.indexOf(f.key) >= 0) inp.classList.add('cirris-warn');
         inp.addEventListener('change', () => {
           const comp = findComp(c.id);
@@ -877,9 +1301,8 @@
         });
         lab.appendChild(inp);
         if (sug != null) {
-          const b = h('button', 'mini-btn', '↧ ' + sug + ' (değerden al)');
-          b.title = '"' + (c.value || '') + '" alanından KESİN olarak okunabildi. Otomatik ' +
-            'yazılmaz; onaylamak için tıklayın.';
+          const b = h('button', 'mini-btn', T('ui.cirris.comp.takeSug', { v: sug }));
+          b.title = T('ui.cirris.comp.takeSug.title', { v: c.value || '' });
           b.addEventListener('click', () => {
             const comp = findComp(c.id);
             if (!comp) return;
@@ -890,18 +1313,18 @@
         }
         cPar.appendChild(lab);
       });
-      if (!c.fields.length) cPar.appendChild(h('span', 'cirris-ap cont', 'parametre gerekmez'));
+      if (!c.fields.length) cPar.appendChild(h('span', 'cirris-ap cont', T('ui.cirris.comp.noParams')));
       trow.appendChild(cPar);
 
       const cSt = document.createElement('td');
       if (c.blocking) {
-        const b = h('span', 'cirris-comp', 'TANIMLANMADAN TEST PROGRAMI ÜRETİLEMEZ');
+        const b = h('span', 'cirris-comp', T('ui.cirris.comp.blocking'));
         b.title = c.notes.join(' ');
         cSt.appendChild(b);
       } else if (c.advisory.length) {
-        cSt.appendChild(h('span', 'cirris-ap manual', 'test koşulu eksik'));
+        cSt.appendChild(h('span', 'cirris-ap manual', T('ui.cirris.comp.advisory')));
       } else {
-        cSt.appendChild(h('span', 'cirris-ok', '✓ tanımlı'));
+        cSt.appendChild(h('span', 'cirris-ok', T('ui.cirris.comp.ready')));
       }
       c.notes.forEach((n) => cSt.appendChild(h('div', 'cirris-net-note', n)));
       trow.appendChild(cSt);
@@ -917,17 +1340,11 @@
     const cm = res.components;
     componentBox.innerHTML = '';
 
-    componentBox.appendChild(h('div', 'cirris-params-title', 'Gömülü Bileşen Test Parametreleri'));
-    componentBox.appendChild(h('div', 'cirris-param-hint',
-      'Cihaza "burada diyot var, yönü şu, ileri gerilimi şu" denmezse o bağlantı kopuk ya da tek yönlü ' +
-      'kaçak sayılır ve HER KOŞUMDA hata verir. Hangi parametrenin anlamlı olduğu eleman tipinden gelir; ' +
-      'yön modelden türetilir, ayrıca sorulmaz. Yıldızlı (*) alanlar girilmeden test programı üretilemez. ' +
-      'Değerlerin VARSAYILANI YOKTUR ve uydurulmaz — eleman veri sayfasından girilmelidir. İleri gerilim ' +
-      'serbest metinden hiç okunmaz: "1 A / 1000 V" gibi bir künyedeki gerilim ters dayanma gerilimidir.'));
+    componentBox.appendChild(h('div', 'cirris-params-title', T('ui.cirris.comp.title')));
+    componentBox.appendChild(h('div', 'cirris-param-hint', T('ui.cirris.comp.hint')));
 
     if (!cm.rows.length) {
-      componentBox.appendChild(h('div', 'empty-note',
-        'Projede hat üstü eleman yok; tanımlanacak bileşen test parametresi de yok.'));
+      componentBox.appendChild(h('div', 'empty-note', T('ui.cirris.comp.empty')));
       return;
     }
 
@@ -938,16 +1355,14 @@
       c.appendChild(h('div', 'cirris-sum-l', label));
       bar.appendChild(c);
     };
-    card(cm.summary.total, 'hat üstü eleman');
-    card(cm.summary.ready, 'tanımlı', cm.summary.ready ? 'good' : 'muted');
-    card(cm.summary.blocking, 'eksik — program üretilemez', cm.summary.blocking ? 'warn' : 'muted');
+    card(cm.summary.total, T('ui.cirris.comp.card.total'));
+    card(cm.summary.ready, T('ui.cirris.comp.card.ready'), cm.summary.ready ? 'good' : 'muted');
+    card(cm.summary.blocking, T('ui.cirris.comp.card.blocking'), cm.summary.blocking ? 'warn' : 'muted');
     componentBox.appendChild(bar);
 
     if (cm.summary.blocking) {
       componentBox.appendChild(h('div', 'warn-banner cirris-banner',
-        '⚠ ' + cm.summary.blocking + ' elemanın test parametresi girilmemiş. Bu elemanlar ' +
-        'tanımlanmadan test programı üretilemez; cihaz o bağlantıları her koşumda hatalı gösterir. ' +
-        'Değerler bilinçli olarak UYDURULMAMIŞTIR, eleman veri sayfasından girilmelidir.'));
+        T('ui.cirris.comp.banner', { n: cm.summary.blocking })));
     }
 
     componentBox.appendChild(buildComponentTable(cm, res.adapters));
@@ -958,16 +1373,19 @@
   function buildFindings(state) {
     const box = h('div', 'cirris-findings');
     let findings = [];
+    /* DRC metni BURADA ÇEVRİLMEZ: dili çekirdeğe SÖYLENİR ve hazır metin
+     * oradan gelir (core/drc.js kendi sözlüğünü taşır). Bulgu cümlelerini
+     * buraya kopyalamak ikinci bir sözlük yaratır ve iki kopya ayrışır. */
     try {
-      findings = HDrc.check(state).findings.filter((f) => f.category === 'testability');
+      findings = HDrc.check(state, { lang: uiLang() })
+        .findings.filter((f) => f.category === 'testability');
     } catch (e) { findings = []; }
 
-    const title = h('div', 'cirris-params-title', 'Test Edilebilirlik Denetimi');
+    const title = h('div', 'cirris-params-title', T('ui.cirris.find.title'));
     box.appendChild(title);
 
     if (!findings.length) {
-      box.appendChild(h('div', 'cirris-ok',
-        '✓ Test edilebilirlik bulgusu yok: her ağın uçları erişilebilir ve adreslenebilir.'));
+      box.appendChild(h('div', 'cirris-ok', T('ui.cirris.find.ok')));
       return box;
     }
 
@@ -976,20 +1394,25 @@
 
     Object.keys(byRule).forEach((ruleId) => {
       const arr = byRule[ruleId];
-      const rule = HDrc.ruleById(ruleId);
+      /* Kural adı da çekirdekten dilli okunur; eski ruleById(id).tr yolu
+       * yalnız Türkçe verirdi. HDrc eski sürümdeyse ada geri düşülür. */
+      const ruleName = (HDrc.ruleLabel ? HDrc.ruleLabel(ruleId, uiLang())
+        : ((HDrc.ruleById(ruleId) || {}).tr)) || ruleId;
       const row = h('div', 'cirris-finding sev-' + arr[0].severity);
       const head = h('div', 'cirris-finding-head');
       head.appendChild(h('span', 'drc-sev-tag sev-' + arr[0].severity,
-        arr[0].severity === 'error' ? 'HATA' : (arr[0].severity === 'warning' ? 'UYARI' : 'BİLGİ')));
-      head.appendChild(h('span', 'cirris-finding-name', (rule && rule.tr) || ruleId));
-      head.appendChild(h('span', 'cirris-finding-count', arr.length + ' ağ'));
+        T('ui.cirris.sev.' + (arr[0].severity === 'error' ? 'error'
+          : (arr[0].severity === 'warning' ? 'warning' : 'info')))));
+      head.appendChild(h('span', 'cirris-finding-name', ruleName));
+      head.appendChild(h('span', 'cirris-finding-count', T('ui.cirris.find.count', { n: arr.length })));
       row.appendChild(head);
       arr.slice(0, 6).forEach((f) => row.appendChild(h('div', 'cirris-finding-msg', '· ' + f.message)));
-      if (arr.length > 6) row.appendChild(h('div', 'cirris-finding-msg', '… (+' + (arr.length - 6) + ')'));
+      if (arr.length > 6) row.appendChild(h('div', 'cirris-finding-msg',
+        T('ui.cirris.find.more', { n: arr.length - 6 })));
       box.appendChild(row);
     });
 
-    const go = h('button', 'mini-btn', 'Kural Denetimi sayfasında aç');
+    const go = h('button', 'mini-btn', T('ui.cirris.find.goDrc'));
     go.addEventListener('click', () => { if (window.HApp) HApp.switchTab('drc'); });
     box.appendChild(go);
     return box;
@@ -1002,9 +1425,11 @@
     const table = document.createElement('table');
     table.className = 'data-table cirris-table';
     const thead = document.createElement('tr');
-    ['#', 'Ağ / Sinyal', 'Erişim Noktaları', 'Damar', 'Toplam Uzunluk', 'AWG',
-      'Yol Direnci', 'Kontak', 'Önerilen Üst Limit', 'Bileşen'].forEach((t) => {
-        const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
+    ['no', 'net', 'access', 'wires', 'length', 'awg',
+      'ohm', 'contact', 'limit', 'comp'].forEach((k) => {
+        const th = document.createElement('th');
+        th.textContent = T('ui.cirris.net.col.' + k);
+        thead.appendChild(th);
       });
     table.appendChild(thead);
 
@@ -1032,23 +1457,25 @@
 
       const cAcc = td(null);
       if (!n.accessPoints.length) {
-        cAcc.appendChild(h('span', 'cirris-warn', 'yok'));
+        cAcc.appendChild(h('span', 'cirris-warn', T('ui.cirris.net.noAccess')));
       } else {
         n.accessPoints.forEach((a) => {
           /* Cihazın gördüğü adres pin adı değil nokta numarasıdır; ağ satırında
            * ikisi birlikte gösterilir. */
-          const addr = addrOf(pmap, a);
+          const addr = addrOf(pmap, a, T);
           const isPoint = a.ref && a.ref.kind === 'connector' && a.ref.pinId;
           const chip = h('span', 'cirris-ap', a.label + (isPoint ? ' · ' + addr : ''));
-          chip.title = a.kindTr + ' · bağlantı: ' + a.probe +
-            (isPoint ? ' · cihaz adresi: ' + addr : ' · adaptöre takılmaz');
+          /* a.kindTr ve a.probe çekirdekten hazır metindir (çeviri notu, 3). */
+          chip.title = isPoint
+            ? T('ui.cirris.net.ap.title', { kind: a.kindTr, probe: a.probe, addr: addr })
+            : T('ui.cirris.net.ap.titleNoAdapter', { kind: a.kindTr, probe: a.probe });
           if (a.probe === 'manuel') chip.classList.add('manual');
           cAcc.appendChild(chip);
         });
       }
       if (n.breakoutCount) {
-        const b = h('span', 'cirris-ap cont', '+' + n.breakoutCount + ' dallanma');
-        b.title = 'Hat dallanma noktasında sürüyor; ölçüm karşı taraftaki ağla birlikte yapılır.';
+        const b = h('span', 'cirris-ap cont', T('ui.cirris.net.breakout', { n: n.breakoutCount }));
+        b.title = T('ui.cirris.net.breakout.title');
         cAcc.appendChild(b);
       }
 
@@ -1059,12 +1486,11 @@
       const cR = td(null, 'cirris-num');
       if (n.pathOhm != null) {
         cR.textContent = ohm(n.pathOhm);
-        cR.title = 'Ölçüm yolu: ' + n.pathFrom.label + ' ↔ ' + n.pathTo.label +
-          ' (en kötü hâl). 20 °C iletken direnci.';
+        cR.title = T('ui.cirris.net.path.title', { a: n.pathFrom.label, b: n.pathTo.label });
       } else if (n.segmentOhm != null) {
         cR.textContent = '(' + ohm(n.segmentOhm) + ')';
         cR.className = 'cirris-num cirris-faint';
-        cR.title = 'Ölçülebilir bir yol yok; bu, ağdaki kabloların toplam iletken direncidir.';
+        cR.title = T('ui.cirris.net.seg.title');
       } else {
         cR.textContent = '—';
       }
@@ -1078,17 +1504,17 @@
       } else {
         cL.textContent = '—';
         cL.className = 'cirris-num cirris-faint';
-        cL.title = n.limitReason === 'kontak-payi-yok'
-          ? 'Kontak direnci payı girilmedi; limit uydurulmaz.'
+        cL.title = T(n.limitReason === 'kontak-payi-yok'
+          ? 'ui.cirris.net.limit.noContact'
           : (n.limitReason === 'erisim-yetersiz'
-            ? 'İki erişim noktası yok; ölçülecek yol tanımlı değil.'
-            : 'Kablo verisi eksik.');
+            ? 'ui.cirris.net.limit.noAccess'
+            : 'ui.cirris.net.limit.noWire'));
       }
 
       const cC = td(null);
       if (n.hasComponent) {
         const b = h('span', 'cirris-comp', n.componentPoints.map((c) => c.label).join(', '));
-        b.title = 'Bu ağda hat üstü eleman bacağı var; saf iletken direnci ölçüme esas değildir.';
+        b.title = T('ui.cirris.net.comp.title');
         cC.appendChild(b);
       } else {
         cC.textContent = '—';
@@ -1114,29 +1540,23 @@
       c.appendChild(h('div', 'cirris-sum-l', label));
       bar.appendChild(c);
     };
-    card(s.netCount, 'elektriksel ağ');
-    card(s.measurable, 'ölçülebilir (≥2 erişim)');
-    card(s.withLimit, 'limit önerildi', s.withLimit ? 'good' : 'muted');
-    card(s.withComponent, 'bileşen içeren', s.withComponent ? 'warn' : 'muted');
+    card(s.netCount, T('ui.cirris.sum.nets'));
+    card(s.measurable, T('ui.cirris.sum.measurable'));
+    card(s.withLimit, T('ui.cirris.sum.withLimit'), s.withLimit ? 'good' : 'muted');
+    card(s.withComponent, T('ui.cirris.sum.withComponent'), s.withComponent ? 'warn' : 'muted');
     resultsBox.appendChild(bar);
 
     if (res.params.contactMilliOhm == null) {
-      resultsBox.appendChild(h('div', 'warn-banner cirris-banner',
-        '⚠ Kontak direnci payı girilmediği için üst limit HESAPLANMADI. Bu değer bilinçli olarak ' +
-        'uydurulmamıştır: kullanacağınız kontağın veri sayfasındaki milivolt düşümünü test akımına ' +
-        'bölerek elde edin ve yukarıdaki alana girin. Alan doldurulduğu anda tablo güncellenir.'));
+      resultsBox.appendChild(h('div', 'warn-banner cirris-banner', T('ui.cirris.res.noContact')));
     }
     if (!res.tempApplied) {
-      resultsBox.appendChild(h('div', 'panel-hint',
-        'Sıcaklık düzeltmesi UYGULANMADI: direnç tablosu 20 °C içindir. Ölçümü belirgin farklı bir ' +
-        'sıcaklıkta yapıyorsanız "Ölçüm sıcaklığı" alanını doldurun.'));
+      resultsBox.appendChild(h('div', 'panel-hint', T('ui.cirris.res.noTemp')));
     }
 
     resultsBox.appendChild(buildTable(res));
 
     if (!res.nets.length) {
-      resultsBox.appendChild(h('div', 'empty-note',
-        'Elektriksel ağ yok. Blok Şema sayfasında konektörler arasına kablo çizdiğinizde bu tablo dolar.'));
+      resultsBox.appendChild(h('div', 'empty-note', T('ui.cirris.res.empty')));
     }
   }
 
@@ -1155,24 +1575,22 @@
 
     const header = h('div', 'panel-header');
     const left = h('div');
-    left.appendChild(h('h2', null, 'Cirris Test'));
-    left.appendChild(h('div', 'panel-sub',
-      'Adaptör / nokta haritası, gömülü bileşen parametreleri, süreklilik direnç limitleri ve ' +
-      'test edilebilirlik denetimi'));
+    left.appendChild(h('h2', null, T('ui.cirris.title')));
+    left.appendChild(h('div', 'panel-sub', T('ui.cirris.sub')));
     header.appendChild(left);
 
     const actions = h('div', 'panel-actions');
-    const csvBtn = h('button', 'tbtn', '⤓ CSV (BETA)');
-    csvBtn.title = 'Nokta haritasını, bileşen parametrelerini, ağ tablosunu ve kullanılan ' +
-      'parametreleri CSV olarak indir. BETA: çıktı doğrulanmamıştır, üretim testinde ' +
-      'kullanılmamalıdır.';
+    /* Düğme etiketi ve ipucu HER İKİ DİLDE de 'BETA' sözcüğünü taşır: uyarının
+     * kullanıcıya ulaştığı ilk yer burasıdır. */
+    const csvBtn = h('button', 'tbtn', T('ui.cirris.csvBtn'));
+    csvBtn.title = T('ui.cirris.csvBtn.title');
     /* İndirme sırası: 1) KAPI  2) BETA onayı  3) dosya.
      * Gerekçeler `showCirrisGate` ve `confirmBeta` başlıklarında. */
     csvBtn.addEventListener('click', () => {
       /* Kapı modülü hiç yüklenmemişse üretim yapılmaz: kapıyı atlamak, kapıyı
        * hiç koymamakla aynı şeydir (core/exportgate.js — "fail closed"). */
       if (!window.HExportGate || typeof HExportGate.checkCirris !== 'function') {
-        if (window.HApp) HApp.toast('Dışa aktarma denetimi yüklenemedi; CSV üretilmedi.', 'error', 5000);
+        if (window.HApp) HApp.toast(T('ui.cirris.toast.gateMissing'), 'error', 5000);
         return;
       }
 
@@ -1181,7 +1599,7 @@
       const report = HExportGate.checkCirris(cur, { tempApplied: !!res.tempApplied });
 
       if (!report.ok) {
-        if (window.HApp) HApp.toast('CSV üretilmedi — ' + report.blockers.length + ' engel var.', 'error', 5000);
+        if (window.HApp) HApp.toast(T('ui.cirris.toast.gateBlocked', { n: report.blockers.length }), 'error', 5000);
         showCirrisGate(report, null);
         return;
       }
@@ -1195,21 +1613,11 @@
     header.appendChild(actions);
     container.appendChild(header);
 
-    container.appendChild(h('div', 'panel-hint',
-      'Her elektriksel ağ için beklenen döngü direnci ve Cirris süreklilik testine girecek üst limit önerisi. ' +
-      'Direnç, data/wirespec.js AWG tablosundan (20 °C, tavlanmış bakır) hesaplanır: R = Ω/km × mm / 1.000.000. ' +
-      'Üst limit = (bakır direnci × örgü düzeltmesi × sıcaklık düzeltmesi + kontak sayısı × kontak payı) × (1 + ölçüm payı). ' +
-      'Ağlar Kural Denetimi ile aynı kurallarla kurulur: pin düzeyinde birleşme, elemanın iki yakası ayrı ağ, ' +
-      'dallanma noktası birleştirilmez.'));
+    container.appendChild(h('div', 'panel-hint', T('ui.cirris.intro')));
 
     /* CİHAZA ÖZGÜ DOSYA BİÇİMİ HÂLÂ YOK — not korunuyor, kapsamı bu turdaki
      * iki yeni tabloyu da içerecek biçimde güncellendi. */
-    container.appendChild(h('div', 'cirris-note',
-      'Bu sayfa cihaza PROGRAM DOSYASI ÜRETMEZ. Hangi Cirris cihazını ve yazılım sürümünü kullandığınız ' +
-      'henüz belirtilmediği için içe aktarma biçimi varsayılmadı — biçimi uydurmak yanlış test programı ' +
-      'üretirdi. Nokta haritası ve bileşen parametreleri dâhil bütün değerler cihaz arayüzüne elle ' +
-      'girilmek üzere verilir; CSV dışa aktarımı vardır. Cihaz/sürüm bilgisini paylaştığınızda dosya ' +
-      'çıktısı eklenebilir.'));
+    container.appendChild(h('div', 'cirris-note', T('ui.cirris.noDeviceNote')));
 
     container.appendChild(buildParams());
     container.appendChild(buildFindings(state));
@@ -1236,6 +1644,16 @@
      * geçmişe yazmak için onEdit gerekir (sayfa artık salt okur değildir). */
     onEdit = opts.onEdit || opts.onChange || null;
     params = loadParams();
+  }
+
+  /* Dil değişince sayfa yeniden çizilir (ui/bom.js ile aynı kalıp). Kısmi
+   * yenileyiciler yalnız kendi kutularını tazeler; başlık, giriş metni ve
+   * afiş yalnız render() yolundan geçtiği için tam çizim gerekir. */
+  if (typeof window !== 'undefined' && window.HI18n && HI18n.onUiLangChange) {
+    HI18n.onUiLangChange(() => {
+      if (!container) return;
+      try { render(); } catch (e) { /* yoksay */ }
+    });
   }
 
   /* BETA ve csvFileName DIŞARI VERİLİR ki testler uyarının üç yolda da

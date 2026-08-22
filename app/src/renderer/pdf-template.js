@@ -1,23 +1,423 @@
-/* Harness Designer - baskıya hazır, kendi kendine yeten HTML üretimi (A4 yatay) */
+/* Harness Designer - baskıya hazır, kendi kendine yeten HTML üretimi (A4 yatay)
+ *
+ * ================= BELGE DİLİ =================
+ *
+ * Bu belgenin dili state.meta.docLang'dan gelir ve ARAYÜZ DİLİNDEN BAĞIMSIZDIR:
+ * arayüzü Türkçe kullanan bir mühendis, müşteriye giden çizimi İngilizce
+ * basabilmelidir (bkz. core/i18n.js dosya başı).
+ *
+ * Dil buildPdfHtml() başında BİR KEZ çözülür ve bir belge bağlamı (D) içinde
+ * aşağı aktarılır. Her fonksiyonun state.meta.docLang'ı yeniden okuması
+ * REDDEDİLDİ: üretim sırasında alan değişirse (otomatik kayıt geri yükleme,
+ * eşzamanlı düzenleme) belgenin yaprakları farklı dillerde çıkardı — ve bu,
+ * PDF açılana kadar fark edilmezdi. Tek çözüm noktası, tek dil.
+ *
+ * ================= NE ÇEVRİLİR, NE ÇEVRİLMEZ =================
+ *
+ * ÇEVRİLİR: yalnızca SABİT etiketler — antet alan adları (Çizen, Tasarım,
+ * Parça No, Dok. No, Rev.No, Syf. Boyutu, Ölçek, CAGE KODU, TARİH, SAYFA),
+ * tablo başlıkları, bölüm adları, yaprak adları, boş tablo metinleri, imalat
+ * notu / kabul kriteri BAŞLIKLARI.
+ *
+ * ÇEVRİLMEZ (kullanıcı verisi, olduğu gibi basılır):
+ *   proje adı, tanım, platform, gizlilik derecesi metni, parça numaraları,
+ *   EHSİM stok numaraları, Ref Des'ler, CAGE kodu, sinyal adları, pin
+ *   etiketleri, kablo etiketleri, revizyon açıklamaları, BOM satırları,
+ *   test planı satırları, kullanıcının yazdığı imalat notları ve montaj
+ *   adımları, kablo bazlı özel notlar.
+ *
+ * NEDEN: bunlar mühendislik kaydıdır. "GND_RTN" sinyali İngilizce belgede de
+ * "GND_RTN"dir; çevrilirse kablo etiketi, test cihazı nokta listesi ve karşı
+ * belge birbirini tutmaz. Kullanıcının yazdığı bir imalat notunu çevirmek,
+ * mühendisin onayladığı metni değiştirmek demektir — belge artık onaylanan
+ * belge değildir. Biri "notları da çevirelim" derse cevap budur: not
+ * KULLANICI VERİSİDİR; İngilizce not isteniyorsa İngilizce yazılır.
+ *
+ * Bu ayrım koda da yansır: çevrilen her metin TX()/D.t() üzerinden geçer,
+ * kullanıcı verisi ise yalnızca esc()'ten geçer. Bir metnin hangi sınıfta
+ * olduğunu anlamak için hangi fonksiyondan geçtiğine bakmak yeter.
+ */
 (function () {
   function esc(v) {
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
-  /* Sayfa adları. Konektör yüz sayfası projedeki konektör sayısına göre
-   * çoğaldığından sayfa numarası sabit değildir; başlık, gerçek sayfa
-   * numarasıyla birlikte pageHeader() içinde kurulur. */
-  const SHEET = {
-    assembly: 'Harness Montaj Çizimi',
-    formboard: 'Formboard — 1:1 Üretim Şablonu',
-    block: 'Kablaj Blok Şeması',
-    wiring: 'Wiring Diagram (Elektriksel Bağlantı Şeması)',
-    faces: 'Konektör Yüz Diyagramları ve Pin Tabloları',
-    notes: 'Montaj ve Entegrasyon Notları',
-    bom: 'Malzeme Listesi (BOM)',
-    crimp: 'Kıvırma Çizelgesi ve Alet Listesi',
-    test: 'Test Planı'
+  /* ================= Belge sözlüğü =================
+   *
+   * Sözlük BU DOSYADA durur, core/i18n.js'te değil. Gerekçe (bkz. i18n.js
+   * bölüm 4): metin onu kullanan koddan ayrılınca bayatlar, ve bu dosya
+   * testlerde tek başına da yüklenir — o hâlde metinlerine sahip olmalıdır.
+   * HI18n varsa sözlük ona KAYDEDİLİR; böylece missing() ve anahtar kümesi
+   * denetimi tüm uygulama için yine tek yerden yapılabilir. */
+  const TEXT = {
+    tr: {
+      /* --- Yaprak adları --- */
+      'pdf.sheet.assembly': 'Harness Montaj Çizimi',
+      'pdf.sheet.formboard': 'Formboard — 1:1 Üretim Şablonu',
+      'pdf.sheet.block': 'Kablaj Blok Şeması',
+      'pdf.sheet.wiring': 'Wiring Diagram (Elektriksel Bağlantı Şeması)',
+      'pdf.sheet.faces': 'Konektör Yüz Diyagramları ve Pin Tabloları',
+      'pdf.sheet.notes': 'Montaj ve Entegrasyon Notları',
+      'pdf.sheet.bom': 'Malzeme Listesi (BOM)',
+      'pdf.sheet.crimp': 'Kıvırma Çizelgesi ve Alet Listesi',
+      'pdf.sheet.test': 'Test Planı',
+
+      /* --- Üst bant --- */
+      'pdf.page.word': 'Sayfa',
+      'pdf.page.cont': '(devam)',
+      'pdf.classification': 'GİZLİLİK DERECESİ',
+      'pdf.dcc.title': 'Doküman Değişiklik Çizelgesi',
+      'pdf.dcc.issue': 'Yayın',
+      'pdf.dcc.change': 'Değişiklik',
+      'pdf.dcc.desc': 'Açıklama',
+      'pdf.dcc.no': 'No',
+      'pdf.dcc.date': 'Tarih',
+      'pdf.dcc.bs': 'B/S',
+      'pdf.dcc.tr': 'Tr',
+      'pdf.dcc.foot': '(1) Değişen sayfa ve/veya bölüm &nbsp;&nbsp; ' +
+        '(2) Değişiklik türü "E": Ekleme, "S": Silme, "G": Güncelleme',
+
+      /* --- Antet --- */
+      'pdf.antet.design': 'Tasarım',
+      'pdf.antet.check': 'Kontrol',
+      'pdf.antet.approve': 'Onay',
+      'pdf.antet.drawnBy': 'Çizen',
+      'pdf.antet.designer': 'Tasarım',
+      'pdf.antet.groupLeader': 'Grup Lideri',
+      'pdf.antet.configuration': 'Konfigürasyon',
+      'pdf.antet.quality': 'Kalite',
+      'pdf.antet.projectManager': 'Proje Yöneticisi',
+      'pdf.antet.description': 'Tanım',
+      'pdf.antet.partNo': 'Parça No',
+      'pdf.antet.ehsimPn': 'EHSİM P/N',
+      'pdf.antet.docNo': 'Dok. No',
+      'pdf.antet.revNo': 'Rev.No',
+      'pdf.antet.sheetSize': 'Syf. Boyutu',
+      'pdf.antet.scale': 'Ölçek',
+      'pdf.antet.cage': 'CAGE KODU',
+      'pdf.antet.date': 'TARİH / DATE',
+      'pdf.antet.page': 'SAYFA',
+
+      /* --- Bölüm başlıkları --- */
+      'pdf.sec.connectorList': 'Konektör Listesi',
+      'pdf.sec.connectionList': 'Bağlantı Listesi',
+      'pdf.sec.toolList': 'Hazırlanacak Alet Listesi',
+      'pdf.sec.steps': 'Genel Montajcı Talimatları',
+      'pdf.sec.nodes': 'Demet Noktaları (Dallanma / Ek / Topraklama)',
+      'pdf.sec.wireNotes': 'Bağlantı Bazlı Özel Notlar',
+      'pdf.notes.title': 'NOTLAR:',
+      'pdf.asm.labelDetails': 'ETİKET DETAYLARI',
+      'pdf.asm.no': 'NO',
+      'pdf.asm.desc': 'AÇIKLAMA',
+
+      /* --- Bağlantı listesi --- */
+      'pdf.tbl.wireName': 'Bağlantı Adı',
+      'pdf.tbl.endA': 'Uç A',
+      'pdf.tbl.signalA': 'Sinyal A',
+      'pdf.tbl.endB': 'Uç B',
+      'pdf.tbl.signalB': 'Sinyal B',
+      'pdf.tbl.cableType': 'Kablo Tipi',
+      'pdf.tbl.awg': 'AWG',
+      'pdf.tbl.color': 'Renk',
+      'pdf.tbl.shield': 'Ekran',
+      'pdf.tbl.twist': 'Büküm',
+      'pdf.tbl.lengthMm': 'Uzunluk (mm)',
+      'pdf.tbl.markerPrefix': 'Etiket:',
+      'pdf.tbl.flagYes': 'E',
+
+      /* --- Konektör listesi --- */
+      'pdf.conn.refDes': 'Ref Des',
+      'pdf.conn.name': 'Adı',
+      'pdf.conn.gender': 'Cinsiyet',
+      'pdf.conn.pin': 'Pin',
+      'pdf.conn.shell': 'Gövde',
+      'pdf.conn.keying': 'Keying',
+      'pdf.conn.accessories': 'Aksesuarlar',
+      'pdf.conn.present': 'Var',
+      'pdf.conn.presentSize': 'Var ({size})',
+      'pdf.acc.boot': 'Buşon',
+      'pdf.acc.backshell': 'Backshell',
+      'pdf.acc.dustCover': 'Toz kapağı',
+      'pdf.acc.lockRing': 'Kilit',
+      'pdf.acc.jamNut': 'Jam nut',
+      'pdf.acc.grommet': 'Grommet',
+
+      /* --- Konektör yüz yaprağı --- */
+      'pdf.face.cavity': 'Kavite',
+      'pdf.face.signal': 'Sinyal',
+      'pdf.face.contact': 'Kontak',
+      'pdf.face.contactPn': 'Kontak P/N',
+      'pdf.face.otherEnd': 'Karşı Uç',
+      'pdf.face.free': 'boş',
+
+      /* --- Kıvırma çizelgesi --- */
+      'pdf.crimp.size': 'Boyut',
+      'pdf.crimp.strip': 'Soyma Boyu',
+      'pdf.crimp.tool': 'Kıvırma Aleti',
+      'pdf.crimp.positioner': 'Pozisyoner',
+      'pdf.crimp.pull': 'Asgari Çekme',
+      'pdf.crimp.contactSize': 'Kontak Boyutu',
+      'pdf.crimp.endCount': 'Uç Adedi',
+      'pdf.crimp.acceptTitle': 'KABUL KRİTERLERİ:',
+      'pdf.crimp.acceptPull':
+        'Her kıvırma, çizelgede belirtilen asgari çekme kuvvetinde kopmadan dayanmalıdır.',
+
+      /* --- Notlar yaprağı --- */
+      'pdf.notes.ends': 'Uçlar',
+      'pdf.notes.note': 'Montaj / Özel Notu',
+      'pdf.node.type': 'Tip',
+      'pdf.node.method': 'Yöntem',
+      'pdf.node.partNo': 'Parça No',
+      'pdf.node.note': 'Not',
+
+      /* --- Malzeme listesi --- */
+      'pdf.bom.item': 'Kalem',
+      'pdf.bom.partNo': 'Parça No',
+      'pdf.bom.stockNo': 'EHSİM Stok No',
+      'pdf.bom.desc': 'Açıklama',
+      'pdf.bom.qty': 'Miktar',
+      'pdf.bom.unit': 'Birim',
+      'pdf.bom.manufacturer': 'Üretici',
+      'pdf.bom.note': 'Not',
+
+      /* --- Test planı --- */
+      'pdf.test.net': 'Bağlantı / Ağ',
+      'pdf.test.name': 'Test Adı',
+      'pdf.test.procedure': 'Prosedür',
+      'pdf.test.equipment': 'Ekipman',
+      'pdf.test.expected': 'Beklenen Sonuç',
+      'pdf.test.skipTitle': 'KAPSAM DIŞI STANDART TESTLER:',
+
+      /* --- Boş / atıf metinleri --- */
+      'pdf.empty.connections': 'Bağlantı tanımlanmadı.',
+      'pdf.empty.connectors': 'Konektör tanımlanmadı.',
+      'pdf.empty.bom': 'Malzeme listesi boş.',
+      'pdf.empty.test': 'Test planı boş.',
+      'pdf.empty.tools': 'Alet bilgisi girilmedi.',
+      'pdf.empty.steps': 'Genel montaj adımı tanımlanmadı.',
+      'pdf.empty.diagram': 'Blok şema bulunamadı.',
+      'pdf.ref.connectorList': 'Parça numarası, EHSİM stok numarası, miktar ve üretici bilgisi ' +
+        '{bom} yaprağındadır; kavite / kontak ayrıntısı için {faces} yaprağına bakınız.',
+      'pdf.ref.contactOrder': 'Kontak parça numaraları, adetleri ve hangi konektöre kaç adet ' +
+        'gittiği {bom} yaprağındaki "Kontak (Crimp)" satırlarındadır.',
+      'pdf.ref.wireNotes': 'Yalnızca özel notu olan bağlantılar listelenir; kabloların tam ' +
+        'dökümü {block} yaprağındaki Bağlantı Listesi\'ndedir.',
+      'pdf.ref.wireNotesNone': 'Bağlantı bazlı özel not girilmemiştir; kabloların tam dökümü ' +
+        '{block} yaprağındaki Bağlantı Listesi\'ndedir.'
+    },
+
+    en: {
+      /* --- Sheet names --- */
+      'pdf.sheet.assembly': 'Harness Assembly Drawing',
+      'pdf.sheet.formboard': 'Formboard — 1:1 Production Template',
+      'pdf.sheet.block': 'Harness Block Diagram',
+      'pdf.sheet.wiring': 'Wiring Diagram',
+      'pdf.sheet.faces': 'Connector Face Views and Pin Tables',
+      'pdf.sheet.notes': 'Assembly and Integration Notes',
+      'pdf.sheet.bom': 'Bill of Materials (BOM)',
+      'pdf.sheet.crimp': 'Crimp Schedule and Tool List',
+      'pdf.sheet.test': 'Test Plan',
+
+      /* --- Top band --- */
+      'pdf.page.word': 'Sheet',
+      'pdf.page.cont': '(cont.)',
+      'pdf.classification': 'CLASSIFICATION',
+      'pdf.dcc.title': 'Document Change Record',
+      'pdf.dcc.issue': 'Issue',
+      'pdf.dcc.change': 'Change',
+      'pdf.dcc.desc': 'Description',
+      'pdf.dcc.no': 'No',
+      'pdf.dcc.date': 'Date',
+      'pdf.dcc.bs': 'Pg/Sec',
+      'pdf.dcc.tr': 'Type',
+      'pdf.dcc.foot': '(1) Changed page and/or section &nbsp;&nbsp; ' +
+        '(2) Change type "E": Added, "S": Deleted, "G": Revised',
+
+      /* --- Title block --- */
+      'pdf.antet.design': 'Design',
+      'pdf.antet.check': 'Check',
+      'pdf.antet.approve': 'Approval',
+      'pdf.antet.drawnBy': 'Drawn By',
+      'pdf.antet.designer': 'Designed By',
+      'pdf.antet.groupLeader': 'Group Leader',
+      'pdf.antet.configuration': 'Configuration',
+      'pdf.antet.quality': 'Quality',
+      'pdf.antet.projectManager': 'Project Manager',
+      'pdf.antet.description': 'Description',
+      'pdf.antet.partNo': 'Part No',
+      'pdf.antet.ehsimPn': 'EHSİM P/N',
+      'pdf.antet.docNo': 'Doc. No',
+      'pdf.antet.revNo': 'Rev.No',
+      'pdf.antet.sheetSize': 'Sheet Size',
+      'pdf.antet.scale': 'Scale',
+      'pdf.antet.cage': 'CAGE CODE',
+      'pdf.antet.date': 'DATE',
+      'pdf.antet.page': 'SHEET',
+
+      /* --- Section titles --- */
+      'pdf.sec.connectorList': 'Connector List',
+      'pdf.sec.connectionList': 'Connection List',
+      'pdf.sec.toolList': 'Tooling to be Prepared',
+      'pdf.sec.steps': 'General Assembly Instructions',
+      'pdf.sec.nodes': 'Harness Nodes (Breakout / Splice / Ground)',
+      'pdf.sec.wireNotes': 'Connection-Specific Notes',
+      'pdf.notes.title': 'NOTES:',
+      'pdf.asm.labelDetails': 'ITEM DETAILS',
+      'pdf.asm.no': 'NO',
+      'pdf.asm.desc': 'DESCRIPTION',
+
+      /* --- Connection list --- */
+      'pdf.tbl.wireName': 'Connection Name',
+      'pdf.tbl.endA': 'End A',
+      'pdf.tbl.signalA': 'Signal A',
+      'pdf.tbl.endB': 'End B',
+      'pdf.tbl.signalB': 'Signal B',
+      'pdf.tbl.cableType': 'Cable Type',
+      'pdf.tbl.awg': 'AWG',
+      'pdf.tbl.color': 'Color',
+      'pdf.tbl.shield': 'Shield',
+      'pdf.tbl.twist': 'Twist',
+      'pdf.tbl.lengthMm': 'Length (mm)',
+      'pdf.tbl.markerPrefix': 'Marker:',
+      'pdf.tbl.flagYes': 'Y',
+
+      /* --- Connector list --- */
+      'pdf.conn.refDes': 'Ref Des',
+      'pdf.conn.name': 'Name',
+      'pdf.conn.gender': 'Gender',
+      'pdf.conn.pin': 'Pins',
+      'pdf.conn.shell': 'Shell',
+      'pdf.conn.keying': 'Keying',
+      'pdf.conn.accessories': 'Accessories',
+      'pdf.conn.present': 'Yes',
+      'pdf.conn.presentSize': 'Yes ({size})',
+      'pdf.acc.boot': 'Boot',
+      'pdf.acc.backshell': 'Backshell',
+      'pdf.acc.dustCover': 'Dust cover',
+      'pdf.acc.lockRing': 'Lock ring',
+      'pdf.acc.jamNut': 'Jam nut',
+      'pdf.acc.grommet': 'Grommet',
+
+      /* --- Connector face sheet --- */
+      'pdf.face.cavity': 'Cavity',
+      'pdf.face.signal': 'Signal',
+      'pdf.face.contact': 'Contact',
+      'pdf.face.contactPn': 'Contact P/N',
+      'pdf.face.otherEnd': 'Other End',
+      'pdf.face.free': 'empty',
+
+      /* --- Crimp schedule --- */
+      'pdf.crimp.size': 'Size',
+      'pdf.crimp.strip': 'Strip Length',
+      'pdf.crimp.tool': 'Crimp Tool',
+      'pdf.crimp.positioner': 'Positioner',
+      'pdf.crimp.pull': 'Min. Pull',
+      'pdf.crimp.contactSize': 'Contact Size',
+      'pdf.crimp.endCount': 'Terminations',
+      'pdf.crimp.acceptTitle': 'ACCEPTANCE CRITERIA:',
+      'pdf.crimp.acceptPull':
+        'Every crimp shall withstand the minimum pull force stated in the schedule without separation.',
+
+      /* --- Notes sheet --- */
+      'pdf.notes.ends': 'Ends',
+      'pdf.notes.note': 'Assembly / Special Note',
+      'pdf.node.type': 'Type',
+      'pdf.node.method': 'Method',
+      'pdf.node.partNo': 'Part No',
+      'pdf.node.note': 'Note',
+
+      /* --- Bill of materials --- */
+      'pdf.bom.item': 'Item',
+      'pdf.bom.partNo': 'Part No',
+      'pdf.bom.stockNo': 'EHSİM Stock No',
+      'pdf.bom.desc': 'Description',
+      'pdf.bom.qty': 'Qty',
+      'pdf.bom.unit': 'Unit',
+      'pdf.bom.manufacturer': 'Manufacturer',
+      'pdf.bom.note': 'Note',
+
+      /* --- Test plan --- */
+      'pdf.test.net': 'Connection / Net',
+      'pdf.test.name': 'Test Name',
+      'pdf.test.procedure': 'Procedure',
+      'pdf.test.equipment': 'Equipment',
+      'pdf.test.expected': 'Expected Result',
+      'pdf.test.skipTitle': 'STANDARD TESTS OUT OF SCOPE:',
+
+      /* --- Empty / cross-reference text --- */
+      'pdf.empty.connections': 'No connections defined.',
+      'pdf.empty.connectors': 'No connectors defined.',
+      'pdf.empty.bom': 'Bill of materials is empty.',
+      'pdf.empty.test': 'Test plan is empty.',
+      'pdf.empty.tools': 'No tooling data entered.',
+      'pdf.empty.steps': 'No general assembly step defined.',
+      'pdf.empty.diagram': 'Block diagram not found.',
+      'pdf.ref.connectorList': 'Part numbers, EHSİM stock numbers, quantities and manufacturers ' +
+        'are given on the {bom} sheet; for cavity / contact detail see the {faces} sheet.',
+      'pdf.ref.contactOrder': 'Contact part numbers, quantities and their distribution per ' +
+        'connector are listed as "Contact (Crimp)" rows on the {bom} sheet.',
+      'pdf.ref.wireNotes': 'Only connections carrying a specific note are listed; the complete ' +
+        'wire list is in the Connection List on the {block} sheet.',
+      'pdf.ref.wireNotesNone': 'No connection-specific note has been entered; the complete wire ' +
+        'list is in the Connection List on the {block} sheet.'
+    }
   };
+
+  /* Sözlüğü HI18n'e kaydet ve metni ver.
+   *
+   * NEDEN YEREL YEDEK VAR: bu dosya HI18n olmadan da yüklenebilir — 41 test
+   * paketinin çoğu modül alt kümesi yükler ve index.html'deki betik sırası
+   * bozulabilir. Eksik bir betik yüzünden belgenin TÜM etiketlerinin kaybolması
+   * kabul edilemez; o durumda Türkçe basılır (uygulamanın kaynak dili).
+   * Yedek yalnızca {ad} yer tutucusunu doldurur; iç içe metin desteklemez,
+   * çünkü bu dosyada iç içe metin kullanılmıyor. */
+  let REGISTERED = false;
+  function ensureRegistered() {
+    if (REGISTERED || typeof window === 'undefined' || !window.HI18n) return;
+    HI18n.register(TEXT);
+    REGISTERED = true;
+  }
+  /* Yükleme anında kaydet. Yalnızca ilk TX() çağrısında kaydetmek yeterli
+   * DEĞİLDİR: HI18n.missing() ve anahtar kümesi denetimi (tests/i18n-test.js)
+   * hiçbir belge üretilmeden çalıştırılabilir ve o hâlde bu alanın anahtarları
+   * hiç görünmezdi — eksik çeviri denetimi sessizce yarım kalırdı.
+   * i18n.js bu dosyadan SONRA yüklenirse kayıt yine ilk TX()'te yapılır. */
+  ensureRegistered();
+
+  function TX(key, lang, vars) {
+    if (typeof window !== 'undefined' && window.HI18n) {
+      ensureRegistered();
+      return HI18n.d(key, lang, vars);
+    }
+    const map = TEXT[lang] || TEXT.tr;
+    const tpl = (key in map) ? map[key] : (TEXT.tr[key] !== undefined ? TEXT.tr[key] : key);
+    if (!vars) return tpl;
+    return String(tpl).replace(/\{([A-Za-z0-9_]+)\}/g, (m, n) => (n in vars ? String(vars[n]) : m));
+  }
+
+  /* Belge bağlamı: dil BİR KEZ çözülür, sonra bu nesneyle aşağı aktarılır.
+   * D.t(key, vars) → o belgenin dilinde metin. D.sheet → yaprak adları. */
+  function docCtx(lang) {
+    const t = (key, vars) => TX(key, lang, vars);
+    return {
+      lang: lang,
+      t: t,
+      /* Yaprak adları. Konektör yüz sayfası projedeki konektör sayısına göre
+       * çoğaldığından sayfa numarası sabit değildir; başlık, gerçek sayfa
+       * numarasıyla birlikte pageHeader() içinde kurulur. */
+      sheet: {
+        assembly: t('pdf.sheet.assembly'),
+        formboard: t('pdf.sheet.formboard'),
+        block: t('pdf.sheet.block'),
+        wiring: t('pdf.sheet.wiring'),
+        faces: t('pdf.sheet.faces'),
+        notes: t('pdf.sheet.notes'),
+        bom: t('pdf.sheet.bom'),
+        crimp: t('pdf.sheet.crimp'),
+        test: t('pdf.sheet.test')
+      }
+    };
+  }
 
   /* ---- Üst bant: gizlilik + başlık + doküman değişiklik çizelgesi ----
    * Başlık ve antetteki sayfa numarası, baskı belgesindeki sayfalayıcı
@@ -31,10 +431,10 @@
    *
    * Devam yaprakları üst bandı KOPYALAYARAK açılır (bkz. paginateDocument →
    * newSheetAfter); oradaki temizlik adımı kopyalanan çizelgeyi kaldırır. */
-  function pageHeader(state, sheetName, pageNum) {
-    const title = (pageNum != null ? 'Sayfa ' + pageNum + ' — ' : '') + sheetName;
+  function pageHeader(D, state, sheetName, pageNum) {
+    const title = (pageNum != null ? D.t('pdf.page.word') + ' ' + pageNum + ' — ' : '') + sheetName;
     const m = state.meta;
-    if (pageNum !== 1) return slimHeader(state, sheetName, title);
+    if (pageNum !== 1) return slimHeader(D, state, sheetName, title);
     let revRows = '';
     (state.revisionHistory || []).forEach((r) => {
       revRows += '<tr>' +
@@ -44,25 +444,28 @@
     });
     if (!revRows) revRows = '<tr><td>-</td><td>-</td><td>-</td><td>-</td><td class="desc">-</td></tr>';
 
+    /* m.classification ve m.projectName KULLANICI VERİSİDİR — çevrilmez,
+     * yalnızca esc()'ten geçer. Çevrilen tek şey "GİZLİLİK DERECESİ" etiketi. */
     return '<div class="pdf-top-row">' +
       '<div class="pdf-top-left">' +
-      '  <div class="pdf-classif-box">GİZLİLİK DERECESİ<span>' + esc(m.classification) + '</span></div>' +
+      '  <div class="pdf-classif-box">' + D.t('pdf.classification') + '<span>' + esc(m.classification) + '</span></div>' +
       '  <div class="pdf-sheet-title js-sheet-title" data-sheet="' + esc(sheetName) + '">' + esc(title) + '</div>' +
       '  <div class="pdf-proj-line">' + esc(m.projectName) + '</div>' +
       '</div>' +
       '<table class="pdf-dcc-table">' +
-      '  <tr><th colspan="5" class="dcc-head">Doküman Değişiklik Çizelgesi</th></tr>' +
-      '  <tr><th colspan="2">Yayın</th><th colspan="2">Değişiklik</th><th rowspan="2" class="desc">Açıklama</th></tr>' +
-      '  <tr><th>No</th><th>Tarih</th><th>B/S<sup>(1)</sup></th><th>Tr<sup>(2)</sup></th></tr>' +
+      '  <tr><th colspan="5" class="dcc-head">' + D.t('pdf.dcc.title') + '</th></tr>' +
+      '  <tr><th colspan="2">' + D.t('pdf.dcc.issue') + '</th><th colspan="2">' + D.t('pdf.dcc.change') +
+      '</th><th rowspan="2" class="desc">' + D.t('pdf.dcc.desc') + '</th></tr>' +
+      '  <tr><th>' + D.t('pdf.dcc.no') + '</th><th>' + D.t('pdf.dcc.date') + '</th><th>' +
+      D.t('pdf.dcc.bs') + '<sup>(1)</sup></th><th>' + D.t('pdf.dcc.tr') + '<sup>(2)</sup></th></tr>' +
       revRows + '</table></div>' +
-      '<div class="pdf-dcc-foot">(1) Değişen sayfa ve/veya bölüm &nbsp;&nbsp; ' +
-      '(2) Değişiklik türü "E": Ekleme, "S": Silme, "G": Güncelleme</div>';
+      '<div class="pdf-dcc-foot">' + D.t('pdf.dcc.foot') + '</div>';
   }
 
   /* İlk yaprak dışındaki yaprakların üst bandı: tek satır, tek çizgi.
    * Sol uçta gizlilik derecesi, ortada sayfa adı, sağ uçta proje adı —
    * üçü de aynı taban çizgisinde durur. */
-  function slimHeader(state, sheetName, title) {
+  function slimHeader(D, state, sheetName, title) {
     const m = state.meta;
     return '<div class="pdf-top-slim">' +
       '<span class="pdf-slim-classif">' + esc(m.classification) + '</span>' +
@@ -76,7 +479,7 @@
    * her yaprakta boş duruyordu ve sayfanın alt kenarı yarım kalmış görünüyordu;
    * teknik resim pratiğinde antetin solu genel notlara ayrılır. Devam
    * yapraklarında paginateDocument bu bloğu boşaltır (not listesi tekrarlanmaz). */
-  function pageFooter(state, pageNum, totalPages, sideBlock) {
+  function pageFooter(D, state, pageNum, totalPages, sideBlock) {
     const m = state.meta;
     const logo = (typeof window !== 'undefined' && window.EHSIM_LOGO) ? window.EHSIM_LOGO : '';
     const ver = (window.HVersion ? window.HVersion.APP_VERSION : '');
@@ -87,43 +490,52 @@
       '<table class="pdf-antet">' +
       '<tr>' +
       '  <td class="logo-cell" rowspan="6">' + (logo ? '<img src="' + logo + '" alt="EHSİM" />' : '<div class="logo-fallback">EHSİM</div>') + '</td>' +
-      '  <td class="cat" rowspan="2">Tasarım</td><td class="role">Çizen</td><td class="name">' + (esc(m.drawnBy) || '&nbsp;') + '</td>' +
-      '  <td class="val wide" colspan="5" rowspan="2"><b>Tanım :</b> ' + esc(m.description) + '</td>' +
+      '  <td class="cat" rowspan="2">' + D.t('pdf.antet.design') + '</td><td class="role">' + D.t('pdf.antet.drawnBy') +
+      '</td><td class="name">' + (esc(m.drawnBy) || '&nbsp;') + '</td>' +
+      '  <td class="val wide" colspan="5" rowspan="2"><b>' + D.t('pdf.antet.description') + ' :</b> ' + esc(m.description) + '</td>' +
       '</tr>' +
-      '<tr><td class="role">Tasarım</td><td class="name">' + (esc(m.designerName) || '&nbsp;') + '</td></tr>' +
+      '<tr><td class="role">' + D.t('pdf.antet.designer') + '</td><td class="name">' + (esc(m.designerName) || '&nbsp;') + '</td></tr>' +
       '<tr>' +
-      '  <td class="cat" rowspan="3">Kontrol</td><td class="role">Grup Lideri</td><td class="name">' + (esc(m.groupLeader) || '&nbsp;') + '</td>' +
+      '  <td class="cat" rowspan="3">' + D.t('pdf.antet.check') + '</td><td class="role">' + D.t('pdf.antet.groupLeader') +
+      '</td><td class="name">' + (esc(m.groupLeader) || '&nbsp;') + '</td>' +
       /* Parça No satırı ikiye bölünür: müşteri/proje parça numarası (3 sütun) +
          EHSİM iç parça numarası (2 sütun). Satır sayısı ve antet YÜKSEKLİĞİ
          değişmez — baskı sayfalayıcısı (paginateDocument) antet yüksekliğine
          bağlıdır. Alan boşken hücre kaldırılmaz, yalnızca değeri boş bırakılır;
          böylece antet ızgarası her projede aynı kalır (Çizen/Kalite gibi ad
          hücrelerinde de aynı kalıp kullanılıyor). */
-      '  <td class="val wide" colspan="3"><b>Parça No :</b> ' + (esc(m.partNumber) || '&nbsp;') + '</td>' +
-      '  <td class="val wide" colspan="2"><b>EHSİM P/N :</b> ' + (esc(m.ehsimPartNumber) || '&nbsp;') + '</td>' +
+      '  <td class="val wide" colspan="3"><b>' + D.t('pdf.antet.partNo') + ' :</b> ' + (esc(m.partNumber) || '&nbsp;') + '</td>' +
+      '  <td class="val wide" colspan="2"><b>' + D.t('pdf.antet.ehsimPn') + ' :</b> ' + (esc(m.ehsimPartNumber) || '&nbsp;') + '</td>' +
       '</tr>' +
       '<tr>' +
-      '  <td class="role">Konfigürasyon</td><td class="name">' + (esc(m.configuration) || '&nbsp;') + '</td>' +
-      '  <td class="val wide" colspan="5"><b>Dok. No :</b> ' + esc(m.drawingNumber) + '</td>' +
+      '  <td class="role">' + D.t('pdf.antet.configuration') + '</td><td class="name">' + (esc(m.configuration) || '&nbsp;') + '</td>' +
+      '  <td class="val wide" colspan="5"><b>' + D.t('pdf.antet.docNo') + ' :</b> ' + esc(m.drawingNumber) + '</td>' +
       '</tr>' +
       '<tr>' +
-      '  <td class="role">Kalite</td><td class="name">' + (esc(m.quality) || '&nbsp;') + '</td>' +
-      '  <td class="box" rowspan="2"><span class="box-lab">Rev.No</span><span class="box-val">' + esc(m.revision) + '</span></td>' +
-      '  <td class="box" rowspan="2"><span class="box-lab">Syf. Boyutu</span><span class="box-val">' + esc(m.sheetSize) + '</span></td>' +
-      '  <td class="box" rowspan="2"><span class="box-lab">Ölçek</span><span class="box-val">' + esc(m.scale) + '</span></td>' +
-      '  <td class="box" rowspan="2"><span class="box-lab">CAGE KODU</span><span class="box-val">' + esc(m.cageCode) + '</span></td>' +
-      '  <td class="box"><span class="box-lab">TARİH / DATE</span><span class="box-val">' + esc(m.date) + '</span></td>' +
+      '  <td class="role">' + D.t('pdf.antet.quality') + '</td><td class="name">' + (esc(m.quality) || '&nbsp;') + '</td>' +
+      '  <td class="box" rowspan="2"><span class="box-lab">' + D.t('pdf.antet.revNo') + '</span><span class="box-val">' + esc(m.revision) + '</span></td>' +
+      '  <td class="box" rowspan="2"><span class="box-lab">' + D.t('pdf.antet.sheetSize') + '</span><span class="box-val">' + esc(m.sheetSize) + '</span></td>' +
+      '  <td class="box" rowspan="2"><span class="box-lab">' + D.t('pdf.antet.scale') + '</span><span class="box-val">' + esc(m.scale) + '</span></td>' +
+      '  <td class="box" rowspan="2"><span class="box-lab">' + D.t('pdf.antet.cage') + '</span><span class="box-val">' + esc(m.cageCode) + '</span></td>' +
+      '  <td class="box"><span class="box-lab">' + D.t('pdf.antet.date') + '</span><span class="box-val">' + esc(m.date) + '</span></td>' +
       '</tr>' +
       '<tr>' +
-      '  <td class="cat">Onay</td><td class="role">Proje Yöneticisi</td><td class="name">' + (esc(m.projectManager) || '&nbsp;') + '</td>' +
-      '  <td class="box"><span class="box-lab">SAYFA</span><span class="box-val js-page-num">' + pageNum + ' / ' + totalPages + '</span></td>' +
+      '  <td class="cat">' + D.t('pdf.antet.approve') + '</td><td class="role">' + D.t('pdf.antet.projectManager') +
+      '</td><td class="name">' + (esc(m.projectManager) || '&nbsp;') + '</td>' +
+      '  <td class="box"><span class="box-lab">' + D.t('pdf.antet.page') + '</span><span class="box-val js-page-num">' + pageNum + ' / ' + totalPages + '</span></td>' +
       '</tr>' +
       '</table></div></div>';
   }
 
   /* ---- Kanvas SVG'sini baskıya kopyala ---- */
-  function cloneSvgMarkup(svgEl) {
-    if (!svgEl) return '<div class="pdf-empty-box">Blok şema bulunamadı.</div>';
+  /* D isteğe bağlıdır: bu fonksiyon HPdf üzerinden dışarıya da açılıyor ve
+   * çağıranların hepsi belge bağlamı taşımıyor. Bağlam yoksa Türkçe basılır
+   * (kaynak dil) — imza kırılmasın diye. */
+  function cloneSvgMarkup(svgEl, D) {
+    if (!svgEl) {
+      return '<div class="pdf-empty-box">' +
+        (D ? D.t('pdf.empty.diagram') : TX('pdf.empty.diagram', 'tr')) + '</div>';
+    }
     const vp = svgEl.querySelector('#viewport');
     let bbox = { x: 0, y: 0, width: 900, height: 560 };
     try {
@@ -170,7 +582,7 @@
    * tablo kaldırıldı, kullanıcının elle yazdığı etiket metni (marker) bilgi
    * kaybı olmasın diye "Bağlantı Adı" hücresinin altına alındı — yalnızca
    * hesaplanan addan farklıysa basılır, aksi halde aynı metin tekrarlanırdı. */
-  function buildConnectionsTable(state) {
+  function buildConnectionsTable(D, state) {
     let rows = '';
     state.wires.forEach((w, i) => {
       const a = HSchema.endpointInfo(state, w.endA);
@@ -180,22 +592,27 @@
       const marker = String(w.markerText || '').trim();
       rows += '<tr>' +
         '<td class="c">' + (i + 1) + '</td>' +
+        /* label / marker / sinyal adları KULLANICI VERİSİDİR — çevrilmez. */
         '<td class="b">' + esc(label) +
-        (marker && marker !== label ? '<span class="mk">Etiket: ' + esc(marker) + '</span>' : '') + '</td>' +
+        (marker && marker !== label
+          ? '<span class="mk">' + D.t('pdf.tbl.markerPrefix') + ' ' + esc(marker) + '</span>' : '') + '</td>' +
         '<td>' + esc(a.label) + '</td><td>' + esc(a.signal) + '</td>' +
         '<td>' + esc(b.label) + '</td><td>' + esc(b.signal) + '</td>' +
-        '<td>' + esc(HSchema.labelOf(HSchema.CABLE_TYPES, w.cableType)) + '</td>' +
+        '<td>' + esc(HSchema.labelIn(HSchema.CABLE_TYPES, w.cableType, D.lang)) + '</td>' +
         '<td class="c">' + esc(HSchema.wireAwg(state, w)) + '</td>' +
         colorCell(color) +
-        '<td class="c">' + (w.shielded ? 'E' : '—') + '</td>' +
-        '<td class="c">' + (w.twisted ? 'E' : '—') + '</td>' +
+        '<td class="c">' + (w.shielded ? D.t('pdf.tbl.flagYes') : '—') + '</td>' +
+        '<td class="c">' + (w.twisted ? D.t('pdf.tbl.flagYes') : '—') + '</td>' +
         '<td class="c">' + esc(w.lengthMm) + '</td>' +
         '</tr>';
     });
-    if (!rows) rows = '<tr><td colspan="12" class="empty">Bağlantı tanımlanmadı.</td></tr>';
+    if (!rows) rows = '<tr><td colspan="12" class="empty">' + D.t('pdf.empty.connections') + '</td></tr>';
     return '<table class="pdf-table small"><thead><tr>' +
-      '<th>#</th><th>Bağlantı Adı</th><th>Uç A</th><th>Sinyal A</th><th>Uç B</th><th>Sinyal B</th>' +
-      '<th>Kablo Tipi</th><th>AWG</th><th>Renk</th><th>Ekran</th><th>Büküm</th><th>Uzunluk (mm)</th>' +
+      '<th>#</th><th>' + D.t('pdf.tbl.wireName') + '</th><th>' + D.t('pdf.tbl.endA') + '</th><th>' +
+      D.t('pdf.tbl.signalA') + '</th><th>' + D.t('pdf.tbl.endB') + '</th><th>' + D.t('pdf.tbl.signalB') + '</th>' +
+      '<th>' + D.t('pdf.tbl.cableType') + '</th><th>' + D.t('pdf.tbl.awg') + '</th><th>' + D.t('pdf.tbl.color') +
+      '</th><th>' + D.t('pdf.tbl.shield') + '</th><th>' + D.t('pdf.tbl.twist') + '</th><th>' +
+      D.t('pdf.tbl.lengthMm') + '</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
@@ -207,30 +624,35 @@
    * ikinci kez basılması demekti. Burada çizimi okumak için gerekenler kalır:
    * ref des, ad, cinsiyet, pin sayısı, gövde, keying, aksesuar. Tablo başına
    * konan atıf satırı tedarik bilgisinin hangi yaprakta olduğunu söyler. */
-  function buildConnectorTable(state) {
+  function buildConnectorTable(D, state) {
     let rows = '';
     state.connectors.forEach((c) => {
       const A = c.accessories;
       const accs = [];
-      if (A.boot.type !== 'none') accs.push('Buşon: ' + HSchema.labelOf(HSchema.BOOT_TYPES, A.boot.type).split(' (')[0]);
-      if (A.backshell.type !== 'none') accs.push('Backshell: ' + HSchema.labelOf(HSchema.BACKSHELL_TYPES, A.backshell.type).split(' (')[0]);
-      if (A.dustCover.present) accs.push('Toz kapağı');
-      if (A.lockRing.present) accs.push('Kilit');
-      if (A.jamNut.present) accs.push('Jam nut');
-      if (A.grommet.present) accs.push('Grommet');
+      if (A.boot.type !== 'none') accs.push(D.t('pdf.acc.boot') + ': ' + HSchema.labelIn(HSchema.BOOT_TYPES, A.boot.type, D.lang).split(' (')[0]);
+      if (A.backshell.type !== 'none') accs.push(D.t('pdf.acc.backshell') + ': ' + HSchema.labelIn(HSchema.BACKSHELL_TYPES, A.backshell.type, D.lang).split(' (')[0]);
+      if (A.dustCover.present) accs.push(D.t('pdf.acc.dustCover'));
+      if (A.lockRing.present) accs.push(D.t('pdf.acc.lockRing'));
+      if (A.jamNut.present) accs.push(D.t('pdf.acc.jamNut'));
+      if (A.grommet.present) accs.push(D.t('pdf.acc.grommet'));
+      /* c.name ve c.shell.keying KULLANICI VERİSİDİR — çevrilmez. */
       rows += '<tr>' +
         '<td class="b">' + esc(c.refDes) + '</td>' +
         '<td>' + esc(c.name) + '</td>' +
-        '<td>' + esc(HSchema.labelOf(HSchema.GENDERS, c.gender)) + '</td>' +
+        '<td>' + esc(HSchema.labelIn(HSchema.GENDERS, c.gender, D.lang)) + '</td>' +
         '<td class="c">' + HSchema.signalPins(c).length + '</td>' +
-        '<td class="c">' + (c.shell.present ? (c.shell.size ? 'Var (' + esc(c.shell.size) + ')' : 'Var') : '—') + '</td>' +
+        '<td class="c">' + (c.shell.present
+          ? (c.shell.size ? D.t('pdf.conn.presentSize', { size: esc(c.shell.size) }) : D.t('pdf.conn.present'))
+          : '—') + '</td>' +
         '<td class="c">' + esc(c.shell.keying || '—') + '</td>' +
         '<td>' + esc(accs.join(', ') || '—') + '</td>' +
         '</tr>';
     });
-    if (!rows) rows = '<tr><td colspan="7" class="empty">Konektör tanımlanmadı.</td></tr>';
+    if (!rows) rows = '<tr><td colspan="7" class="empty">' + D.t('pdf.empty.connectors') + '</td></tr>';
     return '<table class="pdf-table small"><thead><tr>' +
-      '<th>Ref Des</th><th>Adı</th><th>Cinsiyet</th><th>Pin</th><th>Gövde</th><th>Keying</th><th>Aksesuarlar</th>' +
+      '<th>' + D.t('pdf.conn.refDes') + '</th><th>' + D.t('pdf.conn.name') + '</th><th>' + D.t('pdf.conn.gender') +
+      '</th><th>' + D.t('pdf.conn.pin') + '</th><th>' + D.t('pdf.conn.shell') + '</th><th>' + D.t('pdf.conn.keying') +
+      '</th><th>' + D.t('pdf.conn.accessories') + '</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
@@ -241,13 +663,17 @@
     return '<div class="pdf-ref-line">' + esc(text) + '</div>';
   }
 
-  function buildMfgNotes(state) {
+  /* İmalat notlarının METNİ ÇEVRİLMEZ: kullanıcının yazdığı mühendislik
+   * metnidir, olduğu gibi basılır. Çevrilen tek şey "NOTLAR:" başlığıdır.
+   * İngilizce not isteniyorsa not İngilizce YAZILIR — çeviri katmanının işi
+   * değildir (bkz. dosya başı). */
+  function buildMfgNotes(D, state) {
     let items = '';
     (state.manufacturingNotes || []).forEach((n) => {
       if (n && n.trim()) items += '<li>' + esc(n) + '</li>';
     });
     if (!items) return '';
-    return '<div class="pdf-notes-box"><div class="pdf-notes-title">NOTLAR:</div>' +
+    return '<div class="pdf-notes-box"><div class="pdf-notes-title">' + D.t('pdf.notes.title') + '</div>' +
       '<ol class="pdf-notes-list">' + items + '</ol></div>';
   }
 
@@ -256,13 +682,13 @@
    * Her sayfa: üst bant + akış (.pdf-flow) + antet. İçerik bir A4 yatay yaprağa
    * sığmazsa baskı belgesindeki sayfalayıcı akışı bölüp yeni yaprak açar; bu
    * yüzden içerik ayrı bir kapsayıcıda tutulur. */
-  function sheet(state, sheetName, n, total, content, sideBlock) {
-    return '<section class="pdf-page">' + pageHeader(state, sheetName, n) +
+  function sheet(D, state, sheetName, n, total, content, sideBlock) {
+    return '<section class="pdf-page">' + pageHeader(D, state, sheetName, n) +
       '<div class="pdf-flow">' + content + '</div>' +
-      pageFooter(state, n, total, sideBlock) + '</section>';
+      pageFooter(D, state, n, total, sideBlock) + '</section>';
   }
 
-  function pageAssembly(state, n, total) {
+  function pageAssembly(D, state, n, total) {
     const res = window.HAssembly ? window.HAssembly.build(state) : { svg: '', labels: [], warnings: [] };
     let labelRows = '';
     res.labels.forEach((l) => { labelRows += '<tr><td class="num">' + l.no + '</td><td>' + esc(l.text) + '</td></tr>'; });
@@ -278,19 +704,19 @@
      * olmadan okunamaz. Blok şema yaprağındaki aynı başlıklı ikinci tablo
      * (kablo etiketleri) kaldırıldı — orada Bağlantı Listesi zaten aynı
      * adları basıyordu. */
-    return sheet(state, SHEET.assembly, n, total,
+    return sheet(D, state, D.sheet.assembly, n, total,
       '<div class="pdf-asm-row" data-split-inner="1">' +
       '  <div class="pdf-asm-wrap">' + res.svg + '</div>' +
       '  <div class="pdf-side-col">' +
-      '    <table class="pdf-side-table"><thead><tr><th colspan="2">ETİKET DETAYLARI</th></tr>' +
-      '    <tr><th>NO</th><th>AÇIKLAMA</th></tr></thead><tbody>' + labelRows + '</tbody></table>' +
+      '    <table class="pdf-side-table"><thead><tr><th colspan="2">' + D.t('pdf.asm.labelDetails') + '</th></tr>' +
+      '    <tr><th>' + D.t('pdf.asm.no') + '</th><th>' + D.t('pdf.asm.desc') + '</th></tr></thead><tbody>' + labelRows + '</tbody></table>' +
       '    <div class="pdf-guide-wrap">' + guide + '</div>' +
       '  </div>' +
       '</div>' + warn,
       /* Notlar akışın sonunda değil, antetin solundaki ayrılmış alanda durur:
        * akışta olduğunda çizim uzayınca alta itiliyor, taşınca da kendi
        * başına yarım boş bir yaprak açıyordu. */
-      buildMfgNotes(state));
+      buildMfgNotes(D, state));
   }
 
   /* ---- Formboard yaprakları (1:1 üretim şablonu) ----
@@ -326,29 +752,28 @@
     }
   }
 
-  function pageFormboard(state, svg, n, total) {
-    return sheet(state, SHEET.formboard, n, total,
+  function pageFormboard(D, state, svg, n, total) {
+    return sheet(D, state, D.sheet.formboard, n, total,
       '<div class="pdf-fb-sheet pdf-noscale">' + svg + '</div>');
   }
 
   /* Blok şema yaprağı: çizim + konektör listesi + bağlantı listesi.
    * Çizimin yanındaki "ETİKET DETAYLARI" yan tablosu kaldırıldığı için şema
    * artık yaprağın tam genişliğini kullanır (68 mm daha geniş). */
-  function pageBlock(state, svgEl, n, total) {
-    return sheet(state, SHEET.block, n, total,
+  function pageBlock(D, state, svgEl, n, total) {
+    return sheet(D, state, D.sheet.block, n, total,
       '<div class="pdf-diagram-row">' +
-      '  <div class="pdf-diagram-wrap">' + cloneSvgMarkup(svgEl) + '</div>' +
+      '  <div class="pdf-diagram-wrap">' + cloneSvgMarkup(svgEl, D) + '</div>' +
       '</div>' +
-      '<div class="pdf-section-title">Konektör Listesi</div>' +
-      refLine('Parça numarası, EHSİM stok numarası, miktar ve üretici bilgisi ' + SHEET.bom +
-        ' yaprağındadır; kavite / kontak ayrıntısı için ' + SHEET.faces + ' yaprağına bakınız.') +
-      buildConnectorTable(state) +
-      '<div class="pdf-section-title">Bağlantı Listesi</div>' + buildConnectionsTable(state));
+      '<div class="pdf-section-title">' + D.t('pdf.sec.connectorList') + '</div>' +
+      refLine(D.t('pdf.ref.connectorList', { bom: D.sheet.bom, faces: D.sheet.faces })) +
+      buildConnectorTable(D, state) +
+      '<div class="pdf-section-title">' + D.t('pdf.sec.connectionList') + '</div>' + buildConnectionsTable(D, state));
   }
 
-  function pageWiring(state, n, total) {
+  function pageWiring(D, state, n, total) {
     const svg = window.HWireDrawing ? window.HWireDrawing.buildSvg(state) : '';
-    return sheet(state, SHEET.wiring, n, total,
+    return sheet(D, state, D.sheet.wiring, n, total,
       /* İmalat notları BURADA TEKRARLANMAZ: aynı liste montaj çizimi
        * yaprağında zaten basılıyor ve buradaki kopyası, wiring çizimi
        * yaprağı doldurduğu için tek başına yarım boş bir yaprak açıyordu. */
@@ -357,7 +782,7 @@
 
   /* Konektör yüz diyagramları + pin tabloları.
    * Konektör sayısı fazlaysa sayfa başına 3 konektör olacak şekilde bölünür. */
-  function pagesFaces(state, startNo, total) {
+  function pagesFaces(D, state, startNo, total) {
     if (!window.HFace || !state.connectors.length) return [];
     const PER_PAGE = 3;
     const pages = [];
@@ -378,25 +803,28 @@
             '<td class="c">' + (w ? esc(HSchema.wireAwg(state, w)) : '—') + '</td>' +
             '<td class="c">' + (w ? esc(HColors.codeLabel(HSchema.wireColor(state, w)) || '—') : '—') + '</td>' +
             '<td>' + (used.length ? esc(HSchema.endpointInfo(state,
-              (used[0].endA.refId === c.id && used[0].endA.pinId === p.id) ? used[0].endB : used[0].endA).label) : 'boş') + '</td>' +
+              (used[0].endA.refId === c.id && used[0].endA.pinId === p.id) ? used[0].endB : used[0].endA).label)
+              : D.t('pdf.face.free')) + '</td>' +
             '</tr>';
         });
         cards += '<div class="pdf-face-card">' +
           '<div class="pdf-face-svg">' + svg + '</div>' +
           '<table class="pdf-table small pdf-face-table"><thead><tr>' +
-          '<th>Kavite</th><th>Sinyal</th><th>Kontak</th><th>Kontak P/N</th><th>AWG</th><th>Renk</th><th>Karşı Uç</th>' +
+          '<th>' + D.t('pdf.face.cavity') + '</th><th>' + D.t('pdf.face.signal') + '</th><th>' + D.t('pdf.face.contact') +
+          '</th><th>' + D.t('pdf.face.contactPn') + '</th><th>' + D.t('pdf.tbl.awg') + '</th><th>' + D.t('pdf.tbl.color') +
+          '</th><th>' + D.t('pdf.face.otherEnd') + '</th>' +
           '</tr></thead><tbody>' + rows + '</tbody></table>' +
           '</div>';
       });
       const pageNo = startNo + pages.length;
-      pages.push(sheet(state, SHEET.faces, pageNo, total,
+      pages.push(sheet(D, state, D.sheet.faces, pageNo, total,
         '<div class="pdf-face-list">' + cards + '</div>'));
     }
     return pages;
   }
 
   /* Kıvırma çizelgesi — üretim sahasına verilen sayfa */
-  function pageCrimp(state, n, total) {
+  function pageCrimp(D, state, n, total) {
     if (!window.HCrimp) return '';
     const rows = HCrimp.buildRows(state);
     if (!rows.length) return '';
@@ -424,7 +852,7 @@
       tools += '<tr><td class="b">' + esc(t.tool) + '</td><td>' + esc(t.positioner || '—') +
         '</td><td class="c">' + esc(t.sizes.join(', ') || '—') + '</td><td class="c">' + t.count + '</td></tr>';
     });
-    if (!tools) tools = '<tr><td colspan="4" class="empty">Alet bilgisi girilmedi.</td></tr>';
+    if (!tools) tools = '<tr><td colspan="4" class="empty">' + D.t('pdf.empty.tools') + '</td></tr>';
 
     /* "Kontak Sipariş Özeti" tablosu KALDIRILDI: kontak parça numarası, boyutu,
      * tipi, adedi ve hangi konektörlere gittiği Malzeme Listesi'nde "Kontak
@@ -432,33 +860,41 @@
      * listesi belgede iki kez basılıyordu. Yerine BOM yaprağına atıf konuldu.
      * Alet listesi kalır; alet / pozisyoner dökümü başka hiçbir yaprakta
      * toplu olarak yok ve tezgâh hazırlığını doğrudan değiştirir. */
-    return sheet(state, SHEET.crimp, n, total,
+    return sheet(D, state, D.sheet.crimp, n, total,
       '<table class="pdf-table small"><thead><tr>' +
-      '<th>#</th><th>Ref Des</th><th>Kavite</th><th>Sinyal</th><th>Kontak</th><th>Boyut</th><th>Kontak P/N</th>' +
-      '<th>AWG</th><th>Renk</th><th>Soyma Boyu</th><th>Kıvırma Aleti</th><th>Pozisyoner</th><th>Asgari Çekme</th>' +
+      '<th>#</th><th>' + D.t('pdf.conn.refDes') + '</th><th>' + D.t('pdf.face.cavity') + '</th><th>' +
+      D.t('pdf.face.signal') + '</th><th>' + D.t('pdf.face.contact') + '</th><th>' + D.t('pdf.crimp.size') +
+      '</th><th>' + D.t('pdf.face.contactPn') + '</th>' +
+      '<th>' + D.t('pdf.tbl.awg') + '</th><th>' + D.t('pdf.tbl.color') + '</th><th>' + D.t('pdf.crimp.strip') +
+      '</th><th>' + D.t('pdf.crimp.tool') + '</th><th>' + D.t('pdf.crimp.positioner') + '</th><th>' +
+      D.t('pdf.crimp.pull') + '</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table>' +
-      '<div class="pdf-section-title">Hazırlanacak Alet Listesi</div>' +
-      '<table class="pdf-table small"><thead><tr><th>Kıvırma Aleti</th><th>Pozisyoner</th><th>Kontak Boyutu</th><th>Uç Adedi</th></tr></thead>' +
+      '<div class="pdf-section-title">' + D.t('pdf.sec.toolList') + '</div>' +
+      '<table class="pdf-table small"><thead><tr><th>' + D.t('pdf.crimp.tool') + '</th><th>' +
+      D.t('pdf.crimp.positioner') + '</th><th>' + D.t('pdf.crimp.contactSize') + '</th><th>' +
+      D.t('pdf.crimp.endCount') + '</th></tr></thead>' +
       '<tbody>' + tools + '</tbody></table>' +
-      refLine('Kontak parça numaraları, adetleri ve hangi konektöre kaç adet gittiği ' +
-        SHEET.bom + ' yaprağındaki "Kontak (Crimp)" satırlarındadır.') +
+      refLine(D.t('pdf.ref.contactOrder', { bom: D.sheet.bom })) +
       /* KABUL KRİTERLERİ iki maddeye indirildi: kalan iki madde çizelgedeki
        * gerçek değerlere (asgari çekme kuvveti, kıvırma yüksekliği) atıf yapar,
        * yani operatörün işini değiştirir. Çıkarılanlar her projede aynıydı:
        * IPC/WHMA-A-620 Sınıf 3 telcik/yalıtım kriteri (standardın kendisi ve
        * imalat notları zaten söylüyor) ve alet kalibrasyonu / ilk parça onayı
        * (kalite sisteminin genel kuralı, bu çizime özgü değil). */
-      '<div class="pdf-notes-box"><div class="pdf-notes-title">KABUL KRİTERLERİ:</div>' +
+      '<div class="pdf-notes-box"><div class="pdf-notes-title">' + D.t('pdf.crimp.acceptTitle') + '</div>' +
       '<ol class="pdf-notes-list">' +
-      '<li>Her kıvırma, çizelgede belirtilen asgari çekme kuvvetinde kopmadan dayanmalıdır.</li>' +
+      '<li>' + D.t('pdf.crimp.acceptPull') + '</li>' +
+      /* HCrimpSpec.CRIMP_HEIGHT_METHOD data/crimpspec.js'te tanımlıdır ve BU
+       * AJANIN KAPSAMINDA DEĞİLDİR; şimdilik olduğu gibi (Türkçe) basılır.
+       * Bilinen eksik — raporda 2. aşamaya bırakıldı. */
       '<li>' + esc(window.HCrimpSpec ? HCrimpSpec.CRIMP_HEIGHT_METHOD : '') + '</li>' +
       '</ol></div>');
   }
 
-  function pageNotes(state, n, total) {
+  function pageNotes(D, state, n, total) {
     let steps = '';
     state.assemblySteps.forEach((s) => { steps += '<li>' + esc(s.text) + '</li>'; });
-    if (!steps) steps = '<li class="empty">Genel montaj adımı tanımlanmadı.</li>';
+    if (!steps) steps = '<li class="empty">' + D.t('pdf.empty.steps') + '</li>';
 
     /* Bağlantı bazlı özel notlar: YALNIZCA notu girilmiş kablolar listelenir.
      *
@@ -480,29 +916,31 @@
         '<td>' + esc(note) + '</td></tr>';
     });
     const notesSection = notedRows
-      ? '<div class="pdf-section-title">Bağlantı Bazlı Özel Notlar</div>' +
-      refLine('Yalnızca özel notu olan bağlantılar listelenir; kabloların tam dökümü ' +
-        SHEET.block + ' yaprağındaki Bağlantı Listesi\'ndedir.') +
-      '<table class="pdf-table small"><thead><tr><th>Bağlantı Adı</th><th>Uçlar</th><th>Montaj / Özel Notu</th></tr></thead>' +
+      ? '<div class="pdf-section-title">' + D.t('pdf.sec.wireNotes') + '</div>' +
+      refLine(D.t('pdf.ref.wireNotes', { block: D.sheet.block })) +
+      '<table class="pdf-table small"><thead><tr><th>' + D.t('pdf.tbl.wireName') + '</th><th>' +
+      D.t('pdf.notes.ends') + '</th><th>' + D.t('pdf.notes.note') + '</th></tr></thead>' +
       '<tbody>' + notedRows + '</tbody></table>'
-      : refLine('Bağlantı bazlı özel not girilmemiştir; kabloların tam dökümü ' +
-        SHEET.block + ' yaprağındaki Bağlantı Listesi\'ndedir.');
+      : refLine(D.t('pdf.ref.wireNotesNone', { block: D.sheet.block }));
 
+    /* nd.partNumber ve nd.note KULLANICI VERİSİDİR — çevrilmez. */
     let nodeRows = '';
     state.nodes.forEach((nd) => {
       nodeRows += '<tr><td class="b">' + esc(nd.refDes) + '</td>' +
-        '<td>' + esc(HSchema.labelOf(HSchema.NODE_TYPES, nd.type)) + '</td>' +
-        '<td>' + esc(HSchema.labelOf(HSchema.SPLICE_METHODS, nd.method)) + '</td>' +
+        '<td>' + esc(HSchema.labelIn(HSchema.NODE_TYPES, nd.type, D.lang)) + '</td>' +
+        '<td>' + esc(HSchema.labelIn(HSchema.SPLICE_METHODS, nd.method, D.lang)) + '</td>' +
         '<td>' + esc(nd.partNumber || '—') + '</td>' +
         '<td>' + (esc(nd.note) || '<span class="empty">—</span>') + '</td></tr>';
     });
 
-    return sheet(state, SHEET.notes, n, total,
-      '<div class="pdf-section-title">Genel Montajcı Talimatları</div>' +
+    return sheet(D, state, D.sheet.notes, n, total,
+      '<div class="pdf-section-title">' + D.t('pdf.sec.steps') + '</div>' +
       '<ol class="pdf-steps">' + steps + '</ol>' +
       (nodeRows
-        ? '<div class="pdf-section-title">Demet Noktaları (Dallanma / Ek / Topraklama)</div>' +
-        '<table class="pdf-table small"><thead><tr><th>Ref Des</th><th>Tip</th><th>Yöntem</th><th>Parça No</th><th>Not</th></tr></thead>' +
+        ? '<div class="pdf-section-title">' + D.t('pdf.sec.nodes') + '</div>' +
+        '<table class="pdf-table small"><thead><tr><th>' + D.t('pdf.conn.refDes') + '</th><th>' +
+        D.t('pdf.node.type') + '</th><th>' + D.t('pdf.node.method') + '</th><th>' + D.t('pdf.node.partNo') +
+        '</th><th>' + D.t('pdf.node.note') + '</th></tr></thead>' +
         '<tbody>' + nodeRows + '</tbody></table>'
         : '') +
       notesSection);
@@ -511,7 +949,7 @@
   /* Malzeme listesi 10 sütunludur: üretici parça numarasının yanında EHSİM'in
      kendi stok numarası da basılır. Yatayda taşmaması için tablo 7,4 punto
      ("bom" sınıfı) ile basılır ve dar sütunlara sabit genişlik verilir. */
-  function pageBom(state, n, total) {
+  function pageBom(D, state, n, total) {
     let rows = '';
     state.bom.forEach((r, idx) => {
       rows += '<tr>' +
@@ -520,22 +958,27 @@
         '<td class="c">' + esc(r.qty) + '</td><td class="c">' + esc(r.unit) + '</td>' +
         '<td>' + esc(r.manufacturer) + '</td><td>' + esc(r.notes) + '</td></tr>';
     });
-    if (!rows) rows = '<tr><td colspan="10" class="empty">Malzeme listesi boş.</td></tr>';
-    return sheet(state, SHEET.bom, n, total,
+    if (!rows) rows = '<tr><td colspan="10" class="empty">' + D.t('pdf.empty.bom') + '</td></tr>';
+    /* BOM SATIRLARININ KENDİSİ ÇEVRİLMEZ: kalem adı, açıklama, birim, üretici
+     * ve not alanları core/derive.js tarafından üretilen ya da kullanıcının
+     * girdiği tedarik verisidir. Sipariş edilecek metin ne yazıyorsa odur. */
+    return sheet(D, state, D.sheet.bom, n, total,
       '<table class="pdf-table bom"><thead><tr>' +
-      '<th class="w-no">#</th><th>Kalem</th><th>Ref Des</th><th class="w-pn">Parça No</th><th class="w-stok">EHSİM Stok No</th>' +
-      '<th>Açıklama</th><th class="w-qty">Miktar</th><th class="w-unit">Birim</th><th>Üretici</th><th>Not</th>' +
+      '<th class="w-no">#</th><th>' + D.t('pdf.bom.item') + '</th><th>' + D.t('pdf.conn.refDes') +
+      '</th><th class="w-pn">' + D.t('pdf.bom.partNo') + '</th><th class="w-stok">' + D.t('pdf.bom.stockNo') + '</th>' +
+      '<th>' + D.t('pdf.bom.desc') + '</th><th class="w-qty">' + D.t('pdf.bom.qty') + '</th><th class="w-unit">' +
+      D.t('pdf.bom.unit') + '</th><th>' + D.t('pdf.bom.manufacturer') + '</th><th>' + D.t('pdf.bom.note') + '</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>');
   }
 
-  function pageTest(state, n, total) {
+  function pageTest(D, state, n, total) {
     let rows = '';
     state.testPlan.forEach((r, idx) => {
       rows += '<tr>' +
         '<td class="c">' + (idx + 1) + '</td><td>' + esc(r.netLabel) + '</td><td class="b">' + esc(r.testName) + '</td>' +
         '<td>' + esc(r.procedure) + '</td><td>' + esc(r.equipment) + '</td><td>' + esc(r.expectedResult) + '</td></tr>';
     });
-    if (!rows) rows = '<tr><td colspan="6" class="empty">Test planı boş.</td></tr>';
+    if (!rows) rows = '<tr><td colspan="6" class="empty">' + D.t('pdf.empty.test') + '</td></tr>';
 
     /* Uygulanmayan standart testler, dokümanda gerekçesiyle birlikte belirtilir. */
     let scope = '';
@@ -544,14 +987,18 @@
       if (sk.length) {
         let items = '';
         sk.forEach((x) => { items += '<li><b>' + esc(x.name) + '</b> — ' + esc(x.reason) + '</li>'; });
-        scope = '<div class="pdf-notes-box"><div class="pdf-notes-title">KAPSAM DIŞI STANDART TESTLER:</div>' +
+        /* x.name / x.reason data/teststd.js'ten gelir (bu ajanın kapsamı
+         * dışında) — şimdilik Türkçe basılır, raporda 2. aşamaya bırakıldı. */
+        scope = '<div class="pdf-notes-box"><div class="pdf-notes-title">' + D.t('pdf.test.skipTitle') + '</div>' +
           '<ol class="pdf-notes-list">' + items + '</ol></div>';
       }
     }
 
-    return sheet(state, SHEET.test, n, total,
+    return sheet(D, state, D.sheet.test, n, total,
       '<table class="pdf-table small"><thead><tr>' +
-      '<th>#</th><th>Bağlantı / Ağ</th><th>Test Adı</th><th>Prosedür</th><th>Ekipman</th><th>Beklenen Sonuç</th>' +
+      '<th>#</th><th>' + D.t('pdf.test.net') + '</th><th>' + D.t('pdf.test.name') + '</th><th>' +
+      D.t('pdf.test.procedure') + '</th><th>' + D.t('pdf.test.equipment') + '</th><th>' +
+      D.t('pdf.test.expected') + '</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>' + scope);
   }
 
@@ -758,7 +1205,14 @@
    * tamamlar, sonunda tüm sayfaları yeniden numaralar.
    *
    * Metin olarak baskı HTML'ine gömülür; uygulama global'lerini kullanmaz. */
-  function paginateDocument(doc) {
+  /* lbl: { page, cont } — sayfalayıcı BASKI BELGESİNİN İÇİNE metin olarak
+   * gömülür (toString), yani çalıştığı yerde ne HI18n ne TEXT vardır. Bu
+   * yüzden ihtiyaç duyduğu iki kelime PARAMETRE olarak taşınır; belge dili
+   * buildPdfHtml içinde bir kez çözülüp buraya yazılır.
+   * Parametre yoksa Türkçe varsayılır: eski çağrı biçimi kırılmasın diye
+   * (bkz. tests/pdf-test.js, paginateDocument.toString üzerinden denetliyor). */
+  function paginateDocument(doc, lbl) {
+    lbl = lbl || { page: 'Sayfa', cont: '(devam)' };
     var MAX_PAGES = 400;
     /* Kırpma payı: alt kenara dayanan içerik, alt piksel yuvarlamaları ve
      * çöken alt boşluklar yüzünden yaprağı yarım piksel aşıp ikinci bir boş
@@ -1018,8 +1472,8 @@
     for (var p = 0; p < pages.length; p++) {
       var t = pages[p].querySelector('.js-sheet-title');
       if (t) {
-        t.textContent = 'Sayfa ' + (p + 1) + ' — ' + (t.getAttribute('data-sheet') || '') +
-          (pages[p].getAttribute('data-cont') ? ' (devam)' : '');
+        t.textContent = lbl.page + ' ' + (p + 1) + ' — ' + (t.getAttribute('data-sheet') || '') +
+          (pages[p].getAttribute('data-cont') ? ' ' + lbl.cont : '');
       }
       var num = pages[p].querySelector('.js-page-num');
       if (num) num.textContent = (p + 1) + ' / ' + pages.length;
@@ -1027,6 +1481,16 @@
   }
 
   function buildPdfHtml(state, svgEl) {
+    /* BELGE DİLİ BURADA, BİR KEZ ÇÖZÜLÜR ve D bağlamıyla aşağı aktarılır.
+     * Her yaprakta state.meta.docLang'ı yeniden okumak REDDEDİLDİ: üretim
+     * sürerken alan değişirse yapraklar farklı dillerde çıkar ve bu ancak
+     * PDF açıldığında görülür. Eski projelerde alan yoktur; HI18n.docLangOf
+     * o durumda 'tr' der (varsayım tek yerdedir). */
+    const docLang = (window.HI18n && HI18n.docLangOf)
+      ? HI18n.docLangOf(state)
+      : (state && state.meta && state.meta.docLang === 'en' ? 'en' : 'tr');
+    const D = docCtx(docLang);
+
     /* Konektör yüz sayfaları sayıya göre çoğaldığı için toplam önce hesaplanır. */
     const faceCount = state.connectors.length ? Math.ceil(state.connectors.length / 3) : 0;
     const hasCrimp = !!(window.HCrimp && HCrimp.buildRows(state).length);
@@ -1037,24 +1501,30 @@
 
     let n = 1;
     const pages = [];
-    pages.push(pageAssembly(state, n++, total));
+    pages.push(pageAssembly(D, state, n++, total));
     /* Formboard montaj çiziminin hemen ardında: aynı demeti anlatır, biri
      * ölçeksiz genel görünüş, öteki 1:1 tezgâh şablonudur. */
-    fbSheets.forEach((svg) => { pages.push(pageFormboard(state, svg, n++, total)); });
-    pages.push(pageBlock(state, svgEl, n++, total));
-    pages.push(pageWiring(state, n++, total));
-    pagesFaces(state, n, total).forEach((p) => { pages.push(p); n++; });
-    if (hasCrimp) { pages.push(pageCrimp(state, n++, total)); }
-    pages.push(pageNotes(state, n++, total));
-    pages.push(pageBom(state, n++, total));
-    pages.push(pageTest(state, n++, total));
+    fbSheets.forEach((svg) => { pages.push(pageFormboard(D, state, svg, n++, total)); });
+    pages.push(pageBlock(D, state, svgEl, n++, total));
+    pages.push(pageWiring(D, state, n++, total));
+    pagesFaces(D, state, n, total).forEach((p) => { pages.push(p); n++; });
+    if (hasCrimp) { pages.push(pageCrimp(D, state, n++, total)); }
+    pages.push(pageNotes(D, state, n++, total));
+    pages.push(pageBom(D, state, n++, total));
+    pages.push(pageTest(D, state, n++, total));
 
     /* Sayfalayıcı belgenin sonunda, gövde yerleştikten hemen sonra çalışır;
      * printToPDF / yazdırma bu noktadan sonra tetiklendiği için ölçümler
      * gerçek yaprak düzenini yansıtır. */
-    const pager = '<script>(' + paginateDocument.toString() + ')(document);<\/script>';
+    /* Sayfalayıcının ihtiyaç duyduğu iki kelime (Sayfa / (devam)) belgeye
+     * VERİ olarak gömülür; kod tarafında sözlük yoktur (bkz. paginateDocument). */
+    const pagerLbl = JSON.stringify({ page: D.t('pdf.page.word'), cont: D.t('pdf.page.cont') });
+    const pager = '<script>(' + paginateDocument.toString() + ')(document,' + pagerLbl + ');<\/script>';
 
-    return '<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8" />' +
+    /* lang özniteliği BELGE dilini bildirir (arayüz dilini değil): tarayıcı
+     * tireleme ve ekran okuyucu bu belgeyi hangi dilde okuyacağını buradan
+     * öğrenir. Başlık ise proje adıdır — KULLANICI VERİSİ, çevrilmez. */
+    return '<!DOCTYPE html><html lang="' + esc(docLang) + '"><head><meta charset="UTF-8" />' +
       '<title>' + esc(state.meta.projectName) + '</title>' +
       '<style>' + printCss() + '</style></head><body>' + pages.join('\n') + pager + '</body></html>';
   }

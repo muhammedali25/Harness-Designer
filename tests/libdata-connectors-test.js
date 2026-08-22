@@ -26,8 +26,13 @@
  *   parça numarası gerçek bir uçakta yanlış kabloya dönüşür. Son bölümdeki
  *   "uydurma tam P/N yok" ve "ehsimStockNo boş" testlerinin varlık sebebi budur.
  *
+ * KAPSAM: zorunlu alanlar · kimlik benzersizliği · çizim katmanı bağları ·
+ *   insert ailesi · karşılık (mating) haritası · terminal kataloğu · uydurma
+ *   P/N kapısı · EHSİM stok numarası · KATEGORİ ALANI (12. bölüm: arayüzün
+ *   gruplama sözleşmesi) · sabit kimlik sınamaları (10. ve 13. bölüm).
+ *
  * ÇALIŞTIRMA: node tests/libdata-connectors-test.js
- * (run-all.js'e BİLEREK eklenmedi.)
+ * (run-all.js paket listesinde de yer alır.)
  */
 const fs = require('fs');
 const path = require('path');
@@ -444,6 +449,156 @@ t('her aile en az bir kayıtla temsil ediliyor ve families() çalışıyor', () 
   const fams = HLibrary.families();
   ok(fams.length > 0);
   forEachEntry(BUILTIN, (e) => fams.indexOf(e.family) >= 0 ? null : 'families() ailesini görmüyor: ' + e.family);
+});
+
+console.log('\n=== 12. Kategori alanı (arayüz gruplaması) ===');
+/* NEDEN BU BÖLÜM VAR
+ *   Kütüphane listesi arayüzde KATEGORİYE göre gruplanıyor. Gruplama, kayıttaki
+ *   `category` metnini CATEGORIES kimlikleriyle eşleştirerek çalışır — yani iki
+ *   ayrı dosyadaki iki metnin birbirini tutmasına dayanır. Tutmadığında ORTAYA
+ *   HATA ÇIKMAZ: eşleşmeyen kimlik BOŞ bir grup üretir, o gruptaki kayıtlar
+ *   listeden düşer ve kullanıcı konektörü bulamayınca YENİDEN ekler. Sonuç:
+ *   aynı parça, iki ayrı kayıt, iki ayrı parça numarası, tek bir malzeme
+ *   listesinde. Bu bölüm o sessiz kaymanın tek kapısıdır. */
+
+/* Kimlikler BİREBİR bu listedir ve ui/library.js gruplamayı aynı listeye göre
+ * yapar. Test, kimliklerin kendisini de SIRASINI da sabitler: sıra, arayüzdeki
+ * grup sırasıdır (askeriden ticariye doğru) ve kazara alfabetiklenmesi
+ * kullanıcının alıştığı düzeni bozar. */
+const CATEGORY_IDS_BEKLENEN = [
+  'circular-mil', 'circular-ind', 'dsub', 'rect-crimp', 'heavy-duty', 'rf-coax',
+  'power', 'data', 'terminal-block', 'junction', 'audio', 'header'
+];
+t('CATEGORIES kimlikleri sözleşmedeki listeyle BİREBİR aynı', () => {
+  const got = HLibrary.CATEGORIES.map((c) => c.id);
+  eq(got.join('|'), CATEGORY_IDS_BEKLENEN.join('|'), 'kimlik listesi kaymış:');
+});
+t('her kategoride id ve tr dolu, id benzersiz', () => {
+  /* tr boşsa arayüzde başlıksız bir grup çıkar; kullanıcı grubun ne olduğunu
+   * ancak içindeki kayıtlara bakarak tahmin eder. */
+  const seen = {};
+  forEachEntry(HLibrary.CATEGORIES, (c) => {
+    if (!(typeof c.id === 'string' && c.id.trim())) return 'id boş';
+    if (!(typeof c.tr === 'string' && c.tr.trim())) return 'tr boş';
+    if (seen[c.id]) return 'çakışan kategori kimliği';
+    seen[c.id] = 1; return null;
+  });
+});
+t('her BUILTIN kaydının category\'si CATEGORIES içinde GERÇEKTEN var', () => {
+  /* Yazım hatası (ör. "rf-coaxial") kaydı gruplamadan sessizce düşürür. */
+  forEachEntry(BUILTIN, (e) => {
+    if (!('category' in e)) return 'category alanı hiç yok';
+    return HLibrary.isKnownCategory(e.category)
+      ? null : 'CATEGORIES içinde olmayan kategori: ' + JSON.stringify(e.category);
+  });
+});
+t('byCategory + uncategorized birlikte all()\'ın TAMAMINI kapsıyor', () => {
+  /* KAYIT KAYBI YAKALAYICI: gruplanan liste ile ham liste aynı sayıda olmalı.
+   * Eksikse bir kayıt hiçbir grupta görünmüyor demektir. */
+  const toplam = HLibrary.CATEGORIES.reduce((n, c) => n + HLibrary.byCategory(c.id).length, 0);
+  eq(toplam + HLibrary.uncategorized().length, HLibrary.all().length, 'gruplanan ≠ toplam:');
+});
+t('gruplar KESİŞMİYOR (bir kayıt iki grupta görünmüyor)', () => {
+  const seen = {}; const dup = [];
+  HLibrary.CATEGORIES.forEach((c) => {
+    HLibrary.byCategory(c.id).forEach((e) => { if (seen[e.id]) dup.push(e.id); seen[e.id] = 1; });
+  });
+  HLibrary.uncategorized().forEach((e) => { if (seen[e.id]) dup.push(e.id); seen[e.id] = 1; });
+  eq(dup.length, 0, 'birden çok grupta: ' + dup.join(', '));
+});
+t('byCategory tanınmayan kimlikte BOŞ dizi döndürüyor', () => {
+  /* Arayüz elindeki kimlikle sorar; tanınmayan kimlikte undefined dönerse
+   * gruplama döngüsü patlar ve kütüphane hiç açılmaz. */
+  eq(HLibrary.byCategory('boyle-bir-kategori-yok').length, 0);
+  eq(HLibrary.byCategory(null).length, 0);
+  eq(HLibrary.byCategory(undefined).length, 0);
+});
+t('kategorisiz kayıt sayısı raporlanabiliyor', () => {
+  ok(Array.isArray(HLibrary.uncategorized()), 'uncategorized() dizi döndürmüyor');
+  /* Kategorisiz kalan YERLEŞİK kayıt sayısı rapor edilir. Sıfırdan büyükse
+   * test KIRILMAZ — bilerek boş bırakılmış (kategorisi kesin bilinmeyen) bir
+   * kayıt, yanlış gruba atılmış bir kayıttan iyidir. Ama sayı GÖRÜNÜR olur,
+   * sessizce büyüyemez. */
+  const yerlesikKategorisiz = BUILTIN.filter((e) => !HLibrary.isKnownCategory(e.category));
+  console.log('      → kategorisiz yerleşik kayıt: ' + yerlesikKategorisiz.length +
+    (yerlesikKategorisiz.length ? ' (' + yerlesikKategorisiz.map((e) => e.id).join(', ') + ')' : ''));
+});
+t('kullanıcı kaydı kategorisiz eklenebiliyor ve "Kategorisiz"e düşüyor', () => {
+  /* Ekleme formu kategori zorunlu tutmaz; kategorisiz kayıt KAYBOLMAMALI. */
+  const a = HLibrary.addCustom({ name: 'Kategorisiz Test Konektör' });
+  ok(a, 'addCustom null döndü');
+  ok(HLibrary.uncategorized().some((e) => e.id === a.id), 'kategorisiz gruba düşmedi');
+  HLibrary.removeCustom(a.id);
+});
+t('kullanıcı kaydı geçerli kategoriyle eklendiğinde o gruba düşüyor', () => {
+  const a = HLibrary.addCustom({ name: 'Kategorili Test', category: 'rf-coax' });
+  ok(HLibrary.byCategory('rf-coax').some((e) => e.id === a.id), 'rf-coax grubunda yok');
+  HLibrary.removeCustom(a.id);
+});
+t('CATEGORIES\'teki hiçbir kategori BOŞ kalmamış', () => {
+  /* Boş bir kategori, arayüzde başlığı olup içi olmayan bir grup demektir:
+   * kullanıcı o başlığın altında bir şey arar, bulamaz. Kategori listesi
+   * kütüphanenin KAPSAM SÖZÜDÜR — söz verilen her tipin en az bir kaydı olmalı. */
+  const bos = HLibrary.CATEGORIES.filter((c) => HLibrary.byCategory(c.id).length === 0);
+  eq(bos.length, 0, 'kaydı olmayan kategori: ' + bos.map((c) => c.id).join(', '));
+});
+
+console.log('\n=== 13. Kategori çalışmasından önceki 78 kayıt yerinde ===');
+/* İKİNCİ SABİT KİMLİK SINAMASI
+ *   10. bölümdeki liste ilk genişletmeden ÖNCEKİ 49 kaydı sabitliyor. Bu liste
+ *   ise KATEGORİ çalışmasından önce dosyada bulunan 78 kaydın tamamıdır.
+ *   Gerekçe aynı: kaybolan bir id, o kaydı kullanan KAYITLI PROJELERİ sessizce
+ *   koparır (conn.libraryId hiçbir şeye çözülmez). Liste kısaltılmaz. */
+const PRE_CATEGORY_IDS = [
+  'd38999-3-plug', 'd38999-3-recep', 'd38999-1-plug', 'm26482-plug',
+  'm5015-plug', 'glenair-mm-plug', 'glenair-mm-recep', 'souriau-8sta',
+  'amphenol-2m', 'dsub-9', 'dsub-15', 'dsub-25',
+  'dsub-37', 'dsub-hd15', 'microd-m83513', 'harwin-datamate',
+  'harwin-gecko', 'deutsch-dt', 'deutsch-dtm', 'molex-microfit',
+  'jst-sm', 'header-2x5', 'bnc', 'tnc',
+  'sma', 'usb-a', 'usb-b', 'usb-micro-b',
+  'usb-mini-b', 'usb-c', 'rj45', 'rj45-stp',
+  'rj11', 'klemens-vidali', 'klemens-yayli', 'klemens-topraklama',
+  'klemens-pcb', 'klemens-fisli', 'klemens-baryer', 'm12-a',
+  'm12-d', 'm8', 'harting-han', 'iec-c13',
+  'xlr3', 'xlr-multi', 'jack-trs', 'anderson-pp',
+  'blade-fuse-holder', 'd38999-1-recep', 'd38999-2-plug', 'd38999-2-recep',
+  'd38999-4-plug', 'd38999-4-recep', 'm5015-ms3100', 'm5015-ms3101',
+  'm5015-ms3102', 'm5015-ms3108', 'm26482-recep', 'm26482-1-plug',
+  'm26482-1-recep', 'm83723-3-plug', 'm83723-3-recep', 'souriau-8sta-recep',
+  'm24308-plug', 'm24308-recep', 'microd-m83513-socket', 'nanod-m32139-plug',
+  'nanod-m32139-recep', 'lemo-b-fgg', 'lemo-b-egg', 'deutsch-dtm-recep',
+  'deutsch-dtp-plug', 'deutsch-dtp-recep', 'molex-minifit-jr', 'jst-xh',
+  'jst-ph', 'jst-vh'
+];
+t('sabit listedeki 78 kaydın hepsi yerinde', () => {
+  eq(PRE_CATEGORY_IDS.length, 78, 'sabit liste 78 kayıt olmalı:');
+  const missing = PRE_CATEGORY_IDS.filter((id) => BUILTIN_IDS.indexOf(id) < 0);
+  eq(missing.length, 0, 'kaybolan kayıt: ' + missing.join(', '));
+});
+t('10. bölümün 49\'luk listesi 78\'lik listenin ALT KÜMESİ', () => {
+  /* İki sabit liste birbirinden ayrışırsa hangisinin doğru olduğu belirsizleşir. */
+  const disarida = LEGACY_IDS.filter((id) => PRE_CATEGORY_IDS.indexOf(id) < 0);
+  eq(disarida.length, 0, '49\'lukta olup 78\'likte olmayan: ' + disarida.join(', '));
+});
+t('78 kaydın DIŞINDA kalan her kayıt yeni TİP kaydıdır ve kategorisi var', () => {
+  /* Yeni kayıt kategorisiz eklenirse "Kategorisiz" grubunda birikir ve
+   * kategorilendirme işi sessizce yarım kalır. */
+  const yeni = BUILTIN.filter((e) => PRE_CATEGORY_IDS.indexOf(e.id) < 0);
+  ok(yeni.length > 0, 'yeni tip kaydı eklenmemiş');
+  forEachEntry(yeni, (e) =>
+    HLibrary.isKnownCategory(e.category) ? null : 'yeni kayıtta geçerli kategori yok');
+  console.log('      → eklenen yeni tip kaydı: ' + yeni.length +
+    ' (' + yeni.map((e) => e.id).join(', ') + ')');
+});
+t('yeni TİP kayıtları uydurma P/N getirmiyor', () => {
+  /* 11. bölümün kuralı bu kayıtlar için de geçerlidir; burada AYRICA
+   * sınanmasının nedeni, 11. bölümün ölçütünün 49\'luk listeye bağlı olması:
+   * o liste değişirse kapı bu kayıtların üstünden kalkar. İki bağımsız kapı. */
+  const yeni = BUILTIN.filter((e) => PRE_CATEGORY_IDS.indexOf(e.id) < 0);
+  forEachEntry(yeni, (e) =>
+    String(e.partPattern || '').indexOf('__') < 0
+      ? 'yer tutucusuz desen: ' + e.partPattern : null);
 });
 
 console.log('\n' + (fail === 0 ? '✅ ' : '❌ ') + pass + ' geçti, ' + fail + ' hata');

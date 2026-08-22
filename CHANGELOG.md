@@ -5,6 +5,141 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.15.0] - 2026-08-22 — Türkçe/İngilizce dil desteği, ortogonal kablo güzergâhı, menü birleştirme, kanvas üstü düzenleme
+
+Dokuz paralel alt ajanla yapıldı; ikisi harcama limitine takılıp iş ortasında
+kesildi ve işleri devralınıp tamamlandı.
+
+### Dil desteği — ARAYÜZ dili ile BELGE dili AYRI
+Uygulama v2.14.0'a kadar tamamen Türkçeydi (46 dosyada ~1300 metin).
+
+**Ayrımın gerekçesi:** Türk personel arayüzü Türkçe kullanır, müşteriye İngilizce
+çizim gider. Tek anahtar olsaydı İngilizce belge üretmek için arayüzü de
+İngilizceye almak gerekirdi.
+- `HI18n.t(key)` — arayüz metni, dili SORMAZ, kullanıcı tercihini kullanır.
+  Tercih `localStorage`'da, projeyle taşınmaz. Seçici: **Görünüm menüsü**.
+- `HI18n.d(key, lang)` — belge metni, dili ZORUNLU parametre alır ve varsayılana
+  **düşmez**. Sessizce yanlış dilde belge üretmek, hiç üretmemekten kötüdür.
+  Dil `state.meta.docLang`, antetle taşınır. Seçici: **Antet kipi**.
+
+**Arayüz dili varsayılanı Türkçe; sistem dili SORULMAZ.** Sistem diline
+bakılsaydı İngilizce Windows kullanan (mühendislik ortamlarında yaygın) bir
+kullanıcı güncellemeden sonra uygulamayı istemediği hâlde İngilizce bulurdu.
+Dil değişimi kullanıcının VERDİĞİ karar olmalı, işletim sisteminden çıkarılan
+bir tahmin değil.
+
+**Sözlük tek dosyada toplanmadı**, her modül kendi metnini tutup
+`HI18n.register()` ile bildiriyor. 1300 metinlik tek dosya paralel çalışan
+herkesin çakıştığı tek nokta olurdu; ayrıca her modül tek başına yüklendiğinde
+metnine sahip olmalı (43 test paketi modülün alt kümesini yüklüyor).
+
+**ÇEVRİLMEYENLER — kasıtlı:**
+- **Kullanıcı verisi**: sinyal adları, Ref Des, parça/stok numaraları, kablo
+  etiketleri, imalat notları, revizyon açıklamaları. Kablo üstündeki etiket,
+  test cihazının nokta listesi ve müşteri belgesi birbirini TUTMAK ZORUNDA.
+- **Katalog verisi**: parça/üretici adları, standart referansları.
+- **Cirris CSV'si tek satırı bile**: onu insan değil MAKİNE okuyor.
+- **Cirris BETA uyarısı**: güvenlik metni, dosya elden ele dolaşırken dilden
+  bağımsız durmalı.
+
+### Ortogonal kablo güzergâhı (`ui/diagram.js`)
+Bezier eğrileri kaldırıldı; güzergâh artık dik açılı, köşeler yuvarlatılmış
+(yarıçap 9). Tek geometri kaynağı bir nokta dizisi; çizim, etiket, isabet ve
+örgü hepsi ondan türüyor. Demet damarları koridora gruplanıp ±16 px'lik simetrik
+şeritlere ayrılıyor — ölçüldü: 4 damarlı demette dikey parçalar tam 16'şar,
+kesişme yok.
+
+**Ara noktalar** (`wire.waypoints`) proje verisine yazılıyor: seçili kabloda dolu
+kare = var olan nokta, içi boş yuvarlak = hayalet. Sağ tıkta "Ara Nokta Ekle" ve
+"Güzergâhı Sıfırla". `autoArrange` yalnız UCU TAŞINAN kablonun ara noktalarını
+siler ve aynı geri alma adımına koyar.
+
+**Başarım teşhisi:** sürükleme karesi 430 ms çıktı; ölçüldü ve suçlunun güzergâh
+OLMADIĞI görüldü — eski bezier sürümü de 408 ms veriyordu, maliyet
+`planWireLabels`'ın kablo başına ~460 aday denemesiydi. Sürükleme sırasında
+açgözlü yerleştirme atlanıyor: **16 ms/kare**.
+
+### Çoklu seçimde vurgu (kullanıcı bildirdi)
+`selectionNet` içinde `if (selections.length !== 1) return null;` vardı: Ctrl ile
+ikinci kablo seçilir seçilmez vurgu TÜMDEN kapanıyordu — seçim büyüdükçe
+kullanıcı DAHA AZ bilgi görüyordu. Kural artık her seçili öğenin katkısının
+birleşimi; tekil davranış çoklu seçimin özel hâli.
+
+**Ayrıca `highlightNets` varsayılanı AÇILDI.** Kod baştan doğruydu ama anahtarın
+arkasında kapalı durduğu için hiç görülmüyordu; kullanıcı özelliğin
+eklenmediğini sandı. Varsayılan olarak kapalı bir etkileşim, olmayan bir
+etkileşimdir. Mevcut kullanıcılara ulaşması için tek seferlik taşıma yazıldı —
+`def` değişikliği tek başına diskteki `false`'u ezemezdi.
+
+### Menü birleştirme (`main.js`, `index.html`, `app.js`)
+Electron'un işletim sistemi menüsü kaldırıldı, uygulama içi menü çubuğu kaldı.
+Gerekçe Nextcloud: **tarayıcıda Electron menüsü yoktur**, oradaki komutlara web
+sürümünde hiç ulaşılamaz. İki menüden yalnız biri geleceğe taşınabiliyor.
+
+Pano kısayolları varsayılmadı, **ölçüldü**: gerçek pencerede tuş olayları
+gönderilip iki kip karşılaştırıldı — Windows 11 + Electron 31'de menüyü tamamen
+silmek panoyu kırmıyor. Yine de görünmez bir rol menüsü bırakıldı, ama gerekçesi
+pano değil: **F11 / F12 / Ctrl+Q yalnızca menüden geliyor.**
+
+Sekme çubuğu açılır **Sayfa** menüsüne dönüştü. Bedeli (tek tık → iki tık)
+kapatmak için düğme etkin sayfanın adını taşıyor ve **Alt+1…0** kısayolları
+eklendi. `Ctrl+rakam` kullanılmadı: Chrome/Edge onu kendi sekmeleri için
+ayırıyor ve sayfa `preventDefault` edemiyor — web dağıtımında ölü kalırdı.
+
+### Kanvas üstü konektör düzenleme
+Seçili konektörde `−  N  +` pin sayacı, cinsiyet rozeti, ve **tek tıkla yerinde
+düzenleme** (Ref Des, Ad/İşlev, pin sinyali). Çakışma "zaten SEÇİLİ olanın
+metnine tek tık" kalıbıyla çözüldü — seçme, sürükleme, kablolama ve kement
+davranışlarının hiçbiri kaybolmadı. Sürükleme eşiği mevcut `DRAG_THRESHOLD`
+sabitinin kendisi; ikinci bir eşik uydurulmadı ki arada "ne taşıyan ne
+düzenleyen" ölü bant kalmasın.
+
+Pin noktası / pin metni isabet ayrımı **iki katlı**: geometri olarak bant noktaya
+değmiyor, VE çizim sırasında nokta üstte kalıyor — geometri bir gün kayarsa bile
+isabeti nokta kazanır ve "kablo çizilemiyor" kusuru doğmaz.
+
+**Uyarı rozeti tıklanabilir oldu.** Kök sebep `pointerEvents='none'` idi ve
+kasıtlıydı (rozet kutuya taşıyor); çözüm "none'ı kaldır" değil — rozet olay
+alıyor ama altındaki eylemi çalmıyor, balon ancak fare 5 px kıpırdamadan
+bırakılırsa açılıyor.
+
+Sağ tık menüsüne ikon eklendi. Karşılığı olmayan satırlar **bilerek ikonsuz**:
+yanlış ikon, ikonsuzluktan kötüdür — kullanıcı satırı okumadan ikona göre seçer.
+
+### EHSİM stok numarası yerleşik kayıtlarda da düzenlenebilir
+Yerleşik 86 kayıt dosyadan geldiği için hiç düzenlenemiyordu, ama stok numarası
+tam da onlara yazılması gereken kuruma özgü veri. Ayrı bir üstyazım haritası
+(`harness_stockno_v1`) eklendi; dosya değişmiyor. Depo bilerek ayrı: kullanıcı
+kütüphanesiyle aynı yere konsaydı, kullanıcı kendi kayıtlarını temizlediğinde
+yerleşiklere girdiği numaralar da silinirdi.
+
+### Düzeltilen veri kaybı hatası
+`HLibrary.applyToConnector`, kayıtta `fixedPinCount` varsa
+`HSchema.resizeConnectorPins`'i DOĞRUDAN çağırıp veri kaybı kapısını atlıyordu:
+25 pinli, kabloları çizilmiş bir konektöre 9 pinli kayıt uygulanınca **16 pin ve
+o pinlere bağlı kablolar hiçbir şey sorulmadan siliniyordu.** Kaldırıldı —
+saf veri katmanı kullanıcıya soru soramaz, soramayan bir katmanın veri silmesi
+tam da bu kusurun tarifidir. Kanvas menüsü de tek kapıdan geçirildi.
+
+### Kırılgan test fikstürleri
+Bu sürümde **beş kez** aynı tür kusur çıktı: davranışı değil KOD YERLEŞİMİNİ
+ölçen testler. `undefRows(state)` → `undefRows(state, lang)` olunca, `undefOf(r)`
+→ `undefOf(r, lang)` olunca, `tr: 'Çizim Sembolü'` bir anahtara dönünce, iki dize
+arasındaki karakter mesafesi değişince kırıldılar — hiçbirinde davranış
+bozulmamıştı. Hepsi argüman listesine değil çağrının YERİNE bakacak hâle
+getirildi.
+
+Ayrıca `viewsearch-test.js`'te "çoklu seçimde vurgu AÇILMAZ" testi vardı: kusuru
+doğru davranış sayıp bekçiliyordu. Silinmedi, tersine çevrildi.
+
+### Testler
+Yeni: `i18n-test` (71), `i18n-diagram-test` (23), `wireroute-test` (51),
+`menubridge-test` (36). Genişletilen: `viewsearch` 107 → 112,
+`canvasedit` 58 → 95, `connectorfit` 60 → 100, `library` 34 → 71.
+Toplam **43 paket, hepsi geçiyor**.
+
+---
+
 ## [2.14.0] - 2026-08-21 — Kütüphane genişletmesi, kanvas üstü konektör düzenleme, tanımsız parça işaretlemesi
 
 Yedi paralel alt ajanla yapıldı; dosya sahipliği önceden ayrıldı.

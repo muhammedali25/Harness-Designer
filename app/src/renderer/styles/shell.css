@@ -158,27 +158,180 @@
 /* Liste solda, detay sağda. İki sütun: kullanıcı seçtiği kaydın ayrıntısını
    listeyi kaybetmeden görsün — açılır/kapanır tek sütunda kayıtlar arasında
    karşılaştırma yapmak imkânsız olurdu. */
+/* ---- Hızlı süzgeçler ----
+   Araç çubuğunun altında kendi satırında durur. Çubuğun İÇİNE konsaydı arama
+   kutusu ezilirdi; listenin içine konsaydı liste kaydırılınca kaybolurdu. */
+.lib-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-bottom: 10px; padding: 7px 9px;
+  background: var(--bg-sunken); border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.lib-filter { display: inline-flex; align-items: center; gap: 5px; }
+/* Etiket EKRAN OKUYUCU için var; görsel karşılığı seçeneğin kendi metnidir
+   ("Cinsiyet: hepsi"). İkisini birden basmak aynı kelimeyi iki kez yazardı. */
+.lib-filter-lbl {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.lib-filter select {
+  padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--fg); font-size: 11.5px; font-family: inherit;
+}
+.lib-filter select:focus { outline: none; border-color: var(--accent); }
+/* Süzgeç seçiliyken kutu vurgulanır: "liste neden bu kadar kısa?" sorusunun
+   cevabı ekranda görünür durmalı. Durum sınıfı JS'ten gelir — <select>'in
+   value ÖZNİTELİĞİ DOM'da güncellenmediği için :not([value='']) gibi bir
+   seçici sessizce hiç eşleşmezdi. */
+.lib-filter.on select { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.lib-filter-clear { margin-left: auto; margin-top: 0; font-family: inherit; }
+
 .lib-body { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; align-items: start; }
 .lib-body .lib-list { max-height: 46vh; }
-.lib-row { cursor: pointer; }
-.lib-row.sel { background: var(--accent-soft); }
+
+/* ---- Kategori grup başlıkları ----
+   Liste akışının içinde yapışkan (sticky) durur: uzun bir grubun ortasında
+   kaydırırken hangi kategoride olunduğu görünmezse gruplama işe yaramaz. */
+.lib-group {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 6px 10px; border: none; border-bottom: 1px solid var(--border);
+  background: var(--bg-panel-alt); color: var(--fg);
+  font-family: inherit; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.02em; text-align: left; cursor: pointer;
+  /* ZEMİNDE GEÇİŞ (transition) BİLEREK YOK.
+     Tarayıcıda ölçüldü: zemini `transition: background` ile canlandırılan bir
+     öğe, tema değişkeni değiştiğinde ESKİ rengine kilitleniyor ve o düğüm
+     yeniden üretilene kadar öyle kalıyor (açık temada koyu başlık). Geçişsiz
+     kardeşleri (.lib-detail-head, .lib-tab-count) aynı değişkeni doğru
+     çözüyor. Grup başlığı liste boyunca yapışkan durduğu için yanlış renkte
+     kalması en çok burada göze batardı; anlık vurgu, yanlış renkten yeğdir.
+     NOT: aynı kilitlenme .lib-row / .mb-btn için de geçerli — onların kuralı
+     styles/app.css'te ve bu iş sırasında başka bir ajanda. */
+}
+.lib-group:hover { background: var(--bg-hover); }
+.lib-group:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lib-group-caret { color: var(--fg-faint); font-size: 10px; width: 10px; }
+.lib-group-name { flex: 1; }
+.lib-group-count {
+  font-size: 9.5px; font-weight: 600; padding: 1px 7px; border-radius: 9px;
+  background: var(--accent-soft); color: var(--accent);
+}
+
+.lib-row { cursor: pointer; align-items: flex-start; }
+/* Seçili satır: yalnızca zemin rengi yetmiyordu (açık temada accent-soft çok
+   soluk). Sol kenar çubuğu seçimi tereddütsüz gösterir. */
+.lib-row.sel {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.lib-row.sel .lib-name { color: var(--accent); }
 .lib-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .lib-row .lib-sym-wrap { width: 76px; height: 30px; flex-shrink: 0; display: inline-flex; }
 .lib-row .lib-sym-wrap .lib-sym { width: 100%; height: 100%; }
+
+/* ---- İki satırlı kayıt künyesi ----
+   Üstte ad, altında PARÇA NUMARASI. Numara eskiden sağda soluk bir sütundu;
+   sipariş edilen şey adı değil numarası olduğu için vurgusu artırıldı
+   (accent rengi, büyütülmüş punto) ve ada bitişik hale getirildi. */
+.lib-row .lib-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lib-row .lib-main .lib-name {
+  font-size: 12px; color: var(--fg); line-height: 1.3;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lib-row .lib-sub {
+  display: flex; align-items: baseline; gap: 8px; min-width: 0;
+}
+.lib-row .lib-sub .lib-pn {
+  font-size: 11.5px; font-weight: 600; color: var(--accent);
+  font-family: Consolas, monospace; flex: none;
+}
+.lib-row .lib-mfr-inline {
+  font-size: 10.5px; color: var(--fg-faint); min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
 .lib-empty, .lib-detail-empty {
   padding: 16px 14px; font-size: 11.5px; line-height: 1.55; color: var(--fg-muted);
 }
 
+/* Detay paneli listeden GÖRSEL OLARAK AYRILIR: kullanıcı paneli bulamamıştı.
+   Kendi zemini, belirgin çerçevesi ve accent renkli üst kenarı var — seçilen
+   kaydın karşılığı bu panel; iki sütun aynı görünürse ilişki kurulmuyor. */
 .lib-detail {
-  border: 1px solid var(--border); border-radius: var(--radius);
-  max-height: 46vh; overflow-y: auto; background: var(--bg-sunken);
+  border: 1px solid var(--border-strong); border-top: 2px solid var(--accent);
+  border-radius: var(--radius);
+  max-height: 46vh; overflow-y: auto; background: var(--bg-panel);
+  box-shadow: var(--shadow-sm);
 }
-.lib-detail-title { font-size: 13px; font-weight: 700; padding: 11px 12px 8px; color: var(--fg); }
-.lib-detail-sym { height: 44px; padding: 0 12px 8px; }
+.lib-detail-head {
+  padding: 11px 12px 9px; border-bottom: 1px solid var(--border);
+  background: var(--bg-panel-alt);
+}
+.lib-detail-title { font-size: 13.5px; font-weight: 700; padding: 0; color: var(--fg); line-height: 1.35; }
+/* Parça numarası künyede ikinci satır: listedeki vurgunun aynısı, böylece
+   "listede gördüğüm numara" ile "detaydaki numara" aynı şey olarak okunur. */
+.lib-detail-pn {
+  margin-top: 3px; font-family: Consolas, monospace; font-size: 12px;
+  font-weight: 600; color: var(--accent); word-break: break-all;
+}
+.lib-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }
+/* .lib-tag app.css'te YALNIZCA .lib-row içinde tanımlı; künyede de aynı
+   rozet kullanılabilsin diye kapsam burada genişletiliyor (kopya değil,
+   aynı ölçülerin ikinci kapsamı). */
+.lib-detail-meta .lib-tag {
+  font-size: 9.5px; padding: 2px 7px; border-radius: 9px;
+  background: var(--accent-soft); color: var(--accent); white-space: nowrap;
+}
+.lib-detail-meta .lib-tag.user {
+  background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success);
+}
+.lib-cat-chip {
+  font-size: 9.5px; padding: 2px 7px; border-radius: 9px;
+  background: var(--bg-sunken); color: var(--fg-muted);
+  border: 1px solid var(--border); white-space: nowrap;
+}
+.lib-detail-sub { font-size: 10.5px; color: var(--fg-faint); }
+
+/* Doğrudan eylem künyenin hemen altında: seçim yapıldıktan sonra atılacak
+   ADIM burasıdır, tablonun altına konsaydı kaydırmadan görünmezdi. */
+.lib-detail-actions { padding: 10px 12px 0; }
+.lib-add-btn {
+  /* .mini-btn'in margin-top'u burada kabın padding'iyle üst üste binerdi. */
+  width: 100%; margin-top: 0; font-family: inherit; font-weight: 600;
+  background: var(--accent); color: var(--fg-invert); border-color: var(--accent);
+  /* .mini-btn'den gelen zemin geçişi kapatılıyor — gerekçe .lib-group'ta:
+     zemini canlandırılan öğe tema değişince eski rengine kilitleniyor. Burası
+     düz accent renkli büyük bir yüzey olduğu için sapma en çok burada görünür. */
+  transition: none;
+}
+.lib-add-btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+.lib-detail-sym { height: 44px; padding: 10px 12px 8px; }
 .lib-detail-sym .lib-sym { height: 100%; }
 /* Alan adı sütunu dar ve sessiz; değer sütunu okunur kalsın. */
 .lib-detail .data-table td.lib-k { width: 42%; color: var(--fg-muted); font-size: 11px; }
 
 .lib-form { margin-top: 14px; border-top: 1px solid var(--border); }
 .lib-form-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+/* ---- EHSİM Stok No düzenleme kutusu (kütüphane detay paneli) ----
+   Yerleşik kayıtların TEK düzenlenebilir alanı; bu yüzden görsel olarak da
+   salt okunur alan tablosundan ayrılır, yoksa kullanıcı diğer satırların da
+   düzenlenebilir olduğunu sanır. */
+.lib-stock-box {
+  margin: 10px 0 4px; padding: 9px 11px;
+  border: 1px solid var(--accent); border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+.lib-stock-label {
+  font-size: 10.5px; font-weight: 700; color: var(--fg-muted);
+  text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 5px;
+}
+.lib-stock-input {
+  width: 100%; padding: 6px 9px; font-size: 12.5px; font-family: inherit;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--fg);
+}
+.lib-stock-input:focus { outline: none; border-color: var(--accent); }
+.lib-stock-hint { font-size: 10.5px; color: var(--fg-muted); line-height: 1.45; margin-top: 5px; }

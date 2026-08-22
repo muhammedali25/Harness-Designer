@@ -29,6 +29,10 @@ const FILES = ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/cr
    * imza uyuşmazlığını (ör. eksik 4. argüman yüzünden boş dönen wiredLost)
    * yakalayan tek yoldur. Modülün YOKLUĞU ayrıca sınanır. */
   'core/connectorfit.js',
+  /* GERÇEK simge seti. Sahtesini koymak, menüde kullanılan bir adın sette
+   * OLMADIĞINI (yazım hatası → sessizce boş kutu) yakalayamazdı; sınanmak
+   * istenen tam olarak bu. index.html'de de ui/diagram.js'ten önce gelir. */
+  'render/icons.js',
   'ui/diagram.js'];
 
 /* ================= Sahte DOM ================= */
@@ -80,6 +84,14 @@ function makeNode(tag) {
     querySelectorAll() { return []; },
     querySelector() { return null; },
     closest() { return null; },
+    /* Uyarı balonu "dışarı tıklandı mı"yı bununla soruyor; gerçekten
+     * dolaşmazsa balonun İÇİNE tıklamak da onu kapatır ve test yanlış
+     * yeşile döner. */
+    contains(other) {
+      let found = false;
+      walk(node, (n) => { if (n === other) found = true; });
+      return found;
+    },
     focus() { },
     select() { },
     getBoundingClientRect() { return { left: 0, top: 0, width: 1200, height: 800 }; }
@@ -119,18 +131,32 @@ function makeDocument() {
     querySelectorAll: () => [],
     querySelector: () => null,
     listeners: {},
-    addEventListener(type, fn) { (doc.listeners[type] || (doc.listeners[type] = [])).push(fn); },
+    /* YAKALAMA (capture) BAYRAĞI SAKLANIR — ve dispatch ona uyar.
+     *
+     * NEDEN GEREKLİ: kanvas, uyarı balonunun Esc'ini belgeye YAKALAMA
+     * evresinde bağlıyor (addEventListener(..., true)), kendi kısayollarını
+     * ise kabarma (bubble) evresinde. Gerçek tarayıcıda yakalama evresindeki
+     * stopPropagation, kabarma dinleyicisine sırayı hiç getirmez; balonun
+     * Esc'i bu yüzden seçimi TEMİZLEMEZ. Bayrağı yok sayan bir sahte DOM bu
+     * sözleşmeyi sınayamaz, üstelik gerçekte doğru olan davranışı yanlışmış
+     * gibi gösterirdi (bu test yazılırken tam olarak bu oldu). */
+    addEventListener(type, fn, capture) {
+      (doc.listeners[type] || (doc.listeners[type] = [])).push({ fn: fn, capture: !!capture });
+    },
     removeEventListener(type, fn) {
       const l = doc.listeners[type];
       if (!l) return;
-      const i = l.indexOf(fn);
+      const i = l.findIndex((x) => x.fn === fn);
       if (i >= 0) l.splice(i, 1);
     },
     dispatch(type, evt) {
       const e = Object.assign({ target: null, button: 0, clientX: 0, clientY: 0 }, evt || {});
       e.preventDefault = () => { e.defaultPrevented = true; };
       e.stopPropagation = () => { e.propagationStopped = true; };
-      (doc.listeners[type] || []).slice().forEach((fn) => fn(e));
+      const all = (doc.listeners[type] || []).slice();
+      all.filter((x) => x.capture).forEach((x) => x.fn(e));
+      if (e.propagationStopped) return e;
+      all.filter((x) => !x.capture).forEach((x) => x.fn(e));
       return e;
     },
     body: makeNode('body'),
@@ -304,6 +330,26 @@ function oneConn(extra, opts) {
 
 function titleBar(c) { return byClass(c.svg, 'conn-title-bar')[0]; }
 function inputOf(c) { return byTag(c.svg, 'input')[0] || null; }
+function refHit(c) { return byClass(c.svg, 'title-ref-hit')[0] || null; }
+function nameHit(c) { return byClass(c.svg, 'title-name-hit')[0] || null; }
+function rowHit(c, i) { return byClass(c.svg, 'pin-row-hit')[i || 0] || null; }
+
+/* GERÇEK bir tek tık: mousedown + (belge düzeyinde) mouseup, arada hareket
+ * YOK. Kanvas kararı mouseup'ta veriyor — sürüklemeden ayırt edebilmek için.
+ * Yalnızca mousedown göndermek bu akışı hiç sınamazdı. */
+function click(c, node, evt) {
+  ok(node, 'tıklanacak düğüm bulunamadı');
+  node.dispatch('mousedown', Object.assign({ button: 0, clientX: 200, clientY: 200 }, evt || {}));
+  c.doc.dispatch('mouseup', Object.assign({ clientX: 200, clientY: 200 }, evt || {}));
+}
+
+/* Bas → HAREKET ettir → bırak. Düzenleme AÇILMAMALI, bu bir sürüklemedir. */
+function dragOn(c, node, dx, dy) {
+  ok(node, 'sürüklenecek düğüm bulunamadı');
+  node.dispatch('mousedown', { button: 0, clientX: 200, clientY: 200 });
+  c.doc.dispatch('mousemove', { clientX: 200 + (dx || 0), clientY: 200 + (dy || 0) });
+  c.doc.dispatch('mouseup', { clientX: 200 + (dx || 0), clientY: 200 + (dy || 0) });
+}
 
 /* GERÇEK çift tık: iki ayrı mousedown. Hedef düğüm ARADA yeniden çizilir
  * (ilk tık seçimi değiştirip render tetikler), bu yüzden her tıklamadan önce
@@ -719,13 +765,11 @@ t('Başlığa çift tık Ref Des giriş alanını açar', () => {
   ok(byClass(c.svg, 'inline-edit').length === 1, 'foreignObject sarmalayıcı yok');
 });
 
-t('TEK tık düzenleme kutusunu açmaz (yalnızca seçer)', () => {
+t('Başlık çubuğunun boş kısmına tek tık düzenleme açmaz (orası sürükleme yüzeyi)', () => {
   const c = oneConn();
   c.select();
-  titleBar(c).dispatch('mousedown', { button: 0 });
-  eq(inputOf(c) == null, true, 'tek tık kutuyu açmış');
-  byClass(c.svg, 'pin-row-hit')[0].dispatch('mousedown', { button: 0 });
-  eq(inputOf(c) == null, true, 'satırda tek tık kutuyu açmış');
+  click(c, titleBar(c));
+  eq(inputOf(c) == null, true, 'çubuğun kendisi tek tıkla kutu açmış');
 });
 
 t('Art arda FARKLI hedeflere tıklamak çift tık sayılmaz', () => {
@@ -798,15 +842,18 @@ t('Tab bir sonraki pine geçer (ardışık isimlendirme)', () => {
 });
 
 t('Shift+Tab bir önceki alana döner, son pinden sonra kutu kapanır', () => {
-  const c = oneConn({ pinCount: 2 });
+  const c = oneConn({ pinCount: 2, name: 'Ana Güç' });
   c.select();
   dblTap(() => byClass(c.svg, 'pin-row-hit')[1]);
   inputOf(c).dispatch('keydown', { key: 'Tab', shiftKey: true });
   const back = inputOf(c);
   ok(back, 'Shift+Tab sonrası kutu kapanmış');
-  /* İlk pinden Shift+Tab başlığa (Ref Des) döner. */
+  /* İlk pinden Shift+Tab Ad/İşlev alanına, oradan Ref Des'e döner
+   * (sıra: Ref Des → Ad → pinler). */
   back.dispatch('keydown', { key: 'Tab', shiftKey: true });
-  eq(inputOf(c).value, c.conn.refDes, 'Shift+Tab başlığa dönmedi');
+  eq(inputOf(c).value, 'Ana Güç', 'Shift+Tab Ad alanına dönmedi');
+  inputOf(c).dispatch('keydown', { key: 'Tab', shiftKey: true });
+  eq(inputOf(c).value, c.conn.refDes, 'Shift+Tab Ref Des"e dönmedi');
 
   /* SON pin: shell (gövde) pini de listede olduğu için sondan alınır. */
   const d = oneConn({ pinCount: 2 });
@@ -831,6 +878,224 @@ t('Pin numarası yazısına çift tık numarayı düzenletir; boş değer yutulu
   eq(c.conn.pins[0].num, '1', 'boş numara kabul edilmiş');
 });
 
+/* ---- 5b) TEK TIKLA düzenleme (seçili konektörde) ----
+ *
+ * Kalıp: ilk tık SEÇER, seçili öğenin metnine yapılan ikinci tık DÜZENLER.
+ * Aşağıdaki testler hem yeteneği hem de bozulmaması gereken dört davranışı
+ * (seçme, sürükleme, kablolama, kement) bekçiler. */
+
+console.log('\n--- Tek tıkla düzenleme ---');
+
+t('SEÇİLİ OLMAYAN konektörde isabet alanları hiç çizilmez', () => {
+  const c = oneConn({ name: 'Ana Güç' });
+  c.draw();
+  eq(refHit(c), null, 'seçimsiz konektörde Ref Des isabet alanı çizilmiş');
+  eq(nameHit(c), null, 'seçimsiz konektörde Ad isabet alanı çizilmiş');
+});
+
+t('Seçili OLMAYAN konektöre tam tık düzenleme AÇMAZ, yalnızca seçer', () => {
+  const c = oneConn();
+  c.draw();
+  eq(c.sb.HDiagram.getSelection(), null, 'başlangıçta seçim varmış');
+  click(c, titleBar(c));
+  eq(inputOf(c) == null, true, 'seçili olmayan konektörde tık kutu açmış');
+  const sel = c.sb.HDiagram.getSelection();
+  ok(sel && sel.id === c.conn.id, 'tık konektörü seçmedi');
+  /* İKİNCİ tık — artık seçili — Ref Des alanını açmalı. */
+  click(c, refHit(c));
+  ok(inputOf(c), 'seçiliyken ikinci tık düzenleme açmadı');
+});
+
+t('Seçili konektörün Ref Des"ine TEK tık düzenleme açar', () => {
+  const c = oneConn();
+  c.select();
+  click(c, refHit(c));
+  const inp = inputOf(c);
+  ok(inp, 'Ref Des kutusu açılmadı');
+  eq(inp.value, 'J1', 'mevcut Ref Des yüklenmedi');
+  inp.value = 'J9';
+  inp.dispatch('keydown', { key: 'Enter' });
+  eq(c.conn.refDes, 'J9', 'Enter yazmadı');
+});
+
+t('Seçili konektörün Ad/İşlev alanına TEK tık düzenleme açar, Enter yazar', () => {
+  const c = oneConn({ name: 'Eski Ad' });
+  c.select();
+  const nh = nameHit(c);
+  ok(nh, 'Ad isabet alanı çizilmemiş');
+  click(c, nh);
+  const inp = inputOf(c);
+  ok(inp, 'Ad kutusu açılmadı');
+  eq(inp.value, 'Eski Ad', 'mevcut ad yüklenmedi');
+  inp.value = 'Ana Güç Girişi';
+  inp.dispatch('keydown', { key: 'Enter' });
+  eq(c.conn.name, 'Ana Güç Girişi', 'ad yazılmadı');
+  eq(inputOf(c), null, 'kutu kapanmadı');
+  ok(c.changes.indexOf('edit:ad') >= 0, 'ad değişikliği bildirilmedi');
+});
+
+t('Ad alanında Esc ESKİ DEĞERİ geri getirir', () => {
+  const c = oneConn({ name: 'Doğru Ad' });
+  c.select();
+  click(c, nameHit(c));
+  const inp = inputOf(c);
+  inp.value = 'BOZUK';
+  inp.dispatch('keydown', { key: 'Escape' });
+  eq(c.conn.name, 'Doğru Ad', 'Esc"e rağmen yazılmış');
+  eq(inputOf(c), null, 'Esc kutuyu kapatmadı');
+});
+
+t('Adı boş konektörde de seçiliyken tıklanacak bir alan var (yer tutucu)', () => {
+  const c = oneConn();
+  eq(c.conn.name, '', 'başlangıçta ad boş değil');
+  c.select();
+  ok(nameHit(c), 'adı boşken Ad isabet alanı yok');
+  ok(byClass(c.svg, 'conn-name-text').some((n) => hasClass(n, 'empty')),
+    'boş ad için sönük yer tutucu yazılmamış');
+  click(c, nameHit(c));
+  const inp = inputOf(c);
+  ok(inp, 'boş adda kutu açılmadı');
+  eq(inp.value, '', 'boş adda yer tutucu metni kutuya sızmış');
+});
+
+t('Seçili pinin SİNYAL metnine TEK tık düzenleme açar', () => {
+  const c = oneConn();
+  c.select();
+  click(c, rowHit(c, 0));
+  const inp = inputOf(c);
+  ok(inp, 'sinyal kutusu açılmadı');
+  inp.value = '28V';
+  inp.dispatch('keydown', { key: 'Enter' });
+  eq(c.sb.HSchema.signalPins(c.conn)[0].signal, '28V', 'sinyal yazılmadı');
+});
+
+t('Seçili pinin NUMARA yazısına TEK tık düzenleme açar', () => {
+  const c = oneConn();
+  c.sb.HDiagram.setViewOption('showPinNumbers', true);
+  c.select();
+  click(c, byClass(c.svg, 'pin-label')[0]);
+  const inp = inputOf(c);
+  ok(inp, 'numara kutusu açılmadı');
+  inp.value = '7';
+  inp.dispatch('keydown', { key: 'Enter' });
+  eq(c.conn.pins[0].num, '7', 'numara yazılmadı');
+});
+
+t('SÜRÜKLEME düzenleme AÇMAZ (bas → hareket ettir → bırak)', () => {
+  const c = oneConn({ name: 'Ad' });
+  c.select();
+  const x0 = c.conn.x;
+  dragOn(c, refHit(c), 90, 40);
+  eq(inputOf(c), null, 'Ref Des"ten sürükleme düzenleme açmış');
+  ok(c.conn.x !== x0, 'Ref Des isabet alanından sürükleme taşımıyor');
+
+  const d = oneConn({ name: 'Ad' });
+  d.select();
+  const dy0 = d.conn.y;
+  dragOn(d, nameHit(d), 0, 70);
+  eq(inputOf(d), null, 'Ad alanından sürükleme düzenleme açmış');
+  ok(d.conn.y !== dy0, 'Ad isabet alanından sürükleme taşımıyor');
+
+  /* Pin satırı sürüklemez (seçim yüzeyi) ama hareket eden fare yine de
+   * düzenleme açmamalı — eşik iki yerde de aynı çalışır. */
+  const e = oneConn();
+  e.select();
+  dragOn(e, rowHit(e, 0), 60, 0);
+  eq(inputOf(e), null, 'pin satırında sürükleme düzenleme açmış');
+});
+
+t('Eşik ALTINDA kalan titreşim hâlâ tık sayılır (düzenleme açılır)', () => {
+  const c = oneConn();
+  c.select();
+  const rh = refHit(c);
+  rh.dispatch('mousedown', { button: 0, clientX: 200, clientY: 200 });
+  c.doc.dispatch('mousemove', { clientX: 202, clientY: 201 });   /* < 5 px */
+  c.doc.dispatch('mouseup', { clientX: 202, clientY: 201 });
+  ok(inputOf(c), 'birkaç pikselik titreşim tıklamayı iptal etmiş');
+});
+
+t('Pin NOKTASINA tık hâlâ kablo çizimini başlatır (metin alanı yutmuyor)', () => {
+  const c = oneConn();
+  const s = c.getState();
+  const j2 = c.sb.HSchema.addConnector(s, { refDes: 'J2', pinCount: 2, x: 600, y: 100 });
+  c.select();                                   /* SEÇİLİ — en riskli durum */
+  const dots = byClass(c.svg, 'pin-dot');
+  click(c, dots[0]);
+  ok(byClass(c.svg, 'pin-dot').some((d) => hasClass(d, 'pending')),
+    'seçili konektörde nokta tıklaması kablo çizimini başlatmadı');
+  eq(inputOf(c), null, 'nokta tıklaması sinyal kutusunu açmış');
+  const target = byClass(c.svg, 'pin-dot').find((d) => (d.getAttribute('data-end') || '').indexOf(j2.id) >= 0);
+  click(c, target);
+  eq(c.getState().wires.length, 1, 'kablo kurulmadı');
+});
+
+t('Pin noktası, satır bandının ÜSTÜNDE çizilir (isabet sırası korunur)', () => {
+  /* Geometri zaten örtüşmüyor; bu test ikinci katmanı — çizim sırasını —
+   * bekçiler. Bant noktadan önce eklenmiş olmalı ki nokta üstte kalsın. */
+  const c = oneConn();
+  c.select();
+  const grp = byClass(c.svg, 'conn-group')[0];
+  const flat = [];
+  walk(grp, (n) => flat.push(n));
+  const iBand = flat.findIndex((n) => hasClass(n, 'pin-row-hit'));
+  const iDot = flat.findIndex((n) => hasClass(n, 'pin-dot'));
+  ok(iBand >= 0 && iDot >= 0, 'bant ya da nokta çizilmemiş');
+  ok(iBand < iDot, 'satır bandı pin noktasının ÜSTÜNE çizilmiş (kabloyu yutar)');
+});
+
+t('Çoklu seçimde tek tık düzenleme açmaz (yalnızca seçimi daraltır)', () => {
+  const c = oneConn();
+  const s = c.getState();
+  const j2 = c.sb.HSchema.addConnector(s, { refDes: 'J2', pinCount: 2, x: 600, y: 100 });
+  c.sb.HDiagram.setSelections([
+    { type: 'connector', id: c.conn.id }, { type: 'connector', id: j2.id }]);
+  eq(c.sb.HDiagram.getSelections().length, 2, 'çoklu seçim kurulamadı');
+  click(c, refHit(c));
+  eq(inputOf(c), null, 'çoklu seçimde tık düzenleme açmış');
+  eq(c.sb.HDiagram.getSelections().length, 1, 'tık seçimi daraltmadı');
+});
+
+t('Tab sırası: Ref Des → Ad → pinler', () => {
+  const c = oneConn({ name: 'Güç' });
+  c.conn.pins[0].signal = 'PIN1';
+  c.select();
+  click(c, refHit(c));
+  eq(inputOf(c).value, 'J1', 'Ref Des açılmadı');
+  inputOf(c).dispatch('keydown', { key: 'Tab' });
+  eq(inputOf(c).value, 'Güç', 'Ref Des"ten Tab Ad alanına geçmedi');
+  inputOf(c).dispatch('keydown', { key: 'Tab' });
+  eq(inputOf(c).value, 'PIN1', 'Ad"dan Tab ilk pine geçmedi');
+});
+
+t('Tek tıkla açılan kutu da kanvas kısayollarını susturuyor', () => {
+  const c = oneConn();
+  const s = c.getState();
+  c.sb.HSchema.addConnector(s, { refDes: 'J2', pinCount: 2, x: 600, y: 100 });
+  c.select();
+  click(c, refHit(c));
+  const inp = inputOf(c);
+  ok(inp, 'kutu açılmadı');
+  c.doc.dispatch('keydown', { key: 'a', ctrlKey: true, target: inp });
+  eq(c.sb.HDiagram.getSelections().length, 1, 'Ctrl+A metin kutusundan sızmış');
+  /* Karşı deney: aynı olay KANVASTAN gelirse çalışmalı. */
+  c.doc.dispatch('keydown', { key: 'a', ctrlKey: true, target: c.svg });
+  ok(c.sb.HDiagram.getSelections().length > 1, 'Ctrl+A kanvasta da çalışmıyor');
+});
+
+t('Başka öğe seçilince kurulmuş tek tık beklentisi de düşer', () => {
+  const c = oneConn();
+  const s = c.getState();
+  const j2 = c.sb.HSchema.addConnector(s, { refDes: 'J2', pinCount: 2, x: 600, y: 100 });
+  c.select();
+  /* mousedown kurulumu yapar; mouseup gelmeden seçim değişirse... */
+  refHit(c).dispatch('mousedown', { button: 0, clientX: 200, clientY: 200 });
+  c.sb.HDiagram.setSelection({ type: 'connector', id: j2.id });
+  c.doc.dispatch('mouseup', { clientX: 200, clientY: 200 });
+  /* ...açılan kutu J1'in Ref Des'i olurdu ama J1 artık seçili değil; kutu
+   * setSelections tarafından zaten düşürülür, yani ekranda kalmamalı. */
+  eq(inputOf(c), null, 'seçim değişmesine rağmen kutu asılı kalmış');
+});
+
 t('Başka bir öğe seçilince açık kutu kapanır', () => {
   const c = oneConn();
   const s = c.getState();
@@ -840,6 +1105,172 @@ t('Başka bir öğe seçilince açık kutu kapanır', () => {
   ok(inputOf(c), 'kutu açılmadı');
   c.sb.HDiagram.setSelection({ type: 'connector', id: j2.id });
   eq(inputOf(c), null, 'seçim değişince kutu kapanmadı');
+});
+
+/* ================= 5c) Uyarı rozeti =================
+ *
+ * Bildirilen kusur: "Uyarıları Göster açık, rozet görünüyor ama tıklayınca
+ * hiçbir şey olmuyor." Kök sebep rozetin `pointerEvents = 'none'` ile
+ * çizilmesiydi — tıklama altındaki konektöre düşüyordu. Aşağıdaki ilk test
+ * doğrudan o kök sebebi bekçiler.
+ */
+
+console.log('\n--- Uyarı rozeti ---');
+
+/* Uyarıları açık, bulgusu OLAN tek konektörlü kanvas. */
+function warnConn() {
+  const c = oneConn();
+  c.sb.HDiagram.setViewOption('showWarnings', true);
+  c.select();
+  return c;
+}
+
+function badgeOf(c) { return byClass(c.svg, 'warn-badge')[0] || null; }
+function popOf(c) {
+  return c.doc.body.children.filter((n) => hasClass(n, 'warn-pop')).pop() || null;
+}
+
+t('Rozet çiziliyor ve fare olaylarını ARTIK yok saymıyor', () => {
+  const c = warnConn();
+  const b = badgeOf(c);
+  ok(b, 'uyarı rozeti çizilmemiş');
+  ok(b.style.pointerEvents !== 'none',
+    'rozet hâlâ pointerEvents:none — tıklama altındaki konektöre düşüyor (kök sebep geri geldi)');
+  ok((b.listeners.mousedown || []).length > 0, 'rozette mousedown dinleyicisi yok');
+  ok(hasClass(b, 'clickable'), 'tıklanabilir sınıfı yazılmamış (imleç ipucu)');
+});
+
+t('<title> ipucu KALDIRILMADI (klavye / erişilebilirlik)', () => {
+  const c = warnConn();
+  const ttl = byTag(badgeOf(c), 'title')[0];
+  ok(ttl && ttl.textContent, 'rozetin <title> ipucu kaybolmuş');
+});
+
+t('Rozete tıklayınca bulgular gösteriliyor (mesaj + ipucu + kural)', () => {
+  const c = warnConn();
+  click(c, badgeOf(c));
+  const pop = popOf(c);
+  ok(pop, 'balon açılmadı');
+  const rows = byClass(pop, 'warn-pop-row');
+  ok(rows.length > 0, 'balonda hiç bulgu satırı yok');
+  ok(byClass(pop, 'warn-pop-msg').some((n) => n.textContent), 'bulgu metni yazılmamış');
+  ok(byClass(pop, 'warn-pop-hint').some((n) => n.textContent),
+    'ipucu (ne yapmalı) yazılmamış — kullanıcının aradığı asıl bilgi bu');
+  ok(byClass(pop, 'warn-pop-rule').some((n) => n.textContent), 'kural kimliği yazılmamış');
+  ok(textOf(pop).indexOf('J1') >= 0, 'balon hangi varlığa ait olduğunu söylemiyor');
+  c.sb.HDiagram.closeWarnPopup();
+});
+
+t('Bulgusu OLMAYAN varlıkta rozet hiç çizilmez', () => {
+  const c = oneConn();
+  c.sb.HDiagram.setViewOption('showWarnings', true);
+  /* Bulguları boşaltılmış bir denetim: rozet için veri kalmaz. */
+  c.sb.HDrc.check = () => ({ findings: [], summary: { error: 0, warning: 0, info: 0, total: 0 } });
+  c.sb.HDiagram.invalidateWarnings();
+  c.select();
+  eq(badgeOf(c), null, 'bulgusuz varlıkta rozet çizilmiş');
+});
+
+t('Rozete tıklamak konektörü SÜRÜKLEMEYİ engellemiyor (balon da açılmıyor)', () => {
+  const c = warnConn();
+  const x0 = c.conn.x;
+  dragOn(c, badgeOf(c), 80, 50);
+  ok(c.conn.x !== x0, 'rozetten sürükleme konektörü taşımıyor');
+  eq(popOf(c), null, 'sürüklerken balon açılmış');
+  ok(c.changes.indexOf('tasi') >= 0, 'taşıma bildirilmedi');
+});
+
+t('Rozete tıklamak varlığı SEÇİYOR', () => {
+  const c = warnConn();
+  c.sb.HDiagram.setSelections([]);
+  c.sb.HDiagram.setViewOption('showWarnings', true);
+  click(c, badgeOf(c));
+  const sel = c.sb.HDiagram.getSelection();
+  ok(sel && sel.id === c.conn.id, 'rozet tıklaması varlığı seçmiyor');
+  c.sb.HDiagram.closeWarnPopup();
+});
+
+t('Balon Esc ile kapanıyor (ve Esc seçimi temizlemiyor)', () => {
+  const c = warnConn();
+  click(c, badgeOf(c));
+  ok(popOf(c), 'balon açılmadı');
+  const e = c.doc.dispatch('keydown', { key: 'Escape', target: c.svg });
+  eq(popOf(c), null, 'Esc balonu kapatmadı');
+  ok(e.propagationStopped, 'Esc yayılmayı durdurmuyor — seçim de temizlenirdi');
+  eq(c.sb.HDiagram.getSelections().length, 1, 'Esc balonla birlikte seçimi de temizlemiş');
+});
+
+t('Balon dışarı tıklayınca kapanıyor, İÇİNE tıklayınca kapanmıyor', () => {
+  const c = warnConn();
+  click(c, badgeOf(c));
+  const pop = popOf(c);
+  ok(pop, 'balon açılmadı');
+  /* İçeri: kapanmamalı (metin seçilebilmeli). */
+  c.doc.dispatch('mousedown', { target: byClass(pop, 'warn-pop-msg')[0] });
+  ok(popOf(c), 'balonun içine tıklamak onu kapatmış');
+  /* Dışarı: kapanmalı. */
+  c.doc.dispatch('mousedown', { target: c.svg });
+  eq(popOf(c), null, 'dışarı tıklayınca balon kapanmadı');
+});
+
+t('Balonda "Kural Denetimi"nde aç" bağlantısı var ve sekmeye geçiyor', () => {
+  const c = warnConn();
+  const tabs = [];
+  c.sb.HApp = { switchTab: (t2) => tabs.push(t2) };
+  click(c, badgeOf(c));
+  const link = byClass(popOf(c), 'warn-pop-link')[0];
+  ok(link, 'Kural Denetimi bağlantısı yok');
+  link.dispatch('click', {});
+  eq(tabs.join(','), 'drc', 'bağlantı Kural Denetimi sekmesine geçmiyor');
+  eq(popOf(c), null, 'sekmeye geçerken balon kapanmadı');
+});
+
+t('drcSignature önbelleği BOZULMADI: aynı durumda HDrc.check iki kez koşmaz', () => {
+  const c = oneConn();
+  c.sb.HDiagram.setViewOption('showWarnings', true);
+  const real = c.sb.HDrc.check;
+  let calls = 0;
+  c.sb.HDrc.check = (s, o) => { calls++; return real(s, o); };
+  c.sb.HDiagram.invalidateWarnings();
+
+  c.select();                       /* 1. denetim (önbellek boştu) */
+  eq(calls, 1, 'ilk çizimde denetim çalışmadı');
+  c.draw(); c.draw(); c.draw();     /* imza aynı → yeniden koşmamalı */
+  eq(calls, 1, 'aynı durumda denetim tekrar koştu (sürüklemede kare düşerdi)');
+
+  /* Balon açmak da ÖNBELLEKTEN okumalı, yeni bir denetim başlatmamalı. */
+  click(c, badgeOf(c));
+  ok(popOf(c), 'balon açılmadı');
+  eq(calls, 1, 'balon açmak fazladan denetim koşusu başlatmış');
+  c.sb.HDiagram.closeWarnPopup();
+
+  /* Sürükleme boyunca (her mousemove renderSvg çağırır) da koşmamalı. */
+  const bar = titleBar(c);
+  bar.dispatch('mousedown', { button: 0, clientX: 200, clientY: 200 });
+  for (let i = 1; i <= 6; i++) c.doc.dispatch('mousemove', { clientX: 200 + i * 9, clientY: 200 });
+  c.doc.dispatch('mouseup', {});
+  eq(calls, 1, 'sürükleme sırasında denetim yeniden koştu');
+
+  /* Proje GERÇEKTEN değişince yeniden koşmalı — önbellek asılı kalmamalı. */
+  c.sb.HSchema.addConnector(c.getState(), { refDes: 'J9', pinCount: 2, x: 700, y: 100 });
+  c.draw();
+  ok(calls > 1, 'proje değişmesine rağmen denetim tazelenmedi');
+});
+
+t('Proje değişince açık balon kapanır (bayat bulgu göstermez)', () => {
+  const c = warnConn();
+  click(c, badgeOf(c));
+  ok(popOf(c), 'balon açılmadı');
+  c.sb.HSchema.addConnector(c.getState(), { refDes: 'J9', pinCount: 2, x: 700, y: 100 });
+  c.draw();
+  eq(popOf(c), null, 'proje değişmesine rağmen bayat balon ekranda kalmış');
+});
+
+t('Uyarılar KAPALIYKEN rozet de balon da yok', () => {
+  const c = oneConn();
+  c.sb.HDiagram.setViewOption('showWarnings', false);
+  c.select();
+  eq(badgeOf(c), null, 'uyarılar kapalıyken rozet çizilmiş');
 });
 
 /* ================= 6) Klavye yalıtımı ================= */
@@ -945,6 +1376,182 @@ t('Rozete tek tık cinsiyeti sıradakine çevirir (kontak tipi de döner)', () =
   firstByClass(c.svg, 'gender-badge').dispatch('click', {});
   eq(c.conn.gender, 'pin', 'döngü başa dönmedi');
   ok(c.changes.filter((x) => x === 'cinsiyet').length === 3, 'değişiklikler bildirilmedi');
+});
+
+/* ================= 7b) Sağ tık menüsü simgeleri ================= */
+
+console.log('\n--- Menü simgeleri ---');
+
+/* Menüyü açar ve kök sayfanın kök elemanını döndürür. */
+function openMenu(c, hit) {
+  c.sb.HDiagram.openContextMenu(20, 20, hit === undefined ? { type: 'connector', id: c.conn.id } : hit);
+  return c.doc.body.children[c.doc.body.children.length - 1];
+}
+function cmdRows(menu) {
+  return findAll(menu, (n) => n.tagName === 'button' && hasClass(n, 'ctx-row'));
+}
+function iconNamesIn(menu) {
+  return byClass(menu, 'ctx-icon')
+    .map((n) => n.getAttribute('data-icon'))
+    .filter(Boolean);
+}
+
+t('Kullanılan HER simge adı HIcons"ta GERÇEKTEN var (yazım hatası bekçisi)', () => {
+  const c = oneConn();
+  const map = c.sb.HDiagram.CTX_ICON;
+  ok(map && Object.keys(map).length, 'CTX_ICON eşleme tablosu dışarı açılmamış');
+  Object.keys(map).forEach((k) => {
+    ok(c.sb.HIcons.has(map[k]),
+      'CTX_ICON.' + k + ' = "' + map[k] + '" — HIcons"ta böyle bir simge YOK (boş kutu çizilir)');
+  });
+});
+
+t('Menüde çizilen simge adları da sette var (tabloyu atlayan satır yok)', () => {
+  const c = oneConn();
+  c.select();
+  const seen = [];
+  [{ type: 'connector', id: c.conn.id }, null].forEach((hit) => {
+    const menu = openMenu(c, hit);
+    iconNamesIn(menu).forEach((n) => { if (seen.indexOf(n) < 0) seen.push(n); });
+    c.sb.HDiagram.closeContextMenu();
+  });
+  ok(seen.length >= 5, 'menüde neredeyse hiç simge yok: ' + seen.join(', '));
+  seen.forEach((n) => ok(c.sb.HIcons.has(n), 'menüde bilinmeyen simge adı: "' + n + '"'));
+});
+
+t('Beklenen komutlar simgelerini alıyor (konektör ve boşluk menüsü)', () => {
+  const c = oneConn();
+  c.select();
+  const I = c.sb.HDiagram.CTX_ICON;
+
+  /* Satırın etiketinden simgesine bakabilmek için eşleştirici. */
+  const iconFor = (menu, label) => {
+    const row = cmdRows(menu).find((b) => textOf(b).indexOf(label) >= 0);
+    if (!row) return '(satır yok)';
+    const ic = byClass(row, 'ctx-icon')[0];
+    return (ic && ic.getAttribute('data-icon')) || '(simgesiz)';
+  };
+
+  const m1 = openMenu(c);
+  eq(iconFor(m1, 'Ekrana Sığdır'), I.fit, 'Ekrana Sığdır simgesi yanlış');
+  eq(iconFor(m1, 'Kütüphaneden Uygula'), I.library, 'Kütüphaneden Uygula simgesi yanlış');
+  eq(iconFor(m1, 'Sil'), I.del, 'Sil simgesi yanlış');
+  c.sb.HDiagram.closeContextMenu();
+
+  const m2 = openMenu(c, null);
+  eq(iconFor(m2, 'Konektör Ekle'), I.addConnector, 'Konektör Ekle simgesi yanlış');
+  eq(iconFor(m2, 'Terminal Ekle'), I.addTerminal, 'Terminal Ekle simgesi yanlış');
+  eq(iconFor(m2, 'Demet Noktası Ekle'), I.addNode, 'Demet Noktası simgesi yanlış');
+  eq(iconFor(m2, 'Eleman Ekle'), I.addComponent, 'Eleman Ekle simgesi yanlış');
+  eq(iconFor(m2, 'Hazır Kablaj Ekle'), I.readyAssembly, 'Hazır Kablaj simgesi yanlış');
+  c.sb.HDiagram.closeContextMenu();
+});
+
+t('Simgesiz komut satırları da HİZAYI koruyor (boş simge sütunu var)', () => {
+  const c = oneConn();
+  c.select();
+  const menu = openMenu(c);
+  const rows = cmdRows(menu);
+  ok(rows.length > 3, 'komut satırı bulunamadı');
+  /* Her komut satırında tam bir simge sütunu VE bir metin sütunu olmalı —
+   * simgesi olsun olmasın. Eksik sütun = kayık satır. */
+  rows.forEach((b) => {
+    eq(byClass(b, 'ctx-icon').length, 1, '"' + textOf(b) + '" satırında simge sütunu yok/çift');
+    eq(byClass(b, 'ctx-text').length, 1, '"' + textOf(b) + '" satırında metin sütunu yok/çift');
+  });
+  /* Ve gerçekten simgesiz satır da var (bilerek boş bırakılanlar). */
+  const bare = rows.filter((b) => !byClass(b, 'ctx-icon')[0].getAttribute('data-icon'));
+  ok(bare.length > 0, 'bilerek simgesiz bırakılan satır kalmamış (yanlış simge takılmış olabilir)');
+  c.sb.HDiagram.closeContextMenu();
+});
+
+t('Tehlikeli satır ctx-danger sınıfını KORUYOR (simge de o rengi izler)', () => {
+  const c = oneConn();
+  c.select();
+  const menu = openMenu(c);
+  const del = findAll(menu, (n) => n.tagName === 'button' && hasClass(n, 'ctx-danger'))[0];
+  ok(del, 'ctx-danger satırı kaybolmuş');
+  ok(textOf(del).indexOf('Sil') >= 0, 'ctx-danger satırı Sil değil');
+  ok(hasClass(del, 'ctx-row'), 'Sil satırı simge sütunu almamış');
+  eq(byClass(del, 'ctx-icon')[0].getAttribute('data-icon'), c.sb.HDiagram.CTX_ICON.del,
+    'Sil satırında çöp kutusu simgesi yok');
+  c.sb.HDiagram.closeContextMenu();
+});
+
+t('Gezinme satırları (‹ Geri, katalog, tip listesi) simge ALMIYOR', () => {
+  const c = oneConn();
+  c.select();
+  const menu = openMenu(c, null);
+  /* Tip listesi alt sayfasına geç. */
+  findAll(menu, (n) => n.tagName === 'button' && textOf(n).indexOf('Terminal Ekle') >= 0)[0]
+    .dispatch('click', {});
+  const back = findAll(menu, (n) => n.tagName === 'button' && textOf(n).indexOf('‹ Geri') >= 0)[0];
+  ok(back, 'alt sayfaya geçilmedi (‹ Geri yok)');
+  ok(!hasClass(back, 'ctx-row'), '‹ Geri satırına simge sütunu eklenmiş');
+  const typeRows = findAll(menu, (n) => n.tagName === 'button' && !hasClass(n, 'ctx-row'));
+  ok(typeRows.length > 2, 'tip listesi satırları bulunamadı');
+  eq(byClass(menu, 'ctx-icon').length, 0, 'alt sayfada simge sütunu çizilmiş');
+  c.sb.HDiagram.closeContextMenu();
+});
+
+t('Uzun etiket kırpılmıyor: metin sütunu tam etiketi taşıyor', () => {
+  const c = oneConn();
+  c.select();
+  const menu = openMenu(c);
+  const long = cmdRows(menu).find((b) => textOf(b).indexOf('Hazır Kablaj Ekle') >= 0);
+  ok(long, 'uzun etiketli satır yok');
+  const lab = byClass(long, 'ctx-label')[0];
+  ok(lab && lab.textContent.indexOf('Hazır Kablaj Ekle') === 0,
+    'etiket metni kırpılmış / bölünmüş: "' + (lab && lab.textContent) + '"');
+  c.sb.HDiagram.closeContextMenu();
+});
+
+t('Menü davranışları KIRILMADI: tıklama, alt sayfa geçişi, keepOpen', () => {
+  const c = oneConn();
+  c.select();
+
+  /* 1) Normal komut tıklaması menüyü KAPATIR ve çalışır. */
+  let menu = openMenu(c);
+  const before = c.getState().connectors.length;
+  findAll(menu, (n) => n.tagName === 'button' && textOf(n).indexOf('Çoğalt') >= 0)[0]
+    .dispatch('click', {});
+  eq(c.getState().connectors.length, before + 1, 'Çoğalt komutu çalışmadı');
+  eq(c.doc.body.children.indexOf(menu), -1, 'komut tıklaması menüyü kapatmadı');
+
+  /* 2) keepOpen satırı menüyü AÇIK bırakıp sayfa değiştirir. */
+  menu = openMenu(c, null);
+  const rootCount = findAll(menu, (n) => n.tagName === 'button').length;
+  findAll(menu, (n) => n.tagName === 'button' && textOf(n).indexOf('Eleman Ekle') >= 0)[0]
+    .dispatch('click', {});
+  ok(c.doc.body.children.indexOf(menu) >= 0, 'keepOpen satırı menüyü kapatmış');
+  ok(textOf(menu).indexOf('Hat Üstü Elemanlar') >= 0, 'alt sayfaya geçilmedi');
+
+  /* 3) ‹ Geri kök sayfaya döndürür (satır sayısı geri gelir). */
+  findAll(menu, (n) => n.tagName === 'button' && textOf(n).indexOf('‹ Geri') >= 0)[0]
+    .dispatch('click', {});
+  eq(findAll(menu, (n) => n.tagName === 'button').length, rootCount,
+    'geri dönüşte kök sayfa satır sayısı değişti');
+  c.sb.HDiagram.closeContextMenu();
+});
+
+t('Sönük (disabled) satır hâlâ sönük ve tıklanamıyor', () => {
+  const c = oneConn();
+  const s = c.getState();
+  const j2 = c.sb.HSchema.addConnector(s, { refDes: 'J2', pinCount: 2, x: 600, y: 100 });
+  const w = c.sb.HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: c.conn.id, pinId: c.conn.pins[0].id },
+    endB: { kind: 'connector', refId: j2.id, pinId: j2.pins[0].id }
+  });
+  c.sb.HDiagram.setSelection({ type: 'wire', id: w.id });
+  const menu = openMenu(c, { type: 'wire', id: w.id });
+  /* Tek başına bir net: "Netteki Kabloları Seç" sönük olmalı ve simgesini
+   * yine de taşımalı (sönük satır da hizada durur). */
+  const row = cmdRows(menu).find((b) => textOf(b).indexOf('Netteki Kabloları Seç') >= 0);
+  ok(row, 'net satırı yok');
+  eq(row.disabled, true, 'tek kablolu nette satır sönük değil');
+  eq(byClass(row, 'ctx-icon')[0].getAttribute('data-icon'), c.sb.HDiagram.CTX_ICON.selectNet,
+    'sönük satır simgesini kaybetmiş');
+  c.sb.HDiagram.closeContextMenu();
 });
 
 /* ================= 8) Mevcut davranışlar kırılmadı ================= */

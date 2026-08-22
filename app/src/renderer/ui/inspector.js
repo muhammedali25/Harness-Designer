@@ -12,13 +12,27 @@
   const openSections = {};   // bölüm başlığı -> açık mı
   let pendingTwist = '';     // toplu panelde girilen büküm adımı (yeniden çizimde korunur)
 
+  /* Pin adı yapıştırma kutusunun durumu. MODÜL DÜZEYİNDE tutuluyor çünkü
+     app.js onChange -> renderActiveTab -> HInspector.render() zinciri paneli
+     baştan çizer; yerel bir değişken olsaydı kullanıcının 61 satırlık
+     yapıştırması ilk düzenlemede buharlaşırdı. Projeye YAZILMAZ: geçici bir
+     giriş kutusudur, geri alma ile dönmesi gerekmez. */
+  let pasteOpenFor = null;   // konektör id'si (kutu hangi konektörde açık)
+  let pasteText = '';
+  let pasteField = 'signal'; // 'signal' | 'num'
+
+  /* Toplu düzenlemede "değeri BOŞALT" isteğinin ortak metni.
+     İŞLEV, sabit DEĞİL: sözlük dosyanın sonunda tanımlı ve modül yüklenirken
+     henüz kurulmamış olur; ayrıca dil değişince metnin tazelenmesi gerekir. */
+  function mixedTr() { return T('ui.insp.bulk.mixed'); }
+
   /* Pin sayısı değiştiği için KOPAN kütüphane bağlarının notu: { connId: metin }.
      Yalnızca ekranda yaşar, projeye yazılmaz — gerekçesi afterPinCount'ta. */
   const detachNotes = {};
 
   /* Her parçanın kendi EHSİM stok numarası vardır; üreticinin parça
      numarasından bağımsızdır ve malzeme listesine ayrı sütun olarak taşınır. */
-  const EHSIM_HINT = 'Firmanın kendi iç stok numarası; üretici parça numarasından bağımsızdır.';
+  function ehsimHint() { return T('ui.insp.ehsim.hint'); }
 
   /* ================= Form yapı taşları ================= */
 
@@ -105,9 +119,7 @@
       onEdit('refdes');
       if (window.HDiagram && HDiagram.renderSvg) HDiagram.renderSvg();
     });
-    return field(labelText || 'Referans (Ref Des)', inp,
-      'Proje genelinde benzersiz olmalıdır. Büyük/küçük harf ve baştaki/sondaki ' +
-      'boşluk farkı çakışmayı ortadan kaldırmaz; tüm varlık türleri aynı isim uzayını paylaşır.');
+    return field(labelText || T('ui.insp.f.refDes'), inp, T('ui.insp.f.refDes.hint'));
   }
 
   function numInput(value, onInput, opts) {
@@ -152,7 +164,7 @@
     options.forEach((o) => {
       const opt = document.createElement('option');
       opt.value = o.id;
-      opt.textContent = o.tr + (o.disabled ? '  — bu damara verilemez' : '');
+      opt.textContent = o.tr + (o.disabled ? T('ui.insp.opt.notAllowed') : '');
       if (o.disabled) opt.disabled = true;
       if (o.title) opt.title = o.title;
       if (opt.value === String(value)) opt.selected = true;
@@ -174,7 +186,9 @@
       : hex;
     preview.title = reason || '';
     wrap.appendChild(preview);
-    wrap.appendChild(lockedInput(HColors.trLabel(c) || '— tanımsız —', reason));
+    /* HColors.trLabel data/colors.js'ten HAZIR METİNDİR (renk adı katalog
+       verisidir); yalnız "değer yok" notu çevrilir. */
+    wrap.appendChild(lockedInput(HColors.trLabel(c) || T('ui.insp.v.undefined'), reason));
     return wrap;
   }
 
@@ -208,18 +222,18 @@
       preview.style.background = st
         ? 'repeating-linear-gradient(60deg, ' + hex + ' 0 6px, ' + st + ' 6px 10px)'
         : hex;
-      preview.title = HColors.trLabel(color) || 'Renk seçilmedi';
+      preview.title = HColors.trLabel(color) || T('ui.insp.color.none');
     };
 
-    const noneOpt = [{ id: '', tr: '— seçilmedi —' }];
+    const noneOpt = [{ id: '', tr: T('ui.insp.opt.unselected') }];
     const opts = noneOpt.concat(HColors.COLORS.map((c) => ({ id: c.code, tr: c.code + ' · ' + c.tr })));
 
     const base = selectInput(opts, color.base, (v) => { color.base = v; paint(); onPick(color); });
     const stripe = selectInput(opts, color.stripe, (v) => { color.stripe = v; paint(); onPick(color); });
 
     const grid = h('div', 'color-grid');
-    grid.appendChild(field('Ana Renk', base));
-    grid.appendChild(field('Şerit (Tracer)', stripe));
+    grid.appendChild(field(T('ui.insp.f.colorBase'), base));
+    grid.appendChild(field(T('ui.insp.f.colorStripe'), stripe));
 
     wrap.appendChild(preview);
     wrap.appendChild(grid);
@@ -284,6 +298,42 @@
     if (window.HApp && HApp.toast) HApp.toast(msg, kind || null);
   }
 
+  /* ================= Bu panele ÖZGÜ biçimlendirme =================
+   *
+   * NEDEN styles/app.css'e YAZILMADI (ui/bom.js ile aynı gerekçe ve aynı desen)
+   *   Aşağıdaki üç kural yalnızca bu dosyanın ürettiği düğümlerde geçerlidir ve
+   *   buradaki mantıkla birlikte okunur: "karışık değer" kutusunun soluk
+   *   görünmesi, toplu düzenleme panelinin okunduğu yerde anlam taşır. Ayrı bir
+   *   dosyada dursaydı biri değişince (ör. sınıf adı) ötekinin unutulması işten
+   *   değildi. Ayrıca styles/ dizini başka bir ajanda düzenleniyor.
+   *
+   *   Renk UYDURULMAZ: temanın kendi değişkenleri kullanılır; böylece açık ve
+   *   koyu temada aynı anlamı taşır ve tema değişince burası geride kalmaz. */
+  let styleDone = false;
+  function ensureStyle() {
+    if (styleDone) return;
+    styleDone = true;
+    /* Sahte / kısıtlı DOM'da (testler) head olmayabilir; panel çökmemeli. */
+    if (typeof document === 'undefined' || !document.head || !document.createElement) return;
+    /* Dil değiştiğinde blok YENİDEN kurulur ("· karışık" metni içinde);
+       eskisi kalırsa iki kural üst üste biner ve hangisinin kazandığı
+       yükleme sırasına kalırdı. */
+    const old = document.getElementById ? document.getElementById('inspector-bulk-style') : null;
+    if (old && old.parentNode && old.parentNode.removeChild) old.parentNode.removeChild(old);
+    const st = document.createElement('style');
+    st.id = 'inspector-bulk-style';
+    st.textContent =
+      /* Karışık değerli alan: kutu BOŞTUR ve boş olduğu görülsün diye soluktur.
+         Dolu görünen bir kutu "hepsinin değeri bu" diye okunur ve kaydederken
+         dokunulmamış alanın herkesi ezmesine yol açar. */
+      '.insp-mixed input, .insp-mixed select, .insp-mixed textarea' +
+      ' { border-style: dashed; opacity: 0.85; }' +
+      '.insp-mixed > label::after { content: "' + T('ui.insp.mixedSuffix') + '"; opacity: 0.7; font-weight: normal; }' +
+      /* Yapıştırma kutusu: 61 satır girilecek, tek satırlık bir alan olmamalı. */
+      '.pin-paste-box textarea { width: 100%; min-height: 120px; font-family: monospace; }';
+    document.head.appendChild(st);
+  }
+
   /* ================= Kütle (g) alanı =================
    *
    * NEDEN ORTAK YARDIMCI
@@ -304,10 +354,7 @@
    *   işaretlenir ve önceki değer korunur — sessizce 0'a yuvarlamak, kullanıcı
    *   yazdığını sanırken başka bir değerin kaydedilmesi olurdu.
    */
-  const MASS_HINT =
-    'Malzeme Listesi sayfasındaki ağırlık dökümünü besler. Boş bırakılırsa kütle ' +
-    'BİLİNMİYOR sayılır (sıfır değil) ve toplama katılmaz. Değer parçanın veri ' +
-    'sayfasındaki ağırlıktan girilmelidir.';
+  function massHint() { return T('ui.insp.mass.hint'); }
 
   function massField(entity, labelText) {
     const inp = numInput(entity.massG == null ? '' : entity.massG, (v) => {
@@ -320,7 +367,7 @@
       const n = Number(v);
       if (!isFinite(n) || n < 0) {
         inp.classList.add('mismatch');
-        inp.title = 'Kütle negatif olamaz.';
+        inp.title = T('ui.insp.mass.negative');
         return;
       }
       inp.classList.remove('mismatch');
@@ -328,7 +375,7 @@
       entity.massG = n;
       onEdit('kutle');
     }, { min: 0, step: 0.1 });
-    return field(labelText || 'Kütle (g)', inp, MASS_HINT);
+    return field(labelText || T('ui.insp.f.massG'), inp, massHint());
   }
 
   /* ================= Kablo birim kütlesi (g/m) alanı =================
@@ -362,18 +409,16 @@
     const pol = HMass.manualWireMassPerM(state, w);
     if (!pol.allowed) {
       const wrap = h('div', 'fld');
-      wrap.appendChild(h('label', null, 'Birim Kütle (g/m)'));
-      wrap.appendChild(lockedInput('— bu damarda girilmez —', pol.reason));
-      wrap.appendChild(h('div', 'fld-hint', pol.reason +
-        ' Kablonun tamamının ağırlığı, kablo kaydının fiziksel boyu modele girdiği gün ' +
-        'oraya yazılacaktır; damara yazılan bir sayı bugün toplamı yanlışlardı.'));
+      wrap.appendChild(h('label', null, T('ui.insp.f.massPerM')));
+      wrap.appendChild(lockedInput(T('ui.insp.massPerM.locked'), pol.reason));
+      /* pol.reason core/mass.js'ten HAZIR METİNDİR; karar orada verilir ve
+         burada ikinci kez yazılmaz (dosya başındaki gerekçe). */
+      wrap.appendChild(h('div', 'fld-hint', pol.reason + T('ui.insp.massPerM.lockedHint')));
       /* Daha önce girilmiş (ya da elle düzenlenmiş dosyadan gelen) değer
          SİLİNMEZ — kullanıcının verisidir — ama hesaba katılmadığı söylenir.
          Sessizce yok saymak, sessizce damar sayısıyla çarpmak kadar kötüdür. */
       if (pol.present) {
-        wrap.appendChild(infoChip('⚠ Bu damarda ' + w.massGPerM +
-          ' g/m girilmiş ancak kütle hesabına KATILMIYOR. Değer silinmedi; kablo kaydı ' +
-          'tek damarlıya dönerse yeniden geçerli olur.', 'warn'));
+        wrap.appendChild(infoChip(T('ui.insp.massPerM.present', { v: w.massGPerM }), 'warn'));
       }
       return wrap;
     }
@@ -390,7 +435,7 @@
       const n = Number(v);
       if (!isFinite(n) || n < 0) {
         inp.classList.add('mismatch');
-        inp.title = 'Birim kütle negatif olamaz.';
+        inp.title = T('ui.insp.massPerM.negative');
         return;
       }
       inp.classList.remove('mismatch');
@@ -402,26 +447,21 @@
     /* İpucu katalogun O ANDAKİ cevabına göre değişir: kullanıcı neyin yerine
        ne koyduğunu bilmeden karar vermemelidir. */
     let hint;
+    /* cat.source çekirdekten gelen kaynak adıdır (katalog/varsayım künyesi);
+       çevrilmez, değişken olarak girer. */
     if (cat.known && !cat.assumed) {
-      hint = 'Katalog bu kablo için ' + cat.gPerM + ' g/m hesaplıyor (' + cat.source + '). ' +
-        'Buraya bir değer girilirse katalog hesabı EZİLİR ve Malzeme Listesi kütleyi ' +
-        '"elle girildi" olarak kullanır — kendi tarttığınız değer katalogtan üstündür.';
+      hint = T('ui.insp.massPerM.known', { g: cat.gPerM, src: cat.source });
     } else if (cat.known && cat.assumed) {
-      hint = 'Kablonun tipi çözülemedi; kütle şu an ' + cat.source + ' üzerinden ' + cat.gPerM +
-        ' g/m VARSAYILARAK hesaplanıyor. Buraya girilen değer bu varsayımın yerine geçer ve ' +
-        'kablo "varsayılan tiple hesaplandı" sayımından çıkar.';
+      hint = T('ui.insp.massPerM.assumed', { g: cat.gPerM, src: cat.source });
     } else {
-      hint = 'Katalog bu kablonun birim ağırlığını bilmiyor (' + cat.source + ') ve sayı ' +
-        'UYDURMUYOR. Alan boş kaldıkça kablo, Malzeme Listesi\'nde "kütlesi bilinmeyen kalem" ' +
-        'olarak sayılır. Tartılmış / veri sayfasından doğrulanmış değeri buraya girmek o satırı kapatır.';
+      hint = T('ui.insp.massPerM.unknown', { src: cat.source });
     }
-    hint += ' Birim GRAM/METREDİR (parçanın tamamı değil). Boş bırakılırsa kütle BİLİNMİYOR ' +
-      'sayılır — sıfır değil.';
+    hint += T('ui.insp.massPerM.unit');
 
-    const node = field('Birim Kütle (g/m)', inp, hint);
+    const node = field(T('ui.insp.f.massPerM'), inp, hint);
     if (w.massGPerM != null && cat.known) {
-      node.appendChild(infoChip('Bu kabloda katalog değeri (' + cat.gPerM +
-        ' g/m) değil, girdiğiniz ' + w.massGPerM + ' g/m kullanılıyor.', 'info'));
+      node.appendChild(infoChip(T('ui.insp.massPerM.override',
+        { g: cat.gPerM, v: w.massGPerM }), 'info'));
     }
     return node;
   }
@@ -503,8 +543,114 @@
       defaultBackshell: conn.accessories.backshell.type,
       commonPinCounts: [HSchema.signalPins(conn).length],
       massG: conn.massG == null ? null : conn.massG,
-      note: 'Projeden üretildi: ' + conn.refDes
+      note: T('ui.insp.lib.fromProject', { ref: conn.refDes })
     };
+  }
+
+  /* ================= Kütüphane kaydını UYGULAMA (tek giriş noktası) =========
+   *
+   *   applyLibraryToConnector(state, conn, entry, opts) -> rapor
+   *
+   * NEDEN HLibrary.applyToConnector DOĞRUDAN ÇAĞRILMIYOR
+   *   O fonksiyon, kayıtta `fixedPinCount` varsa HSchema.resizeConnectorPins'i
+   *   doğrudan çağırıyor: pin sayısı değişiyor ama VERİ KAYBI KAPISI atlanıyor.
+   *   25 pinli, kabloları çizilmiş bir konektöre D-Sub 9 uygulandığında 16 pin
+   *   ve o pinlerdeki kablolar hiçbir şey sorulmadan gidiyordu. Kayıtta yalnızca
+   *   `commonPinCounts` varsa ise pin sayısı HİÇ değişmiyordu: 4 pinli konektör
+   *   9 kaviteli bir parça numarasını üstünde taşıyordu — parça numarası ile
+   *   şema birbirini yalanlıyor.
+   *
+   * SIRA ÖNEMLİ: ÖNCE PİN SAYISI, SONRA KAYIT
+   *   Pin sayısı HSchema.setPinCount ile (kapıdan geçerek) ayarlanır; ardından
+   *   HLibrary.applyToConnector çağrılır. O sırada pin sayısı zaten hedeftedir,
+   *   dolayısıyla içerideki resizeConnectorPins çağrısı BOŞA DÖNER ve kapı
+   *   atlanamaz. Ters sıra (önce kayıt) kapıyı işlevsiz bırakırdı.
+   *
+   *   `detach: false` bilerek veriliyor: pin sayısı ESKİ kayda uymadığı için
+   *   değil, YENİ kayda uysun diye değişiyor. Bağın kopması burada bir kayıp
+   *   olurdu — zaten hemen ardından yeni kayda bağlanıyor.
+   *
+   * ÇOK SEÇENEKLİ KAYITTA KARAR VERİLMEZ
+   *   HConnectorFit.applyPlan `ask: true` derse (D38999 gibi 3, 6, 8, 10, 13…
+   *   kaviteli üretilen aileler) kayıt uygulanır ama PİN SAYISINA DOKUNULMAZ;
+   *   kullanıcıya denetçideki "Kavite Sayısı" düğmeleriyle sorulur. Tahmin
+   *   yürütmek (ör. "en yakını"), 55 kaviteli bir parça numarasını 66 kaviteli
+   *   bir şemaya yapıştırmak demektir.
+   *
+   * BU FONKSİYON onChange ÇAĞIRMAZ: çağıran taraf düzenleme bittikten sonra
+   * TEK anlık görüntü alır, böylece pin sayısı + kayıt alanları TEK Ctrl+Z ile
+   * birlikte geri gelir. Kanvastaki "Kütüphaneden Uygula" menüsü de (ui/diagram.js)
+   * bu yüzden aynı fonksiyonu çağırıp ardından kendi onChange'ini yapmalıdır.
+   */
+  function applyLibraryToConnector(state, conn, entry, opts) {
+    opts = opts || {};
+    const rep = { applied: false, resized: false, cancelled: false, plan: null, message: '' };
+    /* Onay sorusu dışarıdan verilebilir (testler); verilmezse tarayıcının
+       confirm'i. Hiçbiri yoksa CEVAP "HAYIR"dır — onay alınamayan bir ortamda
+       veri silinmez. */
+    const ask = opts.confirm || ((typeof window !== 'undefined' && window.confirm)
+      ? (m) => window.confirm(m) : () => false);
+
+    if (!entry) {
+      HLibrary.applyToConnector(conn, null);
+      rep.applied = true;
+      rep.message = T('ui.insp.lib.unlinked');
+      return rep;
+    }
+
+    const plan = (window.HConnectorFit && HConnectorFit.applyPlan)
+      ? HConnectorFit.applyPlan(conn, entry, { state: state })
+      : null;
+    rep.plan = plan;
+
+    /* Uyum modülü yüklenmemişse bile sabit kaviteli kayıt kapıdan geçmelidir:
+       veri kaybı koruması başka bir modülün varlığına bağlanamaz. */
+    const target = plan ? plan.pinCount : (Number(entry.fixedPinCount) || null);
+    const from = HSchema.signalPins(conn).length;
+
+    if (target != null && target !== from) {
+      const warn = (plan && plan.warning) || null;
+      const risky = plan
+        ? (plan.wiredLost.length > 0 || (plan.lostPins.length > 0 && !plan.wiredKnown))
+        : target < from;
+      if (risky && warn && !ask(T('ui.insp.lib.applyAnyway', { warn: warn }))) {
+        rep.cancelled = true;
+        rep.message = T('ui.insp.lib.cancelled');
+        return rep;
+      }
+      const sopts = { entry: entry, detach: false };
+      if (plan && plan.wiredLost.length) sopts.wires = 'delete';
+      let res = HSchema.setPinCount(state, conn, target, sopts);
+      if (res.needsConfirm) {
+        /* İkinci kapı (bkz. applyPinCount'taki aynı desen): birinci kapı
+           konuşmadıysa şema kendi kapısını kurar. */
+        if (!ask(T('ui.insp.lib.proceed', { warn: res.warning }))) {
+          rep.cancelled = true;
+          rep.message = T('ui.insp.lib.cancelled');
+          return rep;
+        }
+        res = HSchema.setPinCount(state, conn, target, { entry: entry, detach: false, wires: 'delete' });
+      }
+      if (!res.ok) {
+        rep.cancelled = true;
+        rep.message = res.warning || T('ui.insp.lib.pinFail');
+        return rep;
+      }
+      rep.resized = res.changed;
+    }
+
+    HLibrary.applyToConnector(conn, entry);
+    rep.applied = true;
+
+    /* conn.refDes ve entry.name KULLANICI/KATALOG VERİSİDİR; şablona girer. */
+    const bits = [T('ui.insp.lib.applied', { ref: conn.refDes, name: entry.name })];
+    if (rep.resized) bits.push(T('ui.insp.lib.resized', { from: from, to: target }));
+    if (plan && plan.ask) {
+      bits.push(T('ui.insp.lib.askPins', { list: plan.options.join(', ') }));
+    }
+    rep.message = bits.join('; ') + '.';
+    rep.needPinChoice = !!(plan && plan.ask);
+    return rep;
   }
 
   /* Bağ AYAKTA ama pin sayısı kayda uymuyor olabilir: kullanıcı kaydı
@@ -519,8 +665,9 @@
     const n = HSchema.signalPins(conn).length;
     const f = HConnectorFit.fitFor(entry, n);
     if (f.fit !== 'range' && f.fit !== 'unknown') return null;
-    return infoChip('Pin sayısı (' + n + '): ' + HConnectorFit.FIT_TR[f.fit] +
-      ' — ' + f.reason, 'warn');
+    /* FIT_TR ve f.reason core/connectorfit.js'ten hazır metindir. */
+    return infoChip(T('ui.insp.lib.fitChip',
+      { n: n, fit: HConnectorFit.FIT_TR[f.fit], reason: f.reason }), 'warn');
   }
 
   function libraryLinkRow(conn) {
@@ -531,11 +678,13 @@
     if (conn.libraryId) delete detachNotes[conn.id];
 
     if (entry) {
-      wrap.appendChild(infoChip('Bu konektör kütüphane kaydından geliyor: ' + entry.name +
-        (entry.custom ? '  (kullanıcı kaydı)' : '  (yerleşik kayıt)'), 'info'));
-      wrap.appendChild(miniButton('Kütüphanede Göster', () => {
+      wrap.appendChild(infoChip(T('ui.insp.lib.source', {
+        name: entry.name,
+        kind: T(entry.custom ? 'ui.insp.lib.kindUser' : 'ui.insp.lib.kindBuiltin')
+      }), 'info'));
+      wrap.appendChild(miniButton(T('ui.insp.lib.show'), () => {
         if (window.HApp && HApp.openLibrary) HApp.openLibrary('connectors', entry.id);
-      }, { title: 'Kütüphane yöneticisini bu kayıtta açar' }));
+      }, { title: T('ui.insp.lib.show.title') }));
       /* Uyum rozeti kaynak kaydın ve düğmenin ARDINDAN gelir: önce "bu kayıttan
          geliyor", sonra "ama pin sayısı kayıtta yazmıyor". Sıra bilinçli —
          tests/library-test.js kaynak kayıt satırı ile düğmenin arasına kod
@@ -556,120 +705,122 @@
      * başka bir bilgisayardan gelmiş olabilir. Sessiz kalmak yerine söylenir —
      * yoksa "kütüphaneden geldi" sanılan bir konektör aslında bağsızdır. */
     if (conn.libraryId) {
-      wrap.appendChild(infoChip('Bağlı kütüphane kaydı (' + conn.libraryId +
-        ') bu bilgisayarda bulunamadı. Aşağıdaki düğme konektörü yeniden kaydeder.', 'warn'));
+      wrap.appendChild(infoChip(T('ui.insp.lib.missing', { id: conn.libraryId }), 'warn'));
     }
 
-    wrap.appendChild(miniButton('＋ Bu Konektörü Kütüphaneye Ekle', () => {
+    wrap.appendChild(miniButton(T('ui.insp.lib.add'), () => {
       /* Ad ZORUNLU. Doğrulamanın kendisi HLibrary.addCustom içinde; burada
        * yalnızca gerekçe kullanıcıya Türkçe bildiriliyor. */
       const added = HLibrary.addCustom(connectorToLibraryEntry(conn));
       if (!added) {
-        toast('Konektörün "Adı / İşlevi" alanı boş; kütüphaneye eklenmedi.', 'warn');
+        toast(T('ui.insp.lib.noName'), 'warn');
         return;
       }
       conn.libraryId = added.id;
       onEdit('kutuphane-ekle');
       render();
-      toast('Kütüphaneye eklendi: ' + added.name);
-    }, { title: 'Konektörün mevcut alanlarından bir kütüphane kaydı üretir ve bu konektörü ona bağlar' }));
+      toast(T('ui.insp.lib.added', { name: added.name }));
+    }, { title: T('ui.insp.lib.add.title') }));
 
     wrap.appendChild(h('div', 'fld-hint',
-      'Kütüphaneden seçilmemiş konektörler yalnızca bu projede yaşar. Kaydettiğinizde ' +
-      'sembol, cinsiyet, yüz yerleşimi, aksesuar ve parça numarası bir sonraki projede ' +
-      'hazır gelir. Kayıt, konektörün ŞU ANKİ pin sayısını (' +
-      HSchema.signalPins(conn).length + ') tipik değer olarak taşır; parça numarasını ' +
-      'kaydetmeden ÖNCE girin.'));
+      T('ui.insp.lib.hint', { n: HSchema.signalPins(conn).length })));
     return wrap;
   }
 
   /* ================= Konektör ================= */
 
   function renderConnector(state, conn) {
-    box.appendChild(headerBar('Konektör', conn.refDes, () => {
+    box.appendChild(headerBar(T('ui.insp.kind.connector'), conn.refDes, () => {
       HSchema.removeEntity(state, 'connector', conn.id);
       clearSelection();
       onChange('sil');
     }));
 
     /* -- Kimlik -- */
-    const idn = section('Kimlik');
-    const libOpts = [{ id: '', tr: '— Kütüphaneden seç —' }].concat(
+    const idn = section(T('ui.insp.sec.identity'));
+    /* Kayıt adı ve üretici KATALOG VERİSİDİR; çevrilmez. */
+    const libOpts = [{ id: '', tr: T('ui.insp.opt.fromLibrary') }].concat(
       HLibrary.all().map((e) => ({ id: e.id, tr: e.name + (e.manufacturer ? '  |  ' + e.manufacturer : '') })));
-    idn.body.appendChild(field('Kütüphane Kaydı', selectInput(libOpts, conn.libraryId, (v) => {
-      HLibrary.applyToConnector(conn, HLibrary.findById(v));
+    idn.body.appendChild(field(T('ui.insp.f.libEntry'), selectInput(libOpts, conn.libraryId, (v) => {
+      /* Kayıt uygulanması artık PİN SAYISINI da ayarlar (gerekçesi
+         applyLibraryToConnector başlığında); işlem iptal edilirse panel
+         yeniden çizilir ve açılır liste eski kayda geri döner. */
+      const rep = applyLibraryToConnector(state, conn, v ? HLibrary.findById(v) : null);
+      if (rep.cancelled) { toast(rep.message, 'warn'); render(); return; }
       onChange('kutuphane');
-    }), 'Seçim; sembol, shell, numaralandırma ve varsayılan aksesuarları doldurur.'));
+      toast(rep.message, rep.needPinChoice ? 'warn' : null);
+    }), T('ui.insp.f.libEntry.hint')));
     idn.body.appendChild(libraryLinkRow(conn));
 
     idn.body.appendChild(row(
       refDesField(state, conn),
-      field('Adı / İşlevi', textInput(conn.name, (v) => { conn.name = v; onEdit('ad'); HDiagram.renderSvg(); }))
+      field(T('ui.insp.f.name'), textInput(conn.name, (v) => { conn.name = v; onEdit('ad'); HDiagram.renderSvg(); }))
     ));
-    idn.body.appendChild(field('Parça Numarası', textInput(conn.partNumber, (v) => { conn.partNumber = v; onEdit('pn'); HDiagram.renderSvg(); })));
-    idn.body.appendChild(field('EHSİM Stok No', textInput(conn.ehsimStockNo, (v) => { conn.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
+    idn.body.appendChild(field(T('ui.insp.f.partNumber'), textInput(conn.partNumber, (v) => { conn.partNumber = v; onEdit('pn'); HDiagram.renderSvg(); })));
+    idn.body.appendChild(field(T('ui.insp.f.stockNo'), textInput(conn.ehsimStockNo, (v) => { conn.ehsimStockNo = v; onEdit('ehsim-stok'); }), ehsimHint()));
     /* Kütle konektörün (buşon/backshell hariç) kendi ağırlığıdır. Kütüphane
      * kaydında değer varsa kayıt seçilince buraya kendiliğinden yazılır
      * (HLibrary.applyToConnector) — aynı parçayı her projede tartmak gerekmez. */
     idn.body.appendChild(massField(conn));
     idn.body.appendChild(row(
-      field('Üretici', textInput(conn.manufacturer, (v) => { conn.manufacturer = v; onEdit('uretici'); })),
-      field('Aile / Seri', textInput(conn.family, (v) => { conn.family = v; onEdit('aile'); }))
+      field(T('ui.insp.f.manufacturer'), textInput(conn.manufacturer, (v) => { conn.manufacturer = v; onEdit('uretici'); })),
+      field(T('ui.insp.f.family'), textInput(conn.family, (v) => { conn.family = v; onEdit('aile'); }))
     ));
     idn.body.appendChild(row(
-      field('Cinsiyet', selectInput(HSchema.GENDERS, conn.gender, (v) => {
+      field(T('ui.insp.f.gender'), selectInput(localOpts(HSchema.GENDERS), conn.gender, (v) => {
         conn.gender = v;
         conn.pins.forEach((p) => { if (!p.isShell) p.contactType = v === 'socket' ? 'socket' : 'pin'; });
         onChange('cinsiyet');
       })),
-      field('Montaj Tipi', selectInput(HSchema.MOUNT_TYPES, conn.mountType, (v) => { conn.mountType = v; onEdit('montaj'); }))
+      field(T('ui.insp.f.mountType'), selectInput(localOpts(HSchema.MOUNT_TYPES), conn.mountType, (v) => { conn.mountType = v; onEdit('montaj'); }))
     ));
-    idn.body.appendChild(field('Çizim Sembolü', selectInput(
-      Object.keys(HSymbols.SYMBOLS).filter((k) => HSymbols.SYMBOLS[k].group === 'Konektör')
+    /* Sembol ADLARI render/symbols.js'in kütüğünden gelir (çizim adı, veri). */
+    idn.body.appendChild(field(T('ui.insp.f.symbol'), selectInput(
+      Object.keys(HSymbols.SYMBOLS).filter((k) => HSymbols.SYMBOLS[k].group === T('ui.insp.x.connector'))
         .map((k) => ({ id: k, tr: HSymbols.SYMBOLS[k].label })),
       conn.symbol, (v) => { conn.symbol = v; onChange('sembol'); })));
     box.appendChild(idn);
 
     /* -- Gövde (Shell) -- */
-    const sh = section('Gövde / Shell', { badge: conn.shell.present ? 'VAR' : 'YOK' });
-    sh.body.appendChild(checkRow('Konektörde metal gövde (shell) var', conn.shell.present, (v) => {
+    const sh = section(T('ui.insp.sec.shell'), { badge: T(conn.shell.present ? 'ui.insp.badge.present' : 'ui.insp.badge.absent') });
+    sh.body.appendChild(checkRow(T('ui.insp.chk.shell'), conn.shell.present, (v) => {
       conn.shell.present = v;
       if (v) HSchema.attachShellPin(conn); else HSchema.detachShellPin(conn);
       onChange('shell');
     }));
     if (conn.shell.present) {
-      sh.body.appendChild(checkRow('Gövde bağlanabilir (ekran / şase topraklama noktası)', conn.shell.groundable, (v) => {
+      sh.body.appendChild(checkRow(T('ui.insp.chk.shellGnd'), conn.shell.groundable, (v) => {
         conn.shell.groundable = v; onEdit('shell-gnd');
       }));
       sh.body.appendChild(row(
-        field('Gövde Boyutu (Shell Size)', textInput(conn.shell.size, (v) => { conn.shell.size = v; onEdit('shell-size'); }, 'ör. 13')),
-        field('Anahtarlama (Keying)', textInput(conn.shell.keying, (v) => { conn.shell.keying = v; onEdit('keying'); }, 'N / A / B / C / D / E'))
+        field(T('ui.insp.f.shellSize'), textInput(conn.shell.size, (v) => { conn.shell.size = v; onEdit('shell-size'); }, T('ui.insp.ph.shellSize'))),
+        field(T('ui.insp.f.keying'), textInput(conn.shell.keying, (v) => { conn.shell.keying = v; onEdit('keying'); }, T('ui.insp.ph.keying')))
       ));
-      sh.body.appendChild(field('Gövde Stili', textInput(conn.shell.style, (v) => { conn.shell.style = v; onEdit('shell-style'); }, 'ör. MIL-DTL-38999 Seri III')));
+      sh.body.appendChild(field(T('ui.insp.f.shellStyle'), textInput(conn.shell.style, (v) => { conn.shell.style = v; onEdit('shell-style'); }, T('ui.insp.ph.shellStyle'))));
       sh.body.appendChild(row(
-        field('Malzeme', textInput(conn.shell.material, (v) => { conn.shell.material = v; onEdit('shell-mat'); }, 'Alüminyum / Kompozit')),
-        field('Kaplama', textInput(conn.shell.finish, (v) => { conn.shell.finish = v; onEdit('shell-fin'); }, 'Kadmiyum / Zn-Ni'))
+        field(T('ui.insp.f.material'), textInput(conn.shell.material, (v) => { conn.shell.material = v; onEdit('shell-mat'); }, T('ui.insp.ph.material'))),
+        field(T('ui.insp.f.finish'), textInput(conn.shell.finish, (v) => { conn.shell.finish = v; onEdit('shell-fin'); }, T('ui.insp.ph.finish')))
       ));
-      sh.body.appendChild(infoChip('Gövde, pin listesinde "SH" olarak yer alır; ekran kablolarını doğrudan buraya bağlayabilirsiniz.', 'info'));
+      sh.body.appendChild(infoChip(T('ui.insp.shell.chip'), 'info'));
     }
     box.appendChild(sh);
 
     /* -- Aksesuarlar -- */
-    const acc = section('Aksesuarlar', { collapsed: true, badge: accessoryCount(conn) ? String(accessoryCount(conn)) : '' });
+    const acc = section(T('ui.insp.sec.accessories'), { collapsed: true, badge: accessoryCount(conn) ? String(accessoryCount(conn)) : '' });
     const A = conn.accessories;
-    acc.body.appendChild(field('Buşon (Boot) Tipi', selectInput(HSchema.BOOT_TYPES, A.boot.type, (v) => { A.boot.type = v; onChange('boot'); })));
+    acc.body.appendChild(field(T('ui.insp.f.bootType'), selectInput(localOpts(HSchema.BOOT_TYPES), A.boot.type, (v) => { A.boot.type = v; onChange('boot'); })));
     if (A.boot.type !== 'none') {
       acc.body.appendChild(row(
-        field('Buşon Parça No', textInput(A.boot.partNumber, (v) => { A.boot.partNumber = v; onEdit('boot-pn'); })),
-        field('Buşon Boyu (mm)', numInput(A.boot.lengthMm, (v) => { A.boot.lengthMm = Number(v) || 0; onEdit('boot-len'); }))
+        field(T('ui.insp.f.bootPN'), textInput(A.boot.partNumber, (v) => { A.boot.partNumber = v; onEdit('boot-pn'); })),
+        field(T('ui.insp.f.bootLen'), numInput(A.boot.lengthMm, (v) => { A.boot.lengthMm = Number(v) || 0; onEdit('boot-len'); }))
       ));
-      acc.body.appendChild(field('Buşon EHSİM Stok No', textInput(A.boot.ehsimStockNo, (v) => { A.boot.ehsimStockNo = v; onEdit('boot-stok'); })));
+      acc.body.appendChild(field(T('ui.insp.f.bootStock'), textInput(A.boot.ehsimStockNo, (v) => { A.boot.ehsimStockNo = v; onEdit('boot-stok'); })));
       /* Aksesuar kütlesi core/mass.js tarafından ayrı kalem olarak okunuyordu
          ama girilecek yeri yoktu; buşon ve backshell demetin ağırlığında
          küçümsenecek kalemler değil. */
-      acc.body.appendChild(massField(A.boot, 'Buşon Kütlesi (g)'));
+      acc.body.appendChild(massField(A.boot, T('ui.insp.f.bootMass')));
     }
-    acc.body.appendChild(field('Backshell Tipi', selectInput(HSchema.BACKSHELL_TYPES, A.backshell.type, (v) => {
+    acc.body.appendChild(field(T('ui.insp.f.backshellType'), selectInput(localOpts(HSchema.BACKSHELL_TYPES), A.backshell.type, (v) => {
       A.backshell.type = v;
       const def = HSchema.BACKSHELL_TYPES.find((b) => b.id === v);
       A.backshell.emiBand = !!(def && def.emi);
@@ -678,69 +829,69 @@
     })));
     if (A.backshell.type !== 'none') {
       acc.body.appendChild(row(
-        field('Backshell Parça No', textInput(A.backshell.partNumber, (v) => { A.backshell.partNumber = v; onEdit('bs-pn'); })),
-        field('Backshell EHSİM Stok No', textInput(A.backshell.ehsimStockNo, (v) => { A.backshell.ehsimStockNo = v; onEdit('bs-stok'); }))
+        field(T('ui.insp.f.backshellPN'), textInput(A.backshell.partNumber, (v) => { A.backshell.partNumber = v; onEdit('bs-pn'); })),
+        field(T('ui.insp.f.backshellStock'), textInput(A.backshell.ehsimStockNo, (v) => { A.backshell.ehsimStockNo = v; onEdit('bs-stok'); }))
       ));
-      acc.body.appendChild(massField(A.backshell, 'Backshell Kütlesi (g)'));
-      acc.body.appendChild(checkRow('EMI bandı (band-strap ile ekran sonlandırma)', A.backshell.emiBand, (v) => { A.backshell.emiBand = v; onEdit('emi'); }));
-      acc.body.appendChild(checkRow('Gerilim azaltıcı (strain relief) kelepçesi', A.backshell.strainRelief, (v) => { A.backshell.strainRelief = v; onEdit('sr'); }));
+      acc.body.appendChild(massField(A.backshell, T('ui.insp.f.backshellMass')));
+      acc.body.appendChild(checkRow(T('ui.insp.chk.emiBand'), A.backshell.emiBand, (v) => { A.backshell.emiBand = v; onEdit('emi'); }));
+      acc.body.appendChild(checkRow(T('ui.insp.chk.strainRelief'), A.backshell.strainRelief, (v) => { A.backshell.strainRelief = v; onEdit('sr'); }));
     }
 
     acc.body.appendChild(h('div', 'insp-divider'));
-    acc.body.appendChild(checkRow('Toz kapağı (dust cover)', A.dustCover.present, (v) => { A.dustCover.present = v; onChange('dust'); }));
+    acc.body.appendChild(checkRow(T('ui.insp.chk.dustCover'), A.dustCover.present, (v) => { A.dustCover.present = v; onChange('dust'); }));
     if (A.dustCover.present) {
       acc.body.appendChild(row(
-        field('Toz Kapağı Parça No', textInput(A.dustCover.partNumber, (v) => { A.dustCover.partNumber = v; onEdit('dust-pn'); })),
-        field('', checkRow('Zincirli (lanyard)', A.dustCover.lanyard, (v) => { A.dustCover.lanyard = v; onEdit('lanyard'); }))
+        field(T('ui.insp.f.dustPN'), textInput(A.dustCover.partNumber, (v) => { A.dustCover.partNumber = v; onEdit('dust-pn'); })),
+        field('', checkRow(T('ui.insp.chk.lanyard'), A.dustCover.lanyard, (v) => { A.dustCover.lanyard = v; onEdit('lanyard'); }))
       ));
-      acc.body.appendChild(field('Toz Kapağı EHSİM Stok No', textInput(A.dustCover.ehsimStockNo, (v) => { A.dustCover.ehsimStockNo = v; onEdit('dust-stok'); })));
+      acc.body.appendChild(field(T('ui.insp.f.dustStock'), textInput(A.dustCover.ehsimStockNo, (v) => { A.dustCover.ehsimStockNo = v; onEdit('dust-stok'); })));
     }
-    acc.body.appendChild(checkRow('Kilit halkası / kaplin (lock ring)', A.lockRing.present, (v) => { A.lockRing.present = v; onChange('lock'); }));
+    acc.body.appendChild(checkRow(T('ui.insp.chk.lockRing'), A.lockRing.present, (v) => { A.lockRing.present = v; onChange('lock'); }));
     if (A.lockRing.present) {
       acc.body.appendChild(row(
-        field('Kilit Parça No', textInput(A.lockRing.partNumber, (v) => { A.lockRing.partNumber = v; onEdit('lock-pn'); })),
-        field('Kilit Tipi', textInput(A.lockRing.type, (v) => { A.lockRing.type = v; onEdit('lock-type'); }, 'bayonet / vidalı'))
+        field(T('ui.insp.f.lockPN'), textInput(A.lockRing.partNumber, (v) => { A.lockRing.partNumber = v; onEdit('lock-pn'); })),
+        field(T('ui.insp.f.lockType'), textInput(A.lockRing.type, (v) => { A.lockRing.type = v; onEdit('lock-type'); }, T('ui.insp.ph.lockType')))
       ));
-      acc.body.appendChild(field('Kilit Halkası EHSİM Stok No', textInput(A.lockRing.ehsimStockNo, (v) => { A.lockRing.ehsimStockNo = v; onEdit('lock-stok'); })));
+      acc.body.appendChild(field(T('ui.insp.f.lockStock'), textInput(A.lockRing.ehsimStockNo, (v) => { A.lockRing.ehsimStockNo = v; onEdit('lock-stok'); })));
     }
-    acc.body.appendChild(checkRow('Panel somunu (jam nut)', A.jamNut.present, (v) => { A.jamNut.present = v; onChange('jamnut'); }));
+    acc.body.appendChild(checkRow(T('ui.insp.chk.jamNut'), A.jamNut.present, (v) => { A.jamNut.present = v; onChange('jamnut'); }));
     if (A.jamNut.present) {
       acc.body.appendChild(row(
-        field('Jam Nut Parça No', textInput(A.jamNut.partNumber, (v) => { A.jamNut.partNumber = v; onEdit('jn-pn'); })),
-        field('Jam Nut EHSİM Stok No', textInput(A.jamNut.ehsimStockNo, (v) => { A.jamNut.ehsimStockNo = v; onEdit('jn-stok'); }))
+        field(T('ui.insp.f.jamPN'), textInput(A.jamNut.partNumber, (v) => { A.jamNut.partNumber = v; onEdit('jn-pn'); })),
+        field(T('ui.insp.f.jamStock'), textInput(A.jamNut.ehsimStockNo, (v) => { A.jamNut.ehsimStockNo = v; onEdit('jn-stok'); }))
       ));
     }
-    acc.body.appendChild(checkRow('Sızdırmazlık lastiği (grommet)', A.grommet.present, (v) => { A.grommet.present = v; onChange('grommet'); }));
+    acc.body.appendChild(checkRow(T('ui.insp.chk.grommet'), A.grommet.present, (v) => { A.grommet.present = v; onChange('grommet'); }));
     if (A.grommet.present) {
       acc.body.appendChild(row(
-        field('Grommet Parça No', textInput(A.grommet.partNumber, (v) => { A.grommet.partNumber = v; onEdit('gr-pn'); })),
-        field('Grommet EHSİM Stok No', textInput(A.grommet.ehsimStockNo, (v) => { A.grommet.ehsimStockNo = v; onEdit('gr-stok'); }))
+        field(T('ui.insp.f.grommetPN'), textInput(A.grommet.partNumber, (v) => { A.grommet.partNumber = v; onEdit('gr-pn'); })),
+        field(T('ui.insp.f.grommetStock'), textInput(A.grommet.ehsimStockNo, (v) => { A.grommet.ehsimStockNo = v; onEdit('gr-stok'); }))
       ));
     }
 
     acc.body.appendChild(h('div', 'insp-divider'));
     const emptyCav = Math.max(0, HSchema.signalPins(conn).length - usedPinCount(state, conn));
     acc.body.appendChild(row(
-      field('Boş Kavite Tıpası (Sealing Plug) P/N', textInput(A.sealingPlug.partNumber, (v) => { A.sealingPlug.partNumber = v; onEdit('sp-pn'); })),
-      field('Tıpa Adedi', numInput(A.sealingPlug.qty, (v) => { A.sealingPlug.qty = Number(v) || 0; onEdit('sp-qty'); }))
+      field(T('ui.insp.f.plugPN'), textInput(A.sealingPlug.partNumber, (v) => { A.sealingPlug.partNumber = v; onEdit('sp-pn'); })),
+      field(T('ui.insp.f.plugQty'), numInput(A.sealingPlug.qty, (v) => { A.sealingPlug.qty = Number(v) || 0; onEdit('sp-qty'); }))
     ));
-    acc.body.appendChild(field('Kavite Tıpası EHSİM Stok No', textInput(A.sealingPlug.ehsimStockNo, (v) => { A.sealingPlug.ehsimStockNo = v; onEdit('sp-stok'); })));
+    acc.body.appendChild(field(T('ui.insp.f.plugStock'), textInput(A.sealingPlug.ehsimStockNo, (v) => { A.sealingPlug.ehsimStockNo = v; onEdit('sp-stok'); })));
     if (emptyCav > 0) {
-      const b = h('button', 'mini-btn', 'Boş kavite sayısından doldur (' + emptyCav + ')');
+      const b = h('button', 'mini-btn', T('ui.insp.plug.fill', { n: emptyCav }));
       b.type = 'button';
       b.addEventListener('click', () => { A.sealingPlug.qty = emptyCav; onChange('sp-auto'); });
       acc.body.appendChild(b);
     }
-    acc.body.appendChild(field('Konektör Etiketi (Marker) Metni', textInput(A.label.text, (v) => { A.label.text = v; onEdit('mark'); })));
+    acc.body.appendChild(field(T('ui.insp.f.markerText'), textInput(A.label.text, (v) => { A.label.text = v; onEdit('mark'); })));
     box.appendChild(acc);
 
     /* -- İmalat ölçüleri -- */
-    const mfg = section('İmalat Ölçüleri', { collapsed: true });
+    const mfg = section(T('ui.insp.sec.mfg'), { collapsed: true });
     mfg.body.appendChild(row(
-      field('Dal Mesafesi (mm)', numInput(conn.breakoutMm, (v) => { conn.breakoutMm = Number(v) || 0; onEdit('breakout'); })),
-      field('Soyma Boyu (mm)', numInput(conn.stripLengthMm, (v) => { conn.stripLengthMm = Number(v) || 0; onEdit('strip'); }))
+      field(T('ui.insp.f.breakout'), numInput(conn.breakoutMm, (v) => { conn.breakoutMm = Number(v) || 0; onEdit('breakout'); })),
+      field(T('ui.insp.f.strip'), numInput(conn.stripLengthMm, (v) => { conn.stripLengthMm = Number(v) || 0; onEdit('strip'); }))
     ));
-    mfg.body.appendChild(field('Yüz Diyagramı Görünüş Yönü', selectInput(HSchema.VIEW_SIDES, conn.faceView, (v) => { conn.faceView = v; onChange('faceview'); })));
+    mfg.body.appendChild(field(T('ui.insp.f.faceViewSide'), selectInput(localOpts(HSchema.VIEW_SIDES), conn.faceView, (v) => { conn.faceView = v; onChange('faceview'); })));
     box.appendChild(mfg);
 
     /* -- Numaralandırma -- */
@@ -758,22 +909,25 @@
   let focusPinId = null;
 
   function buildFaceSection(state, conn) {
-    const sec = section('Konektör Yüzü', {
-      badge: conn.faceView === 'rear' ? 'LEHİM' : 'KONTAKT'
+    const sec = section(T('ui.insp.sec.face'), {
+      badge: T(conn.faceView === 'rear' ? 'ui.insp.badge.solder' : 'ui.insp.badge.contact')
     });
 
-    sec.body.appendChild(field('Yüz Yerleşimi', selectInput(HFace.LAYOUTS, conn.faceLayout, (v) => {
+    sec.body.appendChild(field(T('ui.insp.f.faceLayout'), selectInput(localOpts(HFace.LAYOUTS), conn.faceLayout, (v) => {
       conn.faceLayout = v; onChange('face-layout');
     })));
 
     /* Görünüş yönü — iki durumlu düğme çifti */
     const viewWrap = h('div', 'fld');
-    viewWrap.appendChild(h('label', null, 'Görünüş Yönü'));
+    viewWrap.appendChild(h('label', null, T('ui.insp.f.viewSide')));
     const grp = h('div', 'tbtn-group face-view-group');
     HSchema.VIEW_SIDES.forEach((vs) => {
-      const b = h('button', 'tbtn' + (conn.faceView === vs.id ? ' on' : ''), vs.tr.split(' (')[0]);
+      /* Görünüş adı çekirdekten dilli okunur; parantezli açıklama düğmeye
+         sığmadığı için kırpılır ama ipucunda tam hâliyle durur. */
+      const label = labelIn(HSchema.VIEW_SIDES, vs.id);
+      const b = h('button', 'tbtn' + (conn.faceView === vs.id ? ' on' : ''), label.split(' (')[0]);
       b.type = 'button';
-      b.title = vs.tr;
+      b.title = label;
       b.addEventListener('click', () => { conn.faceView = vs.id; onChange('face-view'); });
       grp.appendChild(b);
     });
@@ -805,9 +959,7 @@
     });
 
     sec.body.appendChild(h('div', 'fld-hint',
-      conn.faceView === 'rear'
-        ? 'Lehim tarafı görünüşü kontakt tarafının yatay aynasıdır; pin numaraları değişmez. Kabloları bu yönden takarken sağ–sol karışıklığına dikkat edin.'
-        : 'Kontakt tarafı görünüşü, konektöre eşleşme yüzünden bakışı gösterir. Kablolama lehim tarafından yapılıyorsa görünüşü değiştirin.'));
+      T(conn.faceView === 'rear' ? 'ui.insp.face.rearHint' : 'ui.insp.face.frontHint')));
 
     return sec;
   }
@@ -817,36 +969,37 @@
   function buildNumberingSection(state, conn) {
     const N = conn.numbering;
     const sig = HSchema.signalPins(conn);
-    const schemeLabel = HSchema.labelOf(HNumbering.SCHEMES, N.scheme).split(' (')[0].split(' —')[0];
-    const sec = section('Pin Numaralandırma', { collapsed: true, badge: schemeLabel });
+    /* Şema adı core/numbering.js kütüğünden dilli okunur. */
+    const schemeLabel = labelIn(HNumbering.SCHEMES, N.scheme).split(' (')[0].split(' —')[0];
+    const sec = section(T('ui.insp.sec.numbering'), { collapsed: true, badge: schemeLabel });
 
-    sec.body.appendChild(field('Numaralandırma Şeması', selectInput(HNumbering.SCHEMES, N.scheme, (v) => {
+    sec.body.appendChild(field(T('ui.insp.f.scheme'), selectInput(localOpts(HNumbering.SCHEMES), N.scheme, (v) => {
       N.scheme = v;
       if (v === 'custom' && !N.customLabels.length) N.customLabels = HNumbering.captureCustom(conn);
       onChange('num-sema');
     })));
 
     if (N.scheme === 'custom') {
-      sec.body.appendChild(field('Etiket Listesi (virgül veya satır ile ayırın)',
+      sec.body.appendChild(field(T('ui.insp.f.customLabels'),
         textArea(N.customLabels.join(', '), (v) => {
           N.customLabels = v.split(/[,\n;]/).map((x) => x.trim()).filter((x) => x !== '');
           onEdit('num-liste');
-        }), sig.length + ' kavite için ' + N.customLabels.length + ' etiket girildi.'));
+        }), T('ui.insp.num.customHint', { cav: sig.length, n: N.customLabels.length })));
     } else {
       sec.body.appendChild(row(
-        field('Başlangıç', numInput(N.start, (v) => { N.start = Number(v) || 1; onEdit('num-start'); }, { min: 1 })),
-        field('Ön Ek', textInput(N.prefix, (v) => { N.prefix = v; onEdit('num-prefix'); }, 'ör. P'))
+        field(T('ui.insp.f.start'), numInput(N.start, (v) => { N.start = Number(v) || 1; onEdit('num-start'); }, { min: 1 })),
+        field(T('ui.insp.f.prefix'), textInput(N.prefix, (v) => { N.prefix = v; onEdit('num-prefix'); }, T('ui.insp.ph.prefix')))
       ));
       sec.body.appendChild(row(
-        field('Son Ek', textInput(N.suffix, (v) => { N.suffix = v; onEdit('num-suffix'); })),
+        field(T('ui.insp.f.suffix'), textInput(N.suffix, (v) => { N.suffix = v; onEdit('num-suffix'); })),
         N.scheme === 'rowAlpha'
-          ? field('Sıra Uzunluğu', numInput(N.rowSize, (v) => { N.rowSize = Number(v) || 10; onEdit('num-rowsize'); }, { min: 1 }))
-          : field('Sıralama', selectInput(HNumbering.ORDERS, N.order, (v) => { N.order = v; onEdit('num-order'); }))
+          ? field(T('ui.insp.f.rowSize'), numInput(N.rowSize, (v) => { N.rowSize = Number(v) || 10; onEdit('num-rowsize'); }, { min: 1 }))
+          : field(T('ui.insp.f.order'), selectInput(localOpts(HNumbering.ORDERS), N.order, (v) => { N.order = v; onEdit('num-order'); }))
       ));
       if (N.scheme === 'rowAlpha') {
-        sec.body.appendChild(field('Sıralama', selectInput(HNumbering.ORDERS, N.order, (v) => { N.order = v; onEdit('num-order'); })));
+        sec.body.appendChild(field(T('ui.insp.f.order'), selectInput(localOpts(HNumbering.ORDERS), N.order, (v) => { N.order = v; onEdit('num-order'); })));
       }
-      sec.body.appendChild(checkRow('Ters sırada numaralandır', N.reverse, (v) => { N.reverse = v; onEdit('num-reverse'); }));
+      sec.body.appendChild(checkRow(T('ui.insp.chk.reverse'), N.reverse, (v) => { N.reverse = v; onEdit('num-reverse'); }));
     }
 
     /* Önizleme */
@@ -866,25 +1019,25 @@
         used += n;
       });
       if (sig.length - used > 0) {
-        parts.push('Diğer: ' + HNumbering.generate(sig.length - used, previewOpts).slice(0, 4).join(', ') +
+        parts.push(T('ui.insp.num.other') + ': ' + HNumbering.generate(sig.length - used, previewOpts).slice(0, 4).join(', ') +
           (sig.length - used > 4 ? ' …' : ''));
       }
       previewText = parts.join('   |   ');
     } else {
       previewText = HNumbering.preview(previewOpts, Math.min(sig.length, 10)) + (sig.length > 10 ? ' …' : '');
     }
-    sec.body.appendChild(infoChip('Önizleme: ' + previewText, 'computed'));
+    sec.body.appendChild(infoChip(T('ui.insp.num.preview', { text: previewText }), 'computed'));
 
-    const applyBtn = h('button', 'mini-btn', '⟳ Şemayı Pinlere Uygula');
+    const applyBtn = h('button', 'mini-btn', T('ui.insp.num.apply'));
     applyBtn.type = 'button';
-    applyBtn.title = 'Elle girilmiş pin etiketlerinin üzerine yazar.';
+    applyBtn.title = T('ui.insp.num.apply.title');
     applyBtn.addEventListener('click', () => {
       const res = HNumbering.applyToConnector(conn);
       onChange('num-uygula');
       if (window.HApp) {
         HApp.toast(res.duplicates.length
-          ? 'Uygulandı — dikkat: çakışan etiket var (' + res.duplicates.join(', ') + ')'
-          : 'Pin numaraları yeniden üretildi.', res.duplicates.length ? 'warn' : null);
+          ? T('ui.insp.num.appliedDup', { list: res.duplicates.join(', ') })
+          : T('ui.insp.num.applied'), res.duplicates.length ? 'warn' : null);
       }
     });
     sec.body.appendChild(applyBtn);
@@ -892,28 +1045,26 @@
     /* Çakışma uyarısı */
     const val = HNumbering.validate(conn);
     if (val.duplicates.length) {
-      sec.body.appendChild(infoChip('Çakışan pin etiketi: ' + val.duplicates.join(', '), 'warn'));
+      sec.body.appendChild(infoChip(T('ui.insp.num.dup', { list: val.duplicates.join(', ') }), 'warn'));
     }
     if (val.empties.length) {
-      sec.body.appendChild(infoChip(val.empties.length + ' pinin etiketi boş.', 'warn'));
+      sec.body.appendChild(infoChip(T('ui.insp.num.empties', { n: val.empties.length }), 'warn'));
     }
 
     /* -- Gruplar -- */
     sec.body.appendChild(h('div', 'insp-divider'));
     const gLabel = h('div', 'fld');
-    gLabel.appendChild(h('label', null, 'Kavite Grupları (karışık kontak boyutu için)'));
+    gLabel.appendChild(h('label', null, T('ui.insp.f.cavityGroups')));
     sec.body.appendChild(gLabel);
 
     if (!(N.groups || []).length) {
-      sec.body.appendChild(h('div', 'fld-hint',
-        'Grup tanımlanmadı — tüm kaviteler yukarıdaki şemayı kullanır. ' +
-        'Örnek: ilk 4 kavite güç (size 16), kalanlar sinyal (size 22).'));
+      sec.body.appendChild(h('div', 'fld-hint', T('ui.insp.num.noGroups')));
     }
 
     (N.groups || []).forEach((g, gi) => {
       const gw = h('div', 'group-card');
       const head = h('div', 'group-card-head');
-      head.appendChild(h('span', null, 'Grup ' + (gi + 1)));
+      head.appendChild(h('span', null, T('ui.insp.num.groupN', { n: gi + 1 })));
       const del = h('button', 'row-del-btn', '✕');
       del.type = 'button';
       del.addEventListener('click', () => {
@@ -924,23 +1075,24 @@
       gw.appendChild(head);
 
       gw.appendChild(row(
-        field('Grup Adı', textInput(g.name, (v) => { g.name = v; onEdit('grup-ad'); }, 'ör. Güç')),
-        field('Kavite Adedi', numInput(g.count, (v) => { g.count = Number(v) || 0; onEdit('grup-adet'); }, { min: 0 }))
+        field(T('ui.insp.f.groupName'), textInput(g.name, (v) => { g.name = v; onEdit('grup-ad'); }, T('ui.insp.ph.groupName'))),
+        field(T('ui.insp.f.groupCount'), numInput(g.count, (v) => { g.count = Number(v) || 0; onEdit('grup-adet'); }, { min: 0 }))
       ));
       gw.appendChild(row(
-        field('Şema', selectInput(HNumbering.SCHEMES.filter((s) => s.id !== 'custom'), g.scheme, (v) => { g.scheme = v; onEdit('grup-sema'); })),
-        field('Başlangıç', numInput(g.start, (v) => { g.start = Number(v) || 1; onEdit('grup-start'); }, { min: 1 }))
+        field(T('ui.insp.f.groupScheme'), selectInput(
+          localOpts(HNumbering.SCHEMES).filter((s) => s.id !== 'custom'), g.scheme, (v) => { g.scheme = v; onEdit('grup-sema'); })),
+        field(T('ui.insp.f.start'), numInput(g.start, (v) => { g.start = Number(v) || 1; onEdit('grup-start'); }, { min: 1 }))
       ));
       gw.appendChild(row(
-        field('Ön Ek', textInput(g.prefix, (v) => { g.prefix = v; onEdit('grup-prefix'); })),
-        field('Kontak Boyutu', selectInput(
-          [{ id: '', tr: '— seçilmedi —' }].concat(HContacts.CONTACTS.map((c) => ({ id: c.size, tr: c.size + '  (' + HContacts.awgRangeLabel(c.size) + ')' }))),
+        field(T('ui.insp.f.prefix'), textInput(g.prefix, (v) => { g.prefix = v; onEdit('grup-prefix'); })),
+        field(T('ui.insp.f.contactSize'), selectInput(
+          [{ id: '', tr: T('ui.insp.opt.unselected') }].concat(HContacts.CONTACTS.map((c) => ({ id: c.size, tr: c.size + '  (' + HContacts.awgRangeLabel(c.size) + ')' }))),
           g.contactSize, (v) => { g.contactSize = v; onEdit('grup-kontak'); }))
       ));
       sec.body.appendChild(gw);
     });
 
-    const addG = h('button', 'mini-btn', '＋ Kavite Grubu Ekle');
+    const addG = h('button', 'mini-btn', T('ui.insp.num.addGroup'));
     addG.type = 'button';
     addG.addEventListener('click', () => {
       if (!N.groups) N.groups = [];
@@ -950,8 +1102,10 @@
       /* Sonraki grup, aynı şemada kaldığı sürece numaralandırmayı kaldığı
          yerden sürdürür; aksi halde etiketler çakışır. */
       const scheme = isFirst ? 'alphaMil' : N.scheme;
+      /* Grup ADI PROJEYE yazılır; arayüz dili değişince projedeki veri
+         değişmemeli, bu yüzden başlangıç adı ÇEVRİLMEZ (kullanıcı verisi). */
       N.groups.push(HNumbering.makeGroup({
-        name: isFirst ? 'Güç' : (N.groups.length === 1 ? 'Sinyal' : 'Grup ' + (N.groups.length + 1)),
+        name: isFirst ? T('ui.insp.x.power') : (N.groups.length === 1 ? 'Sinyal' : 'Grup ' + (N.groups.length + 1)),
         count: isFirst ? Math.min(4, sig.length) : remaining,
         scheme: scheme,
         start: isFirst ? 1 : used + 1,
@@ -1003,22 +1157,50 @@
       step: 1
     });
 
-    let hint = 'Gövde (SH) bu sayıya dahil değildir.';
-    if (lim.snap && lim.snap.length) hint += ' Kaydın standart kavite sayıları: ' + lim.snap.join(', ') + '.';
+    /* lim.reason core/connectorfit.js'ten hazır metindir. */
+    let hint = T('ui.insp.pin.hintBase');
+    if (lim.snap && lim.snap.length) hint += T('ui.insp.pin.hintSnap', { list: lim.snap.join(', ') });
     if (lim.reason) hint += ' ' + lim.reason;
 
-    const node = field('Pin Sayısı', inp, hint);
+    const node = field(T('ui.insp.f.pinCount'), inp, hint);
 
     if (lim.fixed) {
       inp.disabled = true;
       inp.title = lim.reason;
-      node.appendChild(infoChip('🔒 ' + lim.reason, 'warn'));
-      node.appendChild(miniButton('Bağı Kopar ve Pin Sayısını Serbest Bırak', () => {
+      node.appendChild(infoChip(T('ui.insp.pin.locked', { reason: lim.reason }), 'warn'));
+      node.appendChild(miniButton(T('ui.insp.pin.detach'), () => {
         const res = HSchema.setPinCount(state, conn, sig.length, { detach: true, entry: entry });
         afterPinCount(conn, res);
         onChange('pin-sayisi-serbest');
         render();
-      }, { title: 'Kütüphane bağını koparır; kayıttan gelen parça numarası ve kabuk bilgisi temizlenir.' }));
+      }, { title: T('ui.insp.pin.detach.title') }));
+    }
+
+    /* ---- "Hangi kavite sayısı?" — kayıt SORDUĞUNDA ----
+     *
+     * Kayıt birden çok kavite sayısı tanıyor (D38999: 3, 6, 8, 10, 13…) ve
+     * konektörün şu anki sayısı o listede yok. HConnectorFit.applyPlan bu
+     * durumda bilerek KARAR VERMEZ; soru burada, kullanıcının önünde durur.
+     *
+     * NEDEN AÇILIR PENCERE (prompt) DEĞİL: soru kaydın uygulandığı ANDA
+     * sorulsaydı ve kullanıcı kapatsaydı iz kalmazdı. Buradaki düğmeler panel
+     * her çizildiğinde DURUMDAN hesaplanır; sayı listeye uyana kadar görünür
+     * kalır ve hiçbir yerde saklı bir "beklemede" durumu tutulmaz.
+     *
+     * Düğmeler pin sayısını applyPinCount üzerinden değiştirir — yani veri
+     * kaybı kapısı bu yoldan da geçerlidir. */
+    if (lim.snap && lim.snap.length > 1 && lim.snap.indexOf(sig.length) < 0) {
+      node.appendChild(infoChip(T('ui.insp.pin.askWhich',
+        { list: lim.snap.join(', '), n: sig.length }), 'warn'));
+      const grp = h('div', 'tbtn-group');
+      lim.snap.forEach((n) => {
+        const b = h('button', 'tbtn', String(n));
+        b.type = 'button';
+        b.title = T('ui.insp.pin.makeN', { n: n });
+        b.addEventListener('click', () => applyPinCount(state, conn, n, inp));
+        grp.appendChild(b);
+      });
+      node.appendChild(grp);
     }
     return node;
   }
@@ -1050,7 +1232,7 @@
       res = HSchema.setPinCount(state, conn, want, { wires: 'delete' });
     }
     if (!res.ok) {
-      toast(res.warning || 'Pin sayısı değiştirilemedi.', 'warn');
+      toast(res.warning || T('ui.insp.pin.changeFail'), 'warn');
       inp.value = cur;
       return;
     }
@@ -1077,24 +1259,141 @@
    * geldiğinde libraryLinkRow onu kendisi düşürür. */
   function afterPinCount(conn, res) {
     if (!res || !res.detached) return;
+    /* Alan ADLARI çekirdekten (res.clearedFields[].tr) gelir. */
     const names = (res.clearedFields || []).map((f) => f.tr);
-    detachNotes[conn.id] = 'Pin sayısı ' + res.from + ' → ' + res.to +
-      ' olduğu için bu konektör artık seçtiğiniz kütüphane kaydı değildir; bağ KOPTU' +
-      (names.length ? ' ve şu alanlar temizlendi: ' + names.join(', ') + '.' : '.') +
-      ' Yeni parça numarasını girip aşağıdaki düğmeyle kütüphaneye kaydedebilirsiniz.';
-    toast('Kütüphane bağı koptu' + (names.length ? '; temizlenen alanlar: ' + names.join(', ') : '') + '.', 'warn');
+    detachNotes[conn.id] = T('ui.insp.pin.detachNote', {
+      from: res.from, to: res.to,
+      fields: names.length ? T('ui.insp.pin.detachFields', { list: names.join(', ') }) : '.'
+    });
+    toast(T('ui.insp.pin.detachToast', {
+      fields: names.length ? T('ui.insp.pin.detachToastFields', { list: names.join(', ') }) : ''
+    }), 'warn');
+  }
+
+  /* ================= Pin adlarını YAPIŞTIRARAK doldurma =================
+   *
+   * SORUN
+   *   61 kaviteli bir konektörün sinyal adlarını tek tek yazmak, arayüzde
+   *   61 ayrı tıklama + yazma demektir. Bilgi zaten Excel'de bir sütun hâlinde
+   *   duruyor; kopyalanabilmesi gerekir.
+   *
+   * NEDEN ÖNİZLEME + ONAY, DOĞRUDAN UYGULAMA DEĞİL
+   *   Yapıştırma, tek bir hamlede 61 alanı değiştirebilen TEK işlemdir.
+   *   Geri alınabilir olması onu görünür yapmaz: kullanıcı neyin ezildiğini
+   *   fark etmezse geri de almaz. Bu yüzden onay kutusu ne yazılacağını, kaç
+   *   satırın fazla/eksik olduğunu ve HANGİ pinlerin mevcut adının EZİLECEĞİNİ
+   *   tek tek söyler.
+   *
+   * HEDEF ALAN SEÇİLEBİLİR — VARSAYILAN "SİNYAL ADI"
+   *   "Pin adı" iki ayrı sütun olabilir: kavitenin ETİKETİ (1, 2, A, B…) ya da
+   *   o kaviteye giden SİNYALİN adı (ADC1_GND…). Etiketler zaten
+   *   numaralandırma şemasından üretiliyor (core/numbering.js) ve elle
+   *   girilmesi istisnadır; asıl elle doldurulan sütun sinyal adıdır. Bu yüzden
+   *   varsayılan odur. Ama seçenek KAPATILMADI: üreticinin kendi kavite düzeni
+   *   (atlanan harfler, bölünmüş bloklar) bir şemadan üretilemez ve o listenin
+   *   de yapıştırılabilmesi gerekir. Hangi sütuna yazılacağı onay metninde de
+   *   yazar — yanlış sütuna 61 ad yazmak, doğru sütunu boş bırakmaktan kötüdür.
+   */
+  function buildPinPasteBlock(state, conn) {
+    const wrap = h('div', 'pin-paste-box');
+    const open = pasteOpenFor === conn.id;
+
+    wrap.appendChild(miniButton(T(open ? 'ui.insp.paste.open' : 'ui.insp.paste.closed'), () => {
+      pasteOpenFor = open ? null : conn.id;
+      if (!open) { pasteText = ''; }
+      render();
+    }, { title: T('ui.insp.paste.title') }));
+    if (!open) return wrap;
+
+    wrap.appendChild(field(T('ui.insp.paste.target'), selectInput([
+      { id: 'signal', tr: T('ui.insp.paste.optSignal') },
+      { id: 'num', tr: T('ui.insp.paste.optNum') }
+    ], pasteField, (v) => { pasteField = v; render(); }),
+    T('ui.insp.paste.targetHint')));
+
+    const ta = textArea(pasteText, (v) => { pasteText = v; }, T('ui.insp.paste.ph'));
+    wrap.appendChild(field(T('ui.insp.paste.list'), ta));
+
+    wrap.appendChild(h('div', 'fld-hint',
+      T('ui.insp.paste.hint', { n: HSchema.signalPins(conn).length })));
+
+    /* Canlı önizleme: onaydan önce de görünür. Onay metni ile AYNI kaynaktan
+       (HConnectorFit.pinPastePlan) gelir; ikisi ayrışamaz. */
+    const plan = window.HConnectorFit && HConnectorFit.pinPastePlan
+      ? HConnectorFit.pinPastePlan(conn, pasteText, { field: pasteField })
+      : null;
+    if (plan && plan.ok) {
+      /* plan.summary çekirdekten hazır metindir; pin adları kullanıcı verisi. */
+      wrap.appendChild(infoChip(T('ui.insp.paste.preview', { summary: plan.summary }),
+        plan.overwrites.length ? 'warn' : 'computed'));
+      if (plan.overwrites.length) {
+        wrap.appendChild(infoChip(T('ui.insp.paste.overwrites', {
+          list: plan.overwrites.map((o) => o.num + ' "' + o.from + '" → "' + o.to + '"').join(' · ')
+        }), 'warn'));
+      }
+    } else if (pasteText.trim() !== '' && plan) {
+      wrap.appendChild(infoChip(plan.warning || T('ui.insp.paste.noPreview'), 'warn'));
+    }
+
+    wrap.appendChild(miniButton(T('ui.insp.paste.apply'), () => {
+      const p = window.HConnectorFit && HConnectorFit.pinPastePlan
+        ? HConnectorFit.pinPastePlan(conn, pasteText, { field: pasteField })
+        : null;
+      if (!p || !p.ok) { toast((p && p.warning) || T('ui.insp.paste.noRows'), 'warn'); return; }
+      if (!p.writes) {
+        toast(T('ui.insp.paste.nothing', { summary: p.summary }), 'warn');
+        return;
+      }
+      const what = T(p.field === 'num' ? 'ui.insp.paste.colNum' : 'ui.insp.paste.colSignal');
+      if (!window.confirm(T('ui.insp.paste.confirm',
+        { ref: conn.refDes, what: what, summary: p.summary }))) return;
+
+      const n = applyPinPaste(conn, p);
+      /* onChange BİR KEZ: 61 pinin tamamı TEK anlık görüntüye girer ve TEK
+         Ctrl+Z hepsini birlikte geri getirir (bkz. core/history.js commit). */
+      onChange('pin-yapistir');
+      pasteOpenFor = null;
+      pasteText = '';
+      toast(T('ui.insp.paste.done', {
+        n: n,
+        what: T(p.field === 'num' ? 'ui.insp.paste.doneNum' : 'ui.insp.paste.doneSignal'),
+        skips: p.skips ? T('ui.insp.paste.skips', { n: p.skips }) : '',
+        extra: p.extraRows ? T('ui.insp.paste.extra', { n: p.extraRows }) : '',
+        untouched: p.untouchedPins ? T('ui.insp.paste.untouched', { n: p.untouchedPins }) : ''
+      }), (p.extraRows || p.untouchedPins) ? 'warn' : null);
+    }, { title: T('ui.insp.paste.apply.title') }));
+
+    return wrap;
+  }
+
+  /* Yapıştırma planını UYGULAR. Plan dışında hiçbir pine dokunmaz; 'skip' ve
+     'same' işaretli hedefler ATLANIR (boş satır boşaltma değildir).
+     onChange ÇAĞIRMAZ — çağıran taraf tek anlık görüntü alır. */
+  function applyPinPaste(conn, plan) {
+    if (!conn || !plan || !plan.ok) return 0;
+    let n = 0;
+    const byId = {};
+    conn.pins.forEach((p) => { byId[p.id] = p; });
+    plan.targets.forEach((t) => {
+      if (t.action !== 'write') return;
+      const p = byId[t.pinId];
+      if (!p) return;
+      p[plan.field] = t.next;
+      n++;
+    });
+    return n;
   }
 
   function buildPinSection(state, conn) {
     const sig = HSchema.signalPins(conn);
-    const sec = section('Pinler', { badge: String(sig.length) + (conn.shell.present ? ' + SH' : '') });
+    const sec = section(T('ui.insp.sec.pins'), { badge: String(sig.length) + (conn.shell.present ? ' + SH' : '') });
 
     sec.body.appendChild(pinCountField(state, conn, sig));
 
     /* Toplu kontak doldurma */
-    const fillBtn = h('button', 'mini-btn', '⟳ Kontakları Bağlı Kablo AWG\'sinden Doldur');
+    const fillBtn = h('button', 'mini-btn', T('ui.insp.pin.fill'));
     fillBtn.type = 'button';
-    fillBtn.title = 'Her pine bağlı kablonun AWG değerine göre kontak boyutu, parça no ve kıvırma aleti önerilir.';
+    fillBtn.title = T('ui.insp.pin.fill.title');
     fillBtn.addEventListener('click', () => {
       let n = 0;
       sig.forEach((p) => {
@@ -1108,14 +1407,15 @@
         n++;
       });
       onChange('kontak-doldur');
-      if (window.HApp) HApp.toast(n ? n + ' pinin kontak bilgisi dolduruldu.' : 'Bağlı kablosu olan pin bulunamadı.', n ? null : 'warn');
+      if (window.HApp) HApp.toast(n ? T('ui.insp.pin.filled', { n: n }) : T('ui.insp.pin.noWired'), n ? null : 'warn');
     });
     sec.body.appendChild(fillBtn);
+    sec.body.appendChild(buildPinPasteBlock(state, conn));
 
     const table = document.createElement('table');
     table.className = 'pin-table pin-table-wide';
     const thead = document.createElement('tr');
-    ['Pin', 'Sinyal Adı', 'Kontak', ''].forEach((t) => {
+    [T('ui.insp.pin.col.pin'), T('ui.insp.pin.col.signal'), T('ui.insp.pin.col.contact'), ''].forEach((t) => {
       const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
     });
     table.appendChild(thead);
@@ -1133,20 +1433,21 @@
       const tdNum = document.createElement('td');
       if (p.isShell) {
         tdNum.textContent = 'SH';
-        tdNum.title = 'Gövde / ekran bağlantısı';
+        tdNum.title = T('ui.insp.pin.shellTitle');
       } else {
         const ni = document.createElement('input');
         ni.type = 'text'; ni.value = p.num; ni.className = 'pin-num-input';
         ni.addEventListener('input', () => { p.num = ni.value; onEdit('pin-num'); HDiagram.renderSvg(); });
         tdNum.appendChild(ni);
-        if (p.group) tdNum.title = 'Grup: ' + p.group;
+        if (p.group) tdNum.title = T('ui.insp.pin.groupTitle', { name: p.group });
       }
 
       /* Sinyal */
       const tdSig = document.createElement('td');
       const si = document.createElement('input');
       si.type = 'text'; si.value = p.signal || '';
-      si.placeholder = p.isShell ? 'SHIELD' : 'ör. ADC1_GND';
+      /* 'SHIELD' bir SİNYAL ADI kalıbıdır (kullanıcı verisi biçimi), çevrilmez. */
+      si.placeholder = p.isShell ? 'SHIELD' : T('ui.insp.pin.sigPh');
       si.addEventListener('input', () => { p.signal = si.value; onEdit('pin-signal'); HDiagram.renderSvg(); });
       tdSig.appendChild(si);
 
@@ -1173,14 +1474,14 @@
            * hata gibi görünmez, veri gibi görünür. Bilinmiyorsa alan hiç yazılmaz. */
           const amp = HContacts.currentFor(p.contactSize);
           sel.title = HContacts.awgRangeLabel(p.contactSize) +
-            (amp == null ? ' · akım değeri doğrulanmamış' : ' · ' + amp + ' A') +
-            (t.tool ? ' · Alet: ' + t.tool + ' / ' + t.positioner : '');
+            (amp == null ? T('ui.insp.pin.contactNoAmp') : T('ui.insp.pin.contactAmp', { a: amp })) +
+            (t.tool ? T('ui.insp.pin.contactTool', { tool: t.tool, pos: t.positioner }) : '');
         }
         if (awg && p.contactSize) {
           const compat = HContacts.isCompatible(p.contactSize, awg);
           if (compat === false) {
             sel.classList.add('mismatch');
-            mismatches.push(p.num + ' (kontak ' + p.contactSize + ' ↔ AWG' + awg + ')');
+            mismatches.push(T('ui.insp.pin.mismatchItem', { num: p.num, size: p.contactSize, awg: awg }));
           }
         }
         tdCon.appendChild(sel);
@@ -1190,7 +1491,7 @@
       const tdSt = document.createElement('td');
       const used = HSchema.wiresAtPin(state, 'connector', conn.id, p.id).length;
       const dot = h('span', 'pin-state ' + (used ? 'used' : 'free'));
-      dot.title = used ? used + ' bağlantı' : 'Boş kavite';
+      dot.title = used ? T('ui.insp.pin.used', { n: used }) : T('ui.insp.pin.free');
       tdSt.appendChild(dot);
 
       tr.appendChild(tdNum); tr.appendChild(tdSig); tr.appendChild(tdCon); tr.appendChild(tdSt);
@@ -1199,11 +1500,9 @@
     sec.body.appendChild(table);
 
     if (mismatches.length) {
-      sec.body.appendChild(infoChip('Kontak / kablo kesiti uyumsuz: ' + mismatches.join(', '), 'warn'));
+      sec.body.appendChild(infoChip(T('ui.insp.pin.mismatch', { list: mismatches.join(', ') }), 'warn'));
     }
-    sec.body.appendChild(h('div', 'fld-hint',
-      'Kontak parça numaraları ve kıvırma aletleri M39029 / M22520 referans tablosundan gelir; ' +
-      'nihai seçimi konektör üreticisinin veri sayfasından doğrulayın.'));
+    sec.body.appendChild(h('div', 'fld-hint', T('ui.insp.pin.tableHint')));
 
     return sec;
   }
@@ -1227,89 +1526,87 @@
   /* ================= Terminal ================= */
 
   function renderTerminal(state, t) {
-    box.appendChild(headerBar('Terminal', t.refDes, () => {
+    box.appendChild(headerBar(T('ui.insp.kind.terminal'), t.refDes, () => {
       HSchema.removeEntity(state, 'terminal', t.id);
       clearSelection();
       onChange('sil');
     }));
 
-    const s1 = section('Tanım');
+    const s1 = section(T('ui.insp.sec.def'));
     s1.body.appendChild(row(
       refDesField(state, t),
-      field('Sinyal Adı', textInput(t.signal, (v) => { t.signal = v; onEdit('signal'); HDiagram.renderSvg(); }))
+      field(T('ui.insp.f.signal'), textInput(t.signal, (v) => { t.signal = v; onEdit('signal'); HDiagram.renderSvg(); }))
     ));
-    s1.body.appendChild(field('Terminal Tipi', selectInput(HSchema.TERMINAL_TYPES, t.type, (v) => { t.type = v; onChange('term-tip'); })));
+    s1.body.appendChild(field(T('ui.insp.f.terminalType'), selectInput(localOpts(HSchema.TERMINAL_TYPES), t.type, (v) => { t.type = v; onChange('term-tip'); })));
     s1.body.appendChild(row(
-      field('Parça Numarası', textInput(t.partNumber, (v) => { t.partNumber = v; onEdit('pn'); })),
-      field('Üretici', textInput(t.manufacturer, (v) => { t.manufacturer = v; onEdit('mfr'); }))
+      field(T('ui.insp.f.partNumber'), textInput(t.partNumber, (v) => { t.partNumber = v; onEdit('pn'); })),
+      field(T('ui.insp.f.manufacturer'), textInput(t.manufacturer, (v) => { t.manufacturer = v; onEdit('mfr'); }))
     ));
-    s1.body.appendChild(field('EHSİM Stok No', textInput(t.ehsimStockNo, (v) => { t.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
+    s1.body.appendChild(field(T('ui.insp.f.stockNo'), textInput(t.ehsimStockNo, (v) => { t.ehsimStockNo = v; onEdit('ehsim-stok'); }), ehsimHint()));
     box.appendChild(s1);
 
-    const s2 = section('İmalat Detayı');
+    const s2 = section(T('ui.insp.sec.mfgDetail'));
     const def = HSchema.TERMINAL_TYPES.find((x) => x.id === t.type);
     if (def && def.stud) {
-      s2.body.appendChild(field('Cıvata / Stud Boyutu', textInput(t.studSize, (v) => { t.studSize = v; onEdit('stud'); }, 'ör. M5 / #10')));
+      s2.body.appendChild(field(T('ui.insp.f.studSize'), textInput(t.studSize, (v) => { t.studSize = v; onEdit('stud'); }, T('ui.insp.ph.studSize'))));
     }
     s2.body.appendChild(row(
-      field('Uygun AWG Aralığı', textInput(t.awgRange, (v) => { t.awgRange = v; onEdit('awg'); }, 'ör. 22-18')),
-      field('Yalıtım', textInput(t.insulation, (v) => { t.insulation = v; onEdit('ins'); }, 'PIDG / yalıtımsız'))
+      field(T('ui.insp.f.awgRange'), textInput(t.awgRange, (v) => { t.awgRange = v; onEdit('awg'); }, T('ui.insp.ph.awgRange'))),
+      field(T('ui.insp.f.insulation'), textInput(t.insulation, (v) => { t.insulation = v; onEdit('ins'); }, T('ui.insp.ph.insulation')))
     ));
-    s2.body.appendChild(field('Kıvırma Aleti (Crimp Tool)', textInput(t.crimpTool, (v) => { t.crimpTool = v; onEdit('tool'); }, 'ör. M22520/5-01')));
+    s2.body.appendChild(field(T('ui.insp.f.crimpTool'), textInput(t.crimpTool, (v) => { t.crimpTool = v; onEdit('tool'); }, T('ui.insp.ph.crimpTool'))));
     /* Kesim uzunluğu payı: pabucun namlusunda tüketilen boy. Doluysa proje
        düzeyindeki genel terminal payını EZER (parça bazlı veri daha doğrudur). */
-    s2.body.appendChild(field('Soyma Boyu (mm)',
+    s2.body.appendChild(field(T('ui.insp.f.strip'),
       numInput(t.stripLengthMm == null ? '' : t.stripLengthMm, (v) => {
         t.stripLengthMm = v === '' ? null : (Number(v) || 0);
         onEdit('strip');
       }, { min: 0, step: 1 }),
-      'Kesim uzunluğu hesabında bu ucun payıdır. Boş bırakılırsa Kesim Listesi ' +
-      'sayfasındaki genel terminal payı kullanılır; o da boşsa kesim boyu üretilmez. ' +
-      'Değer terminalin veri sayfasındaki namlu boyundan girilmelidir.'));
+      T('ui.insp.term.stripHint')));
     s2.body.appendChild(massField(t));
-    s2.body.appendChild(field('Not', textArea(t.note, (v) => { t.note = v; onEdit('note'); })));
+    s2.body.appendChild(field(T('ui.insp.f.note'), textArea(t.note, (v) => { t.note = v; onEdit('note'); })));
     box.appendChild(s2);
   }
 
   /* ================= Demet noktası ================= */
 
   function renderNode(state, n) {
-    box.appendChild(headerBar('Demet Noktası', n.refDes, () => {
+    box.appendChild(headerBar(T('ui.insp.kind.node'), n.refDes, () => {
       HSchema.removeEntity(state, 'node', n.id);
       clearSelection();
       onChange('sil');
     }));
 
-    const s1 = section('Tanım');
+    const s1 = section(T('ui.insp.sec.def'));
     s1.body.appendChild(refDesField(state, n));
-    s1.body.appendChild(field('Nokta Tipi', selectInput(HSchema.NODE_TYPES, n.type, (v) => { n.type = v; onChange('node-tip'); })));
+    s1.body.appendChild(field(T('ui.insp.f.nodeType'), selectInput(localOpts(HSchema.NODE_TYPES), n.type, (v) => { n.type = v; onChange('node-tip'); })));
     const wires = HSchema.wiresAtEntity(state, 'node', n.id);
-    s1.body.appendChild(infoChip('Bu noktaya bağlı kablo sayısı: ' + wires.length, 'info'));
+    s1.body.appendChild(infoChip(T('ui.insp.node.wireCount', { n: wires.length }), 'info'));
     /* Demet noktasının da kütlesi olabilir: ek manşonu, lehimli manşon,
        topraklama pabucu ve civatası hafif değildir ve toplam ağırlığa girer. */
     s1.body.appendChild(massField(n));
     box.appendChild(s1);
 
     if (n.type === 'splice' || n.type === 'junction') {
-      const s2 = section('Ek (Splice) Detayı');
-      s2.body.appendChild(field('Birleştirme Yöntemi', selectInput(HSchema.SPLICE_METHODS, n.method, (v) => { n.method = v; onEdit('method'); })));
+      const s2 = section(T('ui.insp.sec.splice'));
+      s2.body.appendChild(field(T('ui.insp.f.spliceMethod'), selectInput(localOpts(HSchema.SPLICE_METHODS), n.method, (v) => { n.method = v; onEdit('method'); })));
       s2.body.appendChild(row(
-        field('Splice Parça No', textInput(n.partNumber, (v) => { n.partNumber = v; onEdit('pn'); }, 'ör. D-436-36')),
-        field('Manşon / Kılıf P/N', textInput(n.sleevePartNumber, (v) => { n.sleevePartNumber = v; onEdit('sleeve'); }))
+        field(T('ui.insp.f.splicePN'), textInput(n.partNumber, (v) => { n.partNumber = v; onEdit('pn'); }, T('ui.insp.ph.splicePN'))),
+        field(T('ui.insp.f.sleevePN'), textInput(n.sleevePartNumber, (v) => { n.sleevePartNumber = v; onEdit('sleeve'); }))
       ));
-      s2.body.appendChild(field('EHSİM Stok No', textInput(n.ehsimStockNo, (v) => { n.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
+      s2.body.appendChild(field(T('ui.insp.f.stockNo'), textInput(n.ehsimStockNo, (v) => { n.ehsimStockNo = v; onEdit('ehsim-stok'); }), ehsimHint()));
       box.appendChild(s2);
     }
 
     if (n.type === 'ground') {
-      const s3 = section('Topraklama Detayı');
-      s3.body.appendChild(field('Topraklama Noktası P/N', textInput(n.partNumber, (v) => { n.partNumber = v; onEdit('pn'); }, 'ör. şase civatası M5')));
-      s3.body.appendChild(field('EHSİM Stok No', textInput(n.ehsimStockNo, (v) => { n.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
-      s3.body.appendChild(infoChip('Topraklama noktasına çekilen kablolar varsayılan olarak yeşil/sarı renklendirilir.', 'info'));
+      const s3 = section(T('ui.insp.sec.ground'));
+      s3.body.appendChild(field(T('ui.insp.f.groundPN'), textInput(n.partNumber, (v) => { n.partNumber = v; onEdit('pn'); }, T('ui.insp.ph.groundPN'))));
+      s3.body.appendChild(field(T('ui.insp.f.stockNo'), textInput(n.ehsimStockNo, (v) => { n.ehsimStockNo = v; onEdit('ehsim-stok'); }), ehsimHint()));
+      s3.body.appendChild(infoChip(T('ui.insp.node.groundChip'), 'info'));
       box.appendChild(s3);
     }
 
-    const s4 = section('Not', { collapsed: true });
+    const s4 = section(T('ui.insp.f.note'), { collapsed: true });
     s4.body.appendChild(textArea(n.note, (v) => { n.note = v; onEdit('note'); }));
     box.appendChild(s4);
   }
@@ -1317,18 +1614,18 @@
   /* ================= Eleman ================= */
 
   function renderComponent(state, c) {
-    box.appendChild(headerBar('Eleman', c.refDes, () => {
+    box.appendChild(headerBar(T('ui.insp.kind.component'), c.refDes, () => {
       HSchema.removeEntity(state, 'component', c.id);
       clearSelection();
       onChange('sil');
     }));
 
-    const s1 = section('Tanım');
+    const s1 = section(T('ui.insp.sec.def'));
     s1.body.appendChild(row(
       refDesField(state, c),
-      field('Değer', textInput(c.value, (v) => { c.value = v; onEdit('value'); HDiagram.renderSvg(); }, 'ör. 1N4007 / 10k'))
+      field(T('ui.insp.f.value'), textInput(c.value, (v) => { c.value = v; onEdit('value'); HDiagram.renderSvg(); }, T('ui.insp.ph.value')))
     ));
-    s1.body.appendChild(field('Eleman Tipi', selectInput(HSchema.COMPONENT_TYPES, c.type, (v) => {
+    s1.body.appendChild(field(T('ui.insp.f.compType'), selectInput(localOpts(HSchema.COMPONENT_TYPES), c.type, (v) => {
       const def = HSchema.COMPONENT_TYPES.find((t) => t.id === v);
       c.type = v;
       if (def && def.pins.length !== c.pins.length) {
@@ -1339,21 +1636,22 @@
       onChange('comp-tip');
     })));
     s1.body.appendChild(row(
-      field('Parça Numarası', textInput(c.partNumber, (v) => { c.partNumber = v; onEdit('pn'); })),
-      field('Üretici', textInput(c.manufacturer, (v) => { c.manufacturer = v; onEdit('mfr'); }))
+      field(T('ui.insp.f.partNumber'), textInput(c.partNumber, (v) => { c.partNumber = v; onEdit('pn'); })),
+      field(T('ui.insp.f.manufacturer'), textInput(c.manufacturer, (v) => { c.manufacturer = v; onEdit('mfr'); }))
     ));
-    s1.body.appendChild(field('EHSİM Stok No', textInput(c.ehsimStockNo, (v) => { c.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
-    s1.body.appendChild(field('Anma Değeri / Rating', textInput(c.rating, (v) => { c.rating = v; onEdit('rating'); }, 'ör. 1A / 1000V / 5A 250V')));
+    s1.body.appendChild(field(T('ui.insp.f.stockNo'), textInput(c.ehsimStockNo, (v) => { c.ehsimStockNo = v; onEdit('ehsim-stok'); }), ehsimHint()));
+    s1.body.appendChild(field(T('ui.insp.f.rating'), textInput(c.rating, (v) => { c.rating = v; onEdit('rating'); }, T('ui.insp.ph.rating'))));
     s1.body.appendChild(massField(c));
     const def = HSchema.COMPONENT_TYPES.find((t) => t.id === c.type);
-    if (def && def.polar) s1.body.appendChild(infoChip('Bu eleman kutupludur — uç sırasına dikkat edin (' + def.pins.join(' → ') + ').', 'warn'));
+    /* def.pins uç ADLARIDIR (A/K gibi) — çevrilmez. */
+    if (def && def.polar) s1.body.appendChild(infoChip(T('ui.insp.comp.polar', { pins: def.pins.join(' → ') }), 'warn'));
     box.appendChild(s1);
 
-    const s2 = section('Uçlar');
+    const s2 = section(T('ui.insp.sec.leads'));
     const table = document.createElement('table');
     table.className = 'pin-table';
     const thead = document.createElement('tr');
-    ['Uç', 'Sinyal Adı', ''].forEach((t) => { const th = document.createElement('th'); th.textContent = t; thead.appendChild(th); });
+    [T('ui.insp.comp.col.lead'), T('ui.insp.pin.col.signal'), ''].forEach((t) => { const th = document.createElement('th'); th.textContent = t; thead.appendChild(th); });
     table.appendChild(thead);
     c.pins.forEach((p) => {
       const tr = document.createElement('tr');
@@ -1365,7 +1663,7 @@
       const td3 = document.createElement('td');
       const used = HSchema.wiresAtPin(state, 'component', c.id, p.id).length;
       const dot = h('span', 'pin-state ' + (used ? 'used' : 'free'));
-      dot.title = used ? used + ' bağlantı' : 'Bağlanmadı';
+      dot.title = used ? T('ui.insp.pin.used', { n: used }) : T('ui.insp.comp.notConnected');
       td3.appendChild(dot);
       tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
       table.appendChild(tr);
@@ -1373,7 +1671,7 @@
     s2.body.appendChild(table);
     box.appendChild(s2);
 
-    const s3 = section('Not', { collapsed: true });
+    const s3 = section(T('ui.insp.f.note'), { collapsed: true });
     s3.body.appendChild(textArea(c.note, (v) => { c.note = v; onEdit('note'); }));
     box.appendChild(s3);
   }
@@ -1381,7 +1679,7 @@
   /* ================= Kablo ================= */
 
   function renderWire(state, w) {
-    box.appendChild(headerBar('Kablo Bağlantısı', HSchema.computeWireLabel(state, w), () => {
+    box.appendChild(headerBar(T('ui.insp.kind.wire'), HSchema.computeWireLabel(state, w), () => {
       HSchema.removeWire(state, w.id);
       clearSelection();
       onChange('sil');
@@ -1390,14 +1688,14 @@
     const a = HSchema.endpointInfo(state, w.endA);
     const b = HSchema.endpointInfo(state, w.endB);
 
-    const s0 = section('Bağlantı');
+    const s0 = section(T('ui.insp.sec.connection'));
     const route = h('div', 'wire-route');
     route.appendChild(h('span', 'route-end', a.label));
     route.appendChild(h('span', 'route-arrow', '→'));
     route.appendChild(h('span', 'route-end', b.label));
     s0.body.appendChild(route);
 
-    const swapBtn = h('button', 'mini-btn', 'Uçları Yer Değiştir');
+    const swapBtn = h('button', 'mini-btn', T('ui.insp.wire.swap'));
     swapBtn.type = 'button';
     swapBtn.addEventListener('click', () => {
       const t = w.endA; w.endA = w.endB; w.endB = t;
@@ -1405,14 +1703,14 @@
     });
     s0.body.appendChild(swapBtn);
 
-    s0.body.appendChild(infoChip('Bağlantı Adı: ' + HSchema.computeWireLabel(state, w), 'computed'));
-    s0.body.appendChild(checkRow('Bağlantı adını elle belirle', w.labelOverride, (v) => {
+    s0.body.appendChild(infoChip(T('ui.insp.wire.label', { label: HSchema.computeWireLabel(state, w) }), 'computed'));
+    s0.body.appendChild(checkRow(T('ui.insp.chk.labelOverride'), w.labelOverride, (v) => {
       w.labelOverride = v;
       if (v && !w.label) w.label = HSchema.computeWireLabel(state, w);
       onChange('label-mode');
     }));
     if (w.labelOverride) {
-      s0.body.appendChild(field('Özel Bağlantı Adı', textInput(w.label, (v) => { w.label = v; onEdit('label'); HDiagram.renderSvg(); })));
+      s0.body.appendChild(field(T('ui.insp.f.customLabel'), textInput(w.label, (v) => { w.label = v; onEdit('label'); HDiagram.renderSvg(); })));
     }
     box.appendChild(s0);
 
@@ -1426,7 +1724,7 @@
      *
      * Kural dosyası yüklenmemişse (index.html'de script sırası eksikse) eski
      * serbest davranışa düşülür; denetçi çökmez. */
-    const s1 = section('Kablo Özellikleri');
+    const s1 = section(T('ui.insp.sec.wireProps'));
     const WR = window.HWireRules || null;
     const FS = WR ? WR.fieldStates(state, w) : null;
     const fmode = (id) => (FS && FS[id] ? FS[id].mode : 'edit');
@@ -1449,9 +1747,9 @@
      * Bağlandığında tip, renk ve kesit o kayıttan gelir; elle girilenler kilitlenir. */
     const cables = state.cables || [];
     if (cables.length) {
-      const cabOpts = [{ id: '', tr: '— bağımsız damar —' }].concat(
-        cables.map((c) => ({ id: c.id, tr: c.refDes + ' · ' + (c.partNumber || HSchema.labelOf(HSchema.CABLE_TYPES, c.type)) })));
-      s1.body.appendChild(field('Ait Olduğu Kablo', selectInput(cabOpts, w.cableId || '', (v) => {
+      const cabOpts = [{ id: '', tr: T('ui.insp.opt.standalone') }].concat(
+        cables.map((c) => ({ id: c.id, tr: c.refDes + ' · ' + (c.partNumber || labelIn(HSchema.CABLE_TYPES, c.type)) })));
+      s1.body.appendChild(field(T('ui.insp.f.ownerCable'), selectInput(cabOpts, w.cableId || '', (v) => {
         w.cableId = v || null;
         w.conductorId = null;
         normalizeNow('kablo-ata');
@@ -1459,23 +1757,24 @@
 
       const cab = w.cableId ? HSchema.findCable(state, w.cableId) : null;
       if (cab && fmode('conductorId') !== 'hidden') {
-        const condOpts = [{ id: '', tr: '— damar seçin —' }].concat(
+        /* Damar numarası, renk kodu ve işlev adı KATALOG VERİSİDİR. */
+        const condOpts = [{ id: '', tr: T('ui.insp.opt.pickConductor') }].concat(
           cab.conductors.map((cd) => ({
             id: cd.id,
-            tr: (cd.isShield ? 'EKRAN' : 'Damar ' + cd.num) +
+            tr: (cd.isShield ? T('ui.insp.wire.shieldCond') : T('ui.insp.wire.condN', { n: cd.num })) +
               (cd.awg ? ' · AWG' + cd.awg : '') +
               (HColors.codeLabel(cd.color) ? ' · ' + HColors.codeLabel(cd.color) : '') +
               (cd.fn ? ' · ' + cd.fn : '')
           })));
-        s1.body.appendChild(field('Damar', selectInput(condOpts, w.conductorId || '', (v) => {
+        s1.body.appendChild(field(T('ui.insp.f.conductor'), selectInput(condOpts, w.conductorId || '', (v) => {
           w.conductorId = v || null;
           normalizeNow('damar-ata');
         }), fwhy('conductorId')));
         /* Kablo kaydının kendi stok numarası: çok damarlı kabloda sipariş
            edilen malzeme kablonun tamamıdır, tek tek damarlar değil. */
-        s1.body.appendChild(field(cab.refDes + ' Kablosunun EHSİM Stok No',
+        s1.body.appendChild(field(T('ui.insp.f.cableStock', { ref: cab.refDes }),
           textInput(cab.ehsimStockNo, (v) => { cab.ehsimStockNo = v; onEdit('kablo-stok'); }),
-          'Damarın kendi stok numarası boşsa malzeme listesine bu değer yazılır.'));
+          T('ui.insp.f.cableStock.hint')));
       }
     }
 
@@ -1484,21 +1783,39 @@
      * damarda yalnızca TEK İLETKENLİ tipler seçilebilir, çok iletkenli tipler
      * gerekçesiyle birlikte kilitli olarak listede kalır. */
     if (fmode('cableType') === 'derived') {
-      s1.body.appendChild(field('Kablo Tipi',
-        lockedInput(HSchema.labelOf(HSchema.CABLE_TYPES, w.cableType), fwhy('cableType')),
+      s1.body.appendChild(field(T('ui.insp.f.cableType'),
+        lockedInput(labelIn(HSchema.CABLE_TYPES, w.cableType), fwhy('cableType')),
         fwhy('cableType')));
     } else if (WR) {
+      /* ETİKET ŞEMADAN OKUNUR, kural katmanından değil.
+       *
+       * HWireRules.typeOptions() kendi TYPE_RULES tablosundaki `tr` alanını
+       * döndürüyor ve o tablo yalnızca Türkçedir (core/wirerules.js dil
+       * desteğine hiç girmedi). Doğrudan kullanılınca açılır liste İngilizce
+       * arayüzde de Türkçe kalıyordu.
+       *
+       * Kimlikler HSchema.CABLE_TYPES ile birebir aynı ('single', 'coax', …),
+       * o yüzden etiket oradan alınıyor — aynı gerçeğin iki tablodaki iki
+       * kopyasından, `en` alanı OLANI kazanır. Kimlik bulunamazsa labelIn
+       * yedek olarak kimliği döndürür; o durumda kural katmanının kendi
+       * metnine düşülür ki liste boş görünmesin.
+       *
+       * `reason` (neden seçilemez) hâlâ kural katmanından ve Türkçe geliyor —
+       * core/wirerules.js çevrilene kadar öyle kalacak. */
       const opts = WR.typeOptions(state, w).map((o) => ({
-        id: o.id, tr: o.tr, disabled: !o.allowed, title: o.reason
+        id: o.id,
+        tr: labelIn(HSchema.CABLE_TYPES, o.id) || o.tr,
+        disabled: !o.allowed,
+        title: o.reason
       }));
-      s1.body.appendChild(field('Kablo Tipi', selectLimited(opts, w.cableType, (v) => {
+      s1.body.appendChild(field(T('ui.insp.f.cableType'), selectLimited(opts, w.cableType, (v) => {
         const res = WR.applyType(state, w, v);
         if (!res.ok) { toast(res.reason, 'warn'); onChange('kablo-tipi'); return; }
         onChange('kablo-tipi');
         reportChanges(res.changes);
       }), WR.describe(w.cableType)));
     } else {
-      s1.body.appendChild(field('Kablo Tipi', selectInput(HSchema.CABLE_TYPES, w.cableType, (v) => {
+      s1.body.appendChild(field(T('ui.insp.f.cableType'), selectInput(localOpts(HSchema.CABLE_TYPES), w.cableType, (v) => {
         w.cableType = v;
         onChange('kablo-tipi');
       })));
@@ -1508,7 +1825,7 @@
     const awgNode = fmode('awg') === 'derived'
       ? lockedInput(w.cableId && HSchema.wireAwg(state, w) ? 'AWG ' + HSchema.wireAwg(state, w) : '—', fwhy('awg'))
       : selectInput(HSchema.AWG_OPTIONS, w.awg, (v) => { w.awg = v; onEdit('awg'); HDiagram.renderSvg(); });
-    s1.body.appendChild(field('AWG', awgNode, fmode('awg') === 'derived' ? fwhy('awg') : null));
+    s1.body.appendChild(field(T('ui.insp.f.awg'), awgNode, fmode('awg') === 'derived' ? fwhy('awg') : null));
     /* Uzunluk ARTIK ayrı bir bölümdedir (bkz. buildWireLengthSection): boy
        telin değil, telin geçtiği demet parçasının özelliğidir. */
 
@@ -1516,27 +1833,28 @@
     const sugSize = HContacts.suggestSize(HSchema.wireAwg(state, w));
     if (sugSize) {
       const tool = HContacts.toolFor(sugSize);
-      s1.body.appendChild(infoChip(
-        'AWG' + HSchema.wireAwg(state, w) + ' için önerilen kontak: boyut ' + sugSize +
-        ' · ' + HContacts.currentFor(sugSize) + ' A' + (tool.tool ? ' · alet ' + tool.tool : ''), 'info'));
+      s1.body.appendChild(infoChip(T('ui.insp.wire.suggestContact', {
+        awg: HSchema.wireAwg(state, w), size: sugSize, a: HContacts.currentFor(sugSize),
+        tool: tool.tool ? T('ui.insp.wire.suggestTool', { tool: tool.tool }) : ''
+      }), 'info'));
     }
 
     /* --- Renk ---
      * Katalogdan gelen damarda renk damardan gelir ve KİLİTLİDİR; koaksiyelde
      * alanın anlamı iç iletken değil dış kılıf rengidir (ipucu kural katmanından). */
     if (fmode('color') === 'derived') {
-      s1.body.appendChild(field('Renk', colorReadonly(HSchema.wireColor(state, w), fwhy('color')), fwhy('color')));
+      s1.body.appendChild(field(T('ui.insp.f.color'), colorReadonly(HSchema.wireColor(state, w), fwhy('color')), fwhy('color')));
     } else {
-      s1.body.appendChild(field('Renk', colorPicker(w.color, () => { onEdit('renk'); HDiagram.renderSvg(); }), fhint('color') || null));
+      s1.body.appendChild(field(T('ui.insp.f.color'), colorPicker(w.color, () => { onEdit('renk'); HDiagram.renderSvg(); }), fhint('color') || null));
     }
 
     /* --- Sipariş alanları: kabloya bağlı damarda malzeme kablonun tamamıdır --- */
     if (fmode('partNumber') === 'derived') {
-      s1.body.appendChild(field('Kablo Parça Numarası',
-        lockedInput((FS.partNumber.value || '— kablo kaydında tanımsız —'), fwhy('partNumber')), fwhy('partNumber')));
+      s1.body.appendChild(field(T('ui.insp.f.cablePN'),
+        lockedInput((FS.partNumber.value || T('ui.insp.wire.pnUndefined')), fwhy('partNumber')), fwhy('partNumber')));
     } else {
-      s1.body.appendChild(field('Kablo Parça Numarası', textInput(w.partNumber, (v) => { w.partNumber = v; onEdit('pn'); }, 'ör. M22759/16-22-9')));
-      s1.body.appendChild(field('EHSİM Stok No', textInput(w.ehsimStockNo, (v) => { w.ehsimStockNo = v; onEdit('ehsim-stok'); }), EHSIM_HINT));
+      s1.body.appendChild(field(T('ui.insp.f.cablePN'), textInput(w.partNumber, (v) => { w.partNumber = v; onEdit('pn'); }, T('ui.insp.ph.cablePN'))));
+      s1.body.appendChild(field(T('ui.insp.f.stockNo'), textInput(w.ehsimStockNo, (v) => { w.ehsimStockNo = v; onEdit('ehsim-stok'); }), ehsimHint()));
     }
 
     /* Birim kütle: parça numarasının HEMEN ALTINDA duruyor çünkü katalog
@@ -1554,31 +1872,31 @@
      * Tek Damar); karşılığı olmayan yapılarda (koaksiyel, ribbon) geçiş yoktur. */
     if (WR) {
       const shielded = !!FS.shielded.value;
-      s1.body.appendChild(infoChip((shielded ? '⛨ Ekranlı — ' : 'Ekransız — ') + fwhy('shielded'),
+      s1.body.appendChild(infoChip(T(shielded ? 'ui.insp.wire.shielded' : 'ui.insp.wire.unshielded') + fwhy('shielded'),
         shielded ? 'info' : 'computed'));
       const sw = WR.shieldToggleTarget(state, w);
       if (sw.ok) {
         s1.body.appendChild(miniButton(
-          shielded ? 'Ekranı Kaldır (' + HSchema.labelOf(HSchema.CABLE_TYPES, sw.typeId) + ')'
-            : 'Ekranlı Yap (' + HSchema.labelOf(HSchema.CABLE_TYPES, sw.typeId) + ')',
+          T(shielded ? 'ui.insp.wire.shieldOff' : 'ui.insp.wire.shieldOn',
+            { type: labelIn(HSchema.CABLE_TYPES, sw.typeId) }),
           () => {
             const res = WR.applyType(state, w, sw.typeId);
             if (!res.ok) { toast(res.reason, 'warn'); return; }
             onChange('ekran');
             reportChanges(res.changes);
-          }, { title: 'Ekran, kablo tipinin parçasıdır; bu düğme eş tipe geçirir.' }));
+          }, { title: T('ui.insp.wire.shieldBtn.title') }));
       } else {
         s1.body.appendChild(h('div', 'fld-hint', sw.reason));
       }
       /* Ekran sonlandırma: ekransız damarda ANLAMSIZ olduğu için hiç çizilmez. */
       if (fmode('shieldTermination') !== 'hidden') {
-        s1.body.appendChild(field('Ekran Sonlandırma',
+        s1.body.appendChild(field(T('ui.insp.f.shieldTerm'),
           textInput(w.shieldTermination || '', (v) => { w.shieldTermination = v; onEdit('ekran-son'); },
-            'ör. J1 gövdesine 360° backshell'),
+            T('ui.insp.ph.shieldTerm')),
           fhint('shieldTermination')));
       }
     } else {
-      s1.body.appendChild(checkRow('Ekranlı (shielded)', w.shielded, (v) => { w.shielded = v; onChange('ekran'); }));
+      s1.body.appendChild(checkRow(T('ui.insp.chk.shieldedOld'), w.shielded, (v) => { w.shielded = v; onChange('ekran'); }));
     }
 
     /* --- Tutarlılık raporu ---
@@ -1594,12 +1912,12 @@
           iss.severity === 'error' ? 'warn' : 'info'));
       });
       if (val.issues.length) {
-        s1.body.appendChild(miniButton('Bu Damarı Kurallara Göre Düzelt', () => {
+        s1.body.appendChild(miniButton(T('ui.insp.wire.fix'), () => {
           const res = WR.normalize(state, w);
           onChange('kablo-tutarla');
           if (res.changes.length) reportChanges(res.changes);
-          else toast('Otomatik düzeltilebilecek bir alan yok; kalan uyarılar elle çözülmeli.', 'warn');
-        }, { title: 'Türetilen alanları yeniden hesaplar, anlamsız alanları temizler. Yalnızca bu damarı etkiler.' }));
+          else toast(T('ui.insp.wire.noAutoFix'), 'warn');
+        }, { title: T('ui.insp.wire.fix.title') }));
       }
     }
     box.appendChild(s1);
@@ -1611,28 +1929,30 @@
     box.appendChild(buildWireGroupSection(state, w));
 
     /* -- Koruma ve etiket -- */
-    const s2 = section('Koruma ve Etiketleme', { collapsed: true });
-    s2.body.appendChild(field('Kılıf / Koruma', selectInput(HSchema.SLEEVE_TYPES, w.sleeveType, (v) => { w.sleeveType = v; onChange('kilif'); })));
-    s2.body.appendChild(field('Kablo Etiketi (Marker)', textInput(w.markerText, (v) => { w.markerText = v; onEdit('marker'); })));
+    const s2 = section(T('ui.insp.sec.protection'), { collapsed: true });
+    s2.body.appendChild(field(T('ui.insp.f.sleeveType'), selectInput(localOpts(HSchema.SLEEVE_TYPES), w.sleeveType, (v) => { w.sleeveType = v; onChange('kilif'); })));
+    s2.body.appendChild(field(T('ui.insp.f.markerWire'), textInput(w.markerText, (v) => { w.markerText = v; onEdit('marker'); })));
     box.appendChild(s2);
 
     /* -- Elektriksel yük -- */
-    const s3 = section('Elektriksel Yük', { collapsed: true });
+    const s3 = section(T('ui.insp.sec.load'), { collapsed: true });
     s3.body.appendChild(row(
-      field('Akım (A)', numInput(w.currentA, (v) => { w.currentA = v; onEdit('akim'); }, { step: 0.1 })),
-      field('Gerilim (V)', numInput(w.voltageV, (v) => { w.voltageV = v; onEdit('gerilim'); }))
+      field(T('ui.insp.f.currentA'), numInput(w.currentA, (v) => { w.currentA = v; onEdit('akim'); }, { step: 0.1 })),
+      field(T('ui.insp.f.voltageV'), numInput(w.voltageV, (v) => { w.voltageV = v; onEdit('gerilim'); }))
     ));
     const cap = ampacity(HSchema.wireAwg(state, w));
     if (cap) {
       const load = Number(w.currentA);
       const cls = load && load > cap ? 'warn' : 'info';
-      s3.body.appendChild(infoChip('AWG' + HSchema.wireAwg(state, w) + ' için tipik taşıma kapasitesi ≈ ' + cap + ' A'
-        + (load ? ' (tanımlı yük: ' + load + ' A)' : ''), cls));
+      s3.body.appendChild(infoChip(T('ui.insp.wire.ampacity', {
+        awg: HSchema.wireAwg(state, w), cap: cap,
+        load: load ? T('ui.insp.wire.ampacityLoad', { a: load }) : ''
+      }), cls));
     }
     box.appendChild(s3);
 
-    const s4 = section('Montaj Notu', { collapsed: true });
-    s4.body.appendChild(textArea(w.notes, (v) => { w.notes = v; onEdit('note'); }, 'Bu bağlantıya özel montaj talimatı...'));
+    const s4 = section(T('ui.insp.sec.assemblyNote'), { collapsed: true });
+    s4.body.appendChild(textArea(w.notes, (v) => { w.notes = v; onEdit('note'); }, T('ui.insp.ph.assemblyNote')));
     box.appendChild(s4);
   }
 
@@ -1666,7 +1986,7 @@
     const table = document.createElement('table');
     table.className = 'pin-table';
     const thead = document.createElement('tr');
-    ['Parça', 'Arası', 'Boy (mm)', 'Paylaşan'].forEach((t) => {
+    [T('ui.insp.x.segment'), T('ui.insp.x.between'), 'Boy (mm)', T('ui.insp.x.shared')].forEach((t) => {
       const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
     });
     table.appendChild(thead);
@@ -1674,7 +1994,7 @@
     path.forEach((step) => {
       const tr = document.createElement('tr');
       const tdRef = document.createElement('td');
-      tdRef.textContent = step.segment ? step.segment.refDes : '— tanımsız —';
+      tdRef.textContent = step.segment ? step.segment.refDes : T('ui.insp.x.undef');
       const tdBetween = document.createElement('td');
       tdBetween.textContent = segStepTitle(state, step);
       const tdLen = document.createElement('td');
@@ -1717,17 +2037,17 @@
         HSchema.findEntity(state, 'terminal', id) ||
         HSchema.findEntity(state, 'component', id);
       const line = h('div', 'chk-row');
-      line.appendChild(h('span', null, (idx + 1) + '. ' + (e ? e.refDes : '— bulunamayan öğe —')));
+      line.appendChild(h('span', null, (idx + 1) + '. ' + (e ? e.refDes : T('ui.insp.x.missingItem'))));
       if (idx > 0) {
         line.appendChild(miniButton('↑', () => {
           const t = route[idx - 1]; route[idx - 1] = route[idx]; route[idx] = t;
           commit('ara-nokta-sirala');
-        }, { title: 'Yukarı taşı' }));
+        }, { title: T('ui.insp.x.moveUp') }));
       }
       line.appendChild(miniButton('✕', () => {
         w.route = route.filter((x, i) => i !== idx);
         commit('ara-nokta-sil');
-      }, { title: 'Ara noktayı çıkar' }));
+      }, { title: T('ui.insp.x.removeVia') }));
       wrap.appendChild(line);
     });
 
@@ -1747,25 +2067,25 @@
     const segMode = HSchema.isSegmentMode(w);
     const path = HSchema.wireSegmentPath(state, w);
     const sum = HSchema.segmentLengthSum(state, w);
-    const sec = section('Uzunluk', { badge: segMode ? 'PARÇA' : 'ELLE' });
+    const sec = section('Uzunluk', { badge: segMode ? T('ui.insp.x.segBadge') : 'ELLE' });
 
-    sec.body.appendChild(field('Uzunluk Kaynağı', selectInput([
+    sec.body.appendChild(field(T('ui.insp.len.source'), selectInput([
       { id: 'manual', tr: 'Elle girilen boy' },
-      { id: 'segment', tr: 'Demet parçalarından türet' }
+      { id: 'segment', tr: T('ui.insp.len.deriveFromSeg') }
     ], segMode ? 'segment' : 'manual', (v) => {
       const res = HSchema.setWireLengthMode(state, w, v);
       onChange('uzunluk-kip');
       if (res.reason) toast(res.reason, 'warn');
-      else if (v === 'segment') toast('Boy demet parçalarından türetiliyor: ' + res.derivedMm + ' mm.');
-    }), 'Boy aslında telin değil, telin geçtiği demet parçasının özelliğidir. ' +
-      'Parça kipinde aynı parçadan geçen bütün teller tek bir boyu paylaşır.'));
+      else if (v === 'segment') toast(T('ui.insp.len.derivedPrefix') + res.derivedMm + ' mm.');
+    }), T('ui.insp.len.why1') +
+      T('ui.insp.len.why2')));
 
     if (segMode) {
       sec.body.appendChild(field('Uzunluk (mm)',
-        lockedInput(w.lengthMm, 'Demet parçalarından türetildi; parçanın boyunu aşağıdaki çizelgeden değiştirin.'),
+        lockedInput(w.lengthMm, T('ui.insp.len.derivedHint')),
         sum != null
-          ? 'Geçtiği ' + path.length + ' parçanın toplamı.'
-          : 'Parça toplamı hesaplanamadı; son bilinen değer korunuyor.'));
+          ? T('ui.insp.len.passesPrefix') + path.length + T('ui.insp.len.segSumSuffix')
+          : T('ui.insp.len.sumFailed')));
     } else {
       sec.body.appendChild(field('Uzunluk (mm)', numInput(w.lengthMm, (v) => {
         w.lengthMm = Number(v) || 0;
@@ -1785,7 +2105,7 @@
       if (sibs.length > 1) {
         const lens = sibs.map((x) => Number(x.lengthMm) || 0);
         const uniform = lens.every((v) => v === lens[0]);
-        sec.body.appendChild(field('Takım Uzunluğu (mm)',
+        sec.body.appendChild(field(T('ui.insp.len.assyLen'),
           numCommit(uniform ? lens[0] : '', (v) => {
             const n = Number(v);
             if (!(n > 0)) return;
@@ -1793,8 +2113,8 @@
             else { sibs.forEach((x) => { x.lengthMm = Math.round(n); }); asmCable.lengthMm = Math.round(n); }
             onChange('takim-uzunluk');
           }, { min: 1, step: 10 }),
-          asmCable.refDes + ' kablosundaki ' + sibs.length + ' damarın tamamına ve kablo kaydına birlikte yazılır.' +
-          (uniform ? '' : ' (Şu an damarların uzunlukları farklı.)')));
+          asmCable.refDes + ' kablosundaki ' + sibs.length + T('ui.insp.len.allCores') +
+          (uniform ? '' : T('ui.insp.len.coresDiffer'))));
       }
     }
 
@@ -1805,28 +2125,28 @@
           .concat(path.map((st) => refShortLabel(state, st.toRef))).join(' → ')));
       sec.body.appendChild(segmentTable(state, w, path));
       sec.body.appendChild(h('div', 'fld-hint',
-        'Buradaki boy PARÇAYA yazılır; aynı parçadan geçen bütün tellerin boyu birlikte değişir.'));
+        T('ui.insp.len.writesToSeg')));
     }
 
     const missing = path.filter((st) => !st.segment).length;
     if (missing) {
-      sec.body.appendChild(miniButton('Bu Yolun Demet Parçalarını Oluştur', () => {
+      sec.body.appendChild(miniButton(T('ui.insp.len.buildSegs'), () => {
         const rep = HSchema.syncSegments(state);
         HSchema.syncWireLengths(state);
         onChange('parca-uret');
-        toast(rep.created.length + ' demet parçası oluşturuldu. Boylar mevcut tel boylarından tohumlandı; ' +
-          'çok parçalı yollarda boy 0 bırakıldı ve elle girilmelidir.', rep.created.length ? null : 'warn');
-      }, { title: 'Diyagramdaki bütün tel uçlarından eksik demet parçalarını üretir. Var olan parçalara dokunmaz.' }));
+        toast(rep.created.length + T('ui.insp.len.segsCreated') +
+          T('ui.insp.len.multiZero'), rep.created.length ? null : 'warn');
+      }, { title: T('ui.insp.len.buildAllHint') }));
     }
 
     /* --- Ara noktalar (route) --- */
     if ((state.nodes || []).length) {
       const rsec = h('div', 'route-block');
       rsec.appendChild(h('div', 'fld-hint',
-        'Tel birden çok parçadan geçiyorsa (J1 → BP1 → J2) aradaki noktaları buraya ekleyin; ' +
-        'boy o parçaların toplamı olur.'));
+        T('ui.insp.len.viaHint1') +
+        T('ui.insp.len.viaHint2')));
       rsec.appendChild(routeEditor(state, w));
-      sec.body.appendChild(field('Geçtiği Ara Noktalar', rsec));
+      sec.body.appendChild(field(T('ui.insp.len.viaPoints'), rsec));
     }
 
     /* --- Tutarlılık (DENETÇİ raporu; DRC'ye girmez) --- */
@@ -1841,16 +2161,16 @@
       const cut = HCutLength.forWire(state, w, null);
       if (cut.cutMm !== null) {
         sec.body.appendChild(infoChip(
-          '✂ Kesim boyu: ' + cut.cutMm + ' mm  =  güzergâh ' + cut.routeMm +
-          ' + uç payları ' + cut.allowanceMm +
-          (cut.serviceApplied ? ' + servis kıvrımı ' + cut.serviceMm : ' (servis kıvrımı uygulanmadı)'),
+          '✂ Kesim boyu: ' + cut.cutMm + T('ui.insp.len.cutRoute') + cut.routeMm +
+          T('ui.insp.len.cutEnds') + cut.allowanceMm +
+          (cut.serviceApplied ? T('ui.insp.len.cutService') + cut.serviceMm : T('ui.insp.len.cutNoService')),
           'computed'));
       } else {
         sec.body.appendChild(infoChip(
-          '✂ Kesim boyu hesaplanamadı — ' + (cut.missing.join(' ') || 'eksik veri.'), 'info'));
+          T('ui.insp.len.cutFailed') + (cut.missing.join(' ') || 'eksik veri.'), 'info'));
       }
       sec.body.appendChild(h('div', 'fld-hint',
-        'Paylar ve kaynakları Malzeme Listesi sayfasındaki Kesim Listesi bölümünde düzenlenir.'));
+        T('ui.insp.len.allowanceHint')));
     }
 
     return sec;
@@ -1863,17 +2183,22 @@
    * yönetilir; kullanıcı tek bir kabloyu "bükümlü" işaretlemeye zorlanmaz.
    */
 
-  const GROUP_BTN_LABELS = {
-    'twisted-pair': 'Bükümlü Çift Yap',
-    'twisted-triple': 'Bükümlü Üçlü Yap',
-    'twisted-quad': 'Bükümlü Dörtlü Yap',
-    'bundle': 'Demet Olarak Grupla',
-    'shielded-group': 'Ortak Ekranlı Grup Yap'
-  };
+  /* Grup düğmelerinin metni sözlükten okunur; anahtar GRUP TÜRÜNÜN KİMLİĞİDİR
+     (core/schema.js WIRE_GROUP_TYPES). Tanınmayan bir tür için sözlükte
+     anahtar yoksa aşağıdaki genel kalıp devreye girer. */
+  const GROUP_BTN_IDS = ['twisted-pair', 'twisted-triple', 'twisted-quad', 'bundle', 'shielded-group'];
+
+  function groupButtonLabel(typeId) {
+    if (GROUP_BTN_IDS.indexOf(typeId) >= 0) return T('ui.insp.grp.' + typeId);
+    return T('ui.insp.grp.makeGeneric', { name: groupTypeName(typeId) });
+  }
 
   function groupTypeName(type) {
     const def = HSchema.wireGroupType(type);
-    return def ? def.tr.split(' (')[0] : (type || 'Grup');
+    if (!def) return type || T('ui.insp.grp.fallbackName');
+    /* Tür adı ÇEKİRDEKTEN dilli okunur; parantezli açıklama düğme metnine
+       sığmadığı için kırpılır. */
+    return labelIn(HSchema.WIRE_GROUP_TYPES, def.id).split(' (')[0];
   }
 
   /* Bir kablonun kısa künyesi: net adı · AWG · renk */
@@ -1891,7 +2216,7 @@
     const table = document.createElement('table');
     table.className = 'pin-table';
     const thead = document.createElement('tr');
-    ['Bağlantı', 'AWG', 'Renk'].forEach((t) => {
+    [T('ui.insp.x.connection'), 'AWG', 'Renk'].forEach((t) => {
       const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
     });
     table.appendChild(thead);
@@ -1925,32 +2250,32 @@
 
   /* Grup küçülünce ne olduğunu kullanıcıya bildirir */
   function reportShrink(res, refDes) {
-    if (res === 'silindi') toast(refDes + ' grubu kaldırıldı — tek damar kalan grup fiziksel olarak anlamsızdır.', 'warn');
-    else if (res === 'demete-dusuruldu') toast(refDes + ' artık damar demeti (bundle) — üye sayısı büküm tipine uymadığı için büküm iddiası kaldırıldı.', 'warn');
-    else toast('Kablo gruptan çıkarıldı.');
+    if (res === 'silindi') toast(refDes + T('ui.insp.grp.removedSingle'), 'warn');
+    else if (res === 'demete-dusuruldu') toast(refDes + T('ui.insp.grp.demotedBundle'), 'warn');
+    else toast(T('ui.insp.grp.detached'));
   }
 
   /* -- Tek kablo görünümündeki grup bölümü -- */
   function buildWireGroupSection(state, w) {
     const groups = HSchema.groupsOfWire(state, w.id);
-    const sec = section('Damar Grubu (Büküm / Demet)', { badge: groups.length ? String(groups.length) : 'YOK' });
+    const sec = section(T('ui.insp.grp.title'), { badge: groups.length ? String(groups.length) : 'YOK' });
 
     if (!groups.length) {
       sec.body.appendChild(infoChip(
-        'Bu kablo bir damar grubuna bağlı değil. Bükümlülük tek bir kablonun özelliği değildir; ' +
-        'bükümlü çift için kanvasta Ctrl (veya Shift) ile 2 kabloyu birlikte seçip "Bükümlü Çift Yap" düğmesini kullanın.', 'info'));
+        T('ui.insp.grp.noneHint1') +
+        T('ui.insp.grp.noneHint2'), 'info'));
       if (w.twisted) {
         /* Eski projeler: wire.twisted true ama eş damar tanımlı değil — bozmuyoruz, bilgi veriyoruz. */
         sec.body.appendChild(infoChip(
-          'Eski projeden gelen "bükümlü" işareti korunuyor, ancak birlikte sarıldığı damar tanımlı değil. ' +
-          'İmalat için eşiyle birlikte seçip bükümlü çift tanımlamanız önerilir.', 'warn'));
-        sec.body.appendChild(field('Büküm / metre', textInput(w.twistPerMeter, (v) => {
+          T('ui.insp.grp.legacy1') +
+          T('ui.insp.grp.legacy2'), 'warn'));
+        sec.body.appendChild(field(T('ui.insp.grp.twistPerM'), textInput(w.twistPerMeter, (v) => {
           w.twistPerMeter = v; onEdit('twist');
-        }, 'ör. 12 tur/m')));
-        sec.body.appendChild(miniButton('Eski Büküm İşaretini Kaldır', () => {
+        }, T('ui.insp.grp.pitchPh'))));
+        sec.body.appendChild(miniButton(T('ui.insp.grp.clearLegacy'), () => {
           w.twisted = false;
           onChange('bukum-temizle');
-        }, { title: 'Yalnızca bu kablodaki eski işareti siler; grup oluşturmaz.' }));
+        }, { title: T('ui.insp.grp.clearLegacyHint') }));
       }
       return sec;
     }
@@ -1961,11 +2286,11 @@
       head.appendChild(h('span', null, HSchema.wireGroupLabel(state, g)));
       const del = h('button', 'row-del-btn', '✕');
       del.type = 'button';
-      del.title = 'Grubu çöz (kablolar silinmez)';
+      del.title = T('ui.insp.grp.dissolve');
       del.addEventListener('click', () => {
         HSchema.removeWireGroup(state, g.id);
         onChange('grup-coz');
-        toast(g.refDes + ' grubu çözüldü; kablolar korundu.');
+        toast(g.refDes + T('ui.insp.grp.dissolved'));
       });
       head.appendChild(del);
       card.appendChild(head);
@@ -1974,35 +2299,35 @@
       card.appendChild(wireListTable(state, members, w.id));
 
       if (HSchema.isTwistedGroupType(g.type)) {
-        card.appendChild(field('Büküm / metre (grup düzeyinde)', textInput(g.twistPerMeter, (v) => {
+        card.appendChild(field(T('ui.insp.grp.twistPerMGroup'), textInput(g.twistPerMeter, (v) => {
           g.twistPerMeter = v;
           HSchema.syncWireGroupMembers(state, g);
           onEdit('grup-twist');
-        }, 'ör. 12 tur/m'), 'Değer gruptaki tüm damarlara yansıtılır.'));
+        }, T('ui.insp.grp.pitchPh')), T('ui.insp.grp.appliesAll')));
       }
       /* Ortak ekran açılıp kapandığında üyelerin TÜRETİLEN ekran bayrağı da
          tazelenir; yoksa grup ekranlı olurken damarlar "ekransız" kalırdı. */
-      card.appendChild(checkRow('Grubun ortak ekranı var', g.shielded, (v) => {
+      card.appendChild(checkRow(T('ui.insp.grp.sharedShield'), g.shielded, (v) => {
         g.shielded = v;
         syncGroupMemberRules(state, g);
         onChange('grup-ekran');
       }));
       if (g.shielded) {
-        card.appendChild(field('Ekran Sonlandırma', textInput(g.shieldTermination, (v) => {
+        card.appendChild(field(T('ui.insp.grp.shieldTerm'), textInput(g.shieldTermination, (v) => {
           g.shieldTermination = v; onEdit('grup-ekran-son');
-        }, 'ör. J1 gövdesine 360° backshell')));
+        }, T('ui.insp.grp.shieldTermPh'))));
       }
       card.appendChild(field('Grup Notu', textInput(g.note, (v) => { g.note = v; onEdit('grup-not'); })));
 
-      card.appendChild(miniButton('Bu Kabloyu Gruptan Çıkar', () => {
+      card.appendChild(miniButton(T('ui.insp.grp.detachBtn'), () => {
         const ref = g.refDes;
         const res = HSchema.removeWireFromGroup(state, g.id, w.id);
         onChange('gruptan-cikar');
         reportShrink(res, ref);
-      }, { title: 'Kablo silinmez, yalnızca grup üyeliği kalkar.' }));
+      }, { title: T('ui.insp.grp.detachHint') }));
 
       const val = HSchema.validateWireGroup(state, g);
-      if (!val.ok) card.appendChild(infoChip('Grup uyarısı: ' + val.errors.join(' · '), 'warn'));
+      if (!val.ok) card.appendChild(infoChip(T('ui.insp.grp.warnPrefix') + val.errors.join(' · '), 'warn'));
 
       sec.body.appendChild(card);
     });
@@ -2012,10 +2337,10 @@
   /* -- Çoklu kablo seçimi: grup oluşturma -- */
   function buildGroupCreateSection(state, wires) {
     const ids = wires.map((w) => w.id);
-    const sec = section('Damar Grubu Oluştur', { badge: String(wires.length) });
+    const sec = section(T('ui.insp.grp.create'), { badge: String(wires.length) });
 
-    sec.body.appendChild(field('Büküm Adımı (tur/m)', textInput(pendingTwist, (v) => { pendingTwist = v; }),
-      'Bükümlü tipler için kaydedilir; ör. 12 tur/m'));
+    sec.body.appendChild(field(T('ui.insp.grp.pitch'), textInput(pendingTwist, (v) => { pendingTwist = v; }),
+      T('ui.insp.grp.pitchHint')));
 
     HSchema.WIRE_GROUP_TYPES.forEach((def) => {
       const probe = { id: '__yeni__', type: def.id, wireIds: ids };
@@ -2029,7 +2354,7 @@
           /* Üyelerin ekran / büküm alanları grup üyeliğinden türetilir. */
           syncGroupMemberRules(state, g);
           onChange('grup-olustur');
-          toast(HSchema.wireGroupLabel(state, g) + ' oluşturuldu.');
+          toast(HSchema.wireGroupLabel(state, g) + T('ui.insp.grp.created'));
         }, { title: def.tr }));
       } else {
         sec.body.appendChild(miniButton(label, null, { disabled: true, title: val.errors.join(' · ') }));
@@ -2038,9 +2363,9 @@
     });
 
     sec.body.appendChild(infoChip(
-      'Bükümlü çift/üçlü iki veya daha fazla damarın birbirine sarılmasıdır; ' +
-      'tek kablo üzerinden işaretlenemez. Bir damar aynı anda yalnızca bir büküm grubunda olabilir, ' +
-      'ancak ayrıca bir demetin içinde yer alabilir.', 'info'));
+      T('ui.insp.grp.explain1') +
+      T('ui.insp.grp.explain2') +
+      T('ui.insp.grp.explain3'), 'info'));
     return sec;
   }
 
@@ -2055,16 +2380,16 @@
     });
     if (!groups.length) return null;
 
-    const sec = section('Seçimdeki Mevcut Gruplar', { badge: String(groups.length) });
+    const sec = section(T('ui.insp.grp.existing'), { badge: String(groups.length) });
     groups.forEach((g) => {
       const card = h('div', 'group-card');
       const head = h('div', 'group-card-head');
       head.appendChild(h('span', null, HSchema.wireGroupLabel(state, g)));
-      head.appendChild(miniButton('Grubu Çöz', () => {
+      head.appendChild(miniButton(T('ui.insp.grp.dissolveBtn'), () => {
         HSchema.removeWireGroup(state, g.id);
         onChange('grup-coz');
-        toast(g.refDes + ' grubu çözüldü; kablolar korundu.');
-      }, { title: 'Kablolar silinmez, yalnızca grup kalkar.' }));
+        toast(g.refDes + T('ui.insp.grp.dissolved'));
+      }, { title: T('ui.insp.grp.dissolveHint') }));
       card.appendChild(head);
       sec.body.appendChild(card);
     });
@@ -2073,30 +2398,30 @@
 
   /* -- Çoklu kablo seçimi: ortak alanların toplu düzenlenmesi -- */
   function buildBulkEditSection(state, wires) {
-    const sec = section('Toplu Düzenleme', { badge: String(wires.length) });
+    const sec = section(T('ui.insp.bulk.title'), { badge: String(wires.length) });
     const common = (fn) => {
       const first = fn(wires[0]);
       return wires.every((w) => fn(w) === first) ? first : null;
     };
-    const MIXED = '— karışık, değiştirmek için seçin —';
+    const MIXED = T('ui.insp.x.mixedPick');
 
     /* AWG */
     const awgCommon = common((w) => w.awg);
-    const awgOpts = [{ id: '', tr: awgCommon == null ? MIXED : '— değiştirme —' }]
+    const awgOpts = [{ id: '', tr: awgCommon == null ? MIXED : T('ui.insp.x.noChange') }]
       .concat(HSchema.AWG_OPTIONS.map((a) => ({ id: a, tr: 'AWG ' + a })));
     /* Katalog damarına bağlı kablolarda kesit/renk damardan gelir; toplu
        düzenleme bu damarları ATLAR, yoksa katalog verisi sessizce ezilirdi. */
     const R0 = window.HWireRules || null;
     const editable = (w, fieldId) => !R0 || R0.fieldState(state, w, fieldId).mode === 'edit';
-    const skipNote = (n) => (n ? ' ' + n + ' damar atlandı (değer kablo kaydından geliyor).' : '');
+    const skipNote = (n) => (n ? ' ' + n + T('ui.insp.bulk.skippedFromCable') : '');
 
     sec.body.appendChild(field('AWG', selectInput(awgOpts, '', (v) => {
       if (!v) return;
       let n = 0, skip = 0;
       wires.forEach((w) => { if (editable(w, 'awg')) { w.awg = v; n++; } else skip++; });
       onChange('toplu-awg');
-      toast(n + ' kablonun kesiti AWG' + v + ' yapıldı.' + skipNote(skip), skip ? 'warn' : null);
-    }), awgCommon == null ? 'Seçili kablolarda farklı değerler var.' : 'Şu an hepsi: AWG' + awgCommon));
+      toast(n + ' kablonun kesiti AWG' + v + T('ui.insp.bulk.done') + skipNote(skip), skip ? 'warn' : null);
+    }), awgCommon == null ? T('ui.insp.bulk.diffValues') : T('ui.insp.bulk.allNowAwg') + awgCommon));
 
     /* Uzunluk — DEMET PARÇASI kipindeki teller ATLANIR: onların boyu parçadan
        türetilir, elle yazılan değer ilk tazelemede geri alınırdı. */
@@ -2109,9 +2434,9 @@
       wires.forEach((w) => { if (!HSchema.isSegmentMode(w)) { w.lengthMm = n; done++; } });
       onEdit('toplu-uzunluk');
       HDiagram.renderSvg();
-      if (segCount) toast(done + ' telin boyu değişti; ' + segCount + ' tel demet parçası kipinde olduğu için atlandı.', 'warn');
-    }), (lenCommon == null ? 'Seçili kablolarda farklı uzunluklar var; girilen değer hepsine uygulanır. ' : '') +
-      (segCount ? segCount + ' tel demet parçası kipinde — boyları parçadan türetildiği için değişmez.' : '')));
+      if (segCount) toast(done + T('ui.insp.bulk.lenChanged') + segCount + T('ui.insp.bulk.skippedSegMode'), 'warn');
+    }), (lenCommon == null ? T('ui.insp.bulk.diffLengths') : '') +
+      (segCount ? segCount + T('ui.insp.bulk.segModeNote') : '')));
 
     /* Renk */
     const colCommon = common((w) => (HSchema.wireColor(state, w).base || '') + '/' + (HSchema.wireColor(state, w).stripe || ''));
@@ -2123,17 +2448,17 @@
       onEdit('toplu-renk');
       HDiagram.renderSvg();
     }), colCommon == null
-      ? 'Seçili kablolarda farklı renkler var; seçim, rengi kablo kaydından gelmeyen damarlara uygulanır.'
-      : 'Rengi kablo kaydından gelen damarlar değişmez.'));
+      ? T('ui.insp.bulk.diffColors')
+      : T('ui.insp.bulk.colorFromCable')));
 
     /* Kılıf tipi */
     const slCommon = common((w) => w.sleeveType);
-    const slOpts = [{ id: '', tr: slCommon == null ? MIXED : '— değiştirme —' }].concat(HSchema.SLEEVE_TYPES);
-    sec.body.appendChild(field('Kılıf / Koruma', selectInput(slOpts, '', (v) => {
+    const slOpts = [{ id: '', tr: slCommon == null ? MIXED : T('ui.insp.x.noChange') }].concat(HSchema.SLEEVE_TYPES);
+    sec.body.appendChild(field(T('ui.insp.bulk.covering'), selectInput(slOpts, '', (v) => {
       if (!v) return;
       wires.forEach((w) => { w.sleeveType = v; });
       onChange('toplu-kilif');
-    }), slCommon == null ? 'Seçili kablolarda farklı kılıf tipleri var.' : 'Şu an hepsi: ' + HSchema.labelOf(HSchema.SLEEVE_TYPES, slCommon)));
+    }), slCommon == null ? T('ui.insp.bulk.diffCovering') : T('ui.insp.bulk.allNow') + HSchema.labelOf(HSchema.SLEEVE_TYPES, slCommon)));
 
     /* Kablo tipi — toplu değişimde de kural katmanı geçerlidir:
      * bir damara verilemeyen tip (çok iletkenli gövde) listede KİLİTLİ durur ve
@@ -2144,11 +2469,11 @@
         const usable = wires.some((w) => R0.isTypeAllowed(state, w, r.id));
         return {
           id: r.id, tr: r.tr, disabled: !usable,
-          title: usable ? r.note : 'Seçili damarların hiçbirine verilemez: ' + r.note
+          title: usable ? r.note : T('ui.insp.bulk.noneAccept') + r.note
         };
       })
       : HSchema.CABLE_TYPES.map((c) => ({ id: c.id, tr: c.tr }));
-    const ctOpts = [{ id: '', tr: '— değiştirme —' }].concat(ctBase);
+    const ctOpts = [{ id: '', tr: T('ui.insp.x.noChange') }].concat(ctBase);
     sec.body.appendChild(field('Kablo Tipi', selectLimited(ctOpts, '', (v) => {
       if (!v) return;
       if (!R0) {
@@ -2166,25 +2491,25 @@
       });
       onChange('toplu-kablo-tipi');
       if (skipped.length) {
-        toast(done + ' damar değiştirildi; ' + skipped.length + ' damarda bu tip geçersiz (' +
+        toast(done + T('ui.insp.bulk.coresChanged') + skipped.length + T('ui.insp.bulk.typeInvalid') +
           skipped.slice(0, 3).join(', ') + (skipped.length > 3 ? '…' : '') + ').', 'warn');
       } else if (changes.length) {
-        toast(done + ' damarın tipi değişti ve bağımlı alanlar tutarlandı.');
+        toast(done + T('ui.insp.bulk.typeChanged'));
       }
-    }), 'Büküm bilgisi kablo tipinden değil, damar grubundan gelir.'));
+    }), T('ui.insp.bulk.twistFromGroup')));
 
     return sec;
   }
 
   /* -- Çoklu KABLO seçimi paneli -- */
   function renderWireMulti(state, wires) {
-    box.appendChild(headerBar('Seçili Kablolar', wires.length + ' bağlantı', () => {
+    box.appendChild(headerBar(T('ui.insp.bulk.selWires'), wires.length + T('ui.insp.x.connectionSuffix'), () => {
       wires.forEach((w) => HSchema.removeWire(state, w.id));
       clearSelection();
       onChange('coklu-sil');
     }));
 
-    const list = section('Seçili Kablolar (' + wires.length + ')');
+    const list = section(T('ui.insp.bulk.selWiresPrefix') + wires.length + ')');
     list.body.appendChild(wireListTable(state, wires, null));
     const total = wires.reduce((a, w) => a + (Number(w.lengthMm) || 0), 0);
     list.body.appendChild(infoChip('Toplam kablo boyu: ' + total + ' mm', 'computed'));
@@ -2198,9 +2523,182 @@
     box.appendChild(buildBulkEditSection(state, wires));
   }
 
-  /* -- Karışık (kablo + varlık) çoklu seçim -- */
-  function renderMixedSelection(state, sels) {
-    box.appendChild(headerBar('Çoklu Seçim', sels.length + ' öğe', () => {
+  /* ================= ÇOKLU SEÇİMDE TOPLU DÜZENLEME (kablo dışı varlıklar) ===
+   *
+   * SORUN
+   *   Beş konektör seçiliyken denetçi TEK bir konektörün panelini gösteriyordu
+   *   (sels[0]) ya da yalnızca bir sayım özeti veriyordu. Kullanıcı beşinin
+   *   backshell tipini değiştirmek için beş kez tıklamak zorundaydı.
+   *
+   * ============ FARKLI TÜRLER: TÜR TÜR GRUPLANIR ============
+   *   Seçimde konektör + terminal varsa "ortak alanların kesişimi" GÖSTERİLMEZ.
+   *   Kesişim yalnızca kütle ve stok numarasına inerdi: kullanıcı panelin asıl
+   *   geldiği alanları (cinsiyet, backshell) hiç göremez ve gördüğü şeyin neden
+   *   bu kadar az olduğunu da anlayamazdı — "kesişim" ekranda görünmeyen bir
+   *   kuraldır. Bunun yerine her tür KENDİ paneline sahiptir; başlığında kaç
+   *   öğeye yazacağı yazar. Böylece bir yazının hangi varlıklara gittiği
+   *   TARTIŞMASIZDIR ve hiçbir alan gizlenmez.
+   *
+   * ============ KARIŞIK DEĞER GİZLENMEZ AMA GÖSTERİLMEZ DE ============
+   *   Beşin üçü "pin", ikisi "soket" ise alan BOŞ görünür ve "karışık" der;
+   *   ilkinin değerini göstermez. Dolu görünen bir kutu "hepsinin değeri bu"
+   *   diye okunur, kullanıcı dokunmadığını sanır ve kaydederken diğer dördü
+   *   sessizce ezilir. Kararın kendisi ve testi core/connectorfit.js
+   *   bulkRead'dedir.
+   *
+   * ============ YAZMA ANI: DOKUNMA ============
+   *   Panelin AÇILMASI hiçbir şey yazmaz. Her alan yalnızca kendi denetimi
+   *   değiştirildiğinde (açılır listede seçim, metin/sayı alanında Enter veya
+   *   odak kaybı) yazılır ve o alan için TEK onChange yapılır: tek Ctrl+Z beş
+   *   konektörün tamamını birlikte geri getirir, parça parça değil.
+   */
+
+  /* Nokta yolunu yazar ('accessories.backshell.type' gibi). */
+  function writePath(obj, path, value) {
+    const keys = String(path).split('.');
+    let cur = obj;
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (cur[keys[i]] == null || typeof cur[keys[i]] !== 'object') return false;
+      cur = cur[keys[i]];
+    }
+    cur[keys[keys.length - 1]] = value;
+    return true;
+  }
+
+  /* Planı UYGULAR. Plan dışında hiçbir alana dokunmaz.
+   *
+   * YAN ETKİLER tek tek yazılmıştır çünkü tek alan yazmak yetmez:
+   *   gender    -> pinlerin contactType'ı da değişmeli; yoksa "dişi" bir
+   *                konektörün kontakları "pin" kalır ve malzeme listesine
+   *                yanlış kontak parça numarası girer (renderConnector'daki
+   *                tek öğe yolunun aynısı).
+   *   backshell -> EMI bandı ve gerilim azaltıcı bayrakları tipin özelliğidir;
+   *                elle işaretlenmiş eski değer yeni tiple çelişirdi.
+   *
+   * onChange ÇAĞIRMAZ — çağıran taraf tek anlık görüntü alır. */
+  function applyBulkEdit(entities, kind, edits) {
+    const plan = HConnectorFit.bulkPlan(entities, kind, edits);
+    plan.writes.forEach((w) => {
+      if (!writePath(w.entity, w.path, w.to)) return;
+      if (w.side === 'contactType' && Array.isArray(w.entity.pins)) {
+        w.entity.pins.forEach((p) => {
+          if (!p.isShell) p.contactType = w.to === 'socket' ? 'socket' : 'pin';
+        });
+      } else if (w.side === 'backshell') {
+        const def = HSchema.BACKSHELL_TYPES.find((b) => b.id === w.to);
+        w.entity.accessories.backshell.emiBand = !!(def && def.emi);
+        w.entity.accessories.backshell.strainRelief = w.to === 'strain-relief';
+      }
+    });
+    return plan;
+  }
+
+  /* Bir alanın toplu yazımı: onay (gerekiyorsa) -> uygula -> bildir -> commit. */
+  function commitBulkField(entities, kind, def, value) {
+    const edits = {};
+    edits[def.id] = value;
+    const preview = HConnectorFit.bulkPlan(entities, kind, edits);
+
+    if (preview.rejected.length) {
+      toast(preview.rejected[0].reason, 'warn');
+      render();
+      return;
+    }
+    if (!preview.total) {
+      toast(T('ui.insp.bulk.selPrefix') + entities.length + T('ui.insp.bulk.inItems') + def.tr + T('ui.insp.bulk.alreadyValue') +
+        T('ui.insp.bulk.nothingWritten'), 'warn');
+      return;
+    }
+
+    /* DOLU bir değeri BOŞALTMAK ayrıca sorulur: boş bir kutuda Enter'a basmak
+       kolaydır ve sonucu (beş parçanın stok numarasının silinmesi) ekranda
+       bir "değişiklik" gibi görünmez. */
+    const clears = preview.writes.filter((w) =>
+      (w.to == null || String(w.to).trim() === '') &&
+      w.from != null && String(w.from).trim() !== '');
+    if (clears.length && typeof window !== 'undefined' && window.confirm) {
+      if (!window.confirm('"' + def.tr + T('ui.insp.bulk.fieldIs') + clears.length +
+        T('ui.insp.bulk.willClear') +
+        clears.slice(0, 5).map((w) => (w.refDes || '?') + ': "' + w.from + '"').join(', ') +
+        (clears.length > 5 ? ', …' : '') + T('ui.insp.bulk.clearConfirm'))) {
+        render();
+        return;
+      }
+    }
+
+    applyBulkEdit(entities, kind, edits);
+    /* TEK onChange -> TEK anlık görüntü -> TEK Ctrl+Z. */
+    onChange('toplu-' + def.id);
+    toast(preview.counts[def.id] + T('ui.insp.bulk.ofItems') + def.tr + T('ui.insp.bulk.fieldWritten') +
+      (preview.counts[def.id] < entities.length
+        ? ' (' + (entities.length - preview.counts[def.id]) + T('ui.insp.bulk.sameAlready')
+        : '.'));
+  }
+
+  function buildEntityBulkSection(state, kind, entities) {
+    const label = HSchema.KIND_LABELS[kind] || kind;
+    const defs = HConnectorFit.bulkFields(kind);
+    const sec = section(T('ui.insp.bulk.titlePrefix') + label, { badge: String(entities.length) });
+
+    sec.body.appendChild(infoChip(T('ui.insp.bulk.selPrefix') + entities.length + ' ' + label.toLowerCase() +
+      ': ' + entities.map((e) => e.refDes || '?').join(', '), 'info'));
+
+    if (!defs.length) {
+      sec.body.appendChild(h('div', 'fld-hint',
+        T('ui.insp.bulk.noFields')));
+      return sec;
+    }
+
+    const st = HConnectorFit.bulkRead(entities, kind);
+
+    defs.forEach((def) => {
+      const s = st[def.id];
+      let node;
+
+      if (def.type === 'select') {
+        const list = HSchema[def.optionsKey] || [];
+        /* Boş seçenek "değiştirme"dir. Karışık alanda metni bunu SÖYLER;
+           listedeki gerçek değerlerden biri ÖN SEÇİLİ GELMEZ. */
+        const opts = [{ id: '', tr: s.mixed ? MIXED_TR : T('ui.insp.x.noChange') }]
+          .concat(list.map((o) => ({ id: o.id, tr: o.tr })));
+        node = field(def.tr, selectInput(opts, '', (v) => {
+          if (!v) return;                       // dokunulmadı sayılır
+          commitBulkField(entities, kind, def, v);
+        }), (s.mixed
+          ? T('ui.insp.bulk.mixedBlank')
+          : T('ui.insp.bulk.allNow') + (s.value == null ? T('ui.insp.x.empty') : HSchema.labelOf(list, s.value))) +
+          (def.hint ? ' ' + def.hint : ''));
+
+      } else if (def.type === 'mass') {
+        node = field(def.tr, numCommit(s.mixed || s.value == null ? '' : s.value, (v) => {
+          commitBulkField(entities, kind, def, v);
+        }, { min: 0, step: 0.1 }),
+        (s.mixed ? T('ui.insp.bulk.mixedMass') : '') +
+          MASS_HINT);
+
+      } else {
+        node = field(def.tr, textCommit(s.mixed || s.value == null ? '' : s.value, (v) => {
+          commitBulkField(entities, kind, def, v);
+        }, s.mixed ? T('ui.insp.x.mixed') : ''),
+        (s.mixed ? T('ui.insp.bulk.mixedBlank2') : '') +
+          (def.id === 'ehsimStockNo' ? EHSIM_HINT : ''));
+      }
+
+      if (s.mixed) node.classList.add('insp-mixed');
+      sec.body.appendChild(node);
+    });
+
+    sec.body.appendChild(h('div', 'fld-hint',
+      T('ui.insp.bulk.rule1') +
+      T('ui.insp.bulk.rule2') +
+      T('ui.insp.bulk.rule3') +
+      T('ui.insp.bulk.rule4')));
+    return sec;
+  }
+
+  /* -- Çoklu seçim: türlere göre gruplanmış panel -- */
+  function renderMultiSelection(state, sels) {
+    box.appendChild(headerBar(T('ui.insp.sel.multi'), sels.length + T('ui.insp.sel.items'), () => {
       sels.forEach((s) => {
         if (s.type === 'wire') HSchema.removeWire(state, s.id);
         else HSchema.removeEntity(state, s.type, s.id);
@@ -2209,16 +2707,41 @@
       onChange('coklu-sil');
     }));
 
-    const sec = section('Seçim Özeti', { badge: String(sels.length) });
-    const counts = {};
-    sels.forEach((s) => { counts[s.type] = (counts[s.type] || 0) + 1; });
-    Object.keys(counts).forEach((k) => {
-      sec.body.appendChild(infoChip((HSchema.KIND_LABELS[k] || k) + ': ' + counts[k] + ' adet', 'info'));
+    /* Tür sırası SABİT: seçim sırası değiştiğinde paneller yer değiştirseydi
+       kullanıcı aradığı alanı her seferinde başka yerde bulurdu. */
+    const ORDER = ['connector', 'terminal', 'node', 'component', 'wire'];
+    const groups = {};
+    sels.forEach((s) => { (groups[s.type] = groups[s.type] || []).push(s); });
+
+    const sec = section(T('ui.insp.sel.summary'), { badge: String(sels.length) });
+    const shown = {};
+    ORDER.concat(Object.keys(groups)).forEach((k) => {
+      if (!groups[k] || shown[k]) return;
+      shown[k] = true;
+      sec.body.appendChild(infoChip((HSchema.KIND_LABELS[k] || k) + ': ' + groups[k].length + ' adet', 'info'));
     });
-    sec.body.appendChild(h('div', 'fld-hint',
-      'Toplu düzenleme ve damar grubu oluşturma yalnızca kablo seçiminde çalışır. ' +
-      'Yalnızca kabloları seçmek için diğer öğelere Ctrl ile tıklayıp seçimden çıkarın.'));
     box.appendChild(sec);
+
+    ORDER.forEach((kind) => {
+      const list = groups[kind];
+      if (!list || !list.length) return;
+
+      if (kind === 'wire') {
+        const wires = list.map((s) => HSchema.findWire(state, s.id)).filter(Boolean);
+        if (wires.length > 1) {
+          /* Kablolar kendi kural katmanına sahip (kesit/renk kablo kaydından
+             türeyebilir); mevcut kablo paneli aynen kullanılır. */
+          box.appendChild(buildGroupCreateSection(state, wires));
+          const exist = buildExistingGroupsSection(state, wires);
+          if (exist) box.appendChild(exist);
+          box.appendChild(buildBulkEditSection(state, wires));
+        }
+        return;
+      }
+
+      const ents = list.map((s) => HSchema.findEntity(state, kind, s.id)).filter(Boolean);
+      if (ents.length > 1) box.appendChild(buildEntityBulkSection(state, kind, ents));
+    });
   }
 
   /* MIL-W-5088 tek kablo, serbest hava, yaklaşık değerler */
@@ -2235,7 +2758,7 @@
     bar.appendChild(left);
     const del = h('button', 'insp-del', '🗑');
     del.type = 'button';
-    del.title = 'Sil (Delete tuşu)';
+    del.title = T('ui.insp.sel.delete');
     del.addEventListener('click', onDelete);
     bar.appendChild(del);
     return bar;
@@ -2243,6 +2766,7 @@
 
   function render() {
     if (!box) return;
+    ensureStyle();
     box.innerHTML = '';
     const state = getState();
     const sels = currentSelections();
@@ -2251,26 +2775,28 @@
     if (!sel) {
       const empty = h('div', 'inspector-empty');
       empty.appendChild(h('div', 'inspector-empty-icon', '⚙'));
-      empty.appendChild(h('div', null, 'Düzenlemek için kanvastan bir öğe seçin.'));
+      empty.appendChild(h('div', null, T('ui.insp.hint.pick')));
       const tips = h('ul', 'inspector-tips');
       [
-        'Kablo çizmek için bir pine, sonra hedef pine tıklayın.',
-        'Taşımak için başlık çubuğundan sürükleyin.',
-        'Yakınlaştırma: fare tekerleği · Kaydırma: sağ tuşla sürükleme',
-        'Çoklu seçim: Ctrl (veya Shift) ile tıklayın — 2 kablo seçince bükümlü çift yapabilirsiniz.',
-        'Seçili öğeyi silmek için Delete tuşuna basın.'
+        T('ui.insp.hint.wire'),
+        T('ui.insp.hint.move'),
+        T('ui.insp.hint.zoom'),
+        T('ui.insp.hint.multi'),
+        T('ui.insp.hint.del')
       ].forEach((t) => tips.appendChild(h('li', null, t)));
       empty.appendChild(tips);
       box.appendChild(empty);
       return;
     }
 
-    /* Çoklu seçim: yalnızca kablolar -> toplu kablo paneli, karışıksa özet panel */
+    /* Çoklu seçim: yalnızca kablolar -> mevcut toplu kablo paneli (uzunluk
+       toplamı, damar grubu kurma gibi yalnız kabloya özgü bölümleriyle);
+       diğer her durumda TÜRE GÖRE gruplanmış toplu düzenleme paneli. */
     if (sels.length > 1) {
       const wires = sels.filter((s) => s.type === 'wire')
         .map((s) => HSchema.findWire(state, s.id)).filter(Boolean);
       if (wires.length === sels.length && wires.length > 1) return renderWireMulti(state, wires);
-      return renderMixedSelection(state, sels);
+      return renderMultiSelection(state, sels);
     }
 
     if (sel.type === 'connector') {
@@ -2300,5 +2826,1261 @@
     onEdit = opts.onEdit || opts.onChange;
   }
 
-  window.HInspector = { init, render };
+  /* ================= Çeviri sözlüğü (ui.insp.*) =================
+   *
+   * Desen ui/bom.js ile aynı (core/i18n.js bölüm 4): sözlük bu dosyada durur,
+   * HI18n varsa ona kaydedilir, yoksa yerel yedekten TÜRKÇE okunur —
+   * tests/connectorfit-test.js ve tests/library-test.js bu dosyayı core/i18n.js
+   * OLMADAN yüklüyor.
+   *
+   * NEDEN SÖZLÜK DOSYANIN SONUNDA (öteki panellerde başta)
+   *   tests/library-test.js "Kütüphanede Göster" düğmesinin KAYITLI konektör
+   *   dalında üretildiğini, metnin kaynaktaki İLK geçişinden geriye doğru en
+   *   yakın `if (entry)` koşulunu arayarak bekçiliyor. Sözlük başta olsaydı ilk
+   *   geçiş sözlük satırı olur ve bekçi — davranış doğruyken — kırılırdı.
+   *   Sona alınca ilk geçiş yine kodun içinde kalır. Sözlüğün yeri metnin
+   *   anlamını değiştirmez; bekçinin gördüğü sırayı değiştirir.
+   *
+   * ---- NELER ÇEVRİLMEZ ----
+   *
+   * (1) ÇEKİRDEK TİP ADLARI BURAYA KOPYALANMAZ. TERMINAL_TYPES, NODE_TYPES,
+   *     COMPONENT_TYPES, BOOT_TYPES, BACKSHELL_TYPES, GENDERS, MOUNT_TYPES,
+   *     VIEW_SIDES, SLEEVE_TYPES, CABLE_TYPES, SPLICE_METHODS, AWG_OPTIONS,
+   *     WIRE_GROUP_TYPES ve KIND_LABELS core/schema.js'te `en` alanlarıyla
+   *     duruyor; buradan HSchema.labelIn / kindLabelIn ile OKUNUR. İki kopya
+   *     zamanla ayrışır ve aynı tip iki ekranda iki ad taşırdı.
+   *     Aynı gerekçeyle HNumbering.SCHEMES/ORDERS, HFace.LAYOUTS,
+   *     HWireRules alan/uyarı metinleri, HConnectorFit.FIT_TR ve bulkFields
+   *     etiketleri de kendi modüllerinden gelir.
+   * (2) KULLANICI VERİSİ: Ref Des, ad, sinyal adı, parça/stok numarası, kablo
+   *     etiketi, montaj notu, grup adı. Yeni kavite grubuna verilen
+   *     BAŞLANGIÇ ADI ('Güç' / 'Sinyal') da çevrilmez: o ad projeye yazılır ve
+   *     dosyayla birlikte taşınır — arayüz dili değişince projedeki veri
+   *     değişmemelidir.
+   * (3) DRC bulguları bu panelde üretilmiyor; üretenler kendi dillerini
+   *     çekirdekten alıyor.
+   */
+  const TEXT = {
+    tr: {
+      /* v2.15.0 — denetçinin kalan metinleri */
+      'ui.insp.x.connector': 'Konektör',
+      'ui.insp.x.power': 'Güç',
+      'ui.insp.x.segment': 'Parça',
+      'ui.insp.x.between': 'Arası',
+      'ui.insp.x.shared': 'Paylaşan',
+      'ui.insp.x.undef': '— tanımsız —',
+      'ui.insp.x.missingItem': '— bulunamayan öğe —',
+      'ui.insp.x.noChange': '— değiştirme —',
+      'ui.insp.x.empty': '— boş —',
+      'ui.insp.x.mixed': '— karışık —',
+      'ui.insp.x.mixedPick': '— karışık, değiştirmek için seçin —',
+      'ui.insp.x.moveUp': 'Yukarı taşı',
+      'ui.insp.x.removeVia': 'Ara noktayı çıkar',
+      'ui.insp.x.segBadge': 'PARÇA',
+      'ui.insp.x.connection': 'Bağlantı',
+      'ui.insp.x.connectionSuffix': ' bağlantı',
+      'ui.insp.len.source': 'Uzunluk Kaynağı',
+      'ui.insp.len.deriveFromSeg': 'Demet parçalarından türet',
+      'ui.insp.len.derivedPrefix': 'Boy demet parçalarından türetiliyor: ',
+      'ui.insp.len.why1': 'Boy aslında telin değil, telin geçtiği demet parçasının özelliğidir. ',
+      'ui.insp.len.why2': 'Parça kipinde aynı parçadan geçen bütün teller tek bir boyu paylaşır.',
+      'ui.insp.len.derivedHint': 'Demet parçalarından türetildi; parçanın boyunu aşağıdaki çizelgeden değiştirin.',
+      'ui.insp.len.passesPrefix': 'Geçtiği ',
+      'ui.insp.len.segSumSuffix': ' parçanın toplamı.',
+      'ui.insp.len.sumFailed': 'Parça toplamı hesaplanamadı; son bilinen değer korunuyor.',
+      'ui.insp.len.assyLen': 'Takım Uzunluğu (mm)',
+      'ui.insp.len.allCores': ' damarın tamamına ve kablo kaydına birlikte yazılır.',
+      'ui.insp.len.coresDiffer': ' (Şu an damarların uzunlukları farklı.)',
+      'ui.insp.len.writesToSeg': 'Buradaki boy PARÇAYA yazılır; aynı parçadan geçen bütün tellerin boyu birlikte değişir.',
+      'ui.insp.len.buildSegs': 'Bu Yolun Demet Parçalarını Oluştur',
+      'ui.insp.len.segsCreated': ' demet parçası oluşturuldu. Boylar mevcut tel boylarından tohumlandı; ',
+      'ui.insp.len.multiZero': 'çok parçalı yollarda boy 0 bırakıldı ve elle girilmelidir.',
+      'ui.insp.len.buildAllHint': 'Diyagramdaki bütün tel uçlarından eksik demet parçalarını üretir. Var olan parçalara dokunmaz.',
+      'ui.insp.len.viaHint1': 'Tel birden çok parçadan geçiyorsa (J1 → BP1 → J2) aradaki noktaları buraya ekleyin; ',
+      'ui.insp.len.viaHint2': 'boy o parçaların toplamı olur.',
+      'ui.insp.len.viaPoints': 'Geçtiği Ara Noktalar',
+      'ui.insp.len.cutRoute': ' mm  =  güzergâh ',
+      'ui.insp.len.cutEnds': ' + uç payları ',
+      'ui.insp.len.cutService': ' + servis kıvrımı ',
+      'ui.insp.len.cutNoService': ' (servis kıvrımı uygulanmadı)',
+      'ui.insp.len.cutFailed': '✂ Kesim boyu hesaplanamadı — ',
+      'ui.insp.len.allowanceHint': 'Paylar ve kaynakları Malzeme Listesi sayfasındaki Kesim Listesi bölümünde düzenlenir.',
+      'ui.insp.grp.removedSingle': ' grubu kaldırıldı — tek damar kalan grup fiziksel olarak anlamsızdır.',
+      'ui.insp.grp.demotedBundle': ' artık damar demeti (bundle) — üye sayısı büküm tipine uymadığı için büküm iddiası kaldırıldı.',
+      'ui.insp.grp.detached': 'Kablo gruptan çıkarıldı.',
+      'ui.insp.grp.title': 'Damar Grubu (Büküm / Demet)',
+      'ui.insp.grp.noneHint1': 'Bu kablo bir damar grubuna bağlı değil. Bükümlülük tek bir kablonun özelliği değildir; ',
+      'ui.insp.grp.noneHint2': 'bükümlü çift için kanvasta Ctrl (veya Shift) ile 2 kabloyu birlikte seçip "Bükümlü Çift Yap" düğmesini kullanın.',
+      'ui.insp.grp.legacy1': 'Eski projeden gelen "bükümlü" işareti korunuyor, ancak birlikte sarıldığı damar tanımlı değil. ',
+      'ui.insp.grp.legacy2': 'İmalat için eşiyle birlikte seçip bükümlü çift tanımlamanız önerilir.',
+      'ui.insp.grp.twistPerM': 'Büküm / metre',
+      'ui.insp.grp.clearLegacyHint': 'Yalnızca bu kablodaki eski işareti siler; grup oluşturmaz.',
+      'ui.insp.grp.twistPerMGroup': 'Büküm / metre (grup düzeyinde)',
+      'ui.insp.grp.appliesAll': 'Değer gruptaki tüm damarlara yansıtılır.',
+      'ui.insp.grp.sharedShield': 'Grubun ortak ekranı var',
+      'ui.insp.grp.shieldTerm': 'Ekran Sonlandırma',
+      'ui.insp.grp.shieldTermPh': 'ör. J1 gövdesine 360° backshell',
+      'ui.insp.grp.detachBtn': 'Bu Kabloyu Gruptan Çıkar',
+      'ui.insp.grp.detachHint': 'Kablo silinmez, yalnızca grup üyeliği kalkar.',
+      'ui.insp.grp.warnPrefix': 'Grup uyarısı: ',
+      'ui.insp.grp.create': 'Damar Grubu Oluştur',
+      'ui.insp.grp.pitch': 'Büküm Adımı (tur/m)',
+      'ui.insp.grp.pitchPh': 'ör. 12 tur/m',
+      'ui.insp.grp.pitchHint': 'Bükümlü tipler için kaydedilir; ör. 12 tur/m',
+      'ui.insp.grp.explain1': 'Bükümlü çift/üçlü iki veya daha fazla damarın birbirine sarılmasıdır; ',
+      'ui.insp.grp.explain2': 'tek kablo üzerinden işaretlenemez. Bir damar aynı anda yalnızca bir büküm grubunda olabilir, ',
+      'ui.insp.grp.explain3': 'ancak ayrıca bir demetin içinde yer alabilir.',
+      'ui.insp.grp.existing': 'Seçimdeki Mevcut Gruplar',
+      'ui.insp.grp.dissolveBtn': 'Grubu Çöz',
+      'ui.insp.grp.dissolveHint': 'Kablolar silinmez, yalnızca grup kalkar.',
+      'ui.insp.bulk.title': 'Toplu Düzenleme',
+      'ui.insp.bulk.titlePrefix': 'Toplu Düzenleme — ',
+      'ui.insp.bulk.allNow': 'Şu an hepsi: ',
+      'ui.insp.bulk.allNowAwg': 'Şu an hepsi: AWG',
+      'ui.insp.bulk.selPrefix': 'Seçili ',
+      'ui.insp.bulk.skippedFromCable': ' damar atlandı (değer kablo kaydından geliyor).',
+      'ui.insp.bulk.done': ' yapıldı.',
+      'ui.insp.bulk.diffValues': 'Seçili kablolarda farklı değerler var.',
+      'ui.insp.bulk.lenChanged': ' telin boyu değişti; ',
+      'ui.insp.bulk.skippedSegMode': ' tel demet parçası kipinde olduğu için atlandı.',
+      'ui.insp.bulk.diffLengths': 'Seçili kablolarda farklı uzunluklar var; girilen değer hepsine uygulanır. ',
+      'ui.insp.bulk.segModeNote': ' tel demet parçası kipinde — boyları parçadan türetildiği için değişmez.',
+      'ui.insp.bulk.diffColors': 'Seçili kablolarda farklı renkler var; seçim, rengi kablo kaydından gelmeyen damarlara uygulanır.',
+      'ui.insp.bulk.colorFromCable': 'Rengi kablo kaydından gelen damarlar değişmez.',
+      'ui.insp.bulk.covering': 'Kılıf / Koruma',
+      'ui.insp.bulk.diffCovering': 'Seçili kablolarda farklı kılıf tipleri var.',
+      'ui.insp.bulk.noneAccept': 'Seçili damarların hiçbirine verilemez: ',
+      'ui.insp.bulk.coresChanged': ' damar değiştirildi; ',
+      'ui.insp.bulk.typeInvalid': ' damarda bu tip geçersiz (',
+      'ui.insp.bulk.typeChanged': ' damarın tipi değişti ve bağımlı alanlar tutarlandı.',
+      'ui.insp.bulk.twistFromGroup': 'Büküm bilgisi kablo tipinden değil, damar grubundan gelir.',
+      'ui.insp.bulk.selWires': 'Seçili Kablolar',
+      'ui.insp.bulk.selWiresPrefix': 'Seçili Kablolar (',
+      'ui.insp.bulk.inItems': ' öğede "',
+      'ui.insp.bulk.alreadyValue': '" zaten bu değerde; ',
+      'ui.insp.bulk.nothingWritten': 'hiçbir şey yazılmadı.',
+      'ui.insp.bulk.fieldIs': '" alanı ',
+      'ui.insp.bulk.willClear': ' öğede DOLU ve boşaltılacak (',
+      'ui.insp.bulk.ofItems': ' öğenin "',
+      'ui.insp.bulk.fieldWritten': '" alanı yazıldı',
+      'ui.insp.bulk.sameAlready': ' öğede değer zaten aynıydı).',
+      'ui.insp.bulk.mixedBlank': 'Seçili öğelerde farklı değerler var; alan bilerek boş bırakıldı.',
+      'ui.insp.bulk.mixedMass': 'Seçili öğelerde farklı kütleler var; alan bilerek boş bırakıldı. ',
+      'ui.insp.bulk.mixedBlank2': 'Seçili öğelerde farklı değerler var; alan bilerek boş bırakıldı. ',
+      'ui.insp.bulk.rule1': 'Bir alan YALNIZCA dokunulduğunda yazılır; panelin açılması hiçbir şeyi ',
+      'ui.insp.bulk.rule2': 'değiştirmez. Karışık alanlar bilerek boş görünür — ilk öğenin değeri ',
+      'ui.insp.bulk.rule3': 'gösterilseydi, dokunulmamış bir alan kaydederken hepsini ezerdi. Her ',
+      'ui.insp.bulk.rule4': 'yazı tek bir geri alma adımıdır: Ctrl+Z değişikliğin tamamını geri alır.',
+      'ui.insp.sel.multi': 'Çoklu Seçim',
+      'ui.insp.sel.items': ' öğe',
+      'ui.insp.sel.summary': 'Seçim Özeti',
+      'ui.insp.sel.delete': 'Sil (Delete tuşu)',
+      'ui.insp.hint.pick': 'Düzenlemek için kanvastan bir öğe seçin.',
+      'ui.insp.hint.wire': 'Kablo çizmek için bir pine, sonra hedef pine tıklayın.',
+      'ui.insp.hint.move': 'Taşımak için başlık çubuğundan sürükleyin.',
+      'ui.insp.hint.zoom': 'Yakınlaştırma: fare tekerleği · Kaydırma: sağ tuşla sürükleme',
+      'ui.insp.hint.multi': 'Çoklu seçim: Ctrl (veya Shift) ile tıklayın — 2 kablo seçince bükümlü çift yapabilirsiniz.',
+      'ui.insp.hint.del': 'Seçili öğeyi silmek için Delete tuşuna basın.',
+      /* --- ortak yapı taşları --- */
+      'ui.insp.f.refDes': 'Referans (Ref Des)',
+      'ui.insp.f.refDes.hint': 'Proje genelinde benzersiz olmalıdır. Büyük/küçük harf ve baştaki/sondaki ' +
+        'boşluk farkı çakışmayı ortadan kaldırmaz; tüm varlık türleri aynı isim uzayını paylaşır.',
+      'ui.insp.opt.notAllowed': '  — bu damara verilemez',
+      'ui.insp.v.undefined': '— tanımsız —',
+      'ui.insp.v.empty': '— boş —',
+      'ui.insp.opt.unselected': '— seçilmedi —',
+      'ui.insp.opt.noChange': '— değiştirme —',
+      'ui.insp.color.none': 'Renk seçilmedi',
+      'ui.insp.f.colorBase': 'Ana Renk',
+      'ui.insp.f.colorStripe': 'Şerit (Tracer)',
+      'ui.insp.mixedSuffix': '  · karışık',
+      'ui.insp.del.title': 'Sil (Delete tuşu)',
+      'ui.insp.f.stockNo': 'EHSİM Stok No',
+      'ui.insp.ehsim.hint': 'Firmanın kendi iç stok numarası; üretici parça numarasından bağımsızdır.',
+      'ui.insp.f.note': 'Not',
+      /* --- kütle --- */
+      'ui.insp.f.massG': 'Kütle (g)',
+      'ui.insp.mass.hint': 'Malzeme Listesi sayfasındaki ağırlık dökümünü besler. Boş bırakılırsa kütle ' +
+        'BİLİNMİYOR sayılır (sıfır değil) ve toplama katılmaz. Değer parçanın veri ' +
+        'sayfasındaki ağırlıktan girilmelidir.',
+      'ui.insp.mass.negative': 'Kütle negatif olamaz.',
+      /* --- birim kütle (g/m) --- */
+      'ui.insp.f.massPerM': 'Birim Kütle (g/m)',
+      'ui.insp.massPerM.locked': '— bu damarda girilmez —',
+      'ui.insp.massPerM.lockedHint': ' Kablonun tamamının ağırlığı, kablo kaydının fiziksel boyu modele girdiği gün ' +
+        'oraya yazılacaktır; damara yazılan bir sayı bugün toplamı yanlışlardı.',
+      'ui.insp.massPerM.present': '⚠ Bu damarda {v} g/m girilmiş ancak kütle hesabına KATILMIYOR. Değer silinmedi; kablo kaydı ' +
+        'tek damarlıya dönerse yeniden geçerli olur.',
+      'ui.insp.massPerM.negative': 'Birim kütle negatif olamaz.',
+      'ui.insp.massPerM.known': 'Katalog bu kablo için {g} g/m hesaplıyor ({src}). ' +
+        'Buraya bir değer girilirse katalog hesabı EZİLİR ve Malzeme Listesi kütleyi ' +
+        '"elle girildi" olarak kullanır — kendi tarttığınız değer katalogtan üstündür.',
+      'ui.insp.massPerM.assumed': 'Kablonun tipi çözülemedi; kütle şu an {src} üzerinden {g}' +
+        ' g/m VARSAYILARAK hesaplanıyor. Buraya girilen değer bu varsayımın yerine geçer ve ' +
+        'kablo "varsayılan tiple hesaplandı" sayımından çıkar.',
+      'ui.insp.massPerM.unknown': 'Katalog bu kablonun birim ağırlığını bilmiyor ({src}) ve sayı ' +
+        'UYDURMUYOR. Alan boş kaldıkça kablo, Malzeme Listesi\'nde "kütlesi bilinmeyen kalem" ' +
+        'olarak sayılır. Tartılmış / veri sayfasından doğrulanmış değeri buraya girmek o satırı kapatır.',
+      'ui.insp.massPerM.unit': ' Birim GRAM/METREDİR (parçanın tamamı değil). Boş bırakılırsa kütle BİLİNMİYOR ' +
+        'sayılır — sıfır değil.',
+      'ui.insp.massPerM.override': 'Bu kabloda katalog değeri ({g} g/m) değil, girdiğiniz {v} g/m kullanılıyor.',
+      /* --- kütüphane bağı --- */
+      'ui.insp.lib.fromProject': 'Projeden üretildi: {ref}',
+      'ui.insp.lib.unlinked': 'Kütüphane bağı kaldırıldı.',
+      'ui.insp.lib.applyAnyway': '{warn}\n\nKayıt yine de uygulansın mı?',
+      'ui.insp.lib.cancelled': 'İşlem iptal edildi; konektöre dokunulmadı.',
+      'ui.insp.lib.proceed': '{warn}\n\nDevam edilsin mi?',
+      'ui.insp.lib.pinFail': 'Pin sayısı ayarlanamadı; kayıt uygulanmadı.',
+      'ui.insp.lib.applied': '{ref} konektörüne "{name}" kaydı uygulandı',
+      'ui.insp.lib.resized': 'pin sayısı {from} → {to} yapıldı',
+      'ui.insp.lib.askPins': 'kayıt {list} kaviteli hâllerde üretiliyor; ' +
+        'hangisinin isteneceğine KARAR VERİLMEDİ — Pinler bölümünden seçin',
+      'ui.insp.lib.fitChip': 'Pin sayısı ({n}): {fit} — {reason}',
+      'ui.insp.lib.source': 'Bu konektör kütüphane kaydından geliyor: {name}{kind}',
+      'ui.insp.lib.kindUser': '  (kullanıcı kaydı)',
+      'ui.insp.lib.kindBuiltin': '  (yerleşik kayıt)',
+      'ui.insp.lib.show': 'Kütüphanede Göster',
+      'ui.insp.lib.show.title': 'Kütüphane yöneticisini bu kayıtta açar',
+      'ui.insp.lib.missing': 'Bağlı kütüphane kaydı ({id}) bu bilgisayarda bulunamadı. ' +
+        'Aşağıdaki düğme konektörü yeniden kaydeder.',
+      'ui.insp.lib.add': '＋ Bu Konektörü Kütüphaneye Ekle',
+      'ui.insp.lib.add.title': 'Konektörün mevcut alanlarından bir kütüphane kaydı üretir ve bu konektörü ona bağlar',
+      'ui.insp.lib.noName': 'Konektörün "Adı / İşlevi" alanı boş; kütüphaneye eklenmedi.',
+      'ui.insp.lib.added': 'Kütüphaneye eklendi: {name}',
+      'ui.insp.lib.hint': 'Kütüphaneden seçilmemiş konektörler yalnızca bu projede yaşar. Kaydettiğinizde ' +
+        'sembol, cinsiyet, yüz yerleşimi, aksesuar ve parça numarası bir sonraki projede ' +
+        'hazır gelir. Kayıt, konektörün ŞU ANKİ pin sayısını ({n}) tipik değer olarak taşır; ' +
+        'parça numarasını kaydetmeden ÖNCE girin.',
+      /* --- konektör paneli --- */
+      'ui.insp.kind.connector': 'Konektör',
+      'ui.insp.sec.identity': 'Kimlik',
+      'ui.insp.opt.fromLibrary': '— Kütüphaneden seç —',
+      'ui.insp.f.libEntry': 'Kütüphane Kaydı',
+      'ui.insp.f.libEntry.hint': 'Seçim; sembol, shell, numaralandırma, varsayılan aksesuarlar ve — kayıt ' +
+        'tek bir kavite sayısı tanımlıyorsa — PİN SAYISI dahil doldurur.',
+      'ui.insp.f.name': 'Adı / İşlevi',
+      'ui.insp.f.partNumber': 'Parça Numarası',
+      'ui.insp.f.manufacturer': 'Üretici',
+      'ui.insp.f.family': 'Aile / Seri',
+      'ui.insp.f.gender': 'Cinsiyet',
+      'ui.insp.f.mountType': 'Montaj Tipi',
+      'ui.insp.f.symbol': 'Çizim Sembolü',
+      'ui.insp.sec.shell': 'Gövde / Shell',
+      'ui.insp.badge.present': 'VAR',
+      'ui.insp.badge.absent': 'YOK',
+      'ui.insp.chk.shell': 'Konektörde metal gövde (shell) var',
+      'ui.insp.chk.shellGnd': 'Gövde bağlanabilir (ekran / şase topraklama noktası)',
+      'ui.insp.f.shellSize': 'Gövde Boyutu (Shell Size)',
+      'ui.insp.ph.shellSize': 'ör. 13',
+      'ui.insp.f.keying': 'Anahtarlama (Keying)',
+      'ui.insp.ph.keying': 'N / A / B / C / D / E',
+      'ui.insp.f.shellStyle': 'Gövde Stili',
+      'ui.insp.ph.shellStyle': 'ör. MIL-DTL-38999 Seri III',
+      'ui.insp.f.material': 'Malzeme',
+      'ui.insp.ph.material': 'Alüminyum / Kompozit',
+      'ui.insp.f.finish': 'Kaplama',
+      'ui.insp.ph.finish': 'Kadmiyum / Zn-Ni',
+      'ui.insp.shell.chip': 'Gövde, pin listesinde "SH" olarak yer alır; ekran kablolarını doğrudan buraya bağlayabilirsiniz.',
+      'ui.insp.sec.accessories': 'Aksesuarlar',
+      'ui.insp.f.bootType': 'Buşon (Boot) Tipi',
+      'ui.insp.f.bootPN': 'Buşon Parça No',
+      'ui.insp.f.bootLen': 'Buşon Boyu (mm)',
+      'ui.insp.f.bootStock': 'Buşon EHSİM Stok No',
+      'ui.insp.f.bootMass': 'Buşon Kütlesi (g)',
+      'ui.insp.f.backshellType': 'Backshell Tipi',
+      'ui.insp.f.backshellPN': 'Backshell Parça No',
+      'ui.insp.f.backshellStock': 'Backshell EHSİM Stok No',
+      'ui.insp.f.backshellMass': 'Backshell Kütlesi (g)',
+      'ui.insp.chk.emiBand': 'EMI bandı (band-strap ile ekran sonlandırma)',
+      'ui.insp.chk.strainRelief': 'Gerilim azaltıcı (strain relief) kelepçesi',
+      'ui.insp.chk.dustCover': 'Toz kapağı (dust cover)',
+      'ui.insp.f.dustPN': 'Toz Kapağı Parça No',
+      'ui.insp.chk.lanyard': 'Zincirli (lanyard)',
+      'ui.insp.f.dustStock': 'Toz Kapağı EHSİM Stok No',
+      'ui.insp.chk.lockRing': 'Kilit halkası / kaplin (lock ring)',
+      'ui.insp.f.lockPN': 'Kilit Parça No',
+      'ui.insp.f.lockType': 'Kilit Tipi',
+      'ui.insp.ph.lockType': 'bayonet / vidalı',
+      'ui.insp.f.lockStock': 'Kilit Halkası EHSİM Stok No',
+      'ui.insp.chk.jamNut': 'Panel somunu (jam nut)',
+      'ui.insp.f.jamPN': 'Jam Nut Parça No',
+      'ui.insp.f.jamStock': 'Jam Nut EHSİM Stok No',
+      'ui.insp.chk.grommet': 'Sızdırmazlık lastiği (grommet)',
+      'ui.insp.f.grommetPN': 'Grommet Parça No',
+      'ui.insp.f.grommetStock': 'Grommet EHSİM Stok No',
+      'ui.insp.f.plugPN': 'Boş Kavite Tıpası (Sealing Plug) P/N',
+      'ui.insp.f.plugQty': 'Tıpa Adedi',
+      'ui.insp.f.plugStock': 'Kavite Tıpası EHSİM Stok No',
+      'ui.insp.plug.fill': 'Boş kavite sayısından doldur ({n})',
+      'ui.insp.f.markerText': 'Konektör Etiketi (Marker) Metni',
+      'ui.insp.sec.mfg': 'İmalat Ölçüleri',
+      'ui.insp.f.breakout': 'Dal Mesafesi (mm)',
+      'ui.insp.f.strip': 'Soyma Boyu (mm)',
+      'ui.insp.f.faceViewSide': 'Yüz Diyagramı Görünüş Yönü',
+      /* --- konektör yüzü --- */
+      'ui.insp.sec.face': 'Konektör Yüzü',
+      'ui.insp.badge.solder': 'LEHİM',
+      'ui.insp.badge.contact': 'KONTAKT',
+      'ui.insp.f.faceLayout': 'Yüz Yerleşimi',
+      'ui.insp.f.viewSide': 'Görünüş Yönü',
+      'ui.insp.face.rearHint': 'Lehim tarafı görünüşü kontakt tarafının yatay aynasıdır; pin numaraları değişmez. ' +
+        'Kabloları bu yönden takarken sağ–sol karışıklığına dikkat edin.',
+      'ui.insp.face.frontHint': 'Kontakt tarafı görünüşü, konektöre eşleşme yüzünden bakışı gösterir. ' +
+        'Kablolama lehim tarafından yapılıyorsa görünüşü değiştirin.',
+      /* --- numaralandırma --- */
+      'ui.insp.sec.numbering': 'Pin Numaralandırma',
+      'ui.insp.f.scheme': 'Numaralandırma Şeması',
+      'ui.insp.f.customLabels': 'Etiket Listesi (virgül veya satır ile ayırın)',
+      'ui.insp.num.customHint': '{cav} kavite için {n} etiket girildi.',
+      'ui.insp.f.start': 'Başlangıç',
+      'ui.insp.f.prefix': 'Ön Ek',
+      'ui.insp.ph.prefix': 'ör. P',
+      'ui.insp.f.suffix': 'Son Ek',
+      'ui.insp.f.rowSize': 'Sıra Uzunluğu',
+      'ui.insp.f.order': 'Sıralama',
+      'ui.insp.chk.reverse': 'Ters sırada numaralandır',
+      'ui.insp.num.other': 'Diğer',
+      'ui.insp.num.preview': 'Önizleme: {text}',
+      'ui.insp.num.apply': '⟳ Şemayı Pinlere Uygula',
+      'ui.insp.num.apply.title': 'Elle girilmiş pin etiketlerinin üzerine yazar.',
+      'ui.insp.num.appliedDup': 'Uygulandı — dikkat: çakışan etiket var ({list})',
+      'ui.insp.num.applied': 'Pin numaraları yeniden üretildi.',
+      'ui.insp.num.dup': 'Çakışan pin etiketi: {list}',
+      'ui.insp.num.empties': '{n} pinin etiketi boş.',
+      'ui.insp.f.cavityGroups': 'Kavite Grupları (karışık kontak boyutu için)',
+      'ui.insp.num.noGroups': 'Grup tanımlanmadı — tüm kaviteler yukarıdaki şemayı kullanır. ' +
+        'Örnek: ilk 4 kavite güç (size 16), kalanlar sinyal (size 22).',
+      'ui.insp.num.groupN': 'Grup {n}',
+      'ui.insp.f.groupName': 'Grup Adı',
+      'ui.insp.ph.groupName': 'ör. Güç',
+      'ui.insp.f.groupCount': 'Kavite Adedi',
+      'ui.insp.f.groupScheme': 'Şema',
+      'ui.insp.f.contactSize': 'Kontak Boyutu',
+      'ui.insp.num.addGroup': '＋ Kavite Grubu Ekle',
+      /* --- pinler --- */
+      'ui.insp.sec.pins': 'Pinler',
+      'ui.insp.f.pinCount': 'Pin Sayısı',
+      'ui.insp.pin.hintBase': 'Gövde (SH) bu sayıya dahil değildir.',
+      'ui.insp.pin.hintSnap': ' Kaydın standart kavite sayıları: {list}.',
+      'ui.insp.pin.locked': '🔒 {reason}',
+      'ui.insp.pin.detach': 'Bağı Kopar ve Pin Sayısını Serbest Bırak',
+      'ui.insp.pin.detach.title': 'Kütüphane bağını koparır; kayıttan gelen parça numarası ve kabuk bilgisi temizlenir.',
+      'ui.insp.pin.askWhich': 'Bu kayıt {list} kaviteli hâllerde üretiliyor; konektör {n} pinli. ' +
+        'Hangisi isteniyor? (Karar sizin — yanlış seçim, parça numarasının tarif etmediği bir şema demektir.)',
+      'ui.insp.pin.makeN': '{n} kaviteli hâle getir',
+      'ui.insp.pin.changeFail': 'Pin sayısı değiştirilemedi.',
+      'ui.insp.pin.detachNote': 'Pin sayısı {from} → {to} olduğu için bu konektör artık seçtiğiniz ' +
+        'kütüphane kaydı değildir; bağ KOPTU{fields} Yeni parça numarasını girip aşağıdaki düğmeyle ' +
+        'kütüphaneye kaydedebilirsiniz.',
+      'ui.insp.pin.detachFields': ' ve şu alanlar temizlendi: {list}.',
+      'ui.insp.pin.detachToast': 'Kütüphane bağı koptu{fields}.',
+      'ui.insp.pin.detachToastFields': '; temizlenen alanlar: {list}',
+      /* --- pin adı yapıştırma --- */
+      'ui.insp.paste.open': '▾ Pin Adlarını Yapıştır',
+      'ui.insp.paste.closed': '▸ Pin Adlarını Yapıştır…',
+      'ui.insp.paste.title': 'Excel’den kopyalanan bir sütunu pin listesine dağıtır. Önizleme ve onay ister.',
+      'ui.insp.paste.target': 'Hedef Sütun',
+      'ui.insp.paste.optSignal': 'Sinyal Adı',
+      'ui.insp.paste.optNum': 'Pin Etiketi (kavite numarası)',
+      'ui.insp.paste.targetHint': 'Pin etiketleri normalde numaralandırma şemasından üretilir; elle liste ' +
+        'yapıştırmak üreticinin kendi kavite düzeni için gerekir.',
+      'ui.insp.paste.ph': 'Excel’den bir sütun kopyalayıp buraya yapıştırın.\nHer satır bir pin.',
+      'ui.insp.paste.list': 'Yapıştırılan Liste',
+      'ui.insp.paste.hint': 'Satır ayracı yeni satırdır. Çok sütunlu bir kopyada (sekme ya da noktalı ' +
+        'virgülle ayrılmış) YALNIZCA İLK SÜTUN alınır; virgül bilerek ayraç ' +
+        'SAYILMAZ, çünkü adların içinde geçebilir. BOŞ SATIR o pini ATLAR — adını ' +
+        'SİLMEZ. Satır sayısı pin sayısından ({n}) fazlaysa fazlası yok sayılır, azsa kalan pinlere dokunulmaz.',
+      'ui.insp.paste.preview': 'Önizleme: {summary}',
+      'ui.insp.paste.overwrites': '⚠ EZİLECEK adlar: {list}',
+      'ui.insp.paste.noPreview': 'Önizleme üretilemedi.',
+      'ui.insp.paste.apply': 'Önizlemeyi Onayla ve Uygula',
+      'ui.insp.paste.apply.title': 'Önce onay kutusu çıkar; kaç pine yazılacağını ve hangi adların ezileceğini gösterir.',
+      'ui.insp.paste.noRows': 'Yapıştırılacak satır yok.',
+      'ui.insp.paste.nothing': 'Yazılacak bir şey yok: {summary}',
+      'ui.insp.paste.colNum': 'PİN ETİKETİ',
+      'ui.insp.paste.colSignal': 'SİNYAL ADI',
+      'ui.insp.paste.confirm': '{ref} — yazılacak sütun: {what}\n\n{summary}\n\nUygulansın mı?',
+      'ui.insp.paste.doneNum': 'etiketi',
+      'ui.insp.paste.doneSignal': 'sinyal adı',
+      'ui.insp.paste.done': '{n} pinin {what} yazıldı{skips}{extra}{untouched}.',
+      'ui.insp.paste.skips': '; {n} pin boş satır olduğu için atlandı',
+      'ui.insp.paste.extra': '; {n} fazla satır yok sayıldı',
+      'ui.insp.paste.untouched': '; son {n} pine dokunulmadı',
+      /* --- pin tablosu --- */
+      'ui.insp.pin.fill': '⟳ Kontakları Bağlı Kablo AWG\'sinden Doldur',
+      'ui.insp.pin.fill.title': 'Her pine bağlı kablonun AWG değerine göre kontak boyutu, parça no ve kıvırma aleti önerilir.',
+      'ui.insp.pin.filled': '{n} pinin kontak bilgisi dolduruldu.',
+      'ui.insp.pin.noWired': 'Bağlı kablosu olan pin bulunamadı.',
+      'ui.insp.pin.col.pin': 'Pin',
+      'ui.insp.pin.col.signal': 'Sinyal Adı',
+      'ui.insp.pin.col.contact': 'Kontak',
+      'ui.insp.pin.shellTitle': 'Gövde / ekran bağlantısı',
+      'ui.insp.pin.groupTitle': 'Grup: {name}',
+      'ui.insp.pin.sigPh': 'ör. ADC1_GND',
+      'ui.insp.pin.contactNoAmp': ' · akım değeri doğrulanmamış',
+      'ui.insp.pin.contactAmp': ' · {a} A',
+      'ui.insp.pin.contactTool': ' · Alet: {tool} / {pos}',
+      'ui.insp.pin.mismatchItem': '{num} (kontak {size} ↔ AWG{awg})',
+      'ui.insp.pin.used': '{n} bağlantı',
+      'ui.insp.pin.free': 'Boş kavite',
+      'ui.insp.pin.mismatch': 'Kontak / kablo kesiti uyumsuz: {list}',
+      'ui.insp.pin.tableHint': 'Kontak parça numaraları ve kıvırma aletleri M39029 / M22520 referans tablosundan gelir; ' +
+        'nihai seçimi konektör üreticisinin veri sayfasından doğrulayın.',
+      /* --- terminal --- */
+      'ui.insp.kind.terminal': 'Terminal',
+      'ui.insp.sec.def': 'Tanım',
+      'ui.insp.f.signal': 'Sinyal Adı',
+      'ui.insp.f.terminalType': 'Terminal Tipi',
+      'ui.insp.sec.mfgDetail': 'İmalat Detayı',
+      'ui.insp.f.studSize': 'Cıvata / Stud Boyutu',
+      'ui.insp.ph.studSize': 'ör. M5 / #10',
+      'ui.insp.f.awgRange': 'Uygun AWG Aralığı',
+      'ui.insp.ph.awgRange': 'ör. 22-18',
+      'ui.insp.f.insulation': 'Yalıtım',
+      'ui.insp.ph.insulation': 'PIDG / yalıtımsız',
+      'ui.insp.f.crimpTool': 'Kıvırma Aleti (Crimp Tool)',
+      'ui.insp.ph.crimpTool': 'ör. M22520/5-01',
+      'ui.insp.term.stripHint': 'Kesim uzunluğu hesabında bu ucun payıdır. Boş bırakılırsa Kesim Listesi ' +
+        'sayfasındaki genel terminal payı kullanılır; o da boşsa kesim boyu üretilmez. ' +
+        'Değer terminalin veri sayfasındaki namlu boyundan girilmelidir.',
+      /* --- demet noktası --- */
+      'ui.insp.kind.node': 'Demet Noktası',
+      'ui.insp.f.nodeType': 'Nokta Tipi',
+      'ui.insp.node.wireCount': 'Bu noktaya bağlı kablo sayısı: {n}',
+      'ui.insp.sec.splice': 'Ek (Splice) Detayı',
+      'ui.insp.f.spliceMethod': 'Birleştirme Yöntemi',
+      'ui.insp.f.splicePN': 'Splice Parça No',
+      'ui.insp.ph.splicePN': 'ör. D-436-36',
+      'ui.insp.f.sleevePN': 'Manşon / Kılıf P/N',
+      'ui.insp.sec.ground': 'Topraklama Detayı',
+      'ui.insp.f.groundPN': 'Topraklama Noktası P/N',
+      'ui.insp.ph.groundPN': 'ör. şase civatası M5',
+      'ui.insp.node.groundChip': 'Topraklama noktasına çekilen kablolar varsayılan olarak yeşil/sarı renklendirilir.',
+      /* --- eleman --- */
+      'ui.insp.kind.component': 'Eleman',
+      'ui.insp.f.value': 'Değer',
+      'ui.insp.ph.value': 'ör. 1N4007 / 10k',
+      'ui.insp.f.compType': 'Eleman Tipi',
+      'ui.insp.f.rating': 'Anma Değeri / Rating',
+      'ui.insp.ph.rating': 'ör. 1A / 1000V / 5A 250V',
+      'ui.insp.comp.polar': 'Bu eleman kutupludur — uç sırasına dikkat edin ({pins}).',
+      'ui.insp.sec.leads': 'Uçlar',
+      'ui.insp.comp.col.lead': 'Uç',
+      'ui.insp.comp.notConnected': 'Bağlanmadı',
+      /* --- kablo --- */
+      'ui.insp.kind.wire': 'Kablo Bağlantısı',
+      'ui.insp.sec.connection': 'Bağlantı',
+      'ui.insp.wire.swap': 'Uçları Yer Değiştir',
+      'ui.insp.wire.label': 'Bağlantı Adı: {label}',
+      'ui.insp.chk.labelOverride': 'Bağlantı adını elle belirle',
+      'ui.insp.f.customLabel': 'Özel Bağlantı Adı',
+      'ui.insp.sec.wireProps': 'Kablo Özellikleri',
+      'ui.insp.opt.standalone': '— bağımsız damar —',
+      'ui.insp.f.ownerCable': 'Ait Olduğu Kablo',
+      'ui.insp.opt.pickConductor': '— damar seçin —',
+      'ui.insp.wire.shieldCond': 'EKRAN',
+      'ui.insp.wire.condN': 'Damar {n}',
+      'ui.insp.f.conductor': 'Damar',
+      'ui.insp.f.cableStock': '{ref} Kablosunun EHSİM Stok No',
+      'ui.insp.f.cableStock.hint': 'Damarın kendi stok numarası boşsa malzeme listesine bu değer yazılır.',
+      'ui.insp.f.cableType': 'Kablo Tipi',
+      'ui.insp.f.awg': 'AWG',
+      'ui.insp.wire.suggestContact': 'AWG{awg} için önerilen kontak: boyut {size} · {a} A{tool}',
+      'ui.insp.wire.suggestTool': ' · alet {tool}',
+      'ui.insp.f.color': 'Renk',
+      'ui.insp.f.cablePN': 'Kablo Parça Numarası',
+      'ui.insp.ph.cablePN': 'ör. M22759/16-22-9',
+      'ui.insp.wire.pnUndefined': '— kablo kaydında tanımsız —',
+      'ui.insp.wire.shielded': '⛨ Ekranlı — ',
+      'ui.insp.wire.unshielded': 'Ekransız — ',
+      'ui.insp.wire.shieldOff': 'Ekranı Kaldır ({type})',
+      'ui.insp.wire.shieldOn': 'Ekranlı Yap ({type})',
+      'ui.insp.wire.shieldBtn.title': 'Ekran, kablo tipinin parçasıdır; bu düğme eş tipe geçirir.',
+      'ui.insp.f.shieldTerm': 'Ekran Sonlandırma',
+      'ui.insp.ph.shieldTerm': 'ör. J1 gövdesine 360° backshell',
+      'ui.insp.chk.shieldedOld': 'Ekranlı (shielded)',
+      'ui.insp.wire.fix': 'Bu Damarı Kurallara Göre Düzelt',
+      'ui.insp.wire.fix.title': 'Türetilen alanları yeniden hesaplar, anlamsız alanları temizler. Yalnızca bu damarı etkiler.',
+      'ui.insp.wire.noAutoFix': 'Otomatik düzeltilebilecek bir alan yok; kalan uyarılar elle çözülmeli.',
+      'ui.insp.sec.protection': 'Koruma ve Etiketleme',
+      'ui.insp.f.sleeveType': 'Kılıf / Koruma',
+      'ui.insp.f.markerWire': 'Kablo Etiketi (Marker)',
+      'ui.insp.sec.load': 'Elektriksel Yük',
+      'ui.insp.f.currentA': 'Akım (A)',
+      'ui.insp.f.voltageV': 'Gerilim (V)',
+      'ui.insp.wire.ampacity': 'AWG{awg} için tipik taşıma kapasitesi ≈ {cap} A{load}',
+      'ui.insp.wire.ampacityLoad': ' (tanımlı yük: {a} A)',
+      'ui.insp.sec.assemblyNote': 'Montaj Notu',
+      'ui.insp.ph.assemblyNote': 'Bu bağlantıya özel montaj talimatı...',
+      /* --- uzunluk ve demet parçaları --- */
+      'ui.insp.sec.length': 'Uzunluk',
+      'ui.insp.badge.segment': 'PARÇA',
+      'ui.insp.badge.manual': 'ELLE',
+      'ui.insp.f.lengthSource': 'Uzunluk Kaynağı',
+      'ui.insp.len.manual': 'Elle girilen boy',
+      'ui.insp.len.segment': 'Demet parçalarından türet',
+      'ui.insp.len.sourceHint': 'Boy aslında telin değil, telin geçtiği demet parçasının özelliğidir. ' +
+        'Parça kipinde aynı parçadan geçen bütün teller tek bir boyu paylaşır.',
+      'ui.insp.len.derived': 'Boy demet parçalarından türetiliyor: {mm} mm.',
+      'ui.insp.f.lengthMm': 'Uzunluk (mm)',
+      'ui.insp.len.lockedWhy': 'Demet parçalarından türetildi; parçanın boyunu aşağıdaki çizelgeden değiştirin.',
+      'ui.insp.len.sumHint': 'Geçtiği {n} parçanın toplamı.',
+      'ui.insp.len.sumFail': 'Parça toplamı hesaplanamadı; son bilinen değer korunuyor.',
+      'ui.insp.f.assemblyLength': 'Takım Uzunluğu (mm)',
+      'ui.insp.len.assemblyHint': '{ref} kablosundaki {n} damarın tamamına ve kablo kaydına birlikte yazılır.{extra}',
+      'ui.insp.len.assemblyMixed': ' (Şu an damarların uzunlukları farklı.)',
+      'ui.insp.len.path': 'Telin yolu: {path}',
+      'ui.insp.len.segHint': 'Buradaki boy PARÇAYA yazılır; aynı parçadan geçen bütün tellerin boyu birlikte değişir.',
+      'ui.insp.len.createSegs': 'Bu Yolun Demet Parçalarını Oluştur',
+      'ui.insp.len.createSegs.title': 'Diyagramdaki bütün tel uçlarından eksik demet parçalarını üretir. Var olan parçalara dokunmaz.',
+      'ui.insp.len.created': '{n} demet parçası oluşturuldu. Boylar mevcut tel boylarından tohumlandı; ' +
+        'çok parçalı yollarda boy 0 bırakıldı ve elle girilmelidir.',
+      'ui.insp.len.routeHint': 'Tel birden çok parçadan geçiyorsa (J1 → BP1 → J2) aradaki noktaları buraya ekleyin; ' +
+        'boy o parçaların toplamı olur.',
+      'ui.insp.f.route': 'Geçtiği Ara Noktalar',
+      'ui.insp.cut.ok': '✂ Kesim boyu: {cut} mm  =  güzergâh {route} + uç payları {allow}{service}',
+      'ui.insp.cut.service': ' + servis kıvrımı {mm}',
+      'ui.insp.cut.noService': ' (servis kıvrımı uygulanmadı)',
+      'ui.insp.cut.fail': '✂ Kesim boyu hesaplanamadı — {why}',
+      'ui.insp.cut.missing': 'eksik veri.',
+      'ui.insp.cut.hint': 'Paylar ve kaynakları Malzeme Listesi sayfasındaki Kesim Listesi bölümünde düzenlenir.',
+      'ui.insp.seg.col.segment': 'Parça',
+      'ui.insp.seg.col.between': 'Arası',
+      'ui.insp.seg.col.length': 'Boy (mm)',
+      'ui.insp.seg.col.shared': 'Paylaşan',
+      'ui.insp.seg.wires': '{n} tel',
+      'ui.insp.route.missing': '— bulunamayan öğe —',
+      'ui.insp.route.up': 'Yukarı taşı',
+      'ui.insp.route.remove': 'Ara noktayı çıkar',
+      'ui.insp.opt.addRoute': '— ara nokta ekle —',
+      /* --- damar grupları --- */
+      'ui.insp.grp.twisted-pair': 'Bükümlü Çift Yap',
+      'ui.insp.grp.twisted-triple': 'Bükümlü Üçlü Yap',
+      'ui.insp.grp.twisted-quad': 'Bükümlü Dörtlü Yap',
+      'ui.insp.grp.bundle': 'Demet Olarak Grupla',
+      'ui.insp.grp.shielded-group': 'Ortak Ekranlı Grup Yap',
+      'ui.insp.grp.makeGeneric': '{name} Yap',
+      'ui.insp.grp.fallbackName': 'Grup',
+      'ui.insp.wl.col.link': 'Bağlantı',
+      'ui.insp.wl.col.awg': 'AWG',
+      'ui.insp.wl.col.color': 'Renk',
+      'ui.insp.wl.thisWire': '  (bu kablo)',
+      'ui.insp.grp.removed': '{ref} grubu kaldırıldı — tek damar kalan grup fiziksel olarak anlamsızdır.',
+      'ui.insp.grp.demoted': '{ref} artık damar demeti (bundle) — üye sayısı büküm tipine uymadığı için büküm iddiası kaldırıldı.',
+      'ui.insp.grp.removedWire': 'Kablo gruptan çıkarıldı.',
+      'ui.insp.sec.wireGroup': 'Damar Grubu (Büküm / Demet)',
+      'ui.insp.grp.none': 'Bu kablo bir damar grubuna bağlı değil. Bükümlülük tek bir kablonun özelliği değildir; ' +
+        'bükümlü çift için kanvasta Ctrl (veya Shift) ile 2 kabloyu birlikte seçip "Bükümlü Çift Yap" düğmesini kullanın.',
+      'ui.insp.grp.legacyTwist': 'Eski projeden gelen "bükümlü" işareti korunuyor, ancak birlikte sarıldığı damar tanımlı değil. ' +
+        'İmalat için eşiyle birlikte seçip bükümlü çift tanımlamanız önerilir.',
+      'ui.insp.f.twistPerM': 'Büküm / metre',
+      'ui.insp.ph.twistPerM': 'ör. 12 tur/m',
+      'ui.insp.grp.clearLegacy': 'Eski Büküm İşaretini Kaldır',
+      'ui.insp.grp.clearLegacy.title': 'Yalnızca bu kablodaki eski işareti siler; grup oluşturmaz.',
+      'ui.insp.grp.dissolveX.title': 'Grubu çöz (kablolar silinmez)',
+      'ui.insp.grp.dissolved': '{ref} grubu çözüldü; kablolar korundu.',
+      'ui.insp.f.twistPerMGroup': 'Büküm / metre (grup düzeyinde)',
+      'ui.insp.grp.twistHint': 'Değer gruptaki tüm damarlara yansıtılır.',
+      'ui.insp.chk.groupShield': 'Grubun ortak ekranı var',
+      'ui.insp.f.groupNote': 'Grup Notu',
+      'ui.insp.grp.removeWire': 'Bu Kabloyu Gruptan Çıkar',
+      'ui.insp.grp.removeWire.title': 'Kablo silinmez, yalnızca grup üyeliği kalkar.',
+      'ui.insp.grp.warning': 'Grup uyarısı: {list}',
+      'ui.insp.sec.groupCreate': 'Damar Grubu Oluştur',
+      'ui.insp.f.twistStep': 'Büküm Adımı (tur/m)',
+      'ui.insp.grp.twistStepHint': 'Bükümlü tipler için kaydedilir; ör. 12 tur/m',
+      'ui.insp.grp.created': '{name} oluşturuldu.',
+      'ui.insp.grp.explain': 'Bükümlü çift/üçlü iki veya daha fazla damarın birbirine sarılmasıdır; ' +
+        'tek kablo üzerinden işaretlenemez. Bir damar aynı anda yalnızca bir büküm grubunda olabilir, ' +
+        'ancak ayrıca bir demetin içinde yer alabilir.',
+      'ui.insp.sec.existingGroups': 'Seçimdeki Mevcut Gruplar',
+      'ui.insp.grp.dissolve': 'Grubu Çöz',
+      'ui.insp.grp.dissolve.title': 'Kablolar silinmez, yalnızca grup kalkar.',
+      /* --- toplu düzenleme (kablo) --- */
+      'ui.insp.sec.bulk': 'Toplu Düzenleme',
+      'ui.insp.bulk.mixed': '— karışık, değiştirmek için seçin —',
+      'ui.insp.bulk.awgOpt': 'AWG {a}',
+      'ui.insp.bulk.skipNote': ' {n} damar atlandı (değer kablo kaydından geliyor).',
+      'ui.insp.bulk.awgDone': '{n} kablonun kesiti AWG{v} yapıldı.{skip}',
+      'ui.insp.bulk.awgMixed': 'Seçili kablolarda farklı değerler var.',
+      'ui.insp.bulk.awgSame': 'Şu an hepsi: AWG{v}',
+      'ui.insp.bulk.lenMixed': 'Seçili kablolarda farklı uzunluklar var; girilen değer hepsine uygulanır. ',
+      'ui.insp.bulk.lenSeg': '{n} tel demet parçası kipinde — boyları parçadan türetildiği için değişmez.',
+      'ui.insp.bulk.lenDone': '{n} telin boyu değişti; {seg} tel demet parçası kipinde olduğu için atlandı.',
+      'ui.insp.bulk.colorMixed': 'Seçili kablolarda farklı renkler var; seçim, rengi kablo kaydından gelmeyen damarlara uygulanır.',
+      'ui.insp.bulk.colorSame': 'Rengi kablo kaydından gelen damarlar değişmez.',
+      'ui.insp.bulk.sleeveMixed': 'Seçili kablolarda farklı kılıf tipleri var.',
+      'ui.insp.bulk.sleeveSame': 'Şu an hepsi: {v}',
+      'ui.insp.bulk.typeUnusable': 'Seçili damarların hiçbirine verilemez: {note}',
+      'ui.insp.bulk.typeHint': 'Büküm bilgisi kablo tipinden değil, damar grubundan gelir.',
+      'ui.insp.bulk.typeSkipped': '{n} damar değiştirildi; {s} damarda bu tip geçersiz ({list}).',
+      'ui.insp.bulk.typeDone': '{n} damarın tipi değişti ve bağımlı alanlar tutarlandı.',
+      /* --- çoklu kablo seçimi --- */
+      'ui.insp.kind.wiresSel': 'Seçili Kablolar',
+      'ui.insp.multi.wireCount': '{n} bağlantı',
+      'ui.insp.sec.selectedWires': 'Seçili Kablolar ({n})',
+      'ui.insp.multi.totalLen': 'Toplam kablo boyu: {mm} mm',
+      /* --- toplu düzenleme (kablo dışı) --- */
+      'ui.insp.bulk.nothing': 'Seçili {n} öğede "{field}" zaten bu değerde; hiçbir şey yazılmadı.',
+      'ui.insp.bulk.clearConfirm': '"{field}" alanı {n} öğede DOLU ve boşaltılacak ({list}).\n\nBoşaltılsın mı?',
+      'ui.insp.bulk.written': '{n} öğenin "{field}" alanı yazıldı{rest}',
+      'ui.insp.bulk.writtenSame': ' ({n} öğede değer zaten aynıydı).',
+      'ui.insp.sec.bulkKind': 'Toplu Düzenleme — {kind}',
+      'ui.insp.bulk.selected': 'Seçili {n} {kind}: {list}',
+      'ui.insp.bulk.noFields': 'Bu tür için toplu düzenlenebilir alan tanımlı değil.',
+      'ui.insp.bulk.mixedHint': 'Seçili öğelerde farklı değerler var; alan bilerek boş bırakıldı.',
+      'ui.insp.bulk.sameHint': 'Şu an hepsi: {v}',
+      'ui.insp.bulk.mixedMassHint': 'Seçili öğelerde farklı kütleler var; alan bilerek boş bırakıldı. ',
+      'ui.insp.bulk.mixedTextHint': 'Seçili öğelerde farklı değerler var; alan bilerek boş bırakıldı. ',
+      'ui.insp.bulk.mixedPh': '— karışık —',
+      'ui.insp.bulk.footer': 'Bir alan YALNIZCA dokunulduğunda yazılır; panelin açılması hiçbir şeyi ' +
+        'değiştirmez. Karışık alanlar bilerek boş görünür — ilk öğenin değeri ' +
+        'gösterilseydi, dokunulmamış bir alan kaydederken hepsini ezerdi. Her ' +
+        'yazı tek bir geri alma adımıdır: Ctrl+Z değişikliğin tamamını geri alır.',
+      /* --- çoklu seçim --- */
+      'ui.insp.kind.multi': 'Çoklu Seçim',
+      'ui.insp.multi.count': '{n} öğe',
+      'ui.insp.sec.selSummary': 'Seçim Özeti',
+      'ui.insp.multi.kindCount': '{kind}: {n} adet',
+      /* --- boş panel --- */
+      'ui.insp.empty.lead': 'Düzenlemek için kanvastan bir öğe seçin.',
+      'ui.insp.empty.tip1': 'Kablo çizmek için bir pine, sonra hedef pine tıklayın.',
+      'ui.insp.empty.tip2': 'Taşımak için başlık çubuğundan sürükleyin.',
+      'ui.insp.empty.tip3': 'Yakınlaştırma: fare tekerleği · Kaydırma: sağ tuşla sürükleme',
+      'ui.insp.empty.tip4': 'Çoklu seçim: Ctrl (veya Shift) ile tıklayın — 2 kablo seçince bükümlü çift yapabilirsiniz.',
+      'ui.insp.empty.tip5': 'Seçili öğeyi silmek için Delete tuşuna basın.'
+    },
+    en: {
+      /* v2.15.0 — denetçinin kalan metinleri */
+      'ui.insp.x.connector': 'Connector',
+      'ui.insp.x.power': 'Power',
+      'ui.insp.x.segment': 'Segment',
+      'ui.insp.x.between': 'Between',
+      'ui.insp.x.shared': 'Shared by',
+      'ui.insp.x.undef': '— undefined —',
+      'ui.insp.x.missingItem': '— missing item —',
+      'ui.insp.x.noChange': '— no change —',
+      'ui.insp.x.empty': '— empty —',
+      'ui.insp.x.mixed': '— mixed —',
+      'ui.insp.x.mixedPick': '— mixed, choose to change —',
+      'ui.insp.x.moveUp': 'Move up',
+      'ui.insp.x.removeVia': 'Remove waypoint',
+      'ui.insp.x.segBadge': 'SEGMENT',
+      'ui.insp.x.connection': 'Connection',
+      'ui.insp.x.connectionSuffix': ' connection',
+      'ui.insp.len.source': 'Length Source',
+      'ui.insp.len.deriveFromSeg': 'Derive from harness segments',
+      'ui.insp.len.derivedPrefix': 'Length derived from harness segments: ',
+      'ui.insp.len.why1': 'Length is a property of the harness segment the wire runs through, not of the wire itself. ',
+      'ui.insp.len.why2': 'In segment mode every wire through the same segment shares one length.',
+      'ui.insp.len.derivedHint': 'Derived from harness segments; change the segment length in the table below.',
+      'ui.insp.len.passesPrefix': 'Passes through ',
+      'ui.insp.len.segSumSuffix': ' segments in total.',
+      'ui.insp.len.sumFailed': 'Segment total could not be computed; the last known value is kept.',
+      'ui.insp.len.assyLen': 'Assembly Length (mm)',
+      'ui.insp.len.allCores': ' cores and the cable record are written together.',
+      'ui.insp.len.coresDiffer': ' (Core lengths currently differ.)',
+      'ui.insp.len.writesToSeg': 'This length is written to the SEGMENT; every wire through that segment changes together.',
+      'ui.insp.len.buildSegs': 'Create Harness Segments For This Path',
+      'ui.insp.len.segsCreated': ' harness segments created. Lengths were seeded from existing wire lengths; ',
+      'ui.insp.len.multiZero': 'on multi-segment paths the length was left at 0 and must be entered manually.',
+      'ui.insp.len.buildAllHint': 'Creates the missing harness segments from every wire end in the diagram. Existing segments are untouched.',
+      'ui.insp.len.viaHint1': 'If the wire runs through several segments (J1 → BP1 → J2), add the intermediate points here; ',
+      'ui.insp.len.viaHint2': 'the length becomes the sum of those segments.',
+      'ui.insp.len.viaPoints': 'Intermediate Points',
+      'ui.insp.len.cutRoute': ' mm  =  route ',
+      'ui.insp.len.cutEnds': ' + end allowances ',
+      'ui.insp.len.cutService': ' + service loop ',
+      'ui.insp.len.cutNoService': ' (service loop not applied)',
+      'ui.insp.len.cutFailed': '✂ Cut length could not be computed — ',
+      'ui.insp.len.allowanceHint': 'Allowances and their sources are edited in the Cut List section of the Bill of Materials page.',
+      'ui.insp.grp.removedSingle': ' group removed — a group with a single core left is physically meaningless.',
+      'ui.insp.grp.demotedBundle': ' is now a bundle — the twist claim was dropped because the member count does not match the twist type.',
+      'ui.insp.grp.detached': 'Wire removed from the group.',
+      'ui.insp.grp.title': 'Core Group (Twist / Bundle)',
+      'ui.insp.grp.noneHint1': 'This wire is not part of a core group. Twisting is not a property of a single wire; ',
+      'ui.insp.grp.noneHint2': 'for a twisted pair select 2 wires on the canvas with Ctrl (or Shift) and use the "Make Twisted Pair" button.',
+      'ui.insp.grp.legacy1': 'The "twisted" flag from an older project is kept, but the core it is wound with is not defined. ',
+      'ui.insp.grp.legacy2': 'For manufacturing, select it together with its mate and define a twisted pair.',
+      'ui.insp.grp.twistPerM': 'Twists / metre',
+      'ui.insp.grp.clearLegacyHint': 'Clears only the legacy flag on this wire; it does not create a group.',
+      'ui.insp.grp.twistPerMGroup': 'Twists / metre (group level)',
+      'ui.insp.grp.appliesAll': 'The value is applied to every core in the group.',
+      'ui.insp.grp.sharedShield': 'The group has a common shield',
+      'ui.insp.grp.shieldTerm': 'Shield Termination',
+      'ui.insp.grp.shieldTermPh': 'e.g. 360° backshell to the J1 shell',
+      'ui.insp.grp.detachBtn': 'Remove This Wire From The Group',
+      'ui.insp.grp.detachHint': 'The wire is not deleted, only its group membership is removed.',
+      'ui.insp.grp.warnPrefix': 'Group warning: ',
+      'ui.insp.grp.create': 'Create Core Group',
+      'ui.insp.grp.pitch': 'Twist Pitch (turns/m)',
+      'ui.insp.grp.pitchPh': 'e.g. 12 turns/m',
+      'ui.insp.grp.pitchHint': 'Recorded for twisted types; e.g. 12 turns/m',
+      'ui.insp.grp.explain1': 'A twisted pair/triple is two or more cores wound around each other; ',
+      'ui.insp.grp.explain2': 'it cannot be marked on a single wire. A core can belong to only one twist group at a time, ',
+      'ui.insp.grp.explain3': 'but it may additionally sit inside a bundle.',
+      'ui.insp.grp.existing': 'Existing Groups In Selection',
+      'ui.insp.grp.dissolveBtn': 'Dissolve Group',
+      'ui.insp.grp.dissolveHint': 'The wires are not deleted, only the group is removed.',
+      'ui.insp.bulk.title': 'Bulk Edit',
+      'ui.insp.bulk.titlePrefix': 'Bulk Edit — ',
+      'ui.insp.bulk.allNow': 'Currently all: ',
+      'ui.insp.bulk.allNowAwg': 'Currently all: AWG',
+      'ui.insp.bulk.selPrefix': 'Selected ',
+      'ui.insp.bulk.skippedFromCable': ' cores skipped (the value comes from the cable record).',
+      'ui.insp.bulk.done': ' done.',
+      'ui.insp.bulk.diffValues': 'The selected wires have different values.',
+      'ui.insp.bulk.lenChanged': ' wire lengths changed; ',
+      'ui.insp.bulk.skippedSegMode': ' wires were skipped because they are in harness-segment mode.',
+      'ui.insp.bulk.diffLengths': 'The selected wires have different lengths; the entered value is applied to all of them. ',
+      'ui.insp.bulk.segModeNote': ' wires are in harness-segment mode — their lengths are derived from the segment and will not change.',
+      'ui.insp.bulk.diffColors': 'The selected wires have different colours; the choice is applied to cores whose colour does not come from the cable record.',
+      'ui.insp.bulk.colorFromCable': 'Cores whose colour comes from the cable record are unchanged.',
+      'ui.insp.bulk.covering': 'Sleeve / Covering',
+      'ui.insp.bulk.diffCovering': 'The selected wires have different sleeve types.',
+      'ui.insp.bulk.noneAccept': 'Cannot be applied to any selected core: ',
+      'ui.insp.bulk.coresChanged': ' cores changed; ',
+      'ui.insp.bulk.typeInvalid': ' cores reject this type (',
+      'ui.insp.bulk.typeChanged': ' cores changed type and their dependent fields were reconciled.',
+      'ui.insp.bulk.twistFromGroup': 'Twist information comes from the core group, not from the cable type.',
+      'ui.insp.bulk.selWires': 'Selected Wires',
+      'ui.insp.bulk.selWiresPrefix': 'Selected Wires (',
+      'ui.insp.bulk.inItems': ' items "',
+      'ui.insp.bulk.alreadyValue': '" already have this value; ',
+      'ui.insp.bulk.nothingWritten': 'nothing was written.',
+      'ui.insp.bulk.fieldIs': '" field is ',
+      'ui.insp.bulk.willClear': ' items are FILLED and will be cleared (',
+      'ui.insp.bulk.ofItems': ' items\\u2019 "',
+      'ui.insp.bulk.fieldWritten': '" field written',
+      'ui.insp.bulk.sameAlready': ' items already had the same value).',
+      'ui.insp.bulk.mixedBlank': 'The selected items have different values; the field is intentionally left blank.',
+      'ui.insp.bulk.mixedMass': 'The selected items have different masses; the field is intentionally left blank. ',
+      'ui.insp.bulk.mixedBlank2': 'The selected items have different values; the field is intentionally left blank. ',
+      'ui.insp.bulk.rule1': 'A field is written ONLY when you touch it; opening the panel changes ',
+      'ui.insp.bulk.rule2': 'nothing. Mixed fields intentionally appear blank — if the first item\\u2019s value ',
+      'ui.insp.bulk.rule3': 'were shown, an untouched field would overwrite them all on save. Each ',
+      'ui.insp.bulk.rule4': 'write is a single undo step: Ctrl+Z reverts the whole change.',
+      'ui.insp.sel.multi': 'Multiple Selection',
+      'ui.insp.sel.items': ' items',
+      'ui.insp.sel.summary': 'Selection Summary',
+      'ui.insp.sel.delete': 'Delete (Delete key)',
+      'ui.insp.hint.pick': 'Select an item on the canvas to edit it.',
+      'ui.insp.hint.wire': 'To draw a wire click one pin, then the target pin.',
+      'ui.insp.hint.move': 'Drag by the title bar to move.',
+      'ui.insp.hint.zoom': 'Zoom: mouse wheel · Pan: right-button drag',
+      'ui.insp.hint.multi': 'Multiple selection: click with Ctrl (or Shift) — selecting 2 wires lets you make a twisted pair.',
+      'ui.insp.hint.del': 'Press Delete to remove the selected item.',
+      'ui.insp.f.refDes': 'Reference (Ref Des)',
+      'ui.insp.f.refDes.hint': 'Must be unique across the project. A difference in letter case or in leading/trailing ' +
+        'whitespace does not remove a clash; all entity kinds share the same name space.',
+      'ui.insp.opt.notAllowed': '  — not available for this conductor',
+      'ui.insp.v.undefined': '— undefined —',
+      'ui.insp.v.empty': '— empty —',
+      'ui.insp.opt.unselected': '— not selected —',
+      'ui.insp.opt.noChange': '— leave unchanged —',
+      'ui.insp.color.none': 'No colour selected',
+      'ui.insp.f.colorBase': 'Base Colour',
+      'ui.insp.f.colorStripe': 'Stripe (Tracer)',
+      'ui.insp.mixedSuffix': '  · mixed',
+      'ui.insp.del.title': 'Delete (Delete key)',
+      'ui.insp.f.stockNo': 'EHSİM Stock No',
+      'ui.insp.ehsim.hint': 'The company\'s own internal stock number; independent of the manufacturer part number.',
+      'ui.insp.f.note': 'Note',
+      'ui.insp.f.massG': 'Mass (g)',
+      'ui.insp.mass.hint': 'Feeds the weight breakdown on the Bill of Materials page. If left empty the mass counts as ' +
+        'UNKNOWN (not zero) and is excluded from the total. The value must be taken from the part datasheet.',
+      'ui.insp.mass.negative': 'Mass cannot be negative.',
+      'ui.insp.f.massPerM': 'Mass per Metre (g/m)',
+      'ui.insp.massPerM.locked': '— not entered on this conductor —',
+      'ui.insp.massPerM.lockedHint': ' The weight of the whole cable will be written on the cable record the day its ' +
+        'physical length enters the model; a number written on the conductor would falsify today\'s total.',
+      'ui.insp.massPerM.present': '⚠ {v} g/m is entered on this conductor but is NOT INCLUDED in the mass calculation. ' +
+        'The value was not deleted; it becomes valid again if the cable record returns to a single conductor.',
+      'ui.insp.massPerM.negative': 'Mass per metre cannot be negative.',
+      'ui.insp.massPerM.known': 'The catalog computes {g} g/m for this cable ({src}). ' +
+        'If you enter a value here the catalog calculation is OVERRIDDEN and the Bill of Materials uses the mass as ' +
+        '"entered manually" — your own weighed value outranks the catalog.',
+      'ui.insp.massPerM.assumed': 'The cable type could not be resolved; the mass is currently computed by ASSUMING {g}' +
+        ' g/m from {src}. A value entered here replaces that assumption and the cable leaves the ' +
+        '"computed with the default type" count.',
+      'ui.insp.massPerM.unknown': 'The catalog does not know the mass per metre of this cable ({src}) and does NOT ' +
+        'INVENT a number. While the field stays empty the cable counts as an "item with unknown mass" in the Bill of ' +
+        'Materials. Entering a weighed / datasheet-verified value closes that line.',
+      'ui.insp.massPerM.unit': ' The unit is GRAMS PER METRE (not the whole part). If left empty the mass counts as ' +
+        'UNKNOWN — not zero.',
+      'ui.insp.massPerM.override': 'This cable uses the {v} g/m you entered, not the catalog value ({g} g/m).',
+      'ui.insp.lib.fromProject': 'Generated from the project: {ref}',
+      'ui.insp.lib.unlinked': 'Library link removed.',
+      'ui.insp.lib.applyAnyway': '{warn}\n\nApply the record anyway?',
+      'ui.insp.lib.cancelled': 'Operation cancelled; the connector was not touched.',
+      'ui.insp.lib.proceed': '{warn}\n\nContinue?',
+      'ui.insp.lib.pinFail': 'The pin count could not be set; the record was not applied.',
+      'ui.insp.lib.applied': 'The "{name}" record was applied to connector {ref}',
+      'ui.insp.lib.resized': 'the pin count was changed {from} → {to}',
+      'ui.insp.lib.askPins': 'the record is produced in {list} cavity variants; ' +
+        'which one is wanted was NOT DECIDED — choose it in the Pins section',
+      'ui.insp.lib.fitChip': 'Pin count ({n}): {fit} — {reason}',
+      'ui.insp.lib.source': 'This connector comes from a library record: {name}{kind}',
+      'ui.insp.lib.kindUser': '  (user record)',
+      'ui.insp.lib.kindBuiltin': '  (built-in record)',
+      'ui.insp.lib.show': 'Show in Library',
+      'ui.insp.lib.show.title': 'Opens the library manager on this record',
+      'ui.insp.lib.missing': 'The linked library record ({id}) was not found on this computer. ' +
+        'The button below saves the connector again.',
+      'ui.insp.lib.add': '＋ Add This Connector to the Library',
+      'ui.insp.lib.add.title': 'Creates a library record from the connector\'s current fields and links this connector to it',
+      'ui.insp.lib.noName': 'The connector\'s "Name / Function" field is empty; it was not added to the library.',
+      'ui.insp.lib.added': 'Added to the library: {name}',
+      'ui.insp.lib.hint': 'Connectors not chosen from the library live only in this project. Once you save it, the ' +
+        'symbol, gender, face layout, accessories and part number come ready in the next project. The record carries ' +
+        'the connector\'s CURRENT pin count ({n}) as a typical value; enter the part number BEFORE saving.',
+      'ui.insp.kind.connector': 'Connector',
+      'ui.insp.sec.identity': 'Identity',
+      'ui.insp.opt.fromLibrary': '— choose from the library —',
+      'ui.insp.f.libEntry': 'Library Record',
+      'ui.insp.f.libEntry.hint': 'The choice fills the symbol, shell, numbering, default accessories and — if the record ' +
+        'defines a single cavity count — the PIN COUNT as well.',
+      'ui.insp.f.name': 'Name / Function',
+      'ui.insp.f.partNumber': 'Part Number',
+      'ui.insp.f.manufacturer': 'Manufacturer',
+      'ui.insp.f.family': 'Family / Series',
+      'ui.insp.f.gender': 'Gender',
+      'ui.insp.f.mountType': 'Mount Type',
+      'ui.insp.f.symbol': 'Drawing Symbol',
+      'ui.insp.sec.shell': 'Shell',
+      'ui.insp.badge.present': 'YES',
+      'ui.insp.badge.absent': 'NO',
+      'ui.insp.chk.shell': 'The connector has a metal shell',
+      'ui.insp.chk.shellGnd': 'Shell is groundable (shield / chassis ground point)',
+      'ui.insp.f.shellSize': 'Shell Size',
+      'ui.insp.ph.shellSize': 'e.g. 13',
+      'ui.insp.f.keying': 'Keying',
+      'ui.insp.ph.keying': 'N / A / B / C / D / E',
+      'ui.insp.f.shellStyle': 'Shell Style',
+      'ui.insp.ph.shellStyle': 'e.g. MIL-DTL-38999 Series III',
+      'ui.insp.f.material': 'Material',
+      'ui.insp.ph.material': 'Aluminium / Composite',
+      'ui.insp.f.finish': 'Finish',
+      'ui.insp.ph.finish': 'Cadmium / Zn-Ni',
+      'ui.insp.shell.chip': 'The shell appears as "SH" in the pin list; shield wires can be connected directly to it.',
+      'ui.insp.sec.accessories': 'Accessories',
+      'ui.insp.f.bootType': 'Boot Type',
+      'ui.insp.f.bootPN': 'Boot Part No',
+      'ui.insp.f.bootLen': 'Boot Length (mm)',
+      'ui.insp.f.bootStock': 'Boot EHSİM Stock No',
+      'ui.insp.f.bootMass': 'Boot Mass (g)',
+      'ui.insp.f.backshellType': 'Backshell Type',
+      'ui.insp.f.backshellPN': 'Backshell Part No',
+      'ui.insp.f.backshellStock': 'Backshell EHSİM Stock No',
+      'ui.insp.f.backshellMass': 'Backshell Mass (g)',
+      'ui.insp.chk.emiBand': 'EMI band (shield termination with a band strap)',
+      'ui.insp.chk.strainRelief': 'Strain relief clamp',
+      'ui.insp.chk.dustCover': 'Dust cover',
+      'ui.insp.f.dustPN': 'Dust Cover Part No',
+      'ui.insp.chk.lanyard': 'With lanyard',
+      'ui.insp.f.dustStock': 'Dust Cover EHSİM Stock No',
+      'ui.insp.chk.lockRing': 'Lock ring / coupling',
+      'ui.insp.f.lockPN': 'Lock Ring Part No',
+      'ui.insp.f.lockType': 'Lock Type',
+      'ui.insp.ph.lockType': 'bayonet / threaded',
+      'ui.insp.f.lockStock': 'Lock Ring EHSİM Stock No',
+      'ui.insp.chk.jamNut': 'Jam nut',
+      'ui.insp.f.jamPN': 'Jam Nut Part No',
+      'ui.insp.f.jamStock': 'Jam Nut EHSİM Stock No',
+      'ui.insp.chk.grommet': 'Sealing grommet',
+      'ui.insp.f.grommetPN': 'Grommet Part No',
+      'ui.insp.f.grommetStock': 'Grommet EHSİM Stock No',
+      'ui.insp.f.plugPN': 'Sealing Plug P/N (empty cavities)',
+      'ui.insp.f.plugQty': 'Plug Quantity',
+      'ui.insp.f.plugStock': 'Sealing Plug EHSİM Stock No',
+      'ui.insp.plug.fill': 'Fill from the empty cavity count ({n})',
+      'ui.insp.f.markerText': 'Connector Marker Text',
+      'ui.insp.sec.mfg': 'Manufacturing Dimensions',
+      'ui.insp.f.breakout': 'Breakout Distance (mm)',
+      'ui.insp.f.strip': 'Strip Length (mm)',
+      'ui.insp.f.faceViewSide': 'Face Diagram View Side',
+      'ui.insp.sec.face': 'Connector Face',
+      'ui.insp.badge.solder': 'SOLDER',
+      'ui.insp.badge.contact': 'CONTACT',
+      'ui.insp.f.faceLayout': 'Face Layout',
+      'ui.insp.f.viewSide': 'View Side',
+      'ui.insp.face.rearHint': 'The solder side view is the horizontal mirror of the contact side; pin numbers do not ' +
+        'change. Watch out for left–right confusion when fitting wires from this side.',
+      'ui.insp.face.frontHint': 'The contact side view shows the connector seen from the mating face. ' +
+        'If wiring is done from the solder side, change the view.',
+      'ui.insp.sec.numbering': 'Pin Numbering',
+      'ui.insp.f.scheme': 'Numbering Scheme',
+      'ui.insp.f.customLabels': 'Label List (separate by comma or line)',
+      'ui.insp.num.customHint': '{n} labels entered for {cav} cavities.',
+      'ui.insp.f.start': 'Start',
+      'ui.insp.f.prefix': 'Prefix',
+      'ui.insp.ph.prefix': 'e.g. P',
+      'ui.insp.f.suffix': 'Suffix',
+      'ui.insp.f.rowSize': 'Row Length',
+      'ui.insp.f.order': 'Order',
+      'ui.insp.chk.reverse': 'Number in reverse order',
+      'ui.insp.num.other': 'Other',
+      'ui.insp.num.preview': 'Preview: {text}',
+      'ui.insp.num.apply': '⟳ Apply the Scheme to the Pins',
+      'ui.insp.num.apply.title': 'Overwrites manually entered pin labels.',
+      'ui.insp.num.appliedDup': 'Applied — careful: there are clashing labels ({list})',
+      'ui.insp.num.applied': 'Pin numbers regenerated.',
+      'ui.insp.num.dup': 'Clashing pin label: {list}',
+      'ui.insp.num.empties': 'The label of {n} pin(s) is empty.',
+      'ui.insp.f.cavityGroups': 'Cavity Groups (for mixed contact sizes)',
+      'ui.insp.num.noGroups': 'No group defined — every cavity uses the scheme above. ' +
+        'Example: the first 4 cavities power (size 16), the rest signal (size 22).',
+      'ui.insp.num.groupN': 'Group {n}',
+      'ui.insp.f.groupName': 'Group Name',
+      'ui.insp.ph.groupName': 'e.g. Power',
+      'ui.insp.f.groupCount': 'Cavity Count',
+      'ui.insp.f.groupScheme': 'Scheme',
+      'ui.insp.f.contactSize': 'Contact Size',
+      'ui.insp.num.addGroup': '＋ Add Cavity Group',
+      'ui.insp.sec.pins': 'Pins',
+      'ui.insp.f.pinCount': 'Pin Count',
+      'ui.insp.pin.hintBase': 'The shell (SH) is not included in this count.',
+      'ui.insp.pin.hintSnap': ' Standard cavity counts of the record: {list}.',
+      'ui.insp.pin.locked': '🔒 {reason}',
+      'ui.insp.pin.detach': 'Break the Link and Release the Pin Count',
+      'ui.insp.pin.detach.title': 'Breaks the library link; the part number and shell data coming from the record are cleared.',
+      'ui.insp.pin.askWhich': 'This record is produced in {list} cavity variants; the connector has {n} pins. ' +
+        'Which one is wanted? (The decision is yours — a wrong choice means a schematic the part number does not describe.)',
+      'ui.insp.pin.makeN': 'Make it {n} cavities',
+      'ui.insp.pin.changeFail': 'The pin count could not be changed.',
+      'ui.insp.pin.detachNote': 'Because the pin count went {from} → {to}, this connector is no longer the library ' +
+        'record you chose; the link is BROKEN{fields} Enter the new part number and you can save it to the library ' +
+        'with the button below.',
+      'ui.insp.pin.detachFields': ' and these fields were cleared: {list}.',
+      'ui.insp.pin.detachToast': 'The library link broke{fields}.',
+      'ui.insp.pin.detachToastFields': '; cleared fields: {list}',
+      'ui.insp.paste.open': '▾ Paste Pin Names',
+      'ui.insp.paste.closed': '▸ Paste Pin Names…',
+      'ui.insp.paste.title': 'Distributes a column copied from Excel over the pin list. Shows a preview and asks for confirmation.',
+      'ui.insp.paste.target': 'Target Column',
+      'ui.insp.paste.optSignal': 'Signal Name',
+      'ui.insp.paste.optNum': 'Pin Label (cavity number)',
+      'ui.insp.paste.targetHint': 'Pin labels are normally produced from the numbering scheme; pasting a list by hand ' +
+        'is needed for a manufacturer\'s own cavity arrangement.',
+      'ui.insp.paste.ph': 'Copy a column from Excel and paste it here.\nOne pin per line.',
+      'ui.insp.paste.list': 'Pasted List',
+      'ui.insp.paste.hint': 'The row separator is the newline. In a multi-column copy (tab or semicolon separated) ' +
+        'ONLY THE FIRST COLUMN is taken; the comma is deliberately NOT a separator, because names may contain one. ' +
+        'AN EMPTY LINE SKIPS that pin — it does not clear its name. If the number of lines exceeds the pin count ' +
+        '({n}) the surplus is ignored; if it is fewer, the remaining pins are left untouched.',
+      'ui.insp.paste.preview': 'Preview: {summary}',
+      'ui.insp.paste.overwrites': '⚠ Names TO BE OVERWRITTEN: {list}',
+      'ui.insp.paste.noPreview': 'The preview could not be produced.',
+      'ui.insp.paste.apply': 'Confirm the Preview and Apply',
+      'ui.insp.paste.apply.title': 'A confirmation box appears first; it shows how many pins will be written and which names will be overwritten.',
+      'ui.insp.paste.noRows': 'There is no line to paste.',
+      'ui.insp.paste.nothing': 'There is nothing to write: {summary}',
+      'ui.insp.paste.colNum': 'PIN LABEL',
+      'ui.insp.paste.colSignal': 'SIGNAL NAME',
+      'ui.insp.paste.confirm': '{ref} — column to be written: {what}\n\n{summary}\n\nApply?',
+      'ui.insp.paste.doneNum': 'label',
+      'ui.insp.paste.doneSignal': 'signal name',
+      'ui.insp.paste.done': 'The {what} of {n} pin(s) was written{skips}{extra}{untouched}.',
+      'ui.insp.paste.skips': '; {n} pin(s) skipped because the line was empty',
+      'ui.insp.paste.extra': '; {n} surplus line(s) ignored',
+      'ui.insp.paste.untouched': '; the last {n} pin(s) were left untouched',
+      'ui.insp.pin.fill': '⟳ Fill Contacts from the Connected Wire AWG',
+      'ui.insp.pin.fill.title': 'Suggests contact size, part number and crimp tool from the AWG of the wire connected to each pin.',
+      'ui.insp.pin.filled': 'Contact data filled for {n} pin(s).',
+      'ui.insp.pin.noWired': 'No pin with a connected wire was found.',
+      'ui.insp.pin.col.pin': 'Pin',
+      'ui.insp.pin.col.signal': 'Signal Name',
+      'ui.insp.pin.col.contact': 'Contact',
+      'ui.insp.pin.shellTitle': 'Shell / shield connection',
+      'ui.insp.pin.groupTitle': 'Group: {name}',
+      'ui.insp.pin.sigPh': 'e.g. ADC1_GND',
+      'ui.insp.pin.contactNoAmp': ' · current rating not verified',
+      'ui.insp.pin.contactAmp': ' · {a} A',
+      'ui.insp.pin.contactTool': ' · Tool: {tool} / {pos}',
+      'ui.insp.pin.mismatchItem': '{num} (contact {size} ↔ AWG{awg})',
+      'ui.insp.pin.used': '{n} connection(s)',
+      'ui.insp.pin.free': 'Empty cavity',
+      'ui.insp.pin.mismatch': 'Contact / wire size mismatch: {list}',
+      'ui.insp.pin.tableHint': 'Contact part numbers and crimp tools come from the M39029 / M22520 reference table; ' +
+        'verify the final choice from the connector manufacturer\'s datasheet.',
+      'ui.insp.kind.terminal': 'Terminal',
+      'ui.insp.sec.def': 'Definition',
+      'ui.insp.f.signal': 'Signal Name',
+      'ui.insp.f.terminalType': 'Terminal Type',
+      'ui.insp.sec.mfgDetail': 'Manufacturing Detail',
+      'ui.insp.f.studSize': 'Bolt / Stud Size',
+      'ui.insp.ph.studSize': 'e.g. M5 / #10',
+      'ui.insp.f.awgRange': 'Suitable AWG Range',
+      'ui.insp.ph.awgRange': 'e.g. 22-18',
+      'ui.insp.f.insulation': 'Insulation',
+      'ui.insp.ph.insulation': 'PIDG / uninsulated',
+      'ui.insp.f.crimpTool': 'Crimp Tool',
+      'ui.insp.ph.crimpTool': 'e.g. M22520/5-01',
+      'ui.insp.term.stripHint': 'This is the allowance of this end in the cut length calculation. If left empty the ' +
+        'general terminal allowance on the Cut List page is used; if that is empty too, no cut length is produced. ' +
+        'The value must be taken from the barrel length on the terminal datasheet.',
+      'ui.insp.kind.node': 'Harness Point',
+      'ui.insp.f.nodeType': 'Point Type',
+      'ui.insp.node.wireCount': 'Number of wires connected to this point: {n}',
+      'ui.insp.sec.splice': 'Splice Detail',
+      'ui.insp.f.spliceMethod': 'Joining Method',
+      'ui.insp.f.splicePN': 'Splice Part No',
+      'ui.insp.ph.splicePN': 'e.g. D-436-36',
+      'ui.insp.f.sleevePN': 'Sleeve P/N',
+      'ui.insp.sec.ground': 'Grounding Detail',
+      'ui.insp.f.groundPN': 'Ground Point P/N',
+      'ui.insp.ph.groundPN': 'e.g. chassis bolt M5',
+      'ui.insp.node.groundChip': 'Wires drawn to a ground point are coloured green/yellow by default.',
+      'ui.insp.kind.component': 'Component',
+      'ui.insp.f.value': 'Value',
+      'ui.insp.ph.value': 'e.g. 1N4007 / 10k',
+      'ui.insp.f.compType': 'Component Type',
+      'ui.insp.f.rating': 'Rating',
+      'ui.insp.ph.rating': 'e.g. 1A / 1000V / 5A 250V',
+      'ui.insp.comp.polar': 'This component is polarised — mind the lead order ({pins}).',
+      'ui.insp.sec.leads': 'Leads',
+      'ui.insp.comp.col.lead': 'Lead',
+      'ui.insp.comp.notConnected': 'Not connected',
+      'ui.insp.kind.wire': 'Wire Connection',
+      'ui.insp.sec.connection': 'Connection',
+      'ui.insp.wire.swap': 'Swap the Ends',
+      'ui.insp.wire.label': 'Connection Name: {label}',
+      'ui.insp.chk.labelOverride': 'Set the connection name manually',
+      'ui.insp.f.customLabel': 'Custom Connection Name',
+      'ui.insp.sec.wireProps': 'Wire Properties',
+      'ui.insp.opt.standalone': '— standalone conductor —',
+      'ui.insp.f.ownerCable': 'Parent Cable',
+      'ui.insp.opt.pickConductor': '— choose a conductor —',
+      'ui.insp.wire.shieldCond': 'SHIELD',
+      'ui.insp.wire.condN': 'Conductor {n}',
+      'ui.insp.f.conductor': 'Conductor',
+      'ui.insp.f.cableStock': 'EHSİM Stock No of Cable {ref}',
+      'ui.insp.f.cableStock.hint': 'If the conductor has no stock number of its own, this value is written to the bill of materials.',
+      'ui.insp.f.cableType': 'Cable Type',
+      'ui.insp.f.awg': 'AWG',
+      'ui.insp.wire.suggestContact': 'Suggested contact for AWG{awg}: size {size} · {a} A{tool}',
+      'ui.insp.wire.suggestTool': ' · tool {tool}',
+      'ui.insp.f.color': 'Colour',
+      'ui.insp.f.cablePN': 'Cable Part Number',
+      'ui.insp.ph.cablePN': 'e.g. M22759/16-22-9',
+      'ui.insp.wire.pnUndefined': '— undefined in the cable record —',
+      'ui.insp.wire.shielded': '⛨ Shielded — ',
+      'ui.insp.wire.unshielded': 'Unshielded — ',
+      'ui.insp.wire.shieldOff': 'Remove the Shield ({type})',
+      'ui.insp.wire.shieldOn': 'Make it Shielded ({type})',
+      'ui.insp.wire.shieldBtn.title': 'The shield is part of the cable type; this button switches to the matching type.',
+      'ui.insp.f.shieldTerm': 'Shield Termination',
+      'ui.insp.ph.shieldTerm': 'e.g. 360° backshell on the J1 shell',
+      'ui.insp.chk.shieldedOld': 'Shielded',
+      'ui.insp.wire.fix': 'Fix This Conductor According to the Rules',
+      'ui.insp.wire.fix.title': 'Recomputes derived fields and clears meaningless ones. Affects only this conductor.',
+      'ui.insp.wire.noAutoFix': 'There is no field that can be fixed automatically; the remaining warnings must be solved by hand.',
+      'ui.insp.sec.protection': 'Protection and Marking',
+      'ui.insp.f.sleeveType': 'Sleeve / Protection',
+      'ui.insp.f.markerWire': 'Wire Marker',
+      'ui.insp.sec.load': 'Electrical Load',
+      'ui.insp.f.currentA': 'Current (A)',
+      'ui.insp.f.voltageV': 'Voltage (V)',
+      'ui.insp.wire.ampacity': 'Typical ampacity for AWG{awg} ≈ {cap} A{load}',
+      'ui.insp.wire.ampacityLoad': ' (defined load: {a} A)',
+      'ui.insp.sec.assemblyNote': 'Assembly Note',
+      'ui.insp.ph.assemblyNote': 'Assembly instruction specific to this connection...',
+      'ui.insp.sec.length': 'Length',
+      'ui.insp.badge.segment': 'SEGMENT',
+      'ui.insp.badge.manual': 'MANUAL',
+      'ui.insp.f.lengthSource': 'Length Source',
+      'ui.insp.len.manual': 'Manually entered length',
+      'ui.insp.len.segment': 'Derive from harness segments',
+      'ui.insp.len.sourceHint': 'Length is really a property not of the wire but of the harness segment the wire runs ' +
+        'through. In segment mode every wire running through the same segment shares one length.',
+      'ui.insp.len.derived': 'The length is derived from the harness segments: {mm} mm.',
+      'ui.insp.f.lengthMm': 'Length (mm)',
+      'ui.insp.len.lockedWhy': 'Derived from the harness segments; change the segment length in the table below.',
+      'ui.insp.len.sumHint': 'Sum of the {n} segment(s) it runs through.',
+      'ui.insp.len.sumFail': 'The segment sum could not be computed; the last known value is kept.',
+      'ui.insp.f.assemblyLength': 'Assembly Length (mm)',
+      'ui.insp.len.assemblyHint': 'Written together to all {n} conductor(s) of cable {ref} and to the cable record.{extra}',
+      'ui.insp.len.assemblyMixed': ' (The conductor lengths currently differ.)',
+      'ui.insp.len.path': 'Wire path: {path}',
+      'ui.insp.len.segHint': 'The length here is written to the SEGMENT; the length of every wire running through that segment changes with it.',
+      'ui.insp.len.createSegs': 'Create the Harness Segments of This Path',
+      'ui.insp.len.createSegs.title': 'Creates the missing harness segments from every wire end in the diagram. Existing segments are not touched.',
+      'ui.insp.len.created': '{n} harness segment(s) created. Lengths were seeded from the existing wire lengths; ' +
+        'on multi-segment paths the length was left at 0 and must be entered by hand.',
+      'ui.insp.len.routeHint': 'If the wire runs through more than one segment (J1 → BP1 → J2), add the intermediate ' +
+        'points here; the length becomes the sum of those segments.',
+      'ui.insp.f.route': 'Intermediate Points',
+      'ui.insp.cut.ok': '✂ Cut length: {cut} mm  =  route {route} + end allowances {allow}{service}',
+      'ui.insp.cut.service': ' + service loop {mm}',
+      'ui.insp.cut.noService': ' (no service loop applied)',
+      'ui.insp.cut.fail': '✂ The cut length could not be computed — {why}',
+      'ui.insp.cut.missing': 'missing data.',
+      'ui.insp.cut.hint': 'Allowances and their sources are edited in the Cut List section of the Bill of Materials page.',
+      'ui.insp.seg.col.segment': 'Segment',
+      'ui.insp.seg.col.between': 'Between',
+      'ui.insp.seg.col.length': 'Length (mm)',
+      'ui.insp.seg.col.shared': 'Shared by',
+      'ui.insp.seg.wires': '{n} wire(s)',
+      'ui.insp.route.missing': '— item not found —',
+      'ui.insp.route.up': 'Move up',
+      'ui.insp.route.remove': 'Remove the intermediate point',
+      'ui.insp.opt.addRoute': '— add an intermediate point —',
+      'ui.insp.grp.twisted-pair': 'Make a Twisted Pair',
+      'ui.insp.grp.twisted-triple': 'Make a Twisted Triple',
+      'ui.insp.grp.twisted-quad': 'Make a Twisted Quad',
+      'ui.insp.grp.bundle': 'Group as a Bundle',
+      'ui.insp.grp.shielded-group': 'Make a Commonly Shielded Group',
+      'ui.insp.grp.makeGeneric': 'Make {name}',
+      'ui.insp.grp.fallbackName': 'Group',
+      'ui.insp.wl.col.link': 'Connection',
+      'ui.insp.wl.col.awg': 'AWG',
+      'ui.insp.wl.col.color': 'Colour',
+      'ui.insp.wl.thisWire': '  (this wire)',
+      'ui.insp.grp.removed': 'Group {ref} was removed — a group left with a single conductor is physically meaningless.',
+      'ui.insp.grp.demoted': '{ref} is now a wire bundle — the twist claim was removed because the member count does not match the twist type.',
+      'ui.insp.grp.removedWire': 'The wire was removed from the group.',
+      'ui.insp.sec.wireGroup': 'Wire Group (Twist / Bundle)',
+      'ui.insp.grp.none': 'This wire is not part of a wire group. Twisting is not a property of a single wire; ' +
+        'for a twisted pair select 2 wires together on the canvas with Ctrl (or Shift) and use the "Make a Twisted Pair" button.',
+      'ui.insp.grp.legacyTwist': 'The "twisted" mark coming from an older project is kept, but the conductor it is ' +
+        'wound with is not defined. For manufacturing it is recommended to select it with its partner and define a twisted pair.',
+      'ui.insp.f.twistPerM': 'Twists / metre',
+      'ui.insp.ph.twistPerM': 'e.g. 12 turns/m',
+      'ui.insp.grp.clearLegacy': 'Remove the Legacy Twist Mark',
+      'ui.insp.grp.clearLegacy.title': 'Deletes only the legacy mark on this wire; it does not create a group.',
+      'ui.insp.grp.dissolveX.title': 'Dissolve the group (wires are not deleted)',
+      'ui.insp.grp.dissolved': 'Group {ref} was dissolved; the wires were kept.',
+      'ui.insp.f.twistPerMGroup': 'Twists / metre (group level)',
+      'ui.insp.grp.twistHint': 'The value is reflected to every conductor in the group.',
+      'ui.insp.chk.groupShield': 'The group has a common shield',
+      'ui.insp.f.groupNote': 'Group Note',
+      'ui.insp.grp.removeWire': 'Remove This Wire from the Group',
+      'ui.insp.grp.removeWire.title': 'The wire is not deleted, only its group membership ends.',
+      'ui.insp.grp.warning': 'Group warning: {list}',
+      'ui.insp.sec.groupCreate': 'Create a Wire Group',
+      'ui.insp.f.twistStep': 'Twist Pitch (turns/m)',
+      'ui.insp.grp.twistStepHint': 'Saved for twisted types; e.g. 12 turns/m',
+      'ui.insp.grp.created': '{name} created.',
+      'ui.insp.grp.explain': 'A twisted pair/triple is two or more conductors wound around each other; ' +
+        'it cannot be marked on a single wire. A conductor can be in only one twist group at a time, ' +
+        'but it may also sit inside a bundle.',
+      'ui.insp.sec.existingGroups': 'Existing Groups in the Selection',
+      'ui.insp.grp.dissolve': 'Dissolve the Group',
+      'ui.insp.grp.dissolve.title': 'The wires are not deleted, only the group is removed.',
+      'ui.insp.sec.bulk': 'Bulk Edit',
+      'ui.insp.bulk.mixed': '— mixed, choose to change —',
+      'ui.insp.bulk.awgOpt': 'AWG {a}',
+      'ui.insp.bulk.skipNote': ' {n} conductor(s) skipped (the value comes from the cable record).',
+      'ui.insp.bulk.awgDone': 'The size of {n} wire(s) was set to AWG{v}.{skip}',
+      'ui.insp.bulk.awgMixed': 'The selected wires have different values.',
+      'ui.insp.bulk.awgSame': 'Currently all: AWG{v}',
+      'ui.insp.bulk.lenMixed': 'The selected wires have different lengths; the entered value is applied to all of them. ',
+      'ui.insp.bulk.lenSeg': '{n} wire(s) are in segment mode — their lengths are derived from the segment and do not change.',
+      'ui.insp.bulk.lenDone': 'The length of {n} wire(s) changed; {seg} wire(s) were skipped because they are in segment mode.',
+      'ui.insp.bulk.colorMixed': 'The selected wires have different colours; the choice is applied to conductors whose colour does not come from a cable record.',
+      'ui.insp.bulk.colorSame': 'Conductors whose colour comes from a cable record do not change.',
+      'ui.insp.bulk.sleeveMixed': 'The selected wires have different sleeve types.',
+      'ui.insp.bulk.sleeveSame': 'Currently all: {v}',
+      'ui.insp.bulk.typeUnusable': 'Cannot be given to any of the selected conductors: {note}',
+      'ui.insp.bulk.typeHint': 'Twist information comes from the wire group, not from the cable type.',
+      'ui.insp.bulk.typeSkipped': '{n} conductor(s) changed; the type is invalid on {s} conductor(s) ({list}).',
+      'ui.insp.bulk.typeDone': 'The type of {n} conductor(s) changed and the dependent fields were made consistent.',
+      'ui.insp.kind.wiresSel': 'Selected Wires',
+      'ui.insp.multi.wireCount': '{n} connection(s)',
+      'ui.insp.sec.selectedWires': 'Selected Wires ({n})',
+      'ui.insp.multi.totalLen': 'Total wire length: {mm} mm',
+      'ui.insp.bulk.nothing': '"{field}" already has this value on the {n} selected item(s); nothing was written.',
+      'ui.insp.bulk.clearConfirm': 'The "{field}" field is FILLED on {n} item(s) and will be cleared ({list}).\n\nClear it?',
+      'ui.insp.bulk.written': 'The "{field}" field of {n} item(s) was written{rest}',
+      'ui.insp.bulk.writtenSame': ' ({n} item(s) already had the same value).',
+      'ui.insp.sec.bulkKind': 'Bulk Edit — {kind}',
+      'ui.insp.bulk.selected': '{n} {kind} selected: {list}',
+      'ui.insp.bulk.noFields': 'No bulk-editable field is defined for this kind.',
+      'ui.insp.bulk.mixedHint': 'The selected items have different values; the field was deliberately left empty.',
+      'ui.insp.bulk.sameHint': 'Currently all: {v}',
+      'ui.insp.bulk.mixedMassHint': 'The selected items have different masses; the field was deliberately left empty. ',
+      'ui.insp.bulk.mixedTextHint': 'The selected items have different values; the field was deliberately left empty. ',
+      'ui.insp.bulk.mixedPh': '— mixed —',
+      'ui.insp.bulk.footer': 'A field is written ONLY when it is touched; opening the panel changes nothing. ' +
+        'Mixed fields deliberately look empty — if the first item\'s value were shown, an untouched field would ' +
+        'overwrite all of them on save. Every write is a single undo step: Ctrl+Z undoes the whole change.',
+      'ui.insp.kind.multi': 'Multiple Selection',
+      'ui.insp.multi.count': '{n} item(s)',
+      'ui.insp.sec.selSummary': 'Selection Summary',
+      'ui.insp.multi.kindCount': '{kind}: {n}',
+      'ui.insp.empty.lead': 'Select an item on the canvas to edit it.',
+      'ui.insp.empty.tip1': 'To draw a wire click a pin, then the target pin.',
+      'ui.insp.empty.tip2': 'To move an item drag it by its title bar.',
+      'ui.insp.empty.tip3': 'Zoom: mouse wheel · Pan: drag with the right button',
+      'ui.insp.empty.tip4': 'Multiple selection: click with Ctrl (or Shift) — selecting 2 wires lets you make a twisted pair.',
+      'ui.insp.empty.tip5': 'Press the Delete key to delete the selected item.'
+    }
+  };
+
+  let REGISTERED = false;
+  function ensureRegistered() {
+    if (REGISTERED || typeof window === 'undefined' || !window.HI18n) return;
+    HI18n.register(TEXT);
+    REGISTERED = true;
+  }
+  function localText(key, lang, vars) {
+    const map = TEXT[lang] || TEXT.tr;
+    const tpl = Object.prototype.hasOwnProperty.call(map, key) ? map[key]
+      : (Object.prototype.hasOwnProperty.call(TEXT.tr, key) ? TEXT.tr[key] : key);
+    if (!vars) return tpl;
+    return String(tpl).replace(/\{([A-Za-z0-9_]+)\}/g, (m, n) =>
+      (Object.prototype.hasOwnProperty.call(vars, n) ? String(vars[n] == null ? '' : vars[n]) : m));
+  }
+  /* ARAYÜZ metni. Bu panel dosya/belge üretmez; belge dili (HI18n.d) karşılığı
+   * bilerek YOKTUR. */
+  function T(key, vars) {
+    if (typeof window !== 'undefined' && window.HI18n) { ensureRegistered(); return HI18n.t(key, vars); }
+    return localText(key, 'tr', vars);
+  }
+  function uiLang() {
+    if (typeof window !== 'undefined' && window.HI18n && HI18n.getUiLang) return HI18n.getUiLang();
+    return 'tr';
+  }
+  /* Çekirdek listelerinin etiketi, arayüz dilinde. Liste core/schema.js'te
+   * `en` alanı taşımıyorsa labelIn Türkçeye düşer — yarım çeviri yüzünden boş
+   * etiket basmaktansa Türkçe etiket basmak yeğdir. */
+  function labelIn(list, id) {
+    if (window.HSchema && HSchema.labelIn) return HSchema.labelIn(list || [], id, uiLang(), id);
+    const e = (list || []).find((x) => x && x.id === id);
+    return e ? e.tr : (id || '');
+  }
+  /* Açılır liste seçenekleri: kimlik korunur, etiket dile çevrilir. */
+  function localOpts(list) {
+    return (list || []).map((o) => ({ id: o.id, tr: labelIn(list, o.id) }));
+  }
+  function kindLabel(kind) {
+    if (window.HSchema && HSchema.kindLabelIn) return HSchema.kindLabelIn(kind, uiLang());
+    return (window.HSchema && HSchema.KIND_LABELS && HSchema.KIND_LABELS[kind]) || kind;
+  }
+
+  ensureRegistered();
+
+  /* Dil değişince panel yeniden çizilir; enjekte edilen biçim bloğu da
+   * ("· karışık" metnini taşıdığı için) tazelenmelidir. */
+  if (typeof window !== 'undefined' && window.HI18n && HI18n.onUiLangChange) {
+    HI18n.onUiLangChange(() => {
+      styleDone = false;
+      try { render(); } catch (e) { /* yoksay */ }
+    });
+  }
+
+  /* DIŞA AÇILAN UYGULAYICILAR
+   *
+   * `applyLibraryToConnector` bilerek dışarıdan çağrılabilir: kanvastaki
+   * "Kütüphaneden Uygula…" menüsü (ui/diagram.js) de aynı kapıdan geçmelidir,
+   * yoksa aynı işlem iki farklı sonuç verir — menü sessizce pin siler, denetçi
+   * sorar. Çağıran taraf kendi onChange'ini SONRA yapar (tek Ctrl+Z).
+   *
+   * `applyBulkEdit` / `applyPinPaste` durumu değiştiren ama DOM'a dokunmayan
+   * saf uygulayıcılardır; tests/connectorfit-test.js bunları doğrudan çağırır
+   * (sessiz ezme yakalayıcı testler DOM olmadan çalışmalıdır). */
+  window.HInspector = {
+    init, render,
+    applyLibraryToConnector, applyBulkEdit, applyPinPaste
+  };
 })();
