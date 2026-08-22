@@ -2637,17 +2637,15 @@
 
   /* Rozetin ipucundaki TAM ifade.
    *
-   * Türkçede modülün kendi cümlesi kazanır: derece adları core/connectorfit.js'in
-   * malıdır ve denetçi ile kanvas aynı dereceye başka ad vermemelidir. O modülde
-   * İNGİLİZCE karşılık YOK (ve o dosya bu ajanın kapsamı dışında), bu yüzden
-   * İngilizce arayüzde buradaki sözlük kullanılır. Türkçe metin böylece tek
-   * yerde kalır; iki kopya ayrışamaz. */
+   * Derece adları core/connectorfit.js'in malıdır: denetçi ile kanvas aynı
+   * dereceye başka ad vermemelidir. O modül artık İKİ dili de taşıyor, bu
+   * yüzden buradaki eski "Türkçede oradan, İngilizcede burdan" yaması kalktı —
+   * yama, connectorfit'te İngilizce yokken kurulmuştu ve tek kaynağı ikiye
+   * bölüyordu. Modül yüklenmemişse kısa metne düşülür. */
   function fitLabel(fit) {
-    if (uiLang() !== 'en') {
-      const M = window.HConnectorFit && HConnectorFit.FIT_TR;
-      if (M && M[fit]) return M[fit];
-    }
-    return fitShort(fit);
+    const CF = window.HConnectorFit;
+    const s = CF && CF.fitLabelOf ? CF.fitLabelOf(fit) : '';
+    return s || fitShort(fit);
   }
 
   /* Grup listesi FIT_ORDER'ı izler; her derece kendi başlığını alır.

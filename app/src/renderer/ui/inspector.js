@@ -665,9 +665,9 @@
     const n = HSchema.signalPins(conn).length;
     const f = HConnectorFit.fitFor(entry, n);
     if (f.fit !== 'range' && f.fit !== 'unknown') return null;
-    /* FIT_TR ve f.reason core/connectorfit.js'ten hazır metindir. */
+    /* Derece etiketi ve f.reason core/connectorfit.js'ten hazır metindir. */
     return infoChip(T('ui.insp.lib.fitChip',
-      { n: n, fit: HConnectorFit.FIT_TR[f.fit], reason: f.reason }), 'warn');
+      { n: n, fit: HConnectorFit.fitLabelOf(f.fit), reason: f.reason }), 'warn');
   }
 
   function libraryLinkRow(conn) {
@@ -2345,7 +2345,19 @@
     HSchema.WIRE_GROUP_TYPES.forEach((def) => {
       const probe = { id: '__yeni__', type: def.id, wireIds: ids };
       const val = HSchema.validateWireGroup(state, probe);
-      const label = GROUP_BTN_LABELS[def.id] || (groupTypeName(def.id) + ' Yap');
+      /* GROUP_BTN_LABELS sabiti v2.15.0'da SİLİNDİ ama çağrı yeri kaldı:
+       * dil dönüşümünü yapan ajan etiketleri sözlüğe taşımak için sabiti
+       * kaldırdı, çağrıyı güncelleyemeden kesildi. Sonuç, ÇOKLU KABLO
+       * seçiminde denetçinin ReferenceError ile çökmesiydi — v2.15.0 ve
+       * v2.16.0'da yayımlanan gerçek bir kusur.
+       *
+       * Etiket artık doğrudan sözlükten okunuyor; ara sabit geri konmadı,
+       * çünkü aynı metnin iki yerde (sabit + sözlük) durması tam olarak bu
+       * kopukluğu üreten şeydi. Tanımsız tipte groupTypeName'e düşülür. */
+      const labelKey = 'ui.insp.grp.btn.' + def.id;
+      const label = HI18n && HI18n.has && HI18n.has(labelKey)
+        ? T(labelKey)
+        : T('ui.insp.grp.btn.generic', { type: groupTypeName(def.id) });
       if (val.ok) {
         sec.body.appendChild(miniButton(label, () => {
           const g = HSchema.addWireGroup(state, {
@@ -2636,7 +2648,7 @@
   }
 
   function buildEntityBulkSection(state, kind, entities) {
-    const label = HSchema.KIND_LABELS[kind] || kind;
+    const label = kindLabel(kind);
     const defs = HConnectorFit.bulkFields(kind);
     const sec = section(T('ui.insp.bulk.titlePrefix') + label, { badge: String(entities.length) });
 
@@ -2659,14 +2671,17 @@
         const list = HSchema[def.optionsKey] || [];
         /* Boş seçenek "değiştirme"dir. Karışık alanda metni bunu SÖYLER;
            listedeki gerçek değerlerden biri ÖN SEÇİLİ GELMEZ. */
-        const opts = [{ id: '', tr: s.mixed ? MIXED_TR : T('ui.insp.x.noChange') }]
-          .concat(list.map((o) => ({ id: o.id, tr: o.tr })));
+        const opts = [{ id: '', tr: s.mixed ? T('ui.insp.x.mixedPick') : T('ui.insp.x.noChange') }]
+          /* localOpts: kimlik korunur, etiket arayüz diline çevrilir.
+             Ham o.tr okunuyordu ve İngilizce arayüzde bu açılır listeler
+             Türkçe kalıyordu — paneldeki tek Türkçe ada kalan yer burasıydı. */
+          .concat(localOpts(list));
         node = field(def.tr, selectInput(opts, '', (v) => {
           if (!v) return;                       // dokunulmadı sayılır
           commitBulkField(entities, kind, def, v);
         }), (s.mixed
           ? T('ui.insp.bulk.mixedBlank')
-          : T('ui.insp.bulk.allNow') + (s.value == null ? T('ui.insp.x.empty') : HSchema.labelOf(list, s.value))) +
+          : T('ui.insp.bulk.allNow') + (s.value == null ? T('ui.insp.x.empty') : labelIn(list, s.value))) +
           (def.hint ? ' ' + def.hint : ''));
 
       } else if (def.type === 'mass') {
@@ -2674,14 +2689,14 @@
           commitBulkField(entities, kind, def, v);
         }, { min: 0, step: 0.1 }),
         (s.mixed ? T('ui.insp.bulk.mixedMass') : '') +
-          MASS_HINT);
+          massHint());
 
       } else {
         node = field(def.tr, textCommit(s.mixed || s.value == null ? '' : s.value, (v) => {
           commitBulkField(entities, kind, def, v);
         }, s.mixed ? T('ui.insp.x.mixed') : ''),
         (s.mixed ? T('ui.insp.bulk.mixedBlank2') : '') +
-          (def.id === 'ehsimStockNo' ? EHSIM_HINT : ''));
+          (def.id === 'ehsimStockNo' ? ehsimHint() : ''));
       }
 
       if (s.mixed) node.classList.add('insp-mixed');
@@ -2718,7 +2733,7 @@
     ORDER.concat(Object.keys(groups)).forEach((k) => {
       if (!groups[k] || shown[k]) return;
       shown[k] = true;
-      sec.body.appendChild(infoChip((HSchema.KIND_LABELS[k] || k) + ': ' + groups[k].length + ' adet', 'info'));
+      sec.body.appendChild(infoChip(T('ui.insp.multi.kindCount', { kind: kindLabel(k), n: groups[k].length }), 'info'));
     });
     box.appendChild(sec);
 
@@ -2850,7 +2865,7 @@
    *     duruyor; buradan HSchema.labelIn / kindLabelIn ile OKUNUR. İki kopya
    *     zamanla ayrışır ve aynı tip iki ekranda iki ad taşırdı.
    *     Aynı gerekçeyle HNumbering.SCHEMES/ORDERS, HFace.LAYOUTS,
-   *     HWireRules alan/uyarı metinleri, HConnectorFit.FIT_TR ve bulkFields
+   *     HWireRules alan/uyarı metinleri, HConnectorFit derece etiketi ve bulkFields
    *     etiketleri de kendi modüllerinden gelir.
    * (2) KULLANICI VERİSİ: Ref Des, ad, sinyal adı, parça/stok numarası, kablo
    *     etiketi, montaj notu, grup adı. Yeni kavite grubuna verilen
@@ -2923,6 +2938,15 @@
       'ui.insp.grp.detachBtn': 'Bu Kabloyu Gruptan Çıkar',
       'ui.insp.grp.detachHint': 'Kablo silinmez, yalnızca grup üyeliği kalkar.',
       'ui.insp.grp.warnPrefix': 'Grup uyarısı: ',
+      /* Damar grubu oluşturma düğmeleri. v2.15.0'da GROUP_BTN_LABELS sabiti
+         silinip çağrı yeri güncellenmeyince çoklu seçim çöküyordu; etiketler
+         artık YALNIZCA burada duruyor, ara sabit yok. */
+      'ui.insp.grp.btn.twisted-pair': 'Bükümlü Çift Yap',
+      'ui.insp.grp.btn.twisted-triple': 'Bükümlü Üçlü Yap',
+      'ui.insp.grp.btn.twisted-quad': 'Bükümlü Dörtlü Yap',
+      'ui.insp.grp.btn.bundle': 'Demet Olarak Grupla',
+      'ui.insp.grp.btn.shielded-group': 'Ortak Ekranlı Grup Yap',
+      'ui.insp.grp.btn.generic': '{type} Yap',
       'ui.insp.grp.create': 'Damar Grubu Oluştur',
       'ui.insp.grp.pitch': 'Büküm Adımı (tur/m)',
       'ui.insp.grp.pitchPh': 'ör. 12 tur/m',
@@ -3512,6 +3536,12 @@
       'ui.insp.grp.detachBtn': 'Remove This Wire From The Group',
       'ui.insp.grp.detachHint': 'The wire is not deleted, only its group membership is removed.',
       'ui.insp.grp.warnPrefix': 'Group warning: ',
+      'ui.insp.grp.btn.twisted-pair': 'Make Twisted Pair',
+      'ui.insp.grp.btn.twisted-triple': 'Make Twisted Triple',
+      'ui.insp.grp.btn.twisted-quad': 'Make Twisted Quad',
+      'ui.insp.grp.btn.bundle': 'Group As Bundle',
+      'ui.insp.grp.btn.shielded-group': 'Make Commonly Shielded Group',
+      'ui.insp.grp.btn.generic': 'Make {type}',
       'ui.insp.grp.create': 'Create Core Group',
       'ui.insp.grp.pitch': 'Twist Pitch (turns/m)',
       'ui.insp.grp.pitchPh': 'e.g. 12 turns/m',

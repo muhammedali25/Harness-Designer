@@ -1155,5 +1155,73 @@ t('uygulayıcılar dışa açık (kanvas menüsü de aynı kapıyı kullanabilsi
   ok(typeof HInspector.applyPinPaste === 'function');
 });
 
+/* ================= TANIMSIZ DEĞİŞKEN BEKÇİSİ =================
+ *
+ * NEDEN VAR: v2.15.0'da `ui/inspector.js` içindeki `GROUP_BTN_LABELS` sabiti
+ * silindi (etiketler çeviri sözlüğüne taşınıyordu) ama ÇAĞRI YERİ güncellenmeden
+ * kaldı. Sonuç: çoklu kablo seçiminde denetçi `ReferenceError` ile ÇÖKÜYORDU —
+ * ve bu kusur v2.15.0 ile v2.16.0'da YAYIMLANDI.
+ *
+ * Neden hiçbir test yakalamadı: paneller DOM'a bağlı olduğu için testler çoğu
+ * yolu kaynak METNİ üzerinden sınıyordu; tanımsız değişken ancak o satır
+ * ÇALIŞTIĞINDA patlar. Aşağıdaki sınama kaynağı tarayarak "kullanılıyor ama
+ * hiçbir yerde tanımlanmamış" büyük-harfli sabitleri arıyor — çalıştırmaya
+ * gerek kalmadan aynı kusur sınıfını yakalar.
+ */
+console.log('\n=== Tanımsız sabit bekçisi (tüm arayüz modülleri) ===');
+
+/* Tek dosyayı korumak yetmez: kusur bir toplu düzenlemede oluştu ve o
+   düzenleme birden çok modüle dokunmuştu. Bekçi artık sabit kullanan her
+   modülü gezer; yeni modül eklenince listeye yazılmalıdır. */
+const SABIT_TARANAN = [
+  ['ui', 'inspector.js'], ['ui', 'diagram.js'], ['ui', 'library.js'],
+  ['ui', 'bom.js'], ['ui', 'diffui.js'], ['ui', 'drc.js'],
+  ['ui', 'faces.js'], ['ui', 'crimp.js'], ['ui', 'notes.js'],
+  ['ui', 'testplan.js'], ['ui', 'cirris.js'],
+  ['core', 'drc.js'], ['core', 'wirerules.js'], ['core', 'exportgate.js'],
+  ['core', 'cirris.js'], ['core', 'i18n.js']
+];
+
+
+SABIT_TARANAN.forEach((rel) => {
+t(rel.join('/') + ': kullanılan her büyük-harfli sabit tanımlı', () => {
+  /* Yorumlar VE dizeler ayıklanır. Dizeler şart: 'ADC1_GND' gibi sinyal adları
+     ve çeviri anahtarları sabit adına benziyor, elenmezse yanlış alarm verir. */
+  const src = fs.readFileSync(path.join(R, rel[0], rel[1]), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/^[ \t]*\/\/.*$/gm, ' ')
+    .replace(/'(?:[^'\\\n]|\\.)*'/g, "''")
+    .replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
+
+  /* ÇIPLAK kullanım: öncesinde nokta OLMAYAN adlar. `HSchema.CABLE_TYPES`
+     bir özellik erişimidir, o modülün sorumluluğundadır — burada aranmaz. */
+  const used = new Set();
+  let m;
+  const rxUse = /(^|[^.\w$])([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g;
+  while ((m = rxUse.exec(src))) used.add(m[2]);
+
+  const defined = new Set();
+  const rxDef = /\b(?:const|let|var|function)\s+([A-Z][A-Z0-9_]*)\b/g;
+  while ((m = rxDef.exec(src))) defined.add(m[1]);
+
+  const eksik = Array.from(used).filter((n) => !defined.has(n));
+  ok(eksik.length === 0,
+    rel.join('/') + ' içinde tanımsız sabit: ' + eksik.join(', ') +
+    ' — çalışma anında ReferenceError verir (v2.15.0 kusuru)');
+});
+});
+
+t('grup düğmesi etiketleri sözlükte tanımlı', () => {
+  /* Etiketler artık ara sabitte değil doğrudan sözlükte; her damar grubu
+     tipinin karşılığı olmalı, yoksa düğme genel etikete düşer ve kullanıcı
+     hangi grubu kurduğunu anlamaz. */
+  const src = fs.readFileSync(path.join(R, 'ui', 'inspector.js'), 'utf8');
+  HSchema.WIRE_GROUP_TYPES.forEach((def) => {
+    ok(src.indexOf("'ui.insp.grp.btn." + def.id + "'") >= 0,
+      def.id + ' için düğme etiketi sözlükte yok');
+  });
+  ok(src.indexOf("'ui.insp.grp.btn.generic'") >= 0, 'genel yedek etiket yok');
+});
+
 console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + ' geçti, ' + fail + ' hata');
 process.exit(fail ? 1 : 0);

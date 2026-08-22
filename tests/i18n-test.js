@@ -49,7 +49,7 @@ const FULL = ['core/version.js', 'core/i18n.js', 'data/colors.js', 'data/contact
   'render/face.js', 'data/library.js', 'data/inserts.js', 'data/wirespec.js',
   'data/cables.js', 'data/teststd.js', 'core/migrate.js', 'core/derive.js', 'core/demo.js',
   'render/assembly.js', 'render/formboard.js', 'render/wiredrawing.js', 'ui/crimp.js',
-  'core/drc.js', 'pdf-template.js'];
+  'core/connectorfit.js', 'core/drc.js', 'pdf-template.js'];
 
 const S = makeSandbox();
 FULL.forEach(S.load);
@@ -688,6 +688,83 @@ t('kaydedilmiş tercih varsayılanı EZER', () => {
   HI18n.setUiLang('tr');
   eq(HI18n.getUiLang(), 'tr', 'geri dönüş tutmadı');
   HI18n.setUiLang(before);
+});
+
+console.log('\n=== Seçenek listeleri: iki dil de dolu ===');
+
+/* Seçenek listeleri (GENDERS, TERMINAL_TYPES, …) arayüzün her açılır menüsünü
+   besler. Bir kaydın 'en' alanı yoksa HSchema.labelIn Türkçesine düşer ve
+   İngilizce arayüzde o SATIR Türkçe kalır — çevresi çevrilmiş olduğu için
+   kusur gibi değil, eksik veri gibi görünür ve fark edilmez. v2.16.0'da 47
+   seçenek böyleydi. */
+const SECENEK_LISTELERI = ['GENDERS', 'MOUNT_TYPES', 'VIEW_SIDES', 'CABLE_TYPES',
+  'TERMINAL_TYPES', 'COMPONENT_TYPES', 'NODE_TYPES', 'SPLICE_METHODS',
+  'BOOT_TYPES', 'BACKSHELL_TYPES', 'SLEEVE_TYPES', 'WIRE_GROUP_TYPES'];
+
+SECENEK_LISTELERI.forEach((ad) => {
+  const liste = HSchema[ad];
+  if (!Array.isArray(liste)) return;   // listenin adı değişmişse aşağıdaki test yakalar
+  t(ad + ': her seçeneğin İngilizcesi var', () => {
+    const eksik = liste.filter((o) => o && o.tr && !o.en).map((o) => o.id);
+    ok(eksik.length === 0, ad + ' içinde en alanı olmayan: ' + eksik.join(', ') +
+      ' — İngilizce arayüzde Türkçe görünürler');
+  });
+
+  t(ad + ': labelIn iki dilde AYRI metin verir', () => {
+    liste.forEach((o) => {
+      if (!o || !o.tr || !o.en || o.tr === o.en) return;   // ör. 'Terminal', 'LED'
+      const tr = HSchema.labelIn(liste, o.id, 'tr');
+      const en = HSchema.labelIn(liste, o.id, 'en');
+      ok(tr !== en, ad + '.' + o.id + ' iki dilde aynı metni verdi (labelIn dili yok sayıyor)');
+    });
+  });
+});
+
+t('listenin adı değişmemiş (yukarıdaki testler sessizce atlanmasın)', () => {
+  /* Array değilse yukarıdaki forEach hiç test üretmez ve paket YEŞİL kalırdı.
+     Sessiz atlama, bu paketin yakalamak için var olduğu kusurun aynısıdır. */
+  const yok = SECENEK_LISTELERI.filter((ad) => !Array.isArray(HSchema[ad]));
+  ok(yok.length === 0, 'HSchema üzerinde bulunamayan liste: ' + yok.join(', '));
+});
+
+console.log('\n=== Toplu düzenleme alanları arayüz dilini izler ===');
+
+t('bulkFields etiketleri dil değişince DEĞİŞİR', () => {
+  /* Etiketler bir zamanlar BULK_FIELDS tablosunda sabit Türkçeydi. Tablo modül
+     yüklenirken bir kez kurulur; dil sonradan değişir. Çözüm çağrı anında
+     çözmekti — bu test tam olarak onu ölçer. */
+  const CF = S.HConnectorFit;
+  ok(CF && CF.bulkFields, 'HConnectorFit yüklenmemiş');
+
+  const oncekiDil = S.HI18n.getUiLang();
+  S.HI18n.setUiLang('tr');
+  const trAlanlar = CF.bulkFields('connector');
+  S.HI18n.setUiLang('en');
+  const enAlanlar = CF.bulkFields('connector');
+  S.HI18n.setUiLang(oncekiDil);
+
+  ok(trAlanlar.length > 0, 'konektör için toplu alan yok');
+  /* Konektör alanlarının HEPSİ iki dilde farklı metin taşır; gevşek bir
+     koşul ("ya farklı ya da şu istisnalar") burada hiçbir şey ölçmezdi. */
+  trAlanlar.forEach((f, i) => {
+    ok(!!f.tr, f.id + ' alanının etiketi boş');
+    ok(!!enAlanlar[i].tr, f.id + ' alanının İngilizce etiketi boş');
+    ok(f.tr !== enAlanlar[i].tr, f.id + ' etiketi iki dilde aynı: "' + f.tr + '"');
+  });
+});
+
+t('uyum derecesi etiketi dil değiştirir ve BOŞ dönmez', () => {
+  const CF = S.HConnectorFit;
+  const oncekiDil = S.HI18n.getUiLang();
+  ['exact', 'common', 'range', 'unknown', 'mismatch'].forEach((d) => {
+    S.HI18n.setUiLang('tr');
+    const tr = CF.fitLabelOf(d);
+    S.HI18n.setUiLang('en');
+    const en = CF.fitLabelOf(d);
+    ok(tr && en, d + ' derecesinin etiketi boş döndü');
+    ok(tr !== en, d + ' iki dilde aynı metni verdi');
+  });
+  S.HI18n.setUiLang(oncekiDil);
 });
 
 console.log('\n' + (fail
