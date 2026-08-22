@@ -5,6 +5,69 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.16.0] - 2026-08-22 — Konektör kütüphanesi 86 → 555
+
+Dışarıda üretilmiş 475 kayıtlık bir konektör kataloğu doğrulanıp içe aktarıldı.
+Katalog ayrı bir oturumda, üretici ve dağıtıcı sayfalarına gerçekten bakılarak
+hazırlandı; her kayıt bir `source` URL'si taşıyor.
+
+### Sayılar
+469 kayıt kabul edildi, 6'sı reddedildi. Kütüphane **86 → 555 konektöre** çıktı.
+
+| Kategori | Kayıt | | Kategori | Kayıt |
+|---|---|---|---|---|
+| Dairesel — Askeri/Havacılık | 109 | | Veri / Ağ | 49 |
+| Dikdörtgen — Kıvırmalı | 84 | | Güç | 45 |
+| D-Sub / Micro-D / Nano-D | 67 | | Dairesel — Endüstriyel | 42 |
+| Koaksiyel / RF | 56 | | Klemens | 28 |
+| Terminal Bağlantı Sistemi | 23 | | Ses / Ölçüm | 20 |
+| **Fiber Optik** (yeni) | 20 | | Ağır Hizmet | 11 |
+
+Kaynak dağılımı: DigiKey 109, NASA NEPP 29, Glenair 28, MILNEC 28, Samtec 24,
+ve üretici sitelerinin uzun kuyruğu.
+
+### Yeni kategori: `fiber`
+Kategori listesi İKİ AYRI YERE yazılmış ve tutmuyorlardı — ajan görevinde
+`header` vardı `fiber` yoktu, üretim belgesinde `fiber` vardı `header` yoktu.
+Üreten oturum belgeye uydu ve 20 fiber kaydı içe aktarmada reddedildi. Sebep
+kayıtların yanlışlığı değil, listenin tutarsızlığıydı.
+
+`fiber` eklendi: askerî demetler MIL-PRF-28876, M29504 terminus ve ARINC 801
+bağlantılarıyla gerçekten fiber taşır. Kapsam dışı bırakılan şey PCB montaj
+konektörleridir, fiber değil.
+
+### Ayrı dosya: `data/library-imported.js`
+Kayıtlar `data/library.js`'e GÖMÜLMEDİ. O dosya elle yazılmış 86 kaydı ve her
+kararın gerekçesini taşıyor — okunması gereken bir dosya; 469 üretilmiş kaydı
+araya karıştırmak o gerekçeleri görünmez kılar ve dosyayı yeniden üretilemez
+hale getirirdi.
+
+Ayrım aynı zamanda KÖKEN bilgisidir: içe aktarılan her kaydın bir `source`
+URL'si var ve doğrulayıcıdan geçmiştir; `library.js`'tekiler ise elle
+gerekçelendirilmiştir (ve `source` taşımazlar).
+
+**Kimlik çakışmasında ELLE YAZILAN kazanır.** Reddedilen 6 kayıt
+(`d38999-4-plug`, `deutsch-dtm-recep`, `molex-minifit-jr`, `jst-xh/ph/vh`) zaten
+kütüphanedeydi. Gerekçe köken: BUILTIN kayıtları gerekçesiyle konmuştur ve
+testler kimliklerine dayanır; içe aktarılan katalog yeniden üretilebilir bir
+türevdir. Türetilmiş verinin elle verilmiş kararı ezmesi, o kararı görünmez kılar.
+
+### Doğrulama
+`tools/import-library.js` kapısından geçenler: kaynaksız kayıt, tanınmayan
+sembol / yüz düzeni / kategori, yer tutucusuz (uydurma görünümlü) parça
+numarası, çakışan kimlik — hiçbiri içeri alınmadı. 475 kaydın hiçbiri uydurma
+parça numarası kapısına takılmadı.
+
+İçe aktarılan katalog stok numarası üstyazımına da dahil: kullanıcının bir
+MIL-PRF-28876 fiber konektörüne girdiği numara, kaydın hangi dosyadan geldiğine
+göre kaybolmuyor.
+
+### Testler
+`libdata-connectors-test.js` ve `library-test.js` artık içe aktarılan kataloğu
+da yükleyip birleşik listeyi sınıyor. 43 paket, hepsi geçiyor.
+
+---
+
 ## [2.15.0] - 2026-08-22 — Türkçe/İngilizce dil desteği, ortogonal kablo güzergâhı, menü birleştirme, kanvas üstü düzenleme
 
 Dokuz paralel alt ajanla yapıldı; ikisi harcama limitine takılıp iş ortasında

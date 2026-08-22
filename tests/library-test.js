@@ -52,7 +52,7 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
   'core/wirerules.js', 'core/cutlength.js', 'core/numbering.js', 'render/symbols.js',
-  'render/face.js', 'data/library.js', 'data/wirespec.js', 'data/inserts.js', 'data/cables.js',
+  'render/face.js', 'data/library-imported.js', 'data/library.js', 'data/wirespec.js', 'data/inserts.js', 'data/cables.js',
   'core/migrate.js', 'core/mass.js'].forEach(load);
 
 const { HSchema, HLibrary, HMass } = sandbox;
@@ -312,7 +312,7 @@ t('ui/library.js index.html\'de bağımlılıklarından SONRA yüklenir', () => 
   const at = (f) => html.indexOf('src="' + f + '"');
   const lib = at('ui/library.js');
   ok(lib >= 0, 'ui/library.js yüklenmiyor');
-  ['data/library.js', 'data/cables.js', 'data/contacts.js', 'data/crimpspec.js',
+  ['data/library-imported.js', 'data/library.js', 'data/cables.js', 'data/contacts.js', 'data/crimpspec.js',
     'data/inserts.js', 'data/wirespec.js', 'core/schema.js', 'render/symbols.js',
     'render/face.js'].forEach((dep) => {
     const i = at(dep);
@@ -502,7 +502,7 @@ t('stok no DETAY dökümünde de görünür (girilebilir + görülebilir)', () =
 /* Anlaşılan kimlikler. Buradaki liste bir SÖZLEŞMEDİR: data/library.js aynı
  * kimlikleri kullanmazsa gruplar boşalır ve her şey "Kategorisiz"e düşer. */
 const AGREED_CATEGORY_IDS = ['circular-mil', 'circular-ind', 'dsub', 'rect-crimp',
-  'heavy-duty', 'rf-coax', 'power', 'data', 'terminal-block', 'junction', 'audio', 'header'];
+  'heavy-duty', 'rf-coax', 'power', 'data', 'terminal-block', 'junction', 'audio', 'header', 'fiber'];
 
 const FIXTURE_CATEGORIES = AGREED_CATEGORY_IDS.map((id) => ({ id, tr: id.toUpperCase(), note: '' }));
 

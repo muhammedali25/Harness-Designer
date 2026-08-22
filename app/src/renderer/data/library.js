@@ -64,7 +64,18 @@
     { id: 'terminal-block', tr: 'Klemens ve Bağlantı Blokları', note: 'Vidalı, yaylı, baryer, fişli klemensler' },
     { id: 'junction', tr: 'Terminal Bağlantı Sistemleri', note: 'MIL junction modülleri (dağıtım / çoğullama)' },
     { id: 'audio', tr: 'Ses / Ölçüm', note: 'XLR, jak, muz fişi, timsah klips' },
-    { id: 'header', tr: 'Kart Üstü Header / IDC', note: 'Kablo ucu kıvırmalı / IDC karşılıkları' }
+    { id: 'header', tr: 'Kart Üstü Header / IDC', note: 'Kablo ucu kıvırmalı / IDC karşılıkları' },
+    /* FİBER OPTİK — sonradan eklendi.
+     *
+     * Bu kategori ilk listede YOKTU ve dışarıda üretilen 475 kayıtlık
+     * kütüphanenin 20 fiber kaydı bu yüzden içe aktarmada reddedildi. Sebep
+     * kayıtların yanlışlığı değil, kategori listesinin iki ayrı yerde iki ayrı
+     * biçimde yazılmış olmasıydı (bir yerde 'header', ötekinde 'fiber').
+     *
+     * Fiber optik kablaja GİRER: askerî demetler MIL-PRF-28876, M29504 terminus
+     * ve ARINC 801 bağlantılarıyla fiber taşır. Kapsam dışı bırakılan şey PCB
+     * montaj konektörleridir, fiber değil. */
+    { id: 'fiber', tr: 'Fiber Optik', note: 'MIL-PRF-28876, M29504 terminus, ARINC 801 — demet içinde fiber' }
   ];
 
   const CATEGORY_IDS = CATEGORIES.map((c) => c.id);
@@ -1949,6 +1960,12 @@
     });
     hit(BUILTIN);
     hit(TERMINAL_LIBRARY);
+    /* İçe aktarılan katalog da kapsanır: kullanıcının bir MIL-PRF-28876
+       fiber konektörüne girdiği stok numarası, kaydın hangi dosyadan geldiğine
+       göre kaybolmamalı. Katalog yüklü değilse dizi boştur, döngü boşa döner. */
+    if (typeof window !== 'undefined' && Array.isArray(window.HLibraryImported)) {
+      hit(window.HLibraryImported);
+    }
   }
 
   /* Herhangi bir kaydın (yerleşik ya da kullanıcı) stok numarasını yazar.
@@ -1985,9 +2002,34 @@
     return e ? (e.ehsimStockNo || null) : null;
   }
 
+  /* ================= İÇE AKTARILMIŞ KATALOG =================
+   *
+   * data/library-imported.js dışarıda üretilip `tools/import-library.js`
+   * doğrulamasından geçmiş kayıtları taşır. Ayrı dosyada durmasının gerekçesi
+   * orada yazılı; burada yalnız BİRLEŞTİRME yapılır.
+   *
+   * KİMLİK ÇAKIŞMASINDA ELLE YAZILAN KAZANIR. Sebep köken: BUILTIN kayıtları
+   * gerekçesiyle birlikte elle konmuştur ve testler onların kimliklerine
+   * dayanır; içe aktarılan katalog ise yeniden üretilebilir bir türevdir.
+   * Türetilmiş verinin elle verilmiş kararı ezmesi, kararı görünmez kılar.
+   * (İçe aktarma betiği zaten çakışanı reddediyor; buradaki süzgeç ikinci
+   * kapıdır — dosya elle düzenlenirse de koruma sürsün.)
+   *
+   * Katalog yüklenmemişse (betik etiketi eksikse) uygulama ÇALIŞMAYA DEVAM
+   * eder, yalnız kütüphane küçük kalır. */
+  function importedList() {
+    const list = (typeof window !== 'undefined' && window.HLibraryImported) || [];
+    if (!Array.isArray(list) || !list.length) return [];
+    const own = {};
+    BUILTIN.forEach((e) => { own[e.id] = true; });
+    return list.filter((e) => e && e.id && !own[e.id]);
+  }
+
   function all() {
     applyStockOverrides();
-    return BUILTIN.concat(getCustom().map((e) => Object.assign({ custom: true }, e)));
+    return BUILTIN
+      .concat(importedList())
+      .concat(getCustom().map((e) => Object.assign({ custom: true }, e)));
   }
 
   function findById(id) {
