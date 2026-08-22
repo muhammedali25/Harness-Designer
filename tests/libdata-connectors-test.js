@@ -56,7 +56,7 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
   'core/wirerules.js', 'core/cutlength.js', 'core/numbering.js', 'render/symbols.js',
-  'render/face.js', 'data/library.js', 'data/wirespec.js', 'data/inserts.js',
+  'render/face.js', 'data/library-imported.js', 'data/library.js', 'data/wirespec.js', 'data/inserts.js',
   'data/cables.js', 'core/migrate.js'].forEach(load);
 
 const { HLibrary, HSymbols, HFace, HInserts, HSchema } = sandbox;
@@ -467,7 +467,7 @@ console.log('\n=== 12. Kategori alanı (arayüz gruplaması) ===');
  * kullanıcının alıştığı düzeni bozar. */
 const CATEGORY_IDS_BEKLENEN = [
   'circular-mil', 'circular-ind', 'dsub', 'rect-crimp', 'heavy-duty', 'rf-coax',
-  'power', 'data', 'terminal-block', 'junction', 'audio', 'header'
+  'power', 'data', 'terminal-block', 'junction', 'audio', 'header', 'fiber'
 ];
 t('CATEGORIES kimlikleri sözleşmedeki listeyle BİREBİR aynı', () => {
   const got = HLibrary.CATEGORIES.map((c) => c.id);

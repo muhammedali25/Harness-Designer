@@ -25,7 +25,7 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.15.0</span>
+      <span class="ver" id="brandVer">v2.16.0</span>
     </div>
 
     <div class="meta-fields">
@@ -550,6 +550,12 @@
 <script src="core/numbering.js"></script>
 <script src="render/icons.js"></script>
 <script src="render/symbols.js"></script>
+<!-- data/library-imported.js: dışarıda üretilip tools/import-library.js
+     doğrulamasından geçmiş 469 konektör kaydı. data/library.js'ten ÖNCE
+     gelmelidir — o dosya bu kataloğu window.HLibraryImported üzerinden okuyup
+     kendi elle yazılmış listesiyle birleştiriyor. Yüklenmezse uygulama
+     çalışmaya devam eder, yalnız kütüphane küçük kalır. -->
+<script src="data/library-imported.js"></script>
 <script src="data/library.js"></script>
 <script src="data/wirespec.js"></script>
 <script src="data/inserts.js"></script>
