@@ -65,13 +65,30 @@
    * kayıttan daha iyi bir adaydır. */
   const FIT_ORDER = ['exact', 'common', 'range', 'unknown', 'mismatch'];
 
-  const FIT_TR = {
-    exact: 'Tam uyum',
-    common: 'Tipik kavite sayısı',
-    range: 'Aile destekliyor (tipik değil)',
-    unknown: 'Pin sayısı bilgisi yok',
-    mismatch: 'Bu pin sayısını desteklemiyor'
+  /* Uyum derecesi etiketleri. Metin DEĞİL anahtar tutulur: bu etiketler
+   * kütüphane menüsünde kullanıcıya görünür ve arayüz dilini izlemek
+   * zorundadır. Sabit Türkçe dururken İngilizce arayüzde Türkçe çıkıyordu. */
+  const FIT_KEY = {
+    exact: 'fit.exact',
+    common: 'fit.common',
+    range: 'fit.range',
+    unknown: 'fit.unknown',
+    mismatch: 'fit.mismatch'
   };
+
+  /* Sözlükten okuma. HI18n yüklenmemişse (test kum havuzu) anahtarın kendisi
+   * döner — sessizce boş metin dönmek, etiketin kaybolduğunu gizlerdi. */
+  function fitLabelOf(fit) {
+    const k = FIT_KEY[fit];
+    return k ? L('cf.' + k) : '';
+  }
+
+  /* Sözlükten okuma. HI18n yoksa (test kum havuzu) ANAHTAR döner; boş metin
+     dönmek etiketin kaybolduğunu gizlerdi. */
+  function L(key) {
+    if (!key) return '';
+    return (window.HI18n && window.HI18n.t) ? window.HI18n.t(key) : key;
+  }
 
   /* rankLibrary'nin "matching" kovasına giren dereceler. 'range' bilerek
    * DIŞARIDA: menünün üst bölümü "bu sayı için yazılmış kayıtlar" demektir;
@@ -227,14 +244,14 @@
       return {
         id: '', name: '(okunamayan kayıt)', family: '', invalid: true,
         fit: fit.fit, reason: fit.reason, fitRank: FIT_ORDER.indexOf(fit.fit),
-        fitLabel: FIT_TR[fit.fit] || ''
+        fitLabel: fitLabelOf(fit.fit)
       };
     }
     return Object.assign({}, entry, {
       fit: fit.fit,
       reason: fit.reason,
       fitRank: FIT_ORDER.indexOf(fit.fit),
-      fitLabel: FIT_TR[fit.fit] || ''
+      fitLabel: fitLabelOf(fit.fit)
     });
   }
 
@@ -368,27 +385,30 @@
     if (!conn || typeof conn !== 'object') return out;
     const sh = conn.shell || {};
 
-    function add(key, tr, value) {
-      if (isFilled(value)) out.push({ key: key, tr: tr, value: String(value).trim() });
+    /* İkinci parametre artık METİN DEĞİL sözlük anahtarıdır. Sabit Türkçe
+       dururken bu etiketler İngilizce arayüzde de Türkçe çıkıyordu; oysa
+       "şunlar silinecek" onayı kullanıcının veri kaybını anladığı yerdir. */
+    function add(key, labelKey, value) {
+      if (isFilled(value)) out.push({ key: key, tr: L('cf.fld.' + labelKey), value: String(value).trim() });
     }
 
-    add('libraryId', 'Kütüphane Kaydı', conn.libraryId);
-    add('partNumber', 'Parça Numarası', conn.partNumber);
-    add('ehsimStockNo', 'EHSİM Stok No', conn.ehsimStockNo);
-    add('shell.size', 'Gövde Boyutu (Shell Size)', sh.size);
-    add('insertCode', 'Kavite Düzen Kodu', conn.insertCode);
-    add('shell.insert', 'Kavite Düzeni', sh.insert);
-    add('shell.arrangement', 'Kavite Düzeni', sh.arrangement);
-    add('shell.insertCode', 'Kavite Düzen Kodu', sh.insertCode);
+    add('libraryId', 'libEntry', conn.libraryId);
+    add('partNumber', 'partNo', conn.partNumber);
+    add('ehsimStockNo', 'stockNo', conn.ehsimStockNo);
+    add('shell.size', 'shellSize', sh.size);
+    add('insertCode', 'insertCode', conn.insertCode);
+    add('shell.insert', 'insert', sh.insert);
+    add('shell.arrangement', 'insert', sh.arrangement);
+    add('shell.insertCode', 'insertCode', sh.insertCode);
 
     if (entry && typeof entry === 'object') {
       const es = entry.shell || {};
       if (isFilled(es.style) && String(sh.style || '').trim() === String(es.style).trim()) {
-        add('shell.style', 'Gövde Stili', sh.style);
+        add('shell.style', 'shellStyle', sh.style);
       }
       if (isFilled(entry.insertFamily) &&
         String(conn.insertFamily || '').trim() === String(entry.insertFamily).trim()) {
-        add('insertFamily', 'Insert Ailesi', conn.insertFamily);
+        add('insertFamily', 'insertFamily', conn.insertFamily);
       }
 
       /* Kütle, aynı ölçütle (bkz. başlık). BOŞ METNE DEĞİL null'A çekilir:
@@ -400,7 +420,7 @@
       const em = Number(entry.massG);
       if (entry.massG != null && entry.massG !== '' && isFinite(em) &&
         conn.massG != null && Number(conn.massG) === em) {
-        out.push({ key: 'massG', tr: 'Kütle (g)', value: String(conn.massG), clear: null });
+        out.push({ key: 'massG', tr: L('cf.fld.massG'), value: String(conn.massG), clear: null });
       }
     }
     return out;
@@ -785,39 +805,49 @@
    *   side: uygulayan tarafın ek olarak yapması gereken iş (bkz. inspector). */
   const BULK_FIELDS = {
     connector: [
-      { id: 'gender', tr: 'Cinsiyet', path: 'gender', type: 'select', optionsKey: 'GENDERS',
+      { id: 'gender', trKey: 'cf.bulk.gender', path: 'gender', type: 'select', optionsKey: 'GENDERS',
         side: 'contactType',
-        hint: 'Kontak tipleri (pin / soket) de birlikte güncellenir.' },
-      { id: 'backshell', tr: 'Backshell Tipi', path: 'accessories.backshell.type',
+        hintKey: 'cf.bulk.gender.hint' },
+      { id: 'backshell', trKey: 'cf.bulk.backshell', path: 'accessories.backshell.type',
         type: 'select', optionsKey: 'BACKSHELL_TYPES', side: 'backshell',
-        hint: 'EMI bandı ve gerilim azaltıcı bayrakları tipe göre tazelenir.' },
-      { id: 'boot', tr: 'Buşon (Boot) Tipi', path: 'accessories.boot.type',
+        hintKey: 'cf.bulk.backshell.hint' },
+      { id: 'boot', trKey: 'cf.bulk.boot', path: 'accessories.boot.type',
         type: 'select', optionsKey: 'BOOT_TYPES' },
-      { id: 'mountType', tr: 'Montaj Tipi', path: 'mountType', type: 'select', optionsKey: 'MOUNT_TYPES' },
-      { id: 'massG', tr: 'Kütle (g)', path: 'massG', type: 'mass' },
-      { id: 'manufacturer', tr: 'Üretici', path: 'manufacturer', type: 'text' },
-      { id: 'ehsimStockNo', tr: 'EHSİM Stok No', path: 'ehsimStockNo', type: 'text' }
+      { id: 'mountType', trKey: 'cf.bulk.mountType', path: 'mountType', type: 'select', optionsKey: 'MOUNT_TYPES' },
+      { id: 'massG', trKey: 'cf.bulk.massG', path: 'massG', type: 'mass' },
+      { id: 'manufacturer', trKey: 'cf.bulk.manufacturer', path: 'manufacturer', type: 'text' },
+      { id: 'ehsimStockNo', trKey: 'cf.bulk.stockNo', path: 'ehsimStockNo', type: 'text' }
     ],
     terminal: [
-      { id: 'type', tr: 'Terminal Tipi', path: 'type', type: 'select', optionsKey: 'TERMINAL_TYPES' },
-      { id: 'massG', tr: 'Kütle (g)', path: 'massG', type: 'mass' },
-      { id: 'manufacturer', tr: 'Üretici', path: 'manufacturer', type: 'text' },
-      { id: 'ehsimStockNo', tr: 'EHSİM Stok No', path: 'ehsimStockNo', type: 'text' }
+      { id: 'type', trKey: 'cf.bulk.terminalType', path: 'type', type: 'select', optionsKey: 'TERMINAL_TYPES' },
+      { id: 'massG', trKey: 'cf.bulk.massG', path: 'massG', type: 'mass' },
+      { id: 'manufacturer', trKey: 'cf.bulk.manufacturer', path: 'manufacturer', type: 'text' },
+      { id: 'ehsimStockNo', trKey: 'cf.bulk.stockNo', path: 'ehsimStockNo', type: 'text' }
     ],
     node: [
-      { id: 'type', tr: 'Nokta Tipi', path: 'type', type: 'select', optionsKey: 'NODE_TYPES' },
-      { id: 'massG', tr: 'Kütle (g)', path: 'massG', type: 'mass' },
-      { id: 'ehsimStockNo', tr: 'EHSİM Stok No', path: 'ehsimStockNo', type: 'text' }
+      { id: 'type', trKey: 'cf.bulk.nodeType', path: 'type', type: 'select', optionsKey: 'NODE_TYPES' },
+      { id: 'massG', trKey: 'cf.bulk.massG', path: 'massG', type: 'mass' },
+      { id: 'ehsimStockNo', trKey: 'cf.bulk.stockNo', path: 'ehsimStockNo', type: 'text' }
     ],
     component: [
-      { id: 'massG', tr: 'Kütle (g)', path: 'massG', type: 'mass' },
-      { id: 'manufacturer', tr: 'Üretici', path: 'manufacturer', type: 'text' },
-      { id: 'ehsimStockNo', tr: 'EHSİM Stok No', path: 'ehsimStockNo', type: 'text' }
+      { id: 'massG', trKey: 'cf.bulk.massG', path: 'massG', type: 'mass' },
+      { id: 'manufacturer', trKey: 'cf.bulk.manufacturer', path: 'manufacturer', type: 'text' },
+      { id: 'ehsimStockNo', trKey: 'cf.bulk.stockNo', path: 'ehsimStockNo', type: 'text' }
     ]
   };
 
+  /* Etiketler ÇAĞRI ANINDA çözülür, tabloda değil: tablo modül yüklenirken
+   * bir kez kurulur, dil ise sonradan değişir. Tabloda çözseydik dil
+   * değiştiren kullanıcı eski dilin etiketlerini görmeye devam ederdi.
+   * Çağıran taraf .tr / .hint okumaya devam eder; imza korunuyor. */
   function bulkFields(kind) {
-    return (BULK_FIELDS[kind] || []).slice();
+    return (BULK_FIELDS[kind] || []).map((f) => {
+      const o = {};
+      Object.keys(f).forEach((k) => { o[k] = f[k]; });
+      o.tr = L(f.trKey);
+      if (f.hintKey) o.hint = L(f.hintKey);
+      return o;
+    });
   }
 
   /* Seçili varlıkların her alandaki durumu.
@@ -1027,8 +1057,80 @@
     return parts.join('; ') + '.';
   }
 
+  /* ================= Sözlük =================
+   * Bu modülün metinleri BURADA durur, ui/inspector.js'te değil: uyum
+   * dereceleri ve toplu düzenleme alanları bu modülün kavramlarıdır ve iki
+   * ekranda (denetçi + kanvas kütüphane menüsü) aynı adı taşımalıdır. Metni
+   * çağıran ekrana koymak, aynı dereceye iki ad verilmesine yol açardı —
+   * ui/diagram.js'te bir süre öyle oldu.
+   *
+   * 'cf.fld.*' pin sayısı değişince KOPAN BAĞDA silinecek alanların adıdır;
+   * kullanıcının veri kaybını onayladığı yerde okunur. */
+  if (window.HI18n && window.HI18n.register) {
+    window.HI18n.register({
+      tr: {
+        'cf.fit.exact': 'Tam uyum',
+        'cf.fit.common': 'Tipik kavite sayısı',
+        'cf.fit.range': 'Aile destekliyor (tipik değil)',
+        'cf.fit.unknown': 'Pin sayısı bilgisi yok',
+        'cf.fit.mismatch': 'Bu pin sayısını desteklemiyor',
+
+        'cf.bulk.gender': 'Cinsiyet',
+        'cf.bulk.gender.hint': 'Kontak tipleri (pin / soket) de birlikte güncellenir.',
+        'cf.bulk.backshell': 'Backshell Tipi',
+        'cf.bulk.backshell.hint': 'EMI bandı ve gerilim azaltıcı bayrakları tipe göre tazelenir.',
+        'cf.bulk.boot': 'Buşon (Boot) Tipi',
+        'cf.bulk.mountType': 'Montaj Tipi',
+        'cf.bulk.terminalType': 'Terminal Tipi',
+        'cf.bulk.nodeType': 'Nokta Tipi',
+        'cf.bulk.massG': 'Kütle (g)',
+        'cf.bulk.manufacturer': 'Üretici',
+        'cf.bulk.stockNo': 'EHSİM Stok No',
+
+        'cf.fld.libEntry': 'Kütüphane Kaydı',
+        'cf.fld.partNo': 'Parça Numarası',
+        'cf.fld.stockNo': 'EHSİM Stok No',
+        'cf.fld.shellSize': 'Gövde Boyutu (Shell Size)',
+        'cf.fld.insertCode': 'Kavite Düzen Kodu',
+        'cf.fld.insert': 'Kavite Düzeni',
+        'cf.fld.shellStyle': 'Gövde Stili',
+        'cf.fld.insertFamily': 'Insert Ailesi',
+        'cf.fld.massG': 'Kütle (g)'
+      },
+      en: {
+        'cf.fit.exact': 'Exact match',
+        'cf.fit.common': 'Typical cavity count',
+        'cf.fit.range': 'Family supports it (not typical)',
+        'cf.fit.unknown': 'No pin-count data',
+        'cf.fit.mismatch': 'Does not support this pin count',
+
+        'cf.bulk.gender': 'Gender',
+        'cf.bulk.gender.hint': 'Contact types (pin / socket) are updated together with it.',
+        'cf.bulk.backshell': 'Backshell Type',
+        'cf.bulk.backshell.hint': 'EMI band and strain-relief flags are refreshed to match the type.',
+        'cf.bulk.boot': 'Boot Type',
+        'cf.bulk.mountType': 'Mounting Type',
+        'cf.bulk.terminalType': 'Terminal Type',
+        'cf.bulk.nodeType': 'Node Type',
+        'cf.bulk.massG': 'Mass (g)',
+        'cf.bulk.manufacturer': 'Manufacturer',
+        'cf.bulk.stockNo': 'EHSİM Stock No',
+
+        'cf.fld.libEntry': 'Library Entry',
+        'cf.fld.partNo': 'Part Number',
+        'cf.fld.stockNo': 'EHSİM Stock No',
+        'cf.fld.shellSize': 'Shell Size',
+        'cf.fld.insertCode': 'Insert Arrangement Code',
+        'cf.fld.insert': 'Insert Arrangement',
+        'cf.fld.shellStyle': 'Shell Style',
+        'cf.fld.insertFamily': 'Insert Family',
+        'cf.fld.massG': 'Mass (g)'
+      }
+    });
+  }
+
   window.HConnectorFit = {
-    FIT_ORDER, FIT_TR, MATCHING_FITS, MIN_PINS, MAX_PINS, BULK_FIELDS,
+    FIT_ORDER, FIT_KEY, fitLabelOf, MATCHING_FITS, MIN_PINS, MAX_PINS, BULK_FIELDS,
     fitFor, rankLibrary, pinCountChange, pinCountLimits, detachPlan,
     applyPlan, bulkFields, bulkRead, bulkPlan, pinPastePlan, pasteRows, readPath
   };

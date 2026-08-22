@@ -32,22 +32,22 @@
   ];
 
   const MOUNT_TYPES = [
-    { id: 'plug', tr: 'Fiş (Plug)' },
-    { id: 'receptacle', tr: 'Priz / Panel (Receptacle)' },
-    { id: 'inline', tr: 'Hat Üstü (In-line)' },
-    { id: 'header', tr: 'Kart Üstü (Header)' }
+    { id: 'plug', tr: 'Fiş (Plug)', en: 'Plug' },
+    { id: 'receptacle', tr: 'Priz / Panel (Receptacle)', en: 'Receptacle / Panel Mount' },
+    { id: 'inline', tr: 'Hat Üstü (In-line)', en: 'In-line' },
+    { id: 'header', tr: 'Kart Üstü (Header)', en: 'Board Header' }
   ];
 
   const VIEW_SIDES = [
-    { id: 'mating', tr: 'Kontakt Tarafı (Mating / Front View)' },
-    { id: 'rear', tr: 'Lehim Tarafı (Rear / Wire Side)' }
+    { id: 'mating', tr: 'Kontakt Tarafı (Mating / Front View)', en: 'Mating Side (Front View)' },
+    { id: 'rear', tr: 'Lehim Tarafı (Rear / Wire Side)', en: 'Wire Side (Rear View)' }
   ];
 
   const CABLE_TYPES = [
     { id: 'single', tr: 'Tek Damar', en: 'Single Conductor', cond: 1, shielded: false, twisted: false },
-    { id: 'twisted-pair', tr: 'Bükümlü Çift (Twisted Pair)', en: 'Twisted Pair', cond: 2, shielded: false, twisted: true },
+    { id: 'twisted-pair', tr: 'Bükümlü Çift (Twisted Pair)', en: 'Twisted Pair', en: 'Twisted Pair', cond: 2, shielded: false, twisted: true },
     { id: 'stp', tr: 'Ekranlı Bükümlü Çift (STP)', en: 'Shielded Twisted Pair (STP)', cond: 2, shielded: true, twisted: true },
-    { id: 'twisted-triple', tr: 'Bükümlü Üçlü (Twisted Triple)', en: 'Twisted Triple', cond: 3, shielded: false, twisted: true },
+    { id: 'twisted-triple', tr: 'Bükümlü Üçlü (Twisted Triple)', en: 'Twisted Triple', en: 'Twisted Triple', cond: 3, shielded: false, twisted: true },
     { id: 'shielded-triple', tr: 'Ekranlı Bükümlü Üçlü', en: 'Shielded Twisted Triple', cond: 3, shielded: true, twisted: true },
     { id: 'coax', tr: 'Koaksiyel / RF (Coax)', en: 'Coaxial / RF (Coax)', cond: 1, shielded: true, twisted: false },
     { id: 'ribbon', tr: 'Ribbon (Şerit) Kablo', en: 'Ribbon Cable', cond: 10, shielded: false, twisted: false },
@@ -60,17 +60,17 @@
 
   /* Serbest uç terminal tipleri */
   const TERMINAL_TYPES = [
-    { id: 'loose', tr: 'Açık Uç (Loose Wire End)', symbol: 'open-end' },
-    { id: 'ring', tr: 'Halka Uç (Ring Terminal)', symbol: 'ring-terminal', stud: true },
-    { id: 'spade', tr: 'Çatal Uç (Spade / Fork)', symbol: 'spade-terminal', stud: true },
-    { id: 'ferrule', tr: 'Yüksük (Ferrule / Bootlace)', symbol: 'ferrule' },
-    { id: 'faston-m', tr: 'Erkek Hızlı Bağlantı (Male Quick Connect)', symbol: 'faston-male' },
-    { id: 'faston-f', tr: 'Dişi Hızlı Bağlantı (Female Quick Connect)', symbol: 'faston-female' },
+    { id: 'loose', tr: 'Açık Uç (Loose Wire End)', en: 'Loose Wire End', symbol: 'open-end' },
+    { id: 'ring', tr: 'Halka Uç (Ring Terminal)', en: 'Ring Terminal', symbol: 'ring-terminal', stud: true },
+    { id: 'spade', tr: 'Çatal Uç (Spade / Fork)', en: 'Spade / Fork Terminal', symbol: 'spade-terminal', stud: true },
+    { id: 'ferrule', tr: 'Yüksük (Ferrule / Bootlace)', en: 'Ferrule / Bootlace', symbol: 'ferrule' },
+    { id: 'faston-m', tr: 'Erkek Hızlı Bağlantı (Male Quick Connect)', en: 'Male Quick Connect', symbol: 'faston-male' },
+    { id: 'faston-f', tr: 'Dişi Hızlı Bağlantı (Female Quick Connect)', en: 'Female Quick Connect', symbol: 'faston-female' },
     /* Katalog kaydı: HLibrary.TERMINAL_LIBRARY -> 'hatko-sf1d-63' (Hatko 04006).
      * Teknik değerler orada tutulur; doğrulanmayan alanlar null bırakılmıştır. */
-    { id: 'faston-f-sf1d', tr: 'Dişi Faston 6,3 mm — SF1D (Hatko 04006)', symbol: 'faston-female', catalogId: 'hatko-sf1d-63' },
-    { id: 'pin-term', tr: 'Pim Uç (Pin Terminal)', symbol: 'pin-terminal' },
-    { id: 'butt', tr: 'Ek Manşonu (Butt Splice)', symbol: 'butt-splice' },
+    { id: 'faston-f-sf1d', tr: 'Dişi Faston 6,3 mm — SF1D (Hatko 04006)', en: 'Female Faston 6.3 mm — SF1D (Hatko 04006)', symbol: 'faston-female', catalogId: 'hatko-sf1d-63' },
+    { id: 'pin-term', tr: 'Pim Uç (Pin Terminal)', en: 'Pin Terminal', symbol: 'pin-terminal' },
+    { id: 'butt', tr: 'Ek Manşonu (Butt Splice)', en: 'Butt Splice', symbol: 'butt-splice' },
     /* NEDEN EK MANŞONUNUN YANINDA, HALKA/ÇATAL UÇLARIN ARASINDA DEĞİL
      *   Liste kullanıcıya açılır menüde BU SIRAYLA gösteriliyor; manşon
      *   tipleri bir arada durmalı ki seçim sırasında gruplama anlamlı kalsın.
@@ -86,11 +86,11 @@
      * bulamazsa SESSİZCE 'open-end'e düşer — yani kanvasa yanlış şekil çizilir
      * ve hiçbir yerde hata görünmez. 'shield-terminator' SYMBOLS içinde
      * tanımlıdır; tests/connectorfit-test.js bu bağı bekçiler. */
-    { id: 'shield-term', tr: 'Ekran Sonlandırıcı (Shield Terminator — MIL-S-83519)', symbol: 'shield-terminator' },
-    { id: 'banana', tr: 'Muz Fiş (Banana Plug)', symbol: 'banana-plug' },
-    { id: 'alligator', tr: 'Timsah Klips (Alligator Clip)', symbol: 'alligator-clip' },
-    { id: 'cap', tr: 'Yalıtımlı Kapak (Heat Shrink Cap)', symbol: 'heatshrink-cap' },
-    { id: 'blade', tr: 'Bıçak Uç (Blade Terminal)', symbol: 'faston-male' }
+    { id: 'shield-term', tr: 'Ekran Sonlandırıcı (Shield Terminator — MIL-S-83519)', en: 'Shield Terminator (MIL-S-83519)', symbol: 'shield-terminator' },
+    { id: 'banana', tr: 'Muz Fiş (Banana Plug)', en: 'Banana Plug', symbol: 'banana-plug' },
+    { id: 'alligator', tr: 'Timsah Klips (Alligator Clip)', en: 'Alligator Clip', symbol: 'alligator-clip' },
+    { id: 'cap', tr: 'Yalıtımlı Kapak (Heat Shrink Cap)', en: 'Heat Shrink Cap', symbol: 'heatshrink-cap' },
+    { id: 'blade', tr: 'Bıçak Uç (Blade Terminal)', en: 'Blade Terminal', symbol: 'faston-male' }
   ];
 
   /* Demet üzerindeki nokta tipleri */
@@ -111,16 +111,16 @@
 
   /* Hat üstü elemanlar */
   const COMPONENT_TYPES = [
-    { id: 'diode', tr: 'Diyot', pins: ['A', 'K'], polar: true },
-    { id: 'resistor', tr: 'Direnç', pins: ['1', '2'], polar: false },
-    { id: 'capacitor', tr: 'Kondansatör', pins: ['+', '-'], polar: true },
-    { id: 'fuse', tr: 'Sigorta', pins: ['1', '2'], polar: false },
-    { id: 'ferrite', tr: 'Ferrit Bilezik', pins: ['1', '2'], polar: false },
-    { id: 'thermistor', tr: 'Termistör (NTC/PTC)', pins: ['1', '2'], polar: false },
-    { id: 'led', tr: 'LED', pins: ['A', 'K'], polar: true },
-    { id: 'tvs', tr: 'TVS / Transil', pins: ['1', '2'], polar: false },
-    { id: 'relay', tr: 'Röle', pins: ['A1', 'A2', 'COM', 'NO', 'NC'], polar: false },
-    { id: 'switch', tr: 'Anahtar', pins: ['1', '2'], polar: false }
+    { id: 'diode', tr: 'Diyot', en: 'Diode', pins: ['A', 'K'], polar: true },
+    { id: 'resistor', tr: 'Direnç', en: 'Resistor', pins: ['1', '2'], polar: false },
+    { id: 'capacitor', tr: 'Kondansatör', en: 'Capacitor', pins: ['+', '-'], polar: true },
+    { id: 'fuse', tr: 'Sigorta', en: 'Fuse', pins: ['1', '2'], polar: false },
+    { id: 'ferrite', tr: 'Ferrit Bilezik', en: 'Ferrite Bead', pins: ['1', '2'], polar: false },
+    { id: 'thermistor', tr: 'Termistör (NTC/PTC)', en: 'Thermistor (NTC/PTC)', pins: ['1', '2'], polar: false },
+    { id: 'led', tr: 'LED', en: 'LED', pins: ['A', 'K'], polar: true },
+    { id: 'tvs', tr: 'TVS / Transil', en: 'TVS / Transil', pins: ['1', '2'], polar: false },
+    { id: 'relay', tr: 'Röle', en: 'Relay', pins: ['A1', 'A2', 'COM', 'NO', 'NC'], polar: false },
+    { id: 'switch', tr: 'Anahtar', en: 'Switch', pins: ['1', '2'], polar: false }
   ];
 
   const COMP_PREFIX = {
@@ -129,16 +129,16 @@
   };
 
   const BOOT_TYPES = [
-    { id: 'none', tr: 'Yok', en: 'None' },
+    { id: 'none', tr: 'Yok', en: 'None', en: 'None' },
     { id: 'straight', tr: 'Düz Buşon (Straight Boot)', en: 'Straight Boot', angle: 0 },
     { id: 'angle45', tr: '45° Buşon', en: '45° Boot', angle: 45 },
     { id: 'angle90', tr: '90° Buşon', en: '90° Boot', angle: 90 },
-    { id: 'heatshrink', tr: 'Isıyla Daralan Buşon (Heat Shrink Boot)', en: 'Heat Shrink Boot', angle: 0 },
+    { id: 'heatshrink', tr: 'Isıyla Daralan Buşon (Heat Shrink Boot)', en: 'Heat Shrink Tube', en: 'Heat Shrink Boot', angle: 0 },
     { id: 'molded', tr: 'Kalıplı Buşon (Molded Boot)', en: 'Molded Boot', angle: 0 }
   ];
 
   const BACKSHELL_TYPES = [
-    { id: 'none', tr: 'Yok', en: 'None' },
+    { id: 'none', tr: 'Yok', en: 'None', en: 'None' },
     { id: 'straight', tr: 'Düz Backshell', en: 'Straight Backshell', angle: 0 },
     { id: 'angle45', tr: '45° Backshell', en: '45° Backshell', angle: 45 },
     { id: 'angle90', tr: '90° Backshell', en: '90° Backshell', angle: 90 },
@@ -149,13 +149,13 @@
   ];
 
   const SLEEVE_TYPES = [
-    { id: 'none', tr: 'Yok' },
-    { id: 'braid', tr: 'Örgü Kılıf (Braided Sleeving)' },
-    { id: 'heatshrink', tr: 'Isıyla Daralan Makaron (Heat Shrink Tube)' },
-    { id: 'spiral', tr: 'Spiral Sarım (Spiral Wrap)' },
-    { id: 'convoluted', tr: 'Konvolüt Boru (Convoluted Tubing)' },
-    { id: 'tape', tr: 'Kablo Bandı (Harness Tape)' },
-    { id: 'emi-braid', tr: 'EMI Ekran Örgüsü (Shielding Braid)' }
+    { id: 'none', tr: 'Yok', en: 'None' },
+    { id: 'braid', tr: 'Örgü Kılıf (Braided Sleeving)', en: 'Braided Sleeving' },
+    { id: 'heatshrink', tr: 'Isıyla Daralan Makaron (Heat Shrink Tube)', en: 'Heat Shrink Tube' },
+    { id: 'spiral', tr: 'Spiral Sarım (Spiral Wrap)', en: 'Spiral Wrap' },
+    { id: 'convoluted', tr: 'Konvolüt Boru (Convoluted Tubing)', en: 'Convoluted Tubing' },
+    { id: 'tape', tr: 'Kablo Bandı (Harness Tape)', en: 'Harness Tape' },
+    { id: 'emi-braid', tr: 'EMI Ekran Örgüsü (Shielding Braid)', en: 'EMI Shielding Braid' }
   ];
 
   /* Ad çözümlemesi için yardımcı */
@@ -1172,12 +1172,12 @@
    */
 
   const WIRE_GROUP_TYPES = [
-    { id: 'twisted-pair', tr: 'Bükümlü Çift (Twisted Pair)', minWires: 2, maxWires: 2, twisted: true, prefix: 'TP' },
-    { id: 'twisted-triple', tr: 'Bükümlü Üçlü (Twisted Triple)', minWires: 3, maxWires: 3, twisted: true, prefix: 'TT' },
-    { id: 'twisted-quad', tr: 'Bükümlü Dörtlü (Twisted Quad)', minWires: 4, maxWires: 4, twisted: true, prefix: 'TQ' },
+    { id: 'twisted-pair', tr: 'Bükümlü Çift (Twisted Pair)', en: 'Twisted Pair', minWires: 2, maxWires: 2, twisted: true, prefix: 'TP' },
+    { id: 'twisted-triple', tr: 'Bükümlü Üçlü (Twisted Triple)', en: 'Twisted Triple', minWires: 3, maxWires: 3, twisted: true, prefix: 'TT' },
+    { id: 'twisted-quad', tr: 'Bükümlü Dörtlü (Twisted Quad)', en: 'Twisted Quad', minWires: 4, maxWires: 4, twisted: true, prefix: 'TQ' },
     /* maxWires === null -> üst sınır yok */
-    { id: 'bundle', tr: 'Damar Demeti (Bundle)', minWires: 2, maxWires: null, twisted: false, prefix: 'BD' },
-    { id: 'shielded-group', tr: 'Ortak Ekranlı Grup (Shielded Group)', minWires: 2, maxWires: null, twisted: false, prefix: 'SG' }
+    { id: 'bundle', tr: 'Damar Demeti (Bundle)', en: 'Wire Bundle', minWires: 2, maxWires: null, twisted: false, prefix: 'BD' },
+    { id: 'shielded-group', tr: 'Ortak Ekranlı Grup (Shielded Group)', en: 'Shielded Group', minWires: 2, maxWires: null, twisted: false, prefix: 'SG' }
   ];
 
   function wireGroupType(id) {

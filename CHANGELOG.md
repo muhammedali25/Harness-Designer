@@ -5,6 +5,67 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.16.1] - 2026-08-23 — Çoklu seçim çökmesi ve İngilizce arayüzdeki Türkçe kalıntılar
+
+İki gerçek kusurun yaması. İkisi de v2.15.0 ile girdi, v2.16.0 ile birlikte
+yayına gitti ve dil dönüşümünü yarıda kesilen bir çalışmadan artakaldı.
+
+### 1. Çoklu seçim çöküyordu (ReferenceError)
+
+Birden fazla kablo seçilince denetçi paneli `GROUP_BTN_LABELS is not defined`
+ile çöküyor, panel boş kalıyordu. Dil dönüşümü sırasında sabit silinmiş ama
+onu kullanan satır güncellenmemişti. Aynı kusurdan **üç tane daha** vardı ve
+hepsi toplu düzenleme panelindeydi: `MIXED_TR`, `MASS_HINT`, `EHSIM_HINT`.
+
+Sabitler geri konmadı; çağrı yerleri doğrudan sözlüğe bağlandı. Aynı metnin
+iki yerde (sabit + sözlük) durması tam olarak bu kopukluğu üreten şeydi.
+`EHSIM_HINT` için zaten var olan `ehsimHint()` kullanıldı — yeni bir anahtar
+açmak üçüncü bir kopya olurdu.
+
+**Bekçi testi.** `tests/connectorfit-test.js` artık 16 arayüz ve çekirdek
+modülünü tarayıp tanımsız sabit kullanımı arıyor. Kaynak taranırken yorumlar
+ve dizeler ayıklanıyor (`ADC1_GND` gibi sinyal adları sabit adına benziyor) ve
+yalnızca nokta öncesi olmayan adlar sayılıyor (`HSchema.CABLE_TYPES` başka
+modülün sorumluluğudur).
+
+### 2. İngilizce arayüzde Türkçe kalan alanlar
+
+Arayüz İngilizceye alındığında toplu düzenleme panelindeki açılır listeler ve
+alan adları Türkçe kalıyordu. Üç ayrı kaynağı vardı:
+
+- **`core/connectorfit.js` hiç sözlük kaydetmiyordu.** Uyum dereceleri
+  (`FIT_TR`), toplu düzenleme alan adları ve kopan bağda silinecek alanların
+  adları sabit Türkçeydi. Modül artık kendi `tr`/`en` sözlüğünü kaydediyor.
+  Alan etiketleri **çağrı anında** çözülüyor: tablo modül yüklenirken bir kez
+  kurulur, dil ise sonradan değişir — tabloda çözseydik dil değiştiren
+  kullanıcı eski dilin etiketlerini görmeye devam ederdi.
+
+- **Panel çeviri yardımcılarını atlıyordu.** `localOpts` ve `kindLabel`
+  dosyada duruyordu ama toplu düzenleme bölümü ham `o.tr` ve
+  `HSchema.KIND_LABELS[k]` okuyordu.
+
+- **47 seçenek kaydında `en` alanı yoktu.** `HSchema.labelIn` İngilizce
+  karşılık bulamayınca Türkçesine düşer; sonuç, çevresi çevrilmiş bir menüde
+  Türkçe kalan satırlardır — kusur gibi değil, eksik veri gibi görünür.
+  Karşılıklar uydurulmadı: bu etiketlerin çoğu İngilizce terimi zaten
+  parantezinde taşıyordu (`Halka Uç (Ring Terminal)`).
+
+`ui/diagram.js`'teki yerel yama da kalktı. O dosya "Türkçede connectorfit'ten,
+İngilizcede buradan" diye ikiye bölünmüş bir sözlük tutuyordu; yorumunda
+gerekçesi de yazılıydı — connectorfit'te İngilizce yoktu. Artık var, tek
+kaynak yeter.
+
+### Testler
+
+`tests/i18n-test.js` iki yeni bölüm aldı: her seçenek listesinin iki dili de
+dolu mu, ve `bulkFields` / `fitLabelOf` dil değişince gerçekten başka metin
+veriyor mu. Liste adı değişirse testlerin **sessizce atlanmasını** engelleyen
+ayrı bir kontrol de var — sessiz atlama, bu paketin yakalamak için var olduğu
+kusurun aynısıdır.
+
+43 → 43 paket, hepsi geçiyor.
+
+---
 ## [2.16.0] - 2026-08-22 — Konektör kütüphanesi 86 → 555
 
 Dışarıda üretilmiş 475 kayıtlık bir konektör kataloğu doğrulanıp içe aktarıldı.
