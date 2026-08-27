@@ -34,6 +34,77 @@
      numarasından bağımsızdır ve malzeme listesine ayrı sütun olarak taşınır. */
   function ehsimHint() { return T('ui.insp.ehsim.hint'); }
 
+  /* ================= ORTAK KÜTÜPHANE KİLİTLERİ =================
+   *
+   * Sunucu kipinde kütüphane HERKESE ORTAKTIR. Bir kaydın üretici bilgisi
+   * o kaydı kullanan bütün projeleri ilgilendirir; tek kullanıcının
+   * denetçisinden değiştirilemez.
+   *
+   * Sunucu kapalıyken (Electron, dosyadan açılış) hiçbir kilit yoktur —
+   * orada kütüphane zaten kullanıcının kendisine aittir.
+   */
+
+  /* Bu konektörün üretici alanları kilitli mi? -> gerekçe metni | null */
+  function libLocked(conn) {
+    if (!window.HLibrary || !HLibrary.sunucuAcik || !HLibrary.sunucuAcik()) return null;
+    if (!conn || !conn.libraryId) return null;                 // bağsız: serbest
+    if (window.HSunucu && HSunucu.yonetici()) return null;      // yönetici serbest
+    return T('ui.insp.lib.locked');
+  }
+
+  /* EHSİM stok numarası alanı.
+   *
+   * Kütüphaneye BAĞLI konektörde bu alan kütüphaneye de yazar — kullanıcının
+   * istediği davranış. Yazılabilirlik kuralı sunucudan gelir (boşsa herkes,
+   * girenin kısa düzeltme süresi, sonrası yönetici) ve alan kilitliyse
+   * SEBEBİ yazılır: "yapamazsınız" demek yetmez, neden yapamadığını
+   * bilmeyen insan kuralı dolanmanın yolunu arar.
+   *
+   * Proje KENDİ KOPYASINI saklamaya devam eder. Yayımlanmış bir çizimin
+   * malzeme listesi, kütüphanede sonradan yapılan bir değişiklikle geriye
+   * dönük değişmemelidir. İkisi farklılaşırsa aşağıda uyarı çıkar. */
+  function stockNoField(conn) {
+    const sunucu = window.HLibrary && HLibrary.sunucuAcik && HLibrary.sunucuAcik();
+    if (!sunucu || !conn.libraryId) {
+      return field(T('ui.insp.f.stockNo'),
+        textInput(conn.ehsimStockNo, (v) => { conn.ehsimStockNo = v; onEdit('ehsim-stok'); }),
+        ehsimHint());
+    }
+
+    const durum = HLibrary.stockNoWritable(conn.libraryId);
+    const ortak = HLibrary.getStockNo(conn.libraryId) || '';
+
+    if (!durum.izin) {
+      const f = field(T('ui.insp.f.stockNo'), lockedInput(ortak || T('ui.insp.v.undefined'), durum.sebep), durum.sebep);
+      return f;
+    }
+
+    const ipucu = durum.kalanDk
+      ? T('ui.insp.stock.window', { n: durum.kalanDk })
+      : T('ui.insp.stock.shared');
+
+    const f = field(T('ui.insp.f.stockNo'), textCommit(ortak, (v) => {
+      /* Yazma eşzamansız: kural sunucuda uygulanır ve reddedilebilir.
+         İyimser davranıp ekranda yazılmış gibi göstermek, reddedilen bir
+         değeri girilmiş sanmaya yol açardı. */
+      HLibrary.setStockNoAsync(conn.libraryId, v).then((s) => {
+        if (!s.ok) { toast(s.sebep, 'warn'); render(); return; }
+        conn.ehsimStockNo = v;              // projedeki kopya da tazelenir
+        onEdit('ehsim-stok');
+        if (s.sebep) toast(s.sebep, 'info');
+        render();
+      });
+    }), ipucu);
+
+    /* Projedeki kopya ile kütüphanedeki değer AYRIŞMIŞSA söylenir. Sessiz
+       kalmak, malzeme listesinin hangi numarayı taşıdığını belirsiz bırakır. */
+    const projedeki = String(conn.ehsimStockNo || '').trim();
+    if (projedeki && ortak && projedeki !== ortak) {
+      f.appendChild(infoChip(T('ui.insp.stock.diverged', { proje: projedeki, kutuphane: ortak }), 'warn'));
+    }
+    return f;
+  }
+
   /* ================= Form yapı taşları ================= */
 
   function h(tag, cls, text) {
@@ -709,17 +780,27 @@
     }
 
     wrap.appendChild(miniButton(T('ui.insp.lib.add'), () => {
-      /* Ad ZORUNLU. Doğrulamanın kendisi HLibrary.addCustom içinde; burada
-       * yalnızca gerekçe kullanıcıya Türkçe bildiriliyor. */
-      const added = HLibrary.addCustom(connectorToLibraryEntry(conn));
-      if (!added) {
-        toast(T('ui.insp.lib.noName'), 'warn');
-        return;
-      }
-      conn.libraryId = added.id;
-      onEdit('kutuphane-ekle');
-      render();
-      toast(T('ui.insp.lib.added', { name: added.name }));
+      /* Ad ZORUNLU. Doğrulamanın kendisi HLibrary içinde; burada yalnızca
+       * gerekçe kullanıcıya bildiriliyor.
+       *
+       * SUNUCU KİPİNDE KAYIT ORTAK KÜTÜPHANEYE GİDER ve DOĞRULANMAMIŞ
+       * durumda açılır — kütüphanede kaydın olması, o kaydın doğru olduğu
+       * anlamına gelmez. Rozet malzeme listesine kadar gider.
+       *
+       * Yazma eşzamansız (bkz. data/library.js addCustomAsync başlığı):
+       * iyimser davranıp "eklendi" demek, sunucunun reddettiği bir kaydı
+       * eklenmiş sanmaya yol açardı. */
+      HLibrary.addCustomAsync(connectorToLibraryEntry(conn)).then((s) => {
+        if (!s.ok) {
+          toast(s.sebep === 'ad-yok' ? T('ui.insp.lib.noName') : s.sebep, 'warn');
+          return;
+        }
+        conn.libraryId = s.kayit ? s.kayit.id : conn.libraryId;
+        onEdit('kutuphane-ekle');
+        render();
+        toast(T('ui.insp.lib.added', { name: (s.kayit && s.kayit.name) || conn.name || '' }));
+        if (s.durum === 'dogrulanmamis') toast(T('ui.insp.lib.unverified'), 'warn');
+      });
     }, { title: T('ui.insp.lib.add.title') }));
 
     wrap.appendChild(h('div', 'fld-hint',
@@ -756,15 +837,35 @@
       refDesField(state, conn),
       field(T('ui.insp.f.name'), textInput(conn.name, (v) => { conn.name = v; onEdit('ad'); HDiagram.renderSvg(); }))
     ));
-    idn.body.appendChild(field(T('ui.insp.f.partNumber'), textInput(conn.partNumber, (v) => { conn.partNumber = v; onEdit('pn'); HDiagram.renderSvg(); })));
-    idn.body.appendChild(field(T('ui.insp.f.stockNo'), textInput(conn.ehsimStockNo, (v) => { conn.ehsimStockNo = v; onEdit('ehsim-stok'); }), ehsimHint()));
+    /* ÜRETİCİ ALANLARI KÜTÜPHANEYE BAĞLIYKEN KİLİTLİDİR.
+     *
+     * Parça numarası katalogdan gelir ve o kayıt HERKESİN kütüphanesindedir;
+     * tek kullanıcının projesinden değiştirilmesi, başka herkesin malzeme
+     * listesini değiştirmek olurdu. Kilidi kaldırmanın yolu alanı zorlamak
+     * değil, BAĞI KOPARMAKTIR — o da izli bir işlemdir ve parça numarasını
+     * zaten temizler (core/connectorfit.js detachPlan).
+     *
+     * Kilit deseni yeni değil: kataloğa bağlı kablolarda AWG ve parça
+     * numarası aynı şekilde kilitli gösteriliyor (bkz. fwhy). */
+    const kilitliPn = libLocked(conn);
+    idn.body.appendChild(field(T('ui.insp.f.partNumber'),
+      kilitliPn
+        ? lockedInput(conn.partNumber || T('ui.insp.v.undefined'), kilitliPn)
+        : textInput(conn.partNumber, (v) => { conn.partNumber = v; onEdit('pn'); HDiagram.renderSvg(); }),
+      kilitliPn || ''));
+
+    idn.body.appendChild(stockNoField(conn));
     /* Kütle konektörün (buşon/backshell hariç) kendi ağırlığıdır. Kütüphane
      * kaydında değer varsa kayıt seçilince buraya kendiliğinden yazılır
      * (HLibrary.applyToConnector) — aynı parçayı her projede tartmak gerekmez. */
     idn.body.appendChild(massField(conn));
     idn.body.appendChild(row(
-      field(T('ui.insp.f.manufacturer'), textInput(conn.manufacturer, (v) => { conn.manufacturer = v; onEdit('uretici'); })),
-      field(T('ui.insp.f.family'), textInput(conn.family, (v) => { conn.family = v; onEdit('aile'); }))
+      field(T('ui.insp.f.manufacturer'), libLocked(conn)
+        ? lockedInput(conn.manufacturer || T('ui.insp.v.undefined'), libLocked(conn))
+        : textInput(conn.manufacturer, (v) => { conn.manufacturer = v; onEdit('uretici'); }), libLocked(conn) || ''),
+      field(T('ui.insp.f.family'), libLocked(conn)
+        ? lockedInput(conn.family || T('ui.insp.v.undefined'), libLocked(conn))
+        : textInput(conn.family, (v) => { conn.family = v; onEdit('aile'); }), libLocked(conn) || '')
     ));
     idn.body.appendChild(row(
       field(T('ui.insp.f.gender'), selectInput(localOpts(HSchema.GENDERS), conn.gender, (v) => {
@@ -3020,6 +3121,13 @@
       'ui.insp.mixedSuffix': '  · karışık',
       'ui.insp.del.title': 'Sil (Delete tuşu)',
       'ui.insp.f.stockNo': 'EHSİM Stok No',
+      /* Ortak kütüphane kilitleri. Sebep metni ŞART: neden yapamadığını
+         bilmeyen kullanıcı kuralı dolanmanın yolunu arar. */
+      'ui.insp.lib.unverified': 'Kayıt DOĞRULANMAMIŞ olarak eklendi. Yönetici onaylayana kadar listede ve malzeme listesinde bu rozetle görünür.',
+      'ui.insp.lib.locked': 'Bu alan kütüphane kaydından gelir ve ortaktır; değiştirmek için kütüphane bağını koparın veya yöneticiye başvurun.',
+      'ui.insp.stock.shared': 'Bu numara ORTAK kütüphaneye yazılır; girdikten sonra yalnızca kısa bir süre düzeltebilirsiniz.',
+      'ui.insp.stock.window': 'Kendi girdiğiniz numarayı düzeltiyorsunuz. Düzeltme süreniz {n} dakika sonra doluyor.',
+      'ui.insp.stock.diverged': 'Projedeki numara ({proje}) kütüphanedekinden ({kutuphane}) farklı. Malzeme listesi projedeki değeri kullanır.',
       'ui.insp.ehsim.hint': 'Firmanın kendi iç stok numarası; üretici parça numarasından bağımsızdır.',
       'ui.insp.f.note': 'Not',
       /* --- kütle --- */
@@ -3614,6 +3722,11 @@
       'ui.insp.mixedSuffix': '  · mixed',
       'ui.insp.del.title': 'Delete (Delete key)',
       'ui.insp.f.stockNo': 'EHSİM Stock No',
+      'ui.insp.lib.unverified': 'The entry was added as UNVERIFIED. Until an administrator approves it, it carries this badge in the library and the Bill of Materials.',
+      'ui.insp.lib.locked': 'This field comes from the shared library entry; detach the library link or ask an administrator to change it.',
+      'ui.insp.stock.shared': 'This number is written to the SHARED library; after entering it you can only correct it for a short while.',
+      'ui.insp.stock.window': 'You are correcting a number you entered. Your correction window closes in {n} minutes.',
+      'ui.insp.stock.diverged': 'The number in this project ({proje}) differs from the library ({kutuphane}). The Bill of Materials uses the project value.',
       'ui.insp.ehsim.hint': 'The company\'s own internal stock number; independent of the manufacturer part number.',
       'ui.insp.f.note': 'Note',
       'ui.insp.f.massG': 'Mass (g)',

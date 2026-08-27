@@ -1730,7 +1730,28 @@
   }
 
   /* ---- Kullanıcı kayıtları ---- */
+  /* Sunucu kipi açık mı? core/sunucu.js açılışta bir kez tespit eder.
+   *
+   * SUNUCU VARSA KÜTÜPHANE ORTAKTIR: kullanıcı kayıtları localStorage'dan
+   * DEĞİL sunucudan gelir, dolayısıyla bir kullanıcının eklediği kaydı
+   * herkes görür. Sunucu yoksa hiçbir şey değişmez — Electron'da ve
+   * dosyadan açılışta bugünkü davranış aynen sürer. */
+  function sunucuAcik() {
+    return !!(typeof window !== 'undefined' && window.HSunucu && window.HSunucu.acik());
+  }
+
   function getCustom() {
+    /* Sunucudaki kayıtlar bellekte tutulur ve bu okuma EŞZAMANLI kalır.
+       Async yapmak, async'i getCustom'ı çağıran her yere yayardı: denetçi,
+       kanvas, malzeme listesi, DRC. Bkz. core/sunucu.js başlığı. */
+    if (sunucuAcik()) {
+      return window.HSunucu.kayitlar().map(function (k) {
+        const e = Object.assign({}, k, { custom: true });
+        const s = window.HSunucu.stok(k.id);
+        if (s) e.ehsimStockNo = s.deger;
+        return e;
+      });
+    }
     try {
       const v2 = localStorage.getItem(LS_KEY);
       if (v2) return JSON.parse(v2);
@@ -1998,8 +2019,70 @@
   }
 
   function getStockNo(id) {
+    /* Sunucu kipinde stok numarası ORTAK katmandan okunur. Bellekteki
+       kopyadan geldiği için bu okuma da eşzamanlı kalır. */
+    if (sunucuAcik()) {
+      const d = window.HSunucu.stokDeger(id);
+      if (d) return d;
+    }
     const e = findById(id);
     return e ? (e.ehsimStockNo || null) : null;
+  }
+
+  /* ================= SUNUCU KİPİNDE YAZMA =================
+   *
+   * Yazmalar eşzamansızdır — okumaların aksine. Gerekçe core/sunucu.js
+   * başlığında: yazma, kullanıcının düğmeye bastığı ve sayıca az olan yerdir;
+   * oraya `await` koymak kimseyi rahatsız etmez. Okumaya koymak arayüzün
+   * tamamını değiştirirdi.
+   *
+   * Sunucu KAPALIYSA aynı işi eşzamanlı yapan eski yola düşülür ve sonuç
+   * yine bir Promise olarak sarılır: çağıran taraf tek bir yol görsün,
+   * "sunucu var mı" sorusunu her çağrı yerinde sormak zorunda kalmasın. */
+
+  /* -> Promise<{ ok, kayit, durum, sebep }> */
+  function addCustomAsync(entry) {
+    if (!entry || typeof entry !== 'object' || !isFilled(entry.name)) {
+      return Promise.resolve({ ok: false, sebep: 'ad-yok' });
+    }
+    if (!sunucuAcik()) {
+      const eklenen = addCustom(entry);
+      return Promise.resolve(eklenen
+        ? { ok: true, kayit: eklenen, durum: 'yerel', sebep: '' }
+        : { ok: false, sebep: 'ad-yok' });
+    }
+    return window.HSunucu.kutuphaneyeEkle(entry).then(function (y) {
+      return { ok: true, kayit: findById(y.id), durum: y.durum, sebep: y.sebep || '' };
+    }, function (e) {
+      return { ok: false, sebep: e.message };
+    });
+  }
+
+  /* -> Promise<{ ok, sebep }> */
+  function setStockNoAsync(id, value) {
+    if (!id) return Promise.resolve({ ok: false, sebep: 'kimlik yok' });
+    if (!sunucuAcik()) {
+      return Promise.resolve({ ok: setStockNo(id, value), sebep: '' });
+    }
+    return window.HSunucu.stokYaz(id, value == null ? '' : String(value).trim())
+      .then(function (y) { return { ok: true, sebep: (y && y.sebep) || '' }; },
+        function (e) { return { ok: false, sebep: e.message }; });
+  }
+
+  /* Bu stok numarası ŞU AN yazılabilir mi, değilse neden?
+   * Yalnızca ARAYÜZ içindir — alanı kilitli gösterip sebebini yazmak için.
+   * Güvenlik kararı sunucudadır ve her hâlükârda orada uygulanır. */
+  function stockNoWritable(id) {
+    if (!sunucuAcik()) return { izin: true, sebep: '' };
+    return window.HSunucu.stokYazilabilir(id);
+  }
+
+  /* Sunucudaki kaydın doğrulama durumu: 'dogrulanmis' | 'dogrulanmamis' | null
+   * null = yerleşik kayıt ya da sunucu kapalı; doğrulama sorusu geçersizdir. */
+  function serverStatus(id) {
+    if (!sunucuAcik()) return null;
+    const k = window.HSunucu.kayitlar().find(function (x) { return x.id === id; });
+    return k ? (k.sunucuDurum || null) : null;
   }
 
   /* ================= İÇE AKTARILMIŞ KATALOG =================
@@ -2166,6 +2249,8 @@
     /* Konektör dışı kategorilerin kullanıcı kayıtları */
     partCategories, getCustomParts, addCustomPart, removeCustomPart, saveCustomParts,
     /* EHSİM stok numarası — YERLEŞİK kayıtlara da yazılabilir (üstyazım katmanı) */
-    setStockNo, getStockNo
+    setStockNo, getStockNo,
+    /* Sunucu kipi: ortak kütüphane yazma yolu (bkz. addCustomAsync başlığı) */
+    addCustomAsync, setStockNoAsync, stockNoWritable, serverStatus, sunucuAcik
   };
 })();

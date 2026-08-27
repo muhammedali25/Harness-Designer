@@ -14,3 +14,6 @@ Thumbs.db
 harness-designer-onizleme.html
 # İçe aktarma betiğinin çıktısı (tools/import-library.js --write).
 kutuphane-eklenecek.js
+
+# Sunucu veritabanı — makineye özgü, depoya girmez
+sunucu/veri/

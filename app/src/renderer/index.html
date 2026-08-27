@@ -25,7 +25,7 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.16.1</span>
+      <span class="ver" id="brandVer">v2.17.0</span>
     </div>
 
     <div class="meta-fields">
@@ -536,6 +536,9 @@
      d() dili zorunlu parametre alır ve varsayılana DÜŞMEZ (yanlış dilde belge
      üretmek, hiç üretmemekten kötüdür). Gerekçenin tamamı dosya başlığında. -->
 <script src="core/i18n.js"></script>
+<!-- Sunucu istemcisi: kütüphaneden ÖNCE yüklenir, data/library.js açılışta
+     HSunucu.acik() sorar. Sunucu yoksa hiçbir şey değişmez. -->
+<script src="core/sunucu.js"></script>
 <script src="logo.js"></script>
 <script src="data/colors.js"></script>
 <script src="data/contacts.js"></script>
