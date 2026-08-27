@@ -1179,7 +1179,15 @@ const SABIT_TARANAN = [
   ['ui', 'faces.js'], ['ui', 'crimp.js'], ['ui', 'notes.js'],
   ['ui', 'testplan.js'], ['ui', 'cirris.js'],
   ['core', 'drc.js'], ['core', 'wirerules.js'], ['core', 'exportgate.js'],
-  ['core', 'cirris.js'], ['core', 'i18n.js']
+  ['core', 'cirris.js'], ['core', 'i18n.js'],
+  /* Çizim ve PDF katmanı da listede: bekçi ilk yazıldığında yalnızca ui/ ve
+     core/ taranıyordu, bu dosyalar açıkta kalmıştı. Açıkta kalan dosya,
+     korunmayan dosyadır — üstelik PDF üretimi kullanıcının en son ve en
+     pahalı adımıdır; orada çıkan ReferenceError çizimi basılamaz yapar. */
+  ['.', 'pdf-template.js'], ['.', 'app.js'], ['.', 'logo.js'],
+  ['render', 'assembly.js'], ['render', 'formboard.js'],
+  ['render', 'wiredrawing.js'], ['render', 'symbols.js'],
+  ['render', 'face.js'], ['render', 'icons.js']
 ];
 
 
@@ -1203,6 +1211,14 @@ t(rel.join('/') + ': kullanılan her büyük-harfli sabit tanımlı', () => {
   const defined = new Set();
   const rxDef = /\b(?:const|let|var|function)\s+([A-Z][A-Z0-9_]*)\b/g;
   while ((m = rxDef.exec(src))) defined.add(m[1]);
+
+  /* VİRGÜLLE DEVAM EDEN BİLDİRİMLER. "var MIN_KEEP = 3, MIN_MOVE = 2" satırında
+     yukarıdaki desen yalnızca MIN_KEEP'i görür, MIN_MOVE'u TANIMSIZ sanardı.
+     Bu yanlış alarm gerçekten yaşandı ve pdf-template.js temizken onu bozuk
+     gösterdi. Yanlış alarm kaçırılan hatadan ucuz değildir — insanı olmayan
+     bir kusuru "düzeltmeye" yollar. */
+  const rxDef2 = /,\s*([A-Z][A-Z0-9_]*)\s*=/g;
+  while ((m = rxDef2.exec(src))) defined.add(m[1]);
 
   const eksik = Array.from(used).filter((n) => !defined.has(n));
   ok(eksik.length === 0,
