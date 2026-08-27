@@ -25,7 +25,7 @@
   <header id="topbar">
     <div class="brand">
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.17.1</span>
+      <span class="ver" id="brandVer">v2.18.0</span>
     </div>
 
     <div class="meta-fields">
@@ -199,6 +199,9 @@
                 data-i18n="ui.shell.menu.library">Kütüphane</button>
         <div class="dropdown-menu" id="ddLibraryMenu" role="menu">
           <button class="dropdown-item" id="btnLibraryManager" data-icon="library" data-i18n="ui.shell.mn.libManager">Kütüphane Yöneticisi…</button>
+          <!-- Yalnızca yöneticide görünür; app.js açılışta sunucudan gelen
+               role göre gösterir. Sunucu kipi yoksa hiç görünmez. -->
+          <button class="dropdown-item" id="btnYonetim" data-icon="shield" data-i18n="ui.shell.mn.yonetim" style="display:none">Yönetim…</button>
           <div class="dropdown-sep"></div>
           <!-- Doğrudan sekmeye açan kısa yollar: kullanıcı "kablo eklemek"
                istediğinde önce yöneticiyi açıp sonra sekme aramak zorunda
@@ -428,6 +431,23 @@
        ui/library.js üretir — sekme sayısı ve alanları kategoriye göre
        değiştiği için HTML'e yazmak sekme başına ayrı bir form bloğu demekti.
        Gerekçeler ui/library.js başlığında. -->
+
+  <!-- Yönetici ekranı. Menü öğesi yalnızca yöneticide görünür; asıl kapı
+       sunucudadır ve her işlem orada yeniden sorgulanır. -->
+  <div id="yonOverlay" class="modal-overlay" style="display:none">
+    <div class="modal-box modal-box-wide yon-panel">
+      <div class="yon-bas">
+        <h2 data-i18n="ui.yon.title">Yönetim</h2>
+        <div class="yon-bas-eylem">
+          <button id="btnYonYenile" class="mini-btn" type="button" data-i18n="ui.yon.yenile">⟳ Yenile</button>
+          <button id="btnYonKapat" class="mini-btn" type="button" data-i18n="ui.yon.kapat">Kapat</button>
+        </div>
+      </div>
+      <div class="yon-ozet" id="yonOzet"></div>
+      <div class="yon-tabs" id="yonTabs" role="tablist"></div>
+      <div class="yon-body" id="yonBody"></div>
+    </div>
+  </div>
   <div id="libOverlay" class="modal-overlay" style="display:none">
     <div class="modal-box modal-box-wide lib-manager">
       <h2 data-i18n="ui.lib.title">Kütüphane Yöneticisi</h2>
@@ -631,6 +651,7 @@
      Hepsi yukarıda yükleniyor. app.js'ten ÖNCE gelmeli: app.js açılışta
      HLibraryUi.init() çağırıyor. -->
 <script src="ui/library.js"></script>
+<script src="ui/yonetim.js"></script>
 <!-- ui/diffui.js: revizyon karşılaştırma kipi. core/diffproject.js (HDiffProject),
      core/migrate.js (HMigrate) ve core/schema.js üzerine kuruludur; üçünden de
      SONRA gelmelidir. Kip kabuğunu JS ile kendisi kurar, bu dosyada karşılığı

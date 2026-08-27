@@ -5,6 +5,91 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.18.0] - 2026-08-27 — Yönetici ekranı
+
+v2.17.x'te yönetici işlemleri yalnızca API'den yapılabiliyordu. Artık ekranı var.
+
+### Dört sekme, sırası kasıtlı
+
+| Sekme | Ne için |
+|---|---|
+| **Doğrulama Kuyruğu** | Biriken iş — kullanıcı bekliyor, en üstte |
+| **Stok Numaraları** | Düzeltme talebi — kilitli alan gören kullanıcının başvurusu burada cevaplanıyor |
+| **Kilitler** | Sıkışmış proje — nadir ama acil |
+| **Denetim İzi** | Geçmişe bakış — acil değil, en altta |
+
+Sekme başlıklarında **bekleyen iş sayısı** yazar ve üstte dört özet kartı
+durur. Yönetici ekranı açtığında "yapılacak bir şey var mı" sorusunun cevabını
+aramak zorunda kalmamalı. Rozet yalnızca sıfırdan büyükken çıkar — "0"
+göstermek, bakılacak bir şey varmış izlenimi verir ve rozet anlamını yitirir.
+
+### Doğrulama kuyruğu
+
+Kullanıcıların eklediği DOĞRULANMAMIŞ kayıtlar; her satırda ad, üretici, pin
+sayısı, ekleyen ve ne kadar süre önce eklendiği. **Doğrula** rozeti kaldırır,
+**Sil** kaydı kütüphaneden çıkarır.
+
+Silme onay ister ve sebebini söyler: o kaydı kullanan projelerin kütüphane
+bağı kopar, parça numaraları düşer, geri alınamaz.
+
+### Stok numaraları
+
+Girilmiş bütün EHSİM stok numaraları — **yerleşik kayıtlarınkiler dahil**.
+Yöneticinin düzeltmesi gereken numara çoğunlukla orada olur, çünkü üstyazım
+katmanı yerleşikleri de kapsıyor. Her satır düzenlenebilir; kim girdi ve ne
+zaman girdiği yanında yazar.
+
+### Kilitler
+
+Kilitli projeler, kilidi tutan kişi, ne zaman alındığı ve canlılık durumu.
+**Ölü kilitler soluk gösterilir ve ayrı rozet taşır** — ölü kilit zaten kimseyi
+engellemez, sunucu onu yok sayar; ama yönetici "burada bir sorun var mı" diye
+bakarken canlı olanla karıştırmamalı.
+
+Canlı bir kilidi devralmak onay ister: o kişi kaydedemez hale gelir ve
+ekranında uyarı görür.
+
+### Denetim izi
+
+Ham JSON değil, **okunabilir cümle**:
+
+> `ayse` · Stok numarası değiştirildi: EH-1207 → EH-3310
+> `yonetici` · Kayıt DOĞRULANDI
+> `ayse` · Micro-D 21 Pin Özel kütüphaneye eklendi (dogrulanmamis)
+
+Ham veriyi göstermek "kayıt var" demektir, "ne olduğunu anlıyorum" demek
+değildir.
+
+### Düzeltme: değişmeyen değer ize yazılmıyor
+
+Aynı stok numarasını ikinci kez yazmak `EH-1207 → EH-1207` gibi bir denetim
+satırı üretiyordu. Değişiklik olmayan kayıt gürültüdür ve gerçek değişiklikleri
+bulmayı zorlaştırır.
+
+Yazmanın kendisi de atlanıyor: `giren_uid` ve giriş damgasını tazelemek, ilk
+girenin 15 dakikalık düzeltme süresini sessizce yeniden başlatırdı — kural o
+kişinin **ilk** girişine dayanıyor.
+
+### Menü
+
+**Yönetim…** öğesi Kütüphane menüsünde ve yalnızca yöneticide görünür. Bu bir
+güvenlik önlemi değil — sunucu her işlemde yetkiyi yeniden sorar — gereksiz
+düğme göstermeme nezaketidir.
+
+### Testler
+
+`tests/sunucu-test.js` 34 → 35. Ayrıca ekran gerçek tarayıcıda, gerçek veriyle
+uçtan uca doğrulandı: ekran açılıyor, dört özet kartı doluyor, kuyrukta iki
+bekleyen kayıt görünüyor, doğrulama sonrası kuyruk bire düşüyor, yönetici stok
+numarasını düzeltebiliyor, kilit listesi canlı rozetiyle çıkıyor, denetim izi
+okunabilir cümlelere dönüşüyor — ve normal kullanıcıda menü gizli, denetim
+izine erişim reddediliyor.
+
+`sunucu/veritabani.js` `projeListe` artık kilidin alınma zamanını da veriyor;
+yönetici ölü kilidin ne zaman koptuğunu görebilmeli.
+
+---
+
 ## [2.17.1] - 2026-08-27 — LDAP kimliği ve kilitlerin görünür olması
 
 v2.17.0'ın yetki kurallarında bir hata vardı ve kilitler yeterince görünmüyordu.

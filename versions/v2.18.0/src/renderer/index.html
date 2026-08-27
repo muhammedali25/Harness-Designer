@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<title>Harness Designer</title>
+<link rel="stylesheet" href="styles/theme.css" />
+<link rel="stylesheet" href="styles/app.css" />
+<!-- styles/shell.css: menü çubuğu + kütüphane yöneticisi. app.css'ten SONRA
+     gelmelidir — .lib-row gibi ortak sınıfları app.css tanımlar, bu dosya
+     yalnızca üstüne ekleme yapar (seçim vurgusu, sembol kabı). -->
+<link rel="stylesheet" href="styles/shell.css" />
+<!-- styles/diff.css: revizyon karşılaştırma kipi. app.css ve shell.css'ten SONRA —
+     .modal-*, .drc-*, .tbtn gibi ortak sınıfları onlar tanımlar; bu dosya yalnız
+     kip içi kaydırma, eski/yeni renk ayrımı ve "tezgâh" rozeti için ekleme yapar. -->
+<link rel="stylesheet" href="styles/diff.css" />
+<!-- styles/tabs.css: sekme çubuğunun yerine geçen açılır sayfa menüsü.
+     shell.css'ten SONRA — .mb-btn ve .dropdown-item'ı o tanımlar, bu dosya
+     yalnızca sayfa menüsüne özgü olanı (etkin sayfa işareti, "buradasınız"
+     düğmesi) üstüne ekler. -->
+<link rel="stylesheet" href="styles/tabs.css" />
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
+      <span class="ver" id="brandVer">v2.18.0</span>
+    </div>
+
+    <div class="meta-fields">
+      <!-- Etiketlerin KAYNAK Türkçesi HTML'de duruyor, anahtar yanında:
+           betikler hiç çalışmasa bile ekran boş ya da anahtar dolu değil,
+           v2.13'teki gibi Türkçedir. Tazeleme app.js applyI18nDom(). -->
+      <label data-i18n="ui.shell.meta.projectName">Proje Adı <input id="metaProjectName" type="text" /></label>
+      <label data-i18n="ui.shell.meta.drawingNo">Dok. No <input id="metaDrawingNumber" type="text" /></label>
+    </div>
+
+    <!-- ================= Menü çubuğu =================
+         Eskiden burada tek bir "Dosya" açılır menüsü ve yanında serbest
+         düğmeler vardı; komutların çoğuna yalnızca işletim sistemi menüsünden
+         (Electron) ulaşılabiliyordu ve tarayıcı önizlemesinde hiç
+         ulaşılamıyordu. Komutların kanonik listesi app.js'teki SHORTCUTS
+         dizisi ve app.js bindMenubar() içindeki haritadır; aşağıdaki menüler
+         onlardan beslenir, yeni komut icat etmez.
+
+         ARTIK TEK MENÜ BU: işletim sistemi menüsü (app/src/main.js) komut
+         taşımıyor. Sebebi orada uzun uzun yazılı — özeti: uygulama iç ağda
+         tarayıcıdan da sunulacak (WEB-DAGITIM.md) ve tarayıcıda Electron
+         menüsü yoktur. İki menüden yalnız bu taşınabilir.
+
+         Menü mekanizması YENİ DEĞİLDİR: uygulamanın her yerinde kullanılan
+         .dropdown / data-dd-toggle / .dropdown-menu / .dropdown-item deseni
+         aynen kullanılıyor (app.js initDropdowns). -->
+    <nav class="menubar" id="menubar" role="menubar" aria-label="Uygulama menüsü"
+         data-i18n-aria="ui.shell.menu.aria">
+
+      <!-- ================= Sayfa menüsü (eski sekme çubuğu) =================
+           #tabbar'daki on sekme buraya, tek bir açılır menüye taşındı.
+
+           BEDELİ VE NASIL KARŞILANDIĞI
+             Sekme çubuğu tek tıkla sayfa değiştiriyordu; menü iki tık eder.
+             Karşılığında: (1) düğmenin kendisi ETKİN SAYFANIN adını ve
+             simgesini taşır — sekme çubuğunun tek gerçek üstünlüğü buydu,
+             kaybolmadı; (2) Alt+1…0 kısayolları tek tuşa indirir, yani
+             sekme çubuğundan da hızlıdır; (3) etkin satır listede işaretli.
+
+           SIRA ÖNEMLİDİR: Alt+rakam eşlemesi bu listenin sırasından
+           türetilir (app.js initPageMenu). Buraya eklenen sayfa kısayolunu
+           kendiliğinden alır; satırı taşımak kısayolu da taşır.
+           Kısayol rozetlerini (.dd-key) app.js yazar — elle yazılsaydı
+           liste değiştiğinde sessizce yalan söylerlerdi. -->
+      <div class="dropdown" id="ddPage">
+        <button class="mb-btn mb-page" id="btnPageMenu" data-dd-toggle type="button"
+                role="menuitem" aria-haspopup="true">
+          <!-- Bu ad açılış karesi içindir; app.js updatePageButton() etkin
+               sayfanın adını menü satırından kopyalayıp buraya yazar. -->
+          <span class="pg-name" data-i18n="ui.shell.page.diagram">Blok Şema</span><span class="pg-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="dropdown-menu" id="ddPageMenu" role="menu" aria-label="Sayfalar"
+             data-i18n-aria="ui.shell.menu.pagesAria">
+          <button class="dropdown-item" data-tab="diagram" data-icon="diagram"><span class="pg-name" data-i18n="ui.shell.page.diagram">Blok Şema</span></button>
+          <button class="dropdown-item" data-tab="assembly" data-icon="assembly"><span class="pg-name" data-i18n="ui.shell.page.assembly">Montaj Çizimi</span></button>
+          <button class="dropdown-item" data-tab="wiring" data-icon="wiring"><span class="pg-name" data-i18n="ui.shell.page.wiring">Wiring Diagram</span></button>
+          <button class="dropdown-item" data-tab="faces" data-icon="faces"><span class="pg-name" data-i18n="ui.shell.page.faces">Konektör Yüzleri</span></button>
+          <button class="dropdown-item" data-tab="crimp" data-icon="crimp"><span class="pg-name" data-i18n="ui.shell.page.crimp">Kıvırma Çizelgesi</span></button>
+          <button class="dropdown-item" data-tab="drc" data-icon="warn"><span class="pg-name" data-i18n="ui.shell.page.drc">Kural Denetimi</span></button>
+          <button class="dropdown-item" data-tab="notes" data-icon="notes"><span class="pg-name" data-i18n="ui.shell.page.notes">Montaj Notları</span></button>
+          <button class="dropdown-item" data-tab="bom" data-icon="bom"><span class="pg-name" data-i18n="ui.shell.page.bom">Malzeme Listesi</span></button>
+          <button class="dropdown-item" data-tab="testplan" data-icon="testplan"><span class="pg-name" data-i18n="ui.shell.page.testplan">Test Planı</span></button>
+          <!-- BETA rozeti AYRI bir düğümdür: özellik bir Cirris tezgâhında
+               ölçümle doğrulandığı gün yalnızca bu span silinir, sayfa adı
+               olduğu gibi kalır. Gerekçesi core/cirris.js başlığındadır.
+               Rozet listede de duruyor: kullanıcı sayfayı SEÇERKEN beta
+               olduğunu bilmeli, seçtikten sonra değil. Etkin sayfa rozetliyse
+               menü düğmesinde de görünür (app.js updatePageButton). -->
+          <!-- BETA rozeti ÇEVRİLMEZ: uluslararası bir işaret ve iki dilde de
+               aynı okunuyor; çevirmek onu tanınmaz yapardı. -->
+          <button class="dropdown-item" data-tab="cirris" data-icon="bolt"><span class="pg-name" data-i18n="ui.shell.page.cirris">Cirris Test</span><span class="beta-badge">BETA</span></button>
+        </div>
+      </div>
+
+      <div class="dropdown" id="ddFile">
+        <button class="mb-btn" data-dd-toggle type="button" role="menuitem" aria-haspopup="true"
+                data-i18n="ui.shell.menu.file">Dosya</button>
+        <div class="dropdown-menu" id="ddFileMenu" role="menu">
+          <!-- Kısayol rozetleri (.dd-key) ÇEVRİLMEZ: klavyede "Ctrl" yazıyor.
+               data-i18n yalnız satırın İLK metin düğümünü değiştirir, rozet ve
+               simge kardeş düğüm olarak yerinde kalır (app.js applyI18nDom). -->
+          <button class="dropdown-item" id="btnNew" data-icon="newFile" data-i18n="ui.shell.mn.new">Yeni Proje<span class="dd-key">Ctrl+N</span></button>
+          <button class="dropdown-item" id="btnOpen" data-icon="open" data-i18n="ui.shell.mn.open">Aç…<span class="dd-key">Ctrl+O</span></button>
+          <!-- Revizyon karşılaştırma "Aç…"ın ikizidir: diskten ikinci bir proje
+               DOSYASI okur, ama açmak yerine karşılaştırmak için. Bu yüzden
+               Dosya menüsünde ve Aç…'ın hemen altında. Düzen menüsü projeyi
+               DEĞİŞTİREN komutlar içindir; karşılaştırma hiçbir şeyi değiştirmez. -->
+          <button class="dropdown-item" id="mnDiffProject" data-icon="file" data-i18n="ui.shell.mn.diffProject">Revizyon Karşılaştır…</button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" id="btnSave" data-icon="save" data-i18n="ui.shell.mn.save">Kaydet<span class="dd-key">Ctrl+S</span></button>
+          <button class="dropdown-item" id="btnSaveAs" data-icon="saveAs" data-i18n="ui.shell.mn.saveAs">Farklı Kaydet…<span class="dd-key">Ctrl+Shift+S</span></button>
+          <div class="dropdown-sep"></div>
+          <!-- ================= Son Açılanlar =================
+               Satırları app.js renderRecentMenu() üretir; kaynak liste
+               localStorage'dadır (neden orada olduğu core/autosave.js
+               başlığında). HTML'e sabit satır yazılmaz: sayısı 0-10 arasında
+               değişir ve her açılışta farklıdır.
+               TARAYICI KİPİ: tarayıcı bir dosya YOLUNU yeniden açamaz, o
+               yüzden orada liste yerine tek bir kilitli açıklama satırı
+               gösterilir. Sahte bir liste göstermek, tıklandığında hiçbir şey
+               yapmayan satırlar demek olurdu. -->
+          <div class="dropdown-head" data-i18n="ui.shell.mn.recentHead">Son Açılanlar</div>
+          <div id="recentList" class="recent-list"></div>
+          <button class="dropdown-item recent-clear" id="btnClearRecent" data-i18n="ui.shell.mn.clearRecent">Listeyi Temizle</button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" id="mnAntet" data-icon="header" data-i18n="ui.shell.mn.antet">Antet / Başlık Bloğu…</button>
+          <button class="dropdown-item" id="mnExportPdf" data-icon="pdf" data-i18n="ui.shell.mn.exportPdf">PDF Dışa Aktar…<span class="dd-key">Ctrl+E</span></button>
+        </div>
+      </div>
+
+      <div class="dropdown" id="ddEdit">
+        <button class="mb-btn" data-dd-toggle type="button" role="menuitem" aria-haspopup="true"
+                data-i18n="ui.shell.menu.edit">Düzen</button>
+        <div class="dropdown-menu" id="ddEditMenu" role="menu">
+          <button class="dropdown-item" id="mnUndo" data-icon="undo" data-i18n="ui.shell.mn.undo">Geri Al<span class="dd-key">Ctrl+Z</span></button>
+          <button class="dropdown-item" id="mnRedo" data-icon="redo" data-i18n="ui.shell.mn.redo">Yinele<span class="dd-key">Ctrl+Y</span></button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" id="mnSelectAll" data-icon="pins" data-i18n="ui.shell.mn.selectAll">Tümünü Seç<span class="dd-key">Ctrl+A</span></button>
+          <button class="dropdown-item" id="mnDelete" data-icon="trash" data-i18n="ui.shell.mn.delete">Seçili Öğeyi Sil<span class="dd-key">Delete</span></button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" id="mnFind" data-icon="search" data-i18n="ui.shell.mn.find">Ara…<span class="dd-key">Ctrl+F</span></button>
+          <button class="dropdown-item" id="mnAutoLayout" data-icon="grid" data-i18n="ui.shell.mn.autoLayout">Otomatik Yerleşim<span class="dd-key">Ctrl+L</span></button>
+        </div>
+      </div>
+
+      <!-- Kimlik "ddViewTop": alt bardaki görünüm paneli #ddView / #ddViewMenu
+           kimliklerini kullanıyor, ikisi karışmasın. -->
+      <div class="dropdown" id="ddViewTop">
+        <button class="mb-btn" data-dd-toggle type="button" role="menuitem" aria-haspopup="true"
+                data-i18n="ui.shell.menu.view">Görünüm</button>
+        <div class="dropdown-menu" id="ddViewBarMenu" role="menu">
+          <button class="dropdown-item" id="mnFit" data-icon="fit" data-i18n="ui.shell.mn.fit">Ekrana Sığdır<span class="dd-key">Ctrl+0</span></button>
+          <button class="dropdown-item" id="mnZoomIn" data-icon="zoomIn" data-i18n="ui.shell.mn.zoomIn">Yakınlaştır<span class="dd-key">+</span></button>
+          <button class="dropdown-item" id="mnZoomOut" data-icon="zoomOut" data-i18n="ui.shell.mn.zoomOut">Uzaklaştır<span class="dd-key">−</span></button>
+          <div class="dropdown-sep"></div>
+          <!-- Görünüm anahtarlarının KANONİK yeri alt bardaki panel; burada
+               yalnızca ona giden bir kapı var. İki ayrı yerde iki ayrı liste
+               tutmak, biri güncellendiğinde ötekini bayat bırakırdı. -->
+          <button class="dropdown-item" id="mnViewOpts" data-icon="eye" data-i18n="ui.shell.mn.viewOpts">Görünüm Anahtarları…</button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" id="mnTheme" data-icon="moon" data-i18n="ui.shell.mn.theme">Açık / Koyu Tema<span class="dd-key">Ctrl+Shift+D</span></button>
+
+          <!-- ================= ARAYÜZ DİLİ =================
+               NEDEN GÖRÜNÜM MENÜSÜNDE: arayüz dili KİŞİSEL bir ekran
+               tercihidir — bu makinede saklanır (localStorage), projeye
+               yazılmaz, revizyonla gitmez. Bu menüde zaten aynı cinsten bir
+               ayar var: açık/koyu tema. İkisi de "ekran bende nasıl görünsün"
+               sorusunun cevabı.
+               REDDEDİLEN YER — Dosya menüsü: orası PROJEYE dokunan komutların
+               yeri; dil oraya konsaydı kullanıcı arayüz dilini değiştirmenin
+               belgeyi de değiştirdiğini sanırdı. Tam da kaçınılmak istenen
+               karışıklık bu.
+               BELGE DİLİ BURADA DEĞİL: o proje verisidir ve antet kipinde
+               durur (belgenin kimlik alanlarının yanında). Aşağıdaki yardım
+               satırı ikisinin farkını tek cümlede söylüyor; metin
+               core/i18n.js'ten geliyor (lang.ui.help), burada yeniden
+               yazılmadı — aynı cümlenin iki kopyası biri düzeltilince
+               ötekini bayat bırakırdı.
+               Satırları app.js buildUiLangMenu() üretir: dil listesi
+               HI18n.LANGS'tir, HTML'e sabitlenirse üçüncü bir dil eklendiği
+               gün burada görünmez. -->
+          <div class="dropdown-sep"></div>
+          <div class="dropdown-head" data-i18n="lang.ui">Arayüz Dili</div>
+          <div id="uiLangList" class="lang-list"></div>
+          <div class="dropdown-note" data-i18n="lang.ui.help">Yalnızca ekranı etkiler. Bu makinede saklanır, projeyle taşınmaz.</div>
+        </div>
+      </div>
+
+      <div class="dropdown" id="ddLibrary">
+        <button class="mb-btn" data-dd-toggle type="button" role="menuitem" aria-haspopup="true"
+                data-i18n="ui.shell.menu.library">Kütüphane</button>
+        <div class="dropdown-menu" id="ddLibraryMenu" role="menu">
+          <button class="dropdown-item" id="btnLibraryManager" data-icon="library" data-i18n="ui.shell.mn.libManager">Kütüphane Yöneticisi…</button>
+          <!-- Yalnızca yöneticide görünür; app.js açılışta sunucudan gelen
+               role göre gösterir. Sunucu kipi yoksa hiç görünmez. -->
+          <button class="dropdown-item" id="btnYonetim" data-icon="shield" data-i18n="ui.shell.mn.yonetim" style="display:none">Yönetim…</button>
+          <div class="dropdown-sep"></div>
+          <!-- Doğrudan sekmeye açan kısa yollar: kullanıcı "kablo eklemek"
+               istediğinde önce yöneticiyi açıp sonra sekme aramak zorunda
+               kalmasın. Hepsi aynı pencereyi açar, yalnızca sekme farklı. -->
+          <!-- Anahtarlar ui.lib.* — sözlükleri ui/library.js'te. Bu satırlar
+               o pencerenin sekmelerini açıyor; sekme adının iki ayrı sözlükte
+               iki kopyası olsaydı menü ile pencere ayrı şeyler yazabilirdi. -->
+          <button class="dropdown-item" id="mnLibConnectors" data-dd-lib="connectors" data-i18n="ui.lib.tab.connectors">Konektörler</button>
+          <button class="dropdown-item" id="mnLibTerminals" data-dd-lib="terminals" data-i18n="ui.lib.tab.terminals">Terminaller</button>
+          <button class="dropdown-item" id="mnLibCables" data-dd-lib="cables" data-i18n="ui.lib.tab.cables">Kablolar</button>
+          <button class="dropdown-item" id="mnLibContacts" data-dd-lib="contacts" data-i18n="ui.lib.tab.contacts">Kontaklar / Pinler</button>
+          <button class="dropdown-item" id="mnLibBackshells" data-dd-lib="backshells" data-i18n="ui.lib.tab.backshells">Backshell / Buşon</button>
+          <button class="dropdown-item" id="mnLibInserts" data-dd-lib="inserts" data-i18n="ui.lib.tab.inserts">Insert Düzenleri</button>
+          <button class="dropdown-item" id="mnLibWirespec" data-dd-lib="wirespec" data-i18n="ui.lib.tab.wirespec">Tel Şartnamesi</button>
+          <button class="dropdown-item" id="mnLibCrimp" data-dd-lib="crimp" data-i18n="ui.lib.tab.crimp">Kıvırma Değerleri</button>
+        </div>
+      </div>
+
+      <div class="dropdown" id="ddHelp">
+        <button class="mb-btn" data-dd-toggle type="button" role="menuitem" aria-haspopup="true"
+                data-i18n="ui.shell.menu.help">Yardım</button>
+        <div class="dropdown-menu" id="ddHelpMenu" role="menu">
+          <button class="dropdown-item" id="btnHelp" data-icon="help" data-i18n="ui.shell.mn.help">Klavye Kısayolları<span class="dd-key">F1</span></button>
+          <button class="dropdown-item" id="mnAbout" data-icon="id" data-i18n="ui.shell.mn.about">Hakkında</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- ARAYÜZ KARARI: menüye taşınan iki komut üst çubukta AYRICA düğme
+         olarak kalıyor.
+           PDF Dışa Aktar — belgeyi üreten birincil eylem; kullanıcının en sık
+             bastığı düğme. Menünün içine gömmek her dışa aktarmayı iki tıka
+             çıkarır ve birincil eylemi görünmez yapar: bu bir geri adım olur.
+           Antet — PDF kapısı zorunlu antet alanları boşken belgeyi
+             ÜRETMEZ (bkz. dışa aktarma kapısı, core/exportgate).
+             Yani "Antet" ile "PDF Dışa Aktar"
+             aynı işin iki adımıdır; birini görünür bırakıp ötekini menüye
+             saklamak, kullanıcıyı engelle karşılaştıktan sonra menü aramaya
+             iter. İkisi yan yana durur.
+         Tema düğmesi de kalıyor: durum GÖSTEREN bir düğme (güneş/ay simgesi
+         hangi temada olduğunuzu söyler), menü satırı bunu yapamaz. -->
+    <div class="topbar-actions">
+      <button id="btnAntet" class="btn" data-icon="header" title="Antet / başlık bloğu bilgileri"
+              data-i18n="ui.shell.btn.antet" data-i18n-title="ui.shell.btn.antetTitle">Antet</button>
+      <button id="btnExportPdf" class="btn primary" data-icon="pdf" title="PDF dışa aktar (Ctrl+E)"
+              data-i18n="ui.shell.btn.exportPdf" data-i18n-title="ui.shell.btn.exportPdfTitle">PDF Dışa Aktar</button>
+      <!-- Tema düğmesinin başlığını app.js updateThemeButton() yazar (hangi
+           yöne geçileceği duruma bağlı); buradaki title yalnızca ilk kare. -->
+      <button id="btnTheme" class="btn icon" data-icon="moon" title="Açık / koyu tema (Ctrl+Shift+D)"
+              data-i18n-title="ui.shell.btn.themeTitle"></button>
+    </div>
+  </header>
+
+  <!-- Sekme çubuğu (#tabbar) KALDIRILDI — yerine menü çubuğundaki #ddPage
+       açılır sayfa menüsü geçti. Gerekçe ve bedelinin nasıl karşılandığı
+       orada, listenin kendisiyle birlikte yazılı. #tabIndicator da onunla
+       birlikte gitti: ölçülecek sekme kalmadı. -->
+
+  <main id="content">
+
+    <!-- ================= Blok şema ================= -->
+    <section id="tab-diagram" class="tab-panel active">
+      <!-- Sade araç çubuğu: eklenebilecek her şey tek "Ekle" menüsünde toplandı
+           (eskiden 5 ayrı düğme), ızgara ve yapıştırma alt bardaki Görünüm
+           paneline taşındı, kütüphane ve yardım Dosya menüsüne girdi. Aynı
+           komutlar kanvasa sağ tıklayarak da açılır. -->
+      <div class="toolbar">
+        <div class="dropdown" id="ddAdd">
+          <button class="tbtn" data-dd-toggle data-icon="connector" data-i18n="ui.shell.tb.add">Ekle</button>
+          <div class="dropdown-menu scroll" id="ddAddMenu"></div>
+        </div>
+
+        <!-- Otomatik yerleşim: dağılmış kutuları katmanlı bir düzene sokar.
+             Sonuç kilitli değildir; tek Ctrl+Z ile geri alınır ve öğeler
+             sonrasında yine elle taşınabilir. Aynı komut sağ tık menüsünde. -->
+        <button id="btnAutoLayout" class="tbtn" data-icon="grid"
+          data-i18n="ui.shell.mn.autoLayout" data-i18n-title="ui.shell.tb.autoLayoutTitle"
+          title="Otomatik yerleşim (Ctrl+L) — konektör, terminal, demet noktası ve elemanları düzene sokar. Ctrl+Z ile geri alınır.">Otomatik Yerleşim</button>
+
+        <div class="tbtn-group">
+          <button id="btnUndo" class="tbtn icon" title="Geri al (Ctrl+Z)" data-icon="undo"
+                  data-i18n-title="ui.shell.tb.undoTitle"></button>
+          <button id="btnRedo" class="tbtn icon" title="Yinele (Ctrl+Y)" data-icon="redo"
+                  data-i18n-title="ui.shell.tb.redoTitle"></button>
+        </div>
+
+        <span class="spacer"></span>
+        <button id="btnCancelWire" class="tbtn warn" style="display:none" data-i18n="ui.shell.tb.cancelWire">Kablo çizimini iptal et (Esc)</button>
+        <span class="hint" id="diagramHint" data-i18n="ui.shell.hint.diagram">Kanvasa sağ tıklayarak ekleyin ve düzenleyin · kablo için bir pine, sonra hedef pine tıklayın · arama Ctrl+F.</span>
+      </div>
+
+      <!-- Proje birbirine bağlı olmayan demetlere ayrıldığında görünen şerit.
+           İçeriği app.js içindeki refreshSplitAlert() doldurur; kaynak veri
+           HDrcUi.splitSummary(). Kullanıcı Kural Denetimi sekmesine hiç
+           girmeden de kopukluğu görsün diye burada duruyor. -->
+      <div id="diagramAlert" style="display:none; padding: 0 12px;"></div>
+
+      <div class="diagram-body">
+        <div id="canvasWrap">
+          <svg id="canvasSvg"></svg>
+
+          <!-- Arama katmanı: Ctrl+F ile veya araç çubuğundaki "Ara" düğmesiyle
+               açılır, Esc ile kapanır. İçeriği app.js doldurur; arama mantığı
+               HDiagram.searchProject() içinde (DOM'suz). -->
+          <div id="searchLayer" class="search-layer" style="display:none">
+            <div class="search-head">
+              <span class="search-icon" data-icon="search"></span>
+              <!-- "Ctrl+F" tuş adıdır, çevrilmez; başlığı çevrilir. -->
+              <span class="search-key" title="Aramayı Ctrl+F ile açarsınız"
+                    data-i18n-title="ui.shell.search.keyTitle">Ctrl+F</span>
+              <input id="searchInput" type="text" placeholder="Ref Des, sinyal, net, parça no, kablo tipi…"
+                     data-i18n-ph="ui.shell.search.ph" autocomplete="off" />
+              <span id="searchCount" class="search-count"></span>
+              <button id="btnSearchClose" class="search-close" title="Aramayı kapat (Esc)" type="button"
+                      data-i18n-title="ui.shell.search.close">✕</button>
+            </div>
+            <div id="searchResults" class="search-results"></div>
+          </div>
+
+          <!-- Görünüm anahtarları çubuğu: en sık çevrilen anahtarlar kanvasın
+               sağ alt köşesinde, tek tıkla erişilebilen ikon düğmeleridir.
+               Anahtar düğmelerini app.js buildViewBar() HDiagram.VIEW_BAR
+               listesinden üretir; çubuğa sığmayanlar (Izgara, Yapıştır,
+               Ölçüler, Pin Numaraları, Netleri Vurgula, Eleman ID'leri)
+               sondaki taşma düğmesiyle açılan alt bardaki "Görünüm" panelinde
+               kalır — hiçbir anahtar erişilemez olmaz. "Ekrana Sığdır" statiktir,
+               çünkü app.js açılışta #btnZoomFit'i doğrudan bağlıyor. -->
+          <div class="view-bar" id="viewBar" role="toolbar" aria-label="Blok şema görünüm anahtarları"
+               data-i18n-aria="ui.shell.vb.aria">
+            <button id="btnZoomFit" class="vb-btn" type="button" data-icon="fit" aria-label="Ekrana Sığdır"
+                    data-i18n-aria="ui.shell.mn.fit">
+              <span class="vb-tip" data-i18n="ui.shell.mn.fit">Ekrana Sığdır<kbd>Ctrl+0</kbd></span>
+            </button>
+            <span class="vb-sep"></span>
+          </div>
+
+          <div class="canvas-hud">
+            <button id="btnZoomOut" title="Uzaklaştır" data-icon="zoomOut"
+                    data-i18n-title="ui.shell.mn.zoomOut"></button>
+            <span id="zoomLabel">100%</span>
+            <button id="btnZoomIn" title="Yakınlaştır" data-icon="zoomIn"
+                    data-i18n-title="ui.shell.mn.zoomIn"></button>
+          </div>
+        </div>
+        <aside id="inspector"></aside>
+      </div>
+    </section>
+
+    <!-- ================= Montaj çizimi ================= -->
+    <section id="tab-assembly" class="tab-panel">
+      <div class="toolbar">
+        <span class="hint" data-i18n="ui.shell.hint.assembly">Bu teknik çizim, Blok Şema sayfasındaki konektör / kablo verisinden otomatik üretilir ve PDF'in 1. sayfası olarak basılır.</span>
+      </div>
+      <div class="panel-scroll" id="assemblyPanel"></div>
+    </section>
+
+    <!-- ================= Wiring diagram ================= -->
+    <section id="tab-wiring" class="tab-panel">
+      <div class="toolbar">
+        <span class="hint" data-i18n="ui.shell.hint.wiring">Elektriksel bağlantı şeması; hatlar gerçek kablo renginde çizilir ve bağlantılardan otomatik üretilir.</span>
+      </div>
+      <div class="panel-scroll" id="wiringPanel"></div>
+    </section>
+
+    <!-- ================= Konektör yüzleri ================= -->
+    <section id="tab-faces" class="tab-panel">
+      <div class="toolbar">
+        <span class="hint" data-i18n="ui.shell.hint.faces">Her konektörün kavite yerleşimi, pin numaraları ve doluluk durumu. Bir kaviteye tıklayarak o konektörü düzenleyebilirsiniz.</span>
+      </div>
+      <div class="panel-scroll" id="facesPanel"></div>
+    </section>
+
+    <!-- ================= Kıvırma çizelgesi ================= -->
+    <section id="tab-crimp" class="tab-panel">
+      <div class="toolbar">
+        <span class="hint" data-i18n="ui.shell.hint.crimp">Her kıvrılacak uç için kontak, alet, pozisyoner, soyma boyu ve kabul kriteri. Üretim sahasına verilecek çizelge.</span>
+      </div>
+      <div class="panel-scroll" id="crimpPanel"></div>
+    </section>
+
+    <!-- ================= Tasarım kural denetimi ================= -->
+    <section id="tab-drc" class="tab-panel">
+      <div class="toolbar">
+        <span class="hint" data-i18n="ui.shell.hint.drc">Tasarımı elektriksel, kontak, akım, ekran ve topoloji kurallarına göre denetler. Bulgular kaynağına tıklanarak düzeltilebilir.</span>
+      </div>
+      <div class="panel-scroll" id="drcPanel"></div>
+    </section>
+
+    <section id="tab-notes" class="tab-panel"><div class="panel-scroll" id="notesPanel"></div></section>
+    <section id="tab-bom" class="tab-panel"><div class="panel-scroll" id="bomPanel"></div></section>
+    <section id="tab-testplan" class="tab-panel"><div class="panel-scroll" id="testplanPanel"></div></section>
+    <section id="tab-cirris" class="tab-panel"><div class="panel-scroll" id="cirrisPanel"></div></section>
+
+  </main>
+
+  <footer id="statusbar">
+    <span id="statusText" data-i18n="ui.shell.status.ready">Hazır.</span>
+    <!-- #dirtyText ve #autosaveText'i app.js sürekli yeniden yazar; buradaki
+         data-i18n yalnızca ilk kare içindir (betikten önceki an). -->
+    <span class="status-pill"><span class="status-dot" id="dirtyDot"></span><span id="dirtyText" data-i18n="ui.shell.dirty.saved">Kaydedildi</span></span>
+    <!-- Otomatik kayıt göstergesi. GÖRÜNMEYEN KORUMA GÜVEN VERMEZ: kullanıcı
+         korumanın çalıştığını göremezse ya ona güvenmez ve gereksiz yere
+         sürekli Ctrl+S'e basar, ya da yanlışlıkla güvenir. Burası her yazmadan
+         sonra saatiyle güncellenir; yazma başarısız olduğunda (disk/kota) bunu
+         da açıkça söyler. İçeriği app.js updateAutosavePill() doldurur. -->
+    <span class="status-pill" id="autosavePill" title="Otomatik kurtarma kaydı — kendi proje dosyanızın üzerine yazılmaz."
+          data-i18n-title="ui.shell.autosave.title">
+      <span class="status-dot autosave-dot" id="autosaveDot"></span><span id="autosaveText" data-i18n="ui.shell.autosave.none">Oto. kayıt: —</span>
+    </span>
+    <span id="statsText"></span>
+    <!-- Blok şema görünüm anahtarları TEK bir düğmenin altında toplanır: alt bar
+         kalabalıklaşmasın. Panelin içeriğini app.js, HDiagram.VIEW_OPTIONS
+         listesinden üretir; durum localStorage'da saklanır (proje verisi değil). -->
+    <div class="dropdown dropup" id="ddView">
+      <button class="vt-btn" data-dd-toggle data-icon="eye" title="Blok şema görünüm anahtarları"
+              data-i18n="ui.shell.view.btn" data-i18n-title="ui.shell.view.btnTitle">
+        Görünüm<span class="vt-count" id="viewCount"></span>
+      </button>
+      <div class="dropdown-menu" id="ddViewMenu"></div>
+    </div>
+  </footer>
+
+  <!-- ================= Kütüphane yöneticisi =================
+       Eskiden burada YALNIZCA konektör kütüphanesi vardı (tek liste + tek
+       form). Artık sekmeli: konektör, terminal, kablo, kontak, backshell ve
+       üç salt okunur referans tablosu. Kabuk burada duruyor, içeriğin tamamını
+       ui/library.js üretir — sekme sayısı ve alanları kategoriye göre
+       değiştiği için HTML'e yazmak sekme başına ayrı bir form bloğu demekti.
+       Gerekçeler ui/library.js başlığında. -->
+
+  <!-- Yönetici ekranı. Menü öğesi yalnızca yöneticide görünür; asıl kapı
+       sunucudadır ve her işlem orada yeniden sorgulanır. -->
+  <div id="yonOverlay" class="modal-overlay" style="display:none">
+    <div class="modal-box modal-box-wide yon-panel">
+      <div class="yon-bas">
+        <h2 data-i18n="ui.yon.title">Yönetim</h2>
+        <div class="yon-bas-eylem">
+          <button id="btnYonYenile" class="mini-btn" type="button" data-i18n="ui.yon.yenile">⟳ Yenile</button>
+          <button id="btnYonKapat" class="mini-btn" type="button" data-i18n="ui.yon.kapat">Kapat</button>
+        </div>
+      </div>
+      <div class="yon-ozet" id="yonOzet"></div>
+      <div class="yon-tabs" id="yonTabs" role="tablist"></div>
+      <div class="yon-body" id="yonBody"></div>
+    </div>
+  </div>
+  <div id="libOverlay" class="modal-overlay" style="display:none">
+    <div class="modal-box modal-box-wide lib-manager">
+      <h2 data-i18n="ui.lib.title">Kütüphane Yöneticisi</h2>
+
+      <div class="lib-tabs" id="libTabs" role="tablist"></div>
+      <div class="lib-readonly-note" id="libNote" style="display:none"></div>
+
+      <div class="lib-toolbar">
+        <input id="libSearch" type="search" placeholder="Ad, üretici, parça numarası ara…"
+               data-i18n-ph="ui.lib.searchPh" autocomplete="off" />
+        <span class="lib-count" id="libCount"></span>
+        <button id="btnLibNew" class="mini-btn" type="button" data-i18n="ui.lib.newPart">＋ Yeni Bileşen</button>
+      </div>
+
+      <div class="lib-body">
+        <div id="libList" class="lib-list"></div>
+        <div id="libDetail" class="lib-detail"></div>
+      </div>
+
+      <div id="libForm" class="lib-form" style="display:none"></div>
+
+      <div class="modal-actions">
+        <button id="btnLibClose" data-i18n="ui.shell.btn.close">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= Antet modalı ================= -->
+  <div id="antetModalOverlay" class="modal-overlay" style="display:none">
+    <div class="modal-box">
+      <h2 data-i18n="ui.shell.antet.title">Antet / Başlık Bloğu Bilgileri</h2>
+
+      <div class="modal-section-title" data-i18n="ui.shell.antet.secDoc">Belge Bilgileri</div>
+      <div class="modal-grid">
+        <!-- İki sütunlu ızgara: Parça No ile EHSİM Parça No aynı satırda yan yana dursun -->
+        <label data-i18n="ui.shell.antet.description">Tanım <input id="metaDescription" type="text" /></label>
+        <label data-i18n="ui.shell.meta.drawingNo">Dok. No <input id="metaDrawingNumber2" type="text" /></label>
+        <label data-i18n="ui.shell.antet.partNo">Parça No <input id="metaPartNumber" type="text" /></label>
+        <label data-i18n="ui.shell.antet.ehsimPartNo">EHSİM Parça No <input id="metaEhsimPartNumber" type="text" placeholder="EHSİM iç parça numarası" data-i18n-ph="ui.shell.antet.ehsimPartNoPh" /></label>
+        <label data-i18n="ui.shell.antet.revNo">Rev. No <input id="metaRevision2" type="text" /></label>
+        <label data-i18n="ui.shell.antet.date">Tarih <input id="metaDate2" type="date" /></label>
+        <label data-i18n="ui.shell.antet.platform">Platform <input id="metaPlatform" type="text" /></label>
+        <label data-i18n="ui.shell.antet.sheetSize">Syf. Boyutu <input id="metaSheetSize" type="text" placeholder="ör. A3" data-i18n-ph="ui.shell.antet.sheetSizePh" /></label>
+        <label data-i18n="ui.shell.antet.scale">Ölçek <input id="metaScale" type="text" placeholder="ör. YOK" data-i18n-ph="ui.shell.antet.scalePh" /></label>
+        <label data-i18n="ui.shell.antet.cageCode">CAGE Kodu <input id="metaCageCode" type="text" /></label>
+        <label data-i18n="ui.shell.antet.classification">Gizlilik Derecesi <input id="metaClassification" type="text" /></label>
+
+        <!-- ================= BELGE DİLİ =================
+             NEDEN BURADA: belge dili PROJE VERİSİDİR (state.meta.docLang),
+             dosyayla birlikte kaydedilir ve revizyonla gider. Antet, belgenin
+             KİMLİK alanlarının yeridir — parça no, CAGE kodu, gizlilik
+             derecesi — ve belgenin hangi dilde basılacağı da o kimliğin bir
+             parçasıdır. Değiştirmek projeyi KİRLETİR (app.js bindDocLang →
+             onEdit), çünkü kaydedilmesi gereken bir değişikliktir.
+             ARAYÜZ DİLİ BURADA DEĞİL: o kişisel tercihtir ve Görünüm
+             menüsündedir. Aşağıdaki yardım satırı farkı söylüyor; metin
+             core/i18n.js'ten geliyor (lang.doc.help).
+             Seçenekleri app.js refreshDocLangSelect() üretir (HI18n.LANGS). -->
+        <label class="meta-lang" data-i18n="lang.doc">Belge Dili <select id="metaDocLang"></select></label>
+        <div class="meta-lang-help" data-i18n="lang.doc.help">PDF ve çıktı belgelerinin dili. Projeyle birlikte kaydedilir.</div>
+        <!-- Formboard 1:1 olduğu için onlarca yaprak eder; gözden geçirme
+             çıktısını boğmasın diye varsayılanı kapalıdır, tezgâha inerken
+             açılır. -->
+        <label class="meta-check" title="1:1 üretim şablonu yaprakları PDF'e eklenir. Gerçek ölçekli olduğu için belge onlarca yaprak uzar; imalata inerken açın."
+               data-i18n="ui.shell.antet.formboard" data-i18n-title="ui.shell.antet.formboardTitle">
+          <input id="metaIncludeFormboard" type="checkbox" /> Formboard (1:1 üretim şablonu) yapraklarını PDF'e ekle
+        </label>
+        <label data-i18n="ui.shell.antet.lengthTolerance">Uzunluk Toleransı <input id="metaLengthTolerance" type="text" placeholder="ör. ±10" data-i18n-ph="ui.shell.antet.lengthTolerancePh" /></label>
+      </div>
+
+      <div class="modal-section-title" data-i18n="ui.shell.antet.secApproval">Onay Blokları (Ad Soyad)</div>
+      <div class="modal-grid modal-grid-3">
+        <!-- KUTULARIN İÇİ ÇEVRİLMEZ: ad soyad kullanıcı verisidir. Çevrilen
+             yalnızca hangi kutunun ne olduğunu söyleyen etiket. -->
+        <label data-i18n="ui.shell.antet.drawnBy">Çizen (Tasarım) <input id="metaDrawnBy" type="text" /></label>
+        <label data-i18n="ui.shell.antet.designerName">Tasarım <input id="metaDesignerName" type="text" /></label>
+        <label data-i18n="ui.shell.antet.groupLeader">Grup Lideri (Kontrol) <input id="metaGroupLeader" type="text" /></label>
+        <label data-i18n="ui.shell.antet.configuration">Konfigürasyon (Kontrol) <input id="metaConfiguration" type="text" /></label>
+        <label data-i18n="ui.shell.antet.quality">Kalite (Kontrol) <input id="metaQuality" type="text" /></label>
+        <label data-i18n="ui.shell.antet.projectManager">Proje Yöneticisi (Onay) <input id="metaProjectManager" type="text" /></label>
+      </div>
+
+      <div class="modal-section-title" data-i18n="ui.shell.antet.secRev">Revizyon Geçmişi</div>
+      <div id="revisionEditor"></div>
+      <button id="btnAddRevision" class="mini-btn" data-i18n="ui.shell.antet.addRev">＋ Revizyon Satırı Ekle</button>
+
+      <div class="modal-section-title" data-i18n="ui.shell.antet.secNotes">İmalat Notları (Çizim Üzerinde Görünür)</div>
+      <div id="mfgNotesEditor"></div>
+      <button id="btnAddMfgNote" class="mini-btn" data-i18n="ui.shell.antet.addNote">＋ Not Ekle</button>
+
+      <div class="modal-actions">
+        <button id="btnAntetClose" data-i18n="ui.shell.btn.close">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastHost"></div>
+</div>
+
+<script src="core/version.js"></script>
+<!-- core/i18n.js: dil altyapısı. EN ÖNDE gelmeli — core/schema.js, core/drc.js ve
+     pdf-template.js yüklenirken kendi sözlüklerini HI18n.register() ile
+     bildiriyorlar; bu dosya sonra gelseydi kayıt defteri henüz yokken çağrılır
+     ve o modüllerin metinleri sessizce kaybolurdu.
+     ARAYÜZ dili ile BELGE dili ayrıdır: t() kullanıcı tercihini kullanır,
+     d() dili zorunlu parametre alır ve varsayılana DÜŞMEZ (yanlış dilde belge
+     üretmek, hiç üretmemekten kötüdür). Gerekçenin tamamı dosya başlığında. -->
+<script src="core/i18n.js"></script>
+<!-- Sunucu istemcisi: kütüphaneden ÖNCE yüklenir, data/library.js açılışta
+     HSunucu.acik() sorar. Sunucu yoksa hiçbir şey değişmez. -->
+<script src="core/sunucu.js"></script>
+<script src="logo.js"></script>
+<script src="data/colors.js"></script>
+<script src="data/contacts.js"></script>
+<script src="data/crimpspec.js"></script>
+<script src="core/schema.js"></script>
+<!-- Kablo tipi kural katmanı: schema.js'ten SONRA (CABLE_TYPES'ı okur),
+     ui/inspector.js'ten ÖNCE gelmelidir. -->
+<script src="core/wirerules.js"></script>
+<!-- Kesim uzunluğu: schema.js'ten SONRA (cutParams / breakoutMm alanlarını
+     okur), ui/bom.js'ten ÖNCE gelmelidir (Kesim Listesi bölümünü o besler). -->
+<script src="core/cutlength.js"></script>
+<script src="core/numbering.js"></script>
+<script src="render/icons.js"></script>
+<script src="render/symbols.js"></script>
+<!-- data/library-imported.js: dışarıda üretilip tools/import-library.js
+     doğrulamasından geçmiş 469 konektör kaydı. data/library.js'ten ÖNCE
+     gelmelidir — o dosya bu kataloğu window.HLibraryImported üzerinden okuyup
+     kendi elle yazılmış listesiyle birleştiriyor. Yüklenmezse uygulama
+     çalışmaya devam eder, yalnız kütüphane küçük kalır. -->
+<script src="data/library-imported.js"></script>
+<script src="data/library.js"></script>
+<script src="data/wirespec.js"></script>
+<script src="data/inserts.js"></script>
+<script src="data/cables.js"></script>
+<!-- data/backshells.js: backshell / buşon kataloğu. SAF VERİDİR — yüklenirken
+     hiçbir modülü çağırmaz (HSchema ve HSymbols kimliklerine yalnızca metin
+     olarak atıf yapar), bu yüzden yükleme sırasında ondan önce gelmesi gereken
+     bir bağımlılığı yoktur. Buraya, diğer data/ dosyalarının yanına konmasının
+     sebebi ui/library.js'ten ÖNCE gelme zorunluluğudur: kütüphane yöneticisi
+     açılışta HBackshells.all() ile Backshell sekmesini doldurur; dosya
+     yüklenmezse sekme sessizce boşalır (o durumun açıklaması ui/library.js
+     içindeki emptyNote'tadır). Sıra tests/libdata-backshells-test.js ile
+     bekçilenir. -->
+<script src="data/backshells.js"></script>
+<script src="core/migrate.js"></script>
+<script src="data/teststd.js"></script>
+<script src="core/derive.js"></script>
+<script src="core/drc.js"></script>
+<!-- core/exportgate.js: PDF dışa aktarma kapısı. HDrc.check() çağırdığı için
+     core/drc.js'ten SONRA gelmelidir. Yüklenmezse app.js kapıyı kapalı sayar. -->
+<script src="core/exportgate.js"></script>
+<!-- core/cirris.js: data/wirespec.js (direnç tablosu) ve core/drc.js (ağ
+     kurulumu, uç sınıflandırması) üzerine kuruludur; ikisinden SONRA gelmeli. -->
+<script src="core/cirris.js"></script>
+<script src="core/mass.js"></script>
+<!-- Revizyon karşılaştırma: saf mantık, iki proje durumunu karşılaştırır.
+     Bağımlılığı yok; şemadan sonra gelmesi yeterli. -->
+<script src="core/diffproject.js"></script>
+<script src="core/history.js"></script>
+<!-- core/autosave.js: otomatik kayıt zamanlaması, kurtarma kaydının biçimi ve
+     son açılanlar listesi — hepsi saf mantık, DOM'a dokunmaz. Bağımlılığı
+     yoktur (proje durumunu yalnızca sayar), yalnızca app.js'ten ÖNCE gelmesi
+     yeterlidir: app.js açılışta HAutosave.parseRecord() ile kurtarma kaydını
+     okuyor. Yüklenmezse app.js otomatik kaydı sessizce devre dışı bırakır —
+     kurtarma yokluğu uygulamayı açılmaz yapmamalı. -->
+<script src="core/autosave.js"></script>
+<script src="core/theme.js"></script>
+<script src="core/demo.js"></script>
+<!-- core/pinpropagate.js: pin adının elektriksel net üzerinden yayılması.
+     HDrc.nets() kullandığı için core/drc.js'ten SONRA, komutu çağıran
+     ui/diagram.js'ten ÖNCE gelmelidir. Dosya vardı ve ui/diagram.js onu
+     çağırıyordu ama hiç yüklenmiyordu — komut çalıştırıldığında sessizce
+     ReferenceError üretirdi. -->
+<script src="core/pinpropagate.js"></script>
+<!-- core/connectorfit.js: pin sayısı ↔ kütüphane kaydı uyum mantığı. HLibrary ve
+     HInserts üzerine kuruludur, ui/diagram.js ve ui/inspector.js onu tüketir;
+     ikisinden de ÖNCE gelmelidir. Yüklenmezse kanvas çalışmaya devam eder,
+     yalnız pin sayacı ve uyum sıralaması görünmez (tüketiciler korumalı). -->
+<script src="core/connectorfit.js"></script>
+<script src="ui/diagram.js"></script>
+<script src="ui/inspector.js"></script>
+<script src="render/face.js"></script>
+<script src="render/assembly.js"></script>
+<!-- Formboard (1:1 üretim şablonu): kendi gerçek-ölçek yerleşimini kurar,
+     pdf-template.js onu yaprak olarak ekler; o yüzden ondan ÖNCE gelmeli. -->
+<script src="render/formboard.js"></script>
+<script src="render/wiredrawing.js"></script>
+<script src="ui/faces.js"></script>
+<script src="ui/crimp.js"></script>
+<script src="ui/drc.js"></script>
+<script src="ui/notes.js"></script>
+<script src="ui/bom.js"></script>
+<script src="ui/testplan.js"></script>
+<script src="ui/cirris.js"></script>
+<!-- ui/library.js: kütüphane yöneticisi penceresi. Sekmeleri okuduğu tüm veri
+     kaynaklarından SONRA gelmelidir — data/library.js, data/cables.js,
+     data/contacts.js, data/crimpspec.js, data/inserts.js, data/wirespec.js,
+     data/backshells.js (Backshell sekmesinin yerleşik kayıtları),
+     core/schema.js, render/symbols.js ve render/face.js (HFace.LAYOUTS).
+     Hepsi yukarıda yükleniyor. app.js'ten ÖNCE gelmeli: app.js açılışta
+     HLibraryUi.init() çağırıyor. -->
+<script src="ui/library.js"></script>
+<script src="ui/yonetim.js"></script>
+<!-- ui/diffui.js: revizyon karşılaştırma kipi. core/diffproject.js (HDiffProject),
+     core/migrate.js (HMigrate) ve core/schema.js üzerine kuruludur; üçünden de
+     SONRA gelmelidir. Kip kabuğunu JS ile kendisi kurar, bu dosyada karşılığı
+     yoktur. app.js'ten ÖNCE gelmeli: menü düğmesi HDiffUi.open()'a bağlanıyor. -->
+<script src="ui/diffui.js"></script>
+<script src="pdf-template.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

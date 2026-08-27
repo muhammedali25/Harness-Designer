@@ -317,6 +317,22 @@ async function calistir() {
     eq(r.kod, 200); eq(r.govde.deger, 'EH-2000');
   });
 
+  await t('AYNI değeri tekrar yazmak ize kayıt DÜŞMEZ', async () => {
+    /* Değişiklik olmayan bir denetim kaydı gürültüdür: 'EH-1 → EH-1'
+       satırları birikince gerçek değişiklikler kaybolur. Ayrıca yazma
+       atlanmazsa ilk girenin 15 dakikalık düzeltme süresi sessizce
+       yeniden başlardı. */
+    const once = await iste('GET', '/api/yonetim/denetim', 'yonetici', null, true);
+    const oncekiAdet = once.govde.kayitlar.filter((x) => x.eylem === 'stok-no-yaz').length;
+
+    const r = await iste('PUT', '/api/stok/d38999-3-plug', 'yonetici', { deger: 'EH-2000' }, true);
+    eq(r.kod, 200, 'aynı değer reddedildi — kabul edilmeli, sadece iz düşmemeli');
+
+    const sonra = await iste('GET', '/api/yonetim/denetim', 'yonetici', null, true);
+    const sonrakiAdet = sonra.govde.kayitlar.filter((x) => x.eylem === 'stok-no-yaz').length;
+    eq(sonrakiAdet, oncekiAdet, 'değişmeyen değer ize yazıldı');
+  });
+
   /* ---------------------------------------------------------------- */
   bolum('Denetim izi');
 

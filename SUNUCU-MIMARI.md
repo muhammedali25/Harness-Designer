@@ -4,8 +4,8 @@ Bu belge `WEB-DAGITIM.md`'nin devamıdır. O belge "tarayıcıda nasıl çalış
 anlatıyordu; bu belge "sunucuda ne saklarız ve kim neyi değiştirebilir"i anlatır.
 
 **Durum:** v2.17.0 ile **yazıldı ve yayınlandı.** Ortak kütüphane, merkezî
-proje deposu, kilit modeli ve yetki kuralları çalışıyor. Yazılmayan tek
-parça yönetici ekranıdır — işlemler API'den yapılabiliyor ama arayüzü yok.
+proje deposu, kilit modeli, yetki kuralları ve **yönetici ekranı** (v2.18.0)
+çalışıyor.
 
 ---
 
