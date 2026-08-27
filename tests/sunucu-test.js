@@ -124,6 +124,29 @@ async function calistir() {
     eq(r.govde.admin, true);
   });
 
+  await t('LDAP grubu DN biçiminde gelse de tanınır', async () => {
+    /* Vekiller grubu ya kısa adıyla ya tam ayırt edici adıyla geçirir.
+       Yalnızca birini kabul etmek, yetkinin kurulumda SESSİZCE çalışmaması
+       demektir — kimse hata görmez, sadece yönetici yönetici olamaz. */
+    const r = await new Promise((coz) => {
+      http.get({ host: '127.0.0.1', port: PORT, path: '/api/ben', headers: {
+        'X-Remote-User': 'ldapci',
+        'X-Remote-Groups': 'CN=Harness-Admin,OU=Gruplar,DC=ehsim,DC=local;CN=Herkes,OU=Gruplar'
+      } }, (s) => { let g=''; s.on('data',c=>g+=c); s.on('end',()=>coz(JSON.parse(g))); });
+    });
+    eq(r.admin, true, 'DN biçimindeki grup tanınmadı');
+  });
+
+  await t('başka gruptaki kullanıcı yönetici OLMAZ', async () => {
+    const r = await new Promise((coz) => {
+      http.get({ host: '127.0.0.1', port: PORT, path: '/api/ben', headers: {
+        'X-Remote-User': 'siradan',
+        'X-Remote-Groups': 'CN=Muhendisler,OU=Gruplar,DC=ehsim,DC=local'
+      } }, (s) => { let g=''; s.on('data',c=>g+=c); s.on('end',()=>coz(JSON.parse(g))); });
+    });
+    eq(r.admin, false, 'alakasız grup yönetici yaptı');
+  });
+
   /* ---------------------------------------------------------------- */
   bolum('Projeler sunucuda');
 

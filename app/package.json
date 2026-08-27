@@ -1,7 +1,7 @@
 {
   "name": "harness-designer",
   "productName": "Harness Designer",
-  "version": "2.17.0",
+  "version": "2.17.1",
   "description": "Askeri kablo demeti (harness) tasarim, montaj cizimi, BOM ve test plani uretim araci",
   "main": "src/main.js",
   "author": "Harness Designer",

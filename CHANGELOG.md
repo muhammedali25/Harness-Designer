@@ -5,6 +5,88 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.17.1] - 2026-08-27 — LDAP kimliği ve kilitlerin görünür olması
+
+v2.17.0'ın yetki kurallarında bir hata vardı ve kilitler yeterince görünmüyordu.
+Bu sürüm ikisini de düzeltiyor, kimlik kaynağını LDAP olarak tanımlıyor.
+
+### Düzeltme: yönetici üretici alanlarından muaf DEĞİL
+
+v2.17.0'da yönetici bütün alan kilitlerinden muaftı. Yanlıştı. Doğrusu:
+
+| Alan | Normal kullanıcı | Yönetici |
+|---|---|---|
+| Parça Numarası · Üretici · Aile | 🔒 | **🔒** |
+| EHSİM Stok No | duruma göre | açık |
+
+Ayrım kasıtlı. **Stok no** kuruma özgüdür, tek bir kaydın alanıdır, yönetici
+düzeltebilmeli. **Parça no / üretici / aile** katalogdan gelir; konektör
+denetçisi bir *proje* ekranıdır ve oradan ortak veriye yazmak, yapılan işin
+kapsamını gizler — o kaydı kullanan bütün projelerin malzeme listesi değişirdi.
+
+Yöneticinin kütüphane kaydını düzeltmesi gerekiyorsa yeri **Kütüphane
+Yöneticisi** ekranıdır: orada hangi kaydı değiştirdiğini görür ve işlem denetim
+izine yazılır.
+
+### Kilitler artık GÖRÜNÜYOR
+
+`disabled` koymak yetmiyordu: tarayıcının varsayılan görünümü metni
+soluklaştırmakla kalıyor ve kullanıcı alanın **boş mu** yoksa **dokunulamaz mı**
+olduğunu ayırt edemiyordu.
+
+Kilitli alan artık kesikli kenar, ayrı zemin ve 🔒 simgesi taşıyor. Simgeye ya
+da alana gelince **sebebi** yazıyor:
+
+> *Kütüphane kaydından gelir — bu ekrandan değiştirilemez. Farklı bir parça
+> kullanacaksanız kütüphane bağını koparın; kaydın kendisi hatalıysa Kütüphane
+> Yöneticisi ekranından düzeltilmelidir.*
+
+Sebepsiz kilit, kullanıcıyı kuralı dolanmanın yolunu aramaya iter — ve bu
+uygulamada o yol vardır: kütüphane bağını koparmak. Kural anlaşılmazsa insanlar
+bağı koparır ve korunmak istenen izlenebilirlik tam da o zaman kaybolur.
+
+### Kimlik: LDAP
+
+Kullanıcılar ve yetkiler LDAP'ta durur; uygulama LDAP'a **kendisi bağlanmaz**.
+Zinciri ters vekil kurar: LDAP → vekil → `X-Remote-User` / `X-Remote-Groups` →
+uygulama.
+
+Neden doğrudan bağlanmıyor: Node çekirdeğinde LDAP istemcisi yok ve paket
+eklemek "bağımlılık sıfır" kuralını bozar. Ayrıca vekilde yapılan doğrulama,
+uygulamanın LDAP parolalarını hiç görmemesi demektir — görmediği şeyi
+sızdıramaz.
+
+**Yönetici yetkisi LDAP grubundan gelir** (`--admin-grup`, varsayılan
+`harness-admin`). Karşılaştırma büyük/küçük harf ayırmaz ve tam ayırt edici adı
+da kabul eder:
+
+```
+harness-admin                                   ✓
+Harness-Admin                                   ✓
+CN=Harness-Admin,OU=Gruplar,DC=ehsim,DC=local   ✓
+CN=Muhendisler,OU=Gruplar,DC=ehsim,DC=local     ✗
+```
+
+Bazı vekiller grubu kısa adıyla, bazıları DN olarak geçirir. Yalnızca birini
+kabul etmek, yetkinin kurulumda **sessizce çalışmaması** demek olurdu — kimse
+hata görmez, sadece yönetici yönetici olmaz.
+
+Başlık adları da ayarlanabilir (`--bas-user`, `--bas-grup`, `--bas-ad`): Apache
+`REMOTE_USER`, bazı SSO vekilleri `x-forwarded-user` kullanır. Sabitlemek,
+yanlış başlıkta herkesin kimliksiz görünmesi ve sebebinin zor bulunması
+demekti. Grup listesi virgülle de noktalı virgülle de ayrılmış olabilir.
+
+### Testler
+
+`tests/sunucu-test.js` 32 → 34: DN biçimli grubun tanındığı ve alakasız grubun
+yönetici yapmadığı sınanıyor.
+
+Ayrıca denetçinin üç durumu gerçek tarayıcıda doğrulandı — normal kullanıcıda
+3 kilitli alan + 3 kilit simgesi, yöneticide **aynı 3 kilitli alan**, stok no
+boşken açık, dolduktan sonra girene 15 dakika, sonrasında yalnızca yönetici.
+
+---
+
 ## [2.17.0] - 2026-08-27 — Ortak kütüphane ve merkezî proje deposu
 
 Kütüphane artık **tarayıcı başına değil, herkeste ORTAK**. Projeler ve otomatik

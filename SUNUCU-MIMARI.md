@@ -3,7 +3,9 @@
 Bu belge `WEB-DAGITIM.md`'nin devamıdır. O belge "tarayıcıda nasıl çalıştırırız"ı
 anlatıyordu; bu belge "sunucuda ne saklarız ve kim neyi değiştirebilir"i anlatır.
 
-**Durum:** tasarım. Hiçbiri henüz yazılmadı.
+**Durum:** v2.17.0 ile **yazıldı ve yayınlandı.** Ortak kütüphane, merkezî
+proje deposu, kilit modeli ve yetki kuralları çalışıyor. Yazılmayan tek
+parça yönetici ekranıdır — işlemler API'den yapılabiliyor ama arayüzü yok.
 
 ---
 
@@ -63,9 +65,162 @@ demektir.
 **Kimlik doğrulama Nextcloud'dan gelir.** Kullanıcı Nextcloud oturumuyla girer,
 ikinci parola yoktur. Uygulama parola saklamaz, sıfırlamaz, görmez.
 
-**Admin yetkisi bir Nextcloud grubundan okunur** (ör. `harness-admin`). Yetkiyi
-uygulama içinde ayrı yönetmek, aynı kişinin iki yerde tanımlı olması demektir; iki
-liste zamanla ayrışır ve hangisinin doğru olduğu belli olmaz.
+**Kimliğin ASIL kaynağı LDAP'tır** — bir sonraki bölüme bakın. Nextcloud da
+zaten LDAP'a doğrular; ikisi çelişmiyor. Uygulama açısından fark etmez: kim
+doğrularsa doğrulasın, sonuç bir başlık olarak gelir.
+
+---
+
+## Kimlik: LDAP
+
+Kullanıcılar ve yetkiler **LDAP'ta** durur. Uygulama LDAP'a **kendisi
+bağlanmaz**; zinciri ters vekil kurar:
+
+```
+LDAP  ─→  ters vekil                    ─→  X-Remote-User      ─→  uygulama
+          (nginx auth_request /             X-Remote-Groups
+           Apache mod_authnz_ldap /
+           SSO vekili)
+```
+
+**Neden doğrudan bağlanmıyor.** İki sebep:
+
+- Node çekirdeğinde LDAP istemcisi yok. Paket eklemek "bağımlılık sıfır"
+  kuralını bozar ve kapalı ağda o paketi bütün alt bağımlılıklarıyla elle
+  taşımayı gerektirir.
+- Kimlik doğrulama vekilde yapılırsa uygulama LDAP parolalarını **hiç
+  görmez**. Görmediği şeyi sızdıramaz.
+
+### Yönetici yetkisi LDAP grubundan gelir
+
+`--admin-grup` ile ayarlanır, varsayılanı `harness-admin`. Yetkiyi uygulama
+içinde ayrıca yönetmek, aynı kişiyi iki yerde tanımlamak olurdu; iki liste
+zamanla ayrışır ve hangisinin doğru olduğu belli olmaz.
+
+Grup adı karşılaştırması **büyük/küçük harf ayırmaz** ve LDAP'ın tam ayırt
+edici adını da kabul eder:
+
+```
+harness-admin                                        ✓
+Harness-Admin                                        ✓
+CN=Harness-Admin,OU=Gruplar,DC=ehsim,DC=local        ✓
+CN=Muhendisler,OU=Gruplar,DC=ehsim,DC=local          ✗ (yönetici değil)
+```
+
+Sebebi: bazı vekiller grubu kısa adıyla, bazıları DN olarak geçirir. Yalnızca
+birini kabul etmek, yetkinin kurulumda **sessizce çalışmaması** demek olurdu —
+kimse hata görmez, sadece yönetici yönetici olmaz.
+
+### Başlık adları ayarlanabilir
+
+| Ayar | Varsayılan | Ne zaman değişir |
+|---|---|---|
+| `--bas-user` | `x-remote-user` | Apache `REMOTE_USER`, bazı SSO vekilleri `x-forwarded-user` kullanır |
+| `--bas-grup` | `x-remote-groups` | Vekile göre `x-forwarded-groups` olabilir |
+| `--bas-ad` | `x-remote-name` | Görünen ad; yoksa kullanıcı kimliği kullanılır |
+
+Grup listesi virgül **veya** noktalı virgülle ayrılmış olabilir; ikisi de kabul.
+
+### nginx örneği
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8099;
+
+    # LDAP doğrulaması auth_request ile yapılır; kullanıcı adı oradan gelir.
+    proxy_set_header X-Remote-User   $remote_user;
+    proxy_set_header X-Remote-Groups $auth_groups;
+    proxy_set_header Host            $host;
+}
+```
+
+> **Kritik:** `proxy_set_header` istemciden gelen aynı adlı başlığın
+> **üzerine yazar**. Bu satırlar olmadan istemci kendi `X-Remote-User`
+> başlığını gönderip istediği kişi — ve `harness-admin` grubuyla, yönetici —
+> olabilir. Uygulama süreci de yalnızca `127.0.0.1` dinlemelidir.
+
+### LDAP olmadan deneme
+
+Kurulumdan önce yetki kurallarını denemek için:
+
+```bash
+node sunucu/sunucu.js --gelistirme ahmet --admin ahmet
+```
+
+`--admin` listesi **yalnızca LDAP'sız kurulum ve deneme içindir**. Üretimde
+yetkinin tek kaynağı LDAP grubudur.
+
+---
+
+## Denetçide alan durumları
+
+Kullanıcının konektöre tıkladığında gördüğü ekran. Kütüphaneden seçilmiş bir
+konektörde hangi alanın açık, hangisinin kapalı olduğu **bakışta anlaşılmalı**
+— bu yüzden kilitli alanlar kesikli kenar, ayrı zemin ve 🔒 simgesiyle
+gösteriliyor. Yalnızca `disabled` koymak yetmiyordu: tarayıcının varsayılan
+görünümü metni soluklaştırmakla kalıyor ve kullanıcı alanın **boş mu** yoksa
+**dokunulamaz mı** olduğunu ayırt edemiyordu.
+
+Her kilitli alan **sebebini** taşır (üstüne gelince görünür). Sebepsiz kilit,
+kullanıcıyı kuralı dolanmanın yolunu aramaya iter — ve bu uygulamada o yol
+vardır: kütüphane bağını koparmak. Kural anlaşılmazsa insanlar bağı koparır ve
+korunmak istenen izlenebilirlik tam da o zaman kaybolur.
+
+### Kütüphaneden seçilmiş konektör
+
+| Alan | Normal kullanıcı | Yönetici |
+|---|---|---|
+| Ref Des | açık | açık |
+| Ad / işlev | açık | açık |
+| **Parça Numarası** | 🔒 | 🔒 |
+| **Üretici** | 🔒 | 🔒 |
+| **Aile / Seri** | 🔒 | 🔒 |
+| Kütle | açık | açık |
+| Pin adları | açık | açık |
+| **EHSİM Stok No** | *duruma göre — aşağıda* | **açık** |
+
+**Yönetici üretici alanlarından MUAF DEĞİLDİR.** Bu kasıtlı ve EHSİM stok
+numarasından farklı:
+
+- **Stok no** kuruma özgüdür, tek bir kaydın alanıdır, yönetici düzeltebilmeli.
+- **Parça no / üretici / aile** katalogdan gelir. Bu ekrandan değiştirilmesi,
+  o kaydı kullanan **bütün projelerin** malzeme listesini değiştirmek olur.
+
+Yöneticinin bir kütüphane kaydını düzeltmesi gerekiyorsa yeri **Kütüphane
+Yöneticisi** ekranıdır: orada hangi kaydı değiştirdiğini görür ve işlem denetim
+izine yazılır. Konektör denetçisi bir **proje** ekranıdır; oradan ortak veriye
+yazmak, yapılan işin kapsamını gizler.
+
+Kütüphaneye **bağlı olmayan** (kullanıcının kendi oluşturduğu) konektörde
+hiçbir alan kilitli değildir — orada kilitlenecek ortak veri yoktur.
+
+### EHSİM Stok No — dört durum
+
+| Durum | Normal kullanıcı | Yönetici |
+|---|---|---|
+| Boş | ✏️ açık | ✏️ açık |
+| Dolu · **ben girdim** · < 15 dk | ✏️ açık *(kalan süre yazar)* | ✏️ açık |
+| Dolu · **ben girdim** · > 15 dk | 🔒 kilitli | ✏️ açık |
+| Dolu · **başkası girdi** | 🔒 kilitli | ✏️ açık |
+
+Kilitli hâlde alan **kimin, ne zaman girdiğini** yazar:
+
+> *Bu numara 27.08.2026 tarihinde ayse tarafından girildi. Değiştirmek için
+> yöneticiye başvurun.*
+
+Açık hâlde ne olacağını söyler:
+
+> *Bu numara ORTAK kütüphaneye yazılır; girdikten sonra yalnızca kısa bir süre
+> düzeltebilirsiniz.*
+
+Düzeltme süresi içindeyken kalan süreyi sayar:
+
+> *Kendi girdiğiniz numarayı düzeltiyorsunuz. Düzeltme süreniz 12 dakika sonra
+> doluyor.*
+
+**Kural sunucuda uygulanır.** İstemcideki kilit yalnızca arayüz içindir — alanı
+kapalı göstermek ve sebebini yazmak için. Tarayıcı denetçisinden zorlanan bir
+yazma sunucu tarafından reddedilir.
 
 ---
 
@@ -215,7 +370,8 @@ gerekce        metin, boş olabilir
 | Diske Farklı Kaydet | ✓ | ✓ |
 | Kütüphaneye yeni kayıt ekle | ✓ *doğrulanmamış* | ✓ *doğrulanmış* |
 | Kaydı doğrula / doğrulamayı kaldır | ✗ | ✓ |
-| Kütüphane kaydının üretici alanlarını değiştir | ✗ | ✓ |
+| Kütüphane kaydının üretici alanlarını **denetçiden** değiştir | ✗ | ✗ |
+| Kütüphane kaydını **Kütüphane Yöneticisi'nden** düzelt | ✗ | ✓ |
 | **Boş** EHSİM stok no doldur | ✓ | ✓ |
 | **Kendi girdiği** stok no'yu düzelt | ✓ 15 dakika içinde | ✓ |
 | **Dolu** stok no'yu değiştir | ✗ | ✓ |
