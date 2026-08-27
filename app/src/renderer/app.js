@@ -174,6 +174,28 @@
     'ui.shell.antet.quality': 'Kalite (Kontrol)',
     'ui.shell.antet.projectManager': 'Proje Yöneticisi (Onay)',
     'ui.shell.antet.docLangSet': 'Belge dili: {lang}. Arayüz diliniz değişmedi.',
+    /* Sunucu kipi bildirimi. Sessiz kalmak, kullanıcının kendi yerel
+       kütüphanesine yazdığını sanmasına yol açar. */
+    'ui.shell.sunucu.bagli': 'Sunucuya bağlı: {kullanici} ({rol}) · kütüphane ORTAK',
+    'ui.shell.sunucu.yonetici': 'yönetici',
+    'ui.shell.sunucu.kullanici': 'kullanıcı',
+    'ui.shell.sunucu.kaydedildi': '{ad} sunucuya kaydedildi.',
+    'ui.shell.sunucu.adsiz': '(adsız proje)',
+    'ui.shell.sunucu.acildi': '{ad} açıldı.',
+    'ui.shell.sunucu.saltOkunur': 'SALT OKUNUR — projeyi şu anda {kim} düzenliyor.',
+    'ui.shell.sunucu.kilitDustu': 'Düzenleme kilidiniz düştü; değişiklikleriniz sunucuya yazılamıyor. Farklı Kaydet ile diske alabilirsiniz.',
+    'ui.shell.hedef.baslik': 'Nereye kaydedilsin?',
+    'ui.shell.hedef.aciklama': 'Sunucuya kaydedilen projeye herkes erişebilir ve otomatik kayıt devam eder. Diske kaydedilen kopya yalnızca sizde kalır.',
+    'ui.shell.hedef.sunucu': 'Sunucuya yeni proje',
+    'ui.shell.hedef.disk': 'Diske indir',
+    'ui.shell.hedef.iptal': 'Vazgeç',
+    'ui.shell.projeler.baslik': 'Sunucudaki projeler',
+    'ui.shell.projeler.bos': 'Sunucuda henüz proje yok. Kaydettiğinizde ilk proje burada görünür.',
+    'ui.shell.projeler.ad': 'Proje', 'ui.shell.projeler.dokNo': 'Dok. No',
+    'ui.shell.projeler.rev': 'Rev', 'ui.shell.projeler.sahip': 'Sahip',
+    'ui.shell.projeler.guncelleme': 'Güncelleme', 'ui.shell.projeler.ac': 'Aç',
+    'ui.shell.projeler.kilitli': '{kim} düzenliyor',
+    'ui.shell.projeler.kapat': 'Kapat',
     'ui.shell.antet.addRev': '＋ Revizyon Satırı Ekle',
     'ui.shell.antet.addNote': '＋ Not Ekle',
     'ui.shell.rev.no': 'No',
@@ -416,6 +438,26 @@
     'ui.shell.antet.quality': 'Quality (Check)',
     'ui.shell.antet.projectManager': 'Project Manager (Approval)',
     'ui.shell.antet.docLangSet': 'Document language: {lang}. Your interface language is unchanged.',
+    'ui.shell.sunucu.bagli': 'Connected to server: {kullanici} ({rol}) · library is SHARED',
+    'ui.shell.sunucu.yonetici': 'administrator',
+    'ui.shell.sunucu.kullanici': 'user',
+    'ui.shell.sunucu.kaydedildi': '{ad} saved to the server.',
+    'ui.shell.sunucu.adsiz': '(untitled project)',
+    'ui.shell.sunucu.acildi': '{ad} opened.',
+    'ui.shell.sunucu.saltOkunur': 'READ ONLY — {kim} is editing this project.',
+    'ui.shell.sunucu.kilitDustu': 'Your editing lock expired; changes cannot be written to the server. Use Save As to keep a copy on disk.',
+    'ui.shell.hedef.baslik': 'Where should it be saved?',
+    'ui.shell.hedef.aciklama': 'A project saved to the server is available to everyone and keeps autosaving. A copy saved to disk stays only with you.',
+    'ui.shell.hedef.sunucu': 'New project on server',
+    'ui.shell.hedef.disk': 'Download to disk',
+    'ui.shell.hedef.iptal': 'Cancel',
+    'ui.shell.projeler.baslik': 'Projects on the server',
+    'ui.shell.projeler.bos': 'No projects on the server yet. The first one appears here once you save.',
+    'ui.shell.projeler.ad': 'Project', 'ui.shell.projeler.dokNo': 'Doc. No',
+    'ui.shell.projeler.rev': 'Rev', 'ui.shell.projeler.sahip': 'Owner',
+    'ui.shell.projeler.guncelleme': 'Updated', 'ui.shell.projeler.ac': 'Open',
+    'ui.shell.projeler.kilitli': '{kim} editing',
+    'ui.shell.projeler.kapat': 'Close',
     'ui.shell.antet.addRev': '＋ Add Revision Row',
     'ui.shell.antet.addNote': '＋ Add Note',
     'ui.shell.rev.no': 'No',
@@ -1261,10 +1303,216 @@
     return (currentState.meta.drawingNumber || 'harness-projesi').replace(/[^a-z0-9\-_]+/gi, '_') + ext;
   }
 
+  /* ================= SUNUCU KİPİNDE PROJE =================
+   *
+   * Sunucu varsa projeler SUNUCUDA tutulur ve otomatik kayıt da oraya gider.
+   * "Farklı Kaydet" iki hedef sunar: yeni bir sunucu projesi ya da yerel disk.
+   * Yerel kayıt kaldırılmadı — kullanıcı "masaüstüne de kaydedebilsin" dedi.
+   *
+   * sunucuProjeId, açık projenin sunucudaki kimliğidir. null ise proje henüz
+   * sunucuya konmamıştır (yeni proje ya da diskten açılmış). */
+  let sunucuProjeId = null;
+  let sunucuYazilabilir = true;
+  let canlilikSayaci = null;
+
+  function sunucuKipi() {
+    return !!(window.HSunucu && HSunucu.acik());
+  }
+
+  async function sunucuyaKaydet(farkliKaydet) {
+    currentState.appVersion = HVersion.APP_VERSION;
+
+    if (farkliKaydet || !sunucuProjeId) {
+      const y = await HSunucu.projeOlustur(currentState);
+      sunucuProjeId = y.id;
+      sunucuYazilabilir = true;
+      canlilikBaslat();
+      clearDirty();
+      toast(t('ui.shell.sunucu.kaydedildi', { ad: y.kunye.ad || t('ui.shell.sunucu.adsiz') }));
+      return true;
+    }
+
+    try {
+      await HSunucu.projeKaydet(sunucuProjeId, currentState, 'kayit');
+      clearDirty();
+      toast(t('ui.shell.sunucu.kaydedildi', { ad: currentState.meta.projectName || t('ui.shell.sunucu.adsiz') }));
+      return true;
+    } catch (e) {
+      /* En sık sebep: kilit başkasına geçmiş. Sessiz kalmak, kullanıcının
+         kaydettiğini sanıp çalışmasını kaybetmesi demektir. */
+      toast(e.message, 'warn');
+      sunucuYazilabilir = false;
+      return false;
+    }
+  }
+
+  /* Kilit canlılık sinyali. Kesilirse sunucu kilidi düşürür ve proje başkasına
+     açılır; bu yüzden düzenleme sürdüğü sürece atılır. */
+  function canlilikBaslat() {
+    canlilikDurdur();
+    if (!sunucuKipi() || !sunucuProjeId) return;
+    canlilikSayaci = setInterval(() => {
+      HSunucu.canlilik(sunucuProjeId).then((y) => {
+        if (y && y.kilit === false && sunucuYazilabilir) {
+          sunucuYazilabilir = false;
+          toast(y.sebep || t('ui.shell.sunucu.kilitDustu'), 'warn');
+        }
+      }, () => { /* geçici ağ hatası: bir sonraki sinyalde toparlanır */ });
+    }, 30000);
+  }
+
+  function canlilikDurdur() {
+    if (canlilikSayaci) { clearInterval(canlilikSayaci); canlilikSayaci = null; }
+  }
+
+  /* "Farklı Kaydet" hedefi: sunucu mu, disk mi.
+   * -> 'sunucu' | 'disk' | 'iptal' */
+  function sunucuHedefSor() {
+    return new Promise((coz) => {
+      const ov = document.createElement('div');
+      ov.className = 'modal-overlay';
+      const kutu = document.createElement('div');
+      kutu.className = 'modal-box';
+      kutu.style.width = '460px';
+      ov.appendChild(kutu);
+
+      const b = document.createElement('h2');
+      b.textContent = t('ui.shell.hedef.baslik');
+      kutu.appendChild(b);
+
+      const a = document.createElement('p');
+      a.textContent = t('ui.shell.hedef.aciklama');
+      kutu.appendChild(a);
+
+      const sat = document.createElement('div');
+      sat.className = 'modal-actions';
+      kutu.appendChild(sat);
+
+      function dugme(metin, deger, birincil) {
+        const d = document.createElement('button');
+        d.textContent = metin;
+        if (birincil) d.className = 'primary';
+        d.addEventListener('click', () => { ov.remove(); coz(deger); });
+        sat.appendChild(d);
+      }
+      dugme(t('ui.shell.hedef.iptal'), 'iptal');
+      dugme(t('ui.shell.hedef.disk'), 'disk');
+      dugme(t('ui.shell.hedef.sunucu'), 'sunucu', true);
+
+      ov.addEventListener('click', (e) => { if (e.target === ov) { ov.remove(); coz('iptal'); } });
+      document.body.appendChild(ov);
+    });
+  }
+
+  /* Sunucudaki projeler. Herkes hepsini GÖRÜR; düzenlemeyi kilit belirler. */
+  async function sunucuProjeListesiAc() {
+    let y;
+    try { y = await HSunucu.projeListe(); }
+    catch (e) { toast(e.message, 'warn'); return; }
+
+    const ov = document.createElement('div');
+    ov.className = 'modal-overlay';
+    const kutu = document.createElement('div');
+    kutu.className = 'modal-box';
+    kutu.style.width = '720px';
+    ov.appendChild(kutu);
+
+    const b = document.createElement('h2');
+    b.textContent = t('ui.shell.projeler.baslik');
+    kutu.appendChild(b);
+
+    if (!y.projeler.length) {
+      const p = document.createElement('p');
+      p.textContent = t('ui.shell.projeler.bos');
+      kutu.appendChild(p);
+    } else {
+      const tbl = document.createElement('table');
+      tbl.className = 'proje-listesi';
+      const th = document.createElement('tr');
+      [t('ui.shell.projeler.ad'), t('ui.shell.projeler.dokNo'), t('ui.shell.projeler.rev'),
+        t('ui.shell.projeler.sahip'), t('ui.shell.projeler.guncelleme'), ''].forEach((s) => {
+        const c = document.createElement('th'); c.textContent = s; th.appendChild(c);
+      });
+      tbl.appendChild(th);
+
+      y.projeler.forEach((p) => {
+        const tr = document.createElement('tr');
+        function hucre(metin) { const c = document.createElement('td'); c.textContent = metin; tr.appendChild(c); return c; }
+        hucre(p.ad || t('ui.shell.sunucu.adsiz'));
+        hucre(p.dokNo || '—');
+        hucre(p.revizyon || '—');
+        hucre(p.sahip);
+        hucre(HSunucu.tarih(p.guncelleme));
+
+        const son = document.createElement('td');
+        /* Kilitli proje GİZLENMEZ, işaretlenir: kullanıcı görüntülemek için
+           açabilir, ama neyle karşılaşacağını önceden bilir. */
+        if (p.kilitleyen) {
+          const rozet = document.createElement('span');
+          rozet.className = 'kilit-rozet';
+          rozet.textContent = t('ui.shell.projeler.kilitli', { kim: p.kilitleyen });
+          son.appendChild(rozet);
+        }
+        const ac = document.createElement('button');
+        ac.textContent = t('ui.shell.projeler.ac');
+        ac.addEventListener('click', async () => {
+          ov.remove();
+          await sunucuProjeAc(p.id);
+        });
+        son.appendChild(ac);
+        tr.appendChild(son);
+        tbl.appendChild(tr);
+      });
+      kutu.appendChild(tbl);
+    }
+
+    const sat = document.createElement('div');
+    sat.className = 'modal-actions';
+    const kapat = document.createElement('button');
+    kapat.textContent = t('ui.shell.projeler.kapat');
+    kapat.addEventListener('click', () => ov.remove());
+    sat.appendChild(kapat);
+    kutu.appendChild(sat);
+
+    ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+    document.body.appendChild(ov);
+  }
+
+  async function sunucuProjeAc(id) {
+    let y;
+    try { y = await HSunucu.projeAc(id); }
+    catch (e) { toast(e.message, 'warn'); return; }
+
+    loadState(y.icerik, null);
+    sunucuProjeId = id;
+    sunucuYazilabilir = y.yazilabilir;
+    canlilikBaslat();
+
+    if (!y.yazilabilir) {
+      /* SALT OKUNUR. Sebebi söylenir — "neden kaydedemiyorum" sorusunu
+         kullanıcının kendi kendine çözmesine bırakmak, veri kaybı gibi
+         görünen bir deneyim üretir. */
+      toast(y.sebep, 'warn');
+      setStatus(t('ui.shell.sunucu.saltOkunur', { kim: y.kilitleyen || '?' }));
+    } else {
+      setStatus(t('ui.shell.sunucu.acildi', { ad: y.icerik.meta.projectName || t('ui.shell.sunucu.adsiz') }));
+    }
+  }
+
   async function saveProject(saveAs) {
     currentState.appVersion = HVersion.APP_VERSION;
     const json = JSON.stringify(currentState, null, 2);
     const name = suggestedName('.hwproj.json');
+
+    /* Sunucu kipinde varsayılan hedef SUNUCUDUR. "Farklı Kaydet" diske
+       inmek isteyene sorar — yerel kayıt yolu kapanmadı. */
+    if (sunucuKipi()) {
+      if (!saveAs) return void await sunucuyaKaydet(false);
+      const hedef = await sunucuHedefSor();
+      if (hedef === 'iptal') return;
+      if (hedef === 'sunucu') return void await sunucuyaKaydet(true);
+      /* 'disk' seçildi: aşağıdaki yerel yola düşülür */
+    }
 
     if (!isElectron) {
       const blob = new Blob([json], { type: 'application/json' });
@@ -1401,6 +1649,23 @@
 
   /* json: metin. Dönüş: true = yazıldı. */
   async function recoveryWrite(json) {
+    /* SUNUCU KİPİNDE OTOMATİK KAYIT DA SUNUCUYA GİDER — kullanıcının istediği
+     * davranış. Tarayıcının IndexedDB'sine yazmak, kurtarma kaydını o
+     * bilgisayara hapsederdi: başka makineden giren kullanıcı kendi
+     * çalışmasını bulamazdı.
+     *
+     * Proje henüz sunucuda değilse (yeni proje, hiç kaydedilmemiş) yerel
+     * yola düşülür — sunucuda karşılığı olmayan bir şeye sürüm yazılamaz. */
+    if (sunucuKipi() && sunucuProjeId && sunucuYazilabilir) {
+      try {
+        await HSunucu.projeKaydet(sunucuProjeId, currentState, 'otomatik');
+        return true;
+      } catch (e) {
+        /* Kilit düşmüş olabilir. Yerel kurtarmaya düşülür ki çalışma
+           büsbütün kaybolmasın. */
+        sunucuYazilabilir = false;
+      }
+    }
     if (isElectron) {
       try {
         const res = await window.harnessAPI.autosaveWrite(json);
@@ -2801,7 +3066,13 @@
     initPageMenu();
 
     document.getElementById('btnNew').addEventListener('click', newProject);
-    document.getElementById('btnOpen').addEventListener('click', openProject);
+    /* Sunucu kipinde "Aç" sunucudaki proje listesini gösterir; diskten açma
+       yolu kapanmadı ama artık ikinci sıradadır — projelerin asıl evi
+       sunucudur. Sunucu yoksa davranış aynen eskisi gibi kalır. */
+    document.getElementById('btnOpen').addEventListener('click', () => {
+      if (sunucuKipi()) return void sunucuProjeListesiAc();
+      openProject();
+    });
     document.getElementById('btnSave').addEventListener('click', () => saveProject(false));
     document.getElementById('btnSaveAs').addEventListener('click', () => saveProject(true));
     document.getElementById('btnExportPdf').addEventListener('click', exportPdf);
@@ -2921,5 +3192,31 @@
     applyI18nDom
   };
 
-  document.addEventListener('DOMContentLoaded', init);
+  /* Açılış: ÖNCE sunucu yoklanır, SONRA arayüz kurulur.
+   *
+   * Sıra önemli. data/library.js açılışta "sunucu kipi açık mı" diye soruyor;
+   * kütüphane çizildikten sonra cevap gelirse ekranda önce yerel kütüphane
+   * görünür, sonra sessizce değişir — kullanıcı neye baktığını bilemez.
+   *
+   * Sunucu yoksa baslat() zaten hemen false döner ve hiçbir şey değişmez:
+   * Electron'da ve dosyadan açılışta bugünkü davranış aynen sürer. */
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.HSunucu) { init(); return; }
+    HSunucu.baslat().then(function (acik) {
+      init();
+      if (acik) sunucuKipiBildir();
+    }, function () { init(); });
+  });
+
+  /* Sunucu kipinde kullanıcıya kim olarak bağlandığı ve kütüphanenin ORTAK
+   * olduğu söylenir. Sessiz kalmak, kullanıcının kendi yerel kütüphanesine
+   * yazdığını sanmasına yol açar. */
+  function sunucuKipiBildir() {
+    const b = HSunucu.ben();
+    if (!b) return;
+    setStatus(t('ui.shell.sunucu.bagli', {
+      kullanici: b.ad || b.uid,
+      rol: b.admin ? t('ui.shell.sunucu.yonetici') : t('ui.shell.sunucu.kullanici')
+    }));
+  }
 })();

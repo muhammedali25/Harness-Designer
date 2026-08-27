@@ -352,7 +352,12 @@ t('kütüphane kaydı konektörün alanlarından üretilir', () => {
     'pin sayısı kayda taşınmıyor');
 });
 t('eklenen kayıt konektöre BAĞLANIR', () => {
-  ok(/conn\.libraryId = added\.id/.test(inspJs), 'libraryId bağlanmıyor');
+  /* İFADENİN ŞEKLİNE KARIŞILMAZ, atamanın yapıldığına bakılır. Eskiden
+     `added.id` metni şart koşuluyordu; kütüphane sunucuya taşınıp yazma
+     eşzamansız olunca ifade değişti ve davranış bozulmadığı halde test
+     kırıldı — aşağıdaki yorumun şikâyet ettiği kusurun aynısı. */
+  ok(/conn\.libraryId\s*=\s*[^;]*\b(added|kayit)\b/.test(inspJs),
+    'eklenen kaydın kimliği konektöre bağlanmıyor');
 });
 /* Eskiden bu sınama `if (entry)` ile "Kütüphanede Göster" arasındaki mesafeyi
  * 300 karakterle sınırlıyordu — yani DAVRANIŞI değil, KOD YERLEŞİMİNİ test

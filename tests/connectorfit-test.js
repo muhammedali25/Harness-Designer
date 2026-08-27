@@ -662,7 +662,8 @@ t('ui/inspector.js pin sayısını setPinCount üzerinden değiştirir', () => {
 
 t('denetçi kütüphaneye eklerken konektörü kayda BAĞLAR', () => {
   const js = fs.readFileSync(path.join(R, 'ui', 'inspector.js'), 'utf8');
-  ok(/conn\.libraryId\s*=\s*added\.id/.test(js), 'eklenen kayda bağlanmıyor');
+  /* Atamanın ŞEKLİ değil VARLIĞI sınanır — bkz. library-test.js'teki eşi. */
+  ok(/conn\.libraryId\s*=\s*[^;]*\b(added|kayit)\b/.test(js), 'eklenen kayda bağlanmıyor');
   ok(/commonPinCounts:\s*\[HSchema\.signalPins\(conn\)\.length\]/.test(js),
     'üretilen kayıt konektörün o anki pin sayısını taşımıyor');
 });

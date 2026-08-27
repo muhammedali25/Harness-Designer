@@ -5,6 +5,113 @@ Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır
 
 ---
 
+## [2.17.0] - 2026-08-27 — Ortak kütüphane ve merkezî proje deposu
+
+Kütüphane artık **tarayıcı başına değil, herkeste ORTAK**. Projeler ve otomatik
+kayıt **sunucuda**. İkisi de kullanıcının açıkça istediği şeydi ve ikisi de bu
+sürüme kadar yoktu — önceki sürümlerde yalnızca tasarımı yazılmıştı.
+
+### Sunucu — bağımlılık sıfır
+
+`sunucu/` altında Node çekirdeğinden başka hiçbir şey kullanmayan bir sunucu:
+`node:sqlite` (Node 22.5+ çekirdeğinde), `http`, `fs`, `crypto`. Kapalı ağda
+`npm install` yok; kurulum "Node'u koy, dosyaları kopyala"dan ibaret.
+
+PostgreSQL yerine SQLite seçildi çünkü hedef makine internete kapalı ve orada
+bir sürücü paketi indirmek mümkün değil. Geçiş kapalı da değil: bütün SQL
+`veritabani.js` içinde ve dışarıya fonksiyonlar veriliyor, sorgu değil.
+
+### Ortak kütüphane
+
+Bir kullanıcının eklediği konektörü **herkes görür**. Kayıt DOĞRULANMAMIŞ
+durumda açılır ve rozeti malzeme listesine kadar gider — kütüphanede kaydın
+olması, o kaydın doğru olduğu anlamına gelmez. Yönetici doğrulayınca rozet
+kalkar.
+
+**Üretici alanları kilitli.** Kütüphaneye bağlı bir konektörde parça numarası,
+üretici ve aile alanları salt okunur gösterilir ve SEBEBİ yazılır. O alanlar
+katalogdan gelir ve o kayıt herkesin kütüphanesindedir; tek kullanıcının
+projesinden değiştirilmesi, başka herkesin malzeme listesini değiştirmek
+olurdu. Kilidi kaldırmanın yolu alanı zorlamak değil bağı koparmaktır — o da
+izli bir işlemdir ve parça numarasını zaten temizler.
+
+Kilit deseni yeni değil: kataloğa bağlı kablolarda AWG ve parça numarası zaten
+aynı şekilde kilitliydi. Konektöre uygulanan o desendir.
+
+### EHSİM stok numarası
+
+Denetçideki alan artık **ortak kütüphaneye yazar**. Kural:
+
+| Durum | Kim yazabilir |
+|---|---|
+| Boş | Herkes |
+| Dolu, giren = ben, < 15 dk | Ben |
+| Dolu, giren = ben, > 15 dk | Yönetici |
+| Dolu, giren = başkası | Yönetici |
+
+Kilitli hâlde alan sebebini yazar: kim girdi, ne zaman, kime başvurulacak.
+"Yapamazsınız" demek yetmez — neden yapamadığını bilmeyen insan kuralı
+dolanmanın yolunu arar, o da korunmak istenen izlenebilirliği kaybettirir.
+
+**Proje kendi kopyasını saklamaya devam eder.** Yayımlanmış bir çizimin malzeme
+listesi, kütüphanede sonradan yapılan bir değişiklikle geriye dönük
+değişmemelidir. İkisi farklılaşırsa denetçi bunu söyler.
+
+### Projeler sunucuda
+
+Kaydetme, açma ve **otomatik kayıt** sunucuya gider. Sürümler **yalnızca
+eklenir**: elle kayıtlar süresiz saklanır, otomatik kayıtlar bir sonraki elle
+kayda kadar budanır (son 20 her hâlükârda kalır). Revizyon Karşılaştır böylece
+kullanıcılar arasında da çalışır.
+
+**Tek yazar, çok okuyucu.** İlk açan yazma kilidini alır; sonrakiler salt
+okunur girer ve kilidi kimin tuttuğunu görür. 30 saniyede bir canlılık sinyali,
+5 dakika sessizlikte kilit düşer — sekmeyi açık bırakıp eve giden biri projeyi
+ertesi güne kilitlemesin diye. Yönetici devralabilir; işlem denetim izine
+gerekçesiyle yazılır ve kilidi kaybedenin ekranında görünür.
+
+**Diske kaydetme kalkmadı:** Farklı Kaydet artık hedef soruyor — sunucuya yeni
+proje mi, diske indirme mi.
+
+### Eşzamansızlık yayılmadı
+
+`library.js` okuma fonksiyonları arayüzün her yerinden çağrılıyor ve senkrondu.
+Sunucuya taşınırken async yapmak, async'i denetçiye, kanvasa, malzeme listesine
+ve DRC'ye yayardı. Bunun yerine kütüphane açılışta bir kez belleğe alınıyor:
+**okumalar senkron kaldı, yalnızca yazmalar async oldu** — onlar da kullanıcının
+düğmeye bastığı, sayıca az yerler.
+
+### Üçüncü dal açılmadı
+
+Sunucu yoksa hiçbir şey değişmez: Electron'da ve dosyadan açılışta bugünkü
+davranış aynen sürer. `HSunucu.baslat()` açılışta bir kez yoklar; sunucu yanıt
+vermezse tek kullanıcı kipinde devam edilir.
+
+### Güvenlik
+
+Kimlik `X-Remote-User` başlığından okunur ve bunu ters vekil doldurur; Nextcloud
+SSO'ya geçildiğinde uygulama kodu değişmez. Şartı var ve atlanırsa kimlik
+doğrulama tamamen sahtedir: **süreç yalnızca 127.0.0.1 üzerinde dinlemeli, vekil
+istemciden gelen başlığı silmelidir.** Varsayılan dinleme adresi bu yüzden
+yereldir; `--host` ile değiştirildiğinde program uyarı basar.
+
+### Testler
+
+`tests/sunucu-test.js` — 32 test, GERÇEK sunucuya ve GERÇEK veritabanına.
+Taklit edilen bir veritabanı, kuralı değil kuralın taklidini sınardı.
+
+Ayrıca iki kullanıcının ayrı oturumlarla aynı sunucuya bağlandığı uçtan uca
+doğrulama yapıldı: Ayşe Ahmet'in eklediği kaydı görüyor, Ahmet Ayşe'nin girdiği
+stok numarasını görüyor, ikisi de birbirinin verisini ezemiyor, kilitli projeyi
+görüntüleyebiliyor ama yazamıyor, denetçide dört alan kilitli çıkıyor ve
+yöneticide çıkmıyor.
+
+İki kırılgan test davranışa bağlandı: `conn.libraryId = added.id` metnini şart
+koşuyorlardı; yazma eşzamansız olunca ifade değişti ve davranış bozulmadığı
+halde kırıldılar.
+
+---
+
 ## [2.16.1] - 2026-08-23 — Çoklu seçim çökmesi ve İngilizce arayüzdeki Türkçe kalıntılar
 
 İki gerçek kusurun yaması. İkisi de v2.15.0 ile girdi, v2.16.0 ile birlikte
