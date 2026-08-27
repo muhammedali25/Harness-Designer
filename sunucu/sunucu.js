@@ -254,7 +254,17 @@ async function api(req, res, yol, k) {
         sahip: p.sahip_uid, olusturma: p.olusturma, guncelleme: p.guncelleme,
         guncelleyen: p.guncelleyen, kayitSayisi: p.kayit_sayisi,
         kilitleyen: (p.kilit_uid && !Y.kilitOlu(
-          { son_canlilik: p.kilit_canlilik }, VT.simdi())) ? p.kilit_uid : null
+          { son_canlilik: p.kilit_canlilik }, VT.simdi())) ? p.kilit_uid : null,
+        /* Ham kilit bilgisi de veriliyor: yönetici ekranı ÖLÜ kilidi de
+         * görebilmeli. kilitleyen alanı ölü kilidi gizler (doğru davranış —
+         * normal kullanıcı için o kilit yok sayılır) ama yönetici "kim
+         * bıraktı, ne zaman koptu" sorusunu sorabilmeli. */
+        kilitHam: p.kilit_uid ? {
+          uid: p.kilit_uid,
+          alindi: p.kilit_alindi,
+          sonCanlilik: p.kilit_canlilik,
+          olu: Y.kilitOlu({ son_canlilik: p.kilit_canlilik }, VT.simdi())
+        } : null
       }));
       return json(res, 200, { projeler: liste });
     }

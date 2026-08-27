@@ -1433,3 +1433,84 @@ button { font-family: inherit; }
   pointer-events: auto;                /* ipucu simgeden de okunabilsin */
   cursor: help;
 }
+
+/* ===================== Yönetici ekranı =====================
+   Bir PANO, belge değil: okunmaz, taranır ve üzerinde işlem yapılır.
+   Bu yüzden özet sayılar en üstte, ayrıntı altta; durum sayıyla değil
+   BİÇİMLE de anlatılıyor (rozet, renk) ki bakışta ayrılsın. */
+.yon-panel { display: flex; flex-direction: column; max-height: 86vh; width: min(1040px, 94vw); }
+
+.yon-bas { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.yon-bas h2 { margin: 0; }
+.yon-bas-eylem { display: flex; gap: 6px; }
+
+/* ---- Özet kartları ---- */
+.yon-ozet {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+  margin: 12px 0 4px;
+}
+@media (min-width: 640px) { .yon-ozet { grid-template-columns: repeat(4, 1fr); } }
+.yon-kart {
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: 8px 10px; background: var(--bg-soft, rgba(255,255,255,.02));
+}
+/* Vurgu YALNIZCA bekleyen iş varken. Her kartı vurgulamak, vurgunun
+   anlamını yok eder. */
+.yon-kart.vurgu { border-color: var(--warn-fg, #e8a33d); background: var(--warn-bg, #2a2114); }
+.yon-kart-say { font-size: 22px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.yon-kart.vurgu .yon-kart-say { color: var(--warn-fg, #e8a33d); }
+.yon-kart-et { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); margin-top: 2px; }
+
+/* ---- Sekmeler ---- */
+.yon-tabs { display: flex; gap: 2px; margin: 14px 0 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.yon-tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; border: 0; background: transparent; color: var(--text-dim);
+  font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent;
+}
+.yon-tab:hover { color: var(--text); }
+.yon-tab.aktif { color: var(--text); border-bottom-color: var(--accent); }
+.yon-tab-say {
+  font-size: 10.5px; padding: 1px 6px; border-radius: 9px;
+  background: var(--border); color: var(--text-dim); font-variant-numeric: tabular-nums;
+}
+.yon-tab-say.vurgu { background: var(--warn-fg, #e8a33d); color: #1a1206; font-weight: 700; }
+
+/* ---- Gövde ---- */
+.yon-body { flex: 1; overflow-y: auto; padding-top: 12px; min-height: 220px; }
+.yon-aciklama { font-size: 12.5px; color: var(--text-dim); margin: 0 0 10px; line-height: 1.5; }
+
+.yon-bos { text-align: center; color: var(--text-dim); padding: 44px 16px; font-size: 13px; }
+.yon-bos-im { font-size: 26px; opacity: .35; margin-bottom: 8px; }
+
+/* ---- Tablo ---- */
+.yon-tsar { overflow-x: auto; border: 1px solid var(--border); border-radius: 4px; }
+.yon-tablo { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 620px; }
+.yon-tablo th {
+  text-align: left; padding: 7px 9px; background: var(--bg-soft, rgba(255,255,255,.03));
+  border-bottom: 1px solid var(--border); color: var(--text-dim);
+  font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; white-space: nowrap;
+}
+.yon-tablo td { padding: 7px 9px; border-bottom: 1px solid var(--border-soft, var(--border)); vertical-align: middle; }
+.yon-tablo tr:last-child td { border-bottom: 0; }
+.yon-ad { font-weight: 500; }
+.yon-alt { font-size: 10.5px; color: var(--text-dim); margin-top: 1px; }
+.yon-say, .yon-sure { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.yon-sure { color: var(--text-dim); }
+.yon-hedef { font-size: 11px; }
+.yon-eylem { text-align: right; white-space: nowrap; }
+.yon-eylem .mini-btn { padding: 3px 10px; font-size: 11.5px; margin-left: 4px; }
+.yon-giris { width: 100%; min-width: 120px; padding: 4px 7px; font-size: 12.5px; }
+
+/* Ölü kilit soluk: kimseyi engellemiyor, ama listede durması gerekiyor. */
+.yon-tablo tr.yon-olu td { opacity: .62; }
+
+.yon-rozet {
+  display: inline-block; padding: 1px 7px; border-radius: 3px;
+  font-size: 10px; letter-spacing: .04em; text-transform: uppercase; font-weight: 700;
+}
+.yon-rozet.canli { background: #10241a; color: #6fc79a; border: 1px solid #2c5540; }
+.yon-rozet.olu { background: var(--warn-bg, #2a2114); color: var(--warn-fg, #e8a33d); border: 1px solid var(--warn-fg, #e8a33d); }
+
+.mini-btn.danger { border-color: #7a3030; color: #e08a8a; }
+.mini-btn.danger:hover { background: #2a1414; }

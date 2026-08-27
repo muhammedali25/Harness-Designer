@@ -187,7 +187,7 @@ function denetimListe(limit) {
 
 function projeListe(dahilSilinen) {
   const sql = `
-    SELECT p.*, k.uid AS kilit_uid, k.son_canlilik AS kilit_canlilik,
+    SELECT p.*, k.uid AS kilit_uid, k.alindi AS kilit_alindi, k.son_canlilik AS kilit_canlilik,
            (SELECT COUNT(*) FROM proje_surum s WHERE s.proje_id = p.id AND s.tur = 'kayit') AS kayit_sayisi
     FROM proje p
     LEFT JOIN proje_kilit k ON k.proje_id = p.id
@@ -356,6 +356,17 @@ function stok(kayitId) {
 
 function stokYaz(kayitId, deger, uid) {
   const eski = stok(kayitId);
+
+  /* DEĞİŞMEYEN DEĞER İZE YAZILMAZ. Aynı numarayı ikinci kez yazmak bir
+   * değişiklik değildir; ize geçerse "EH-1207 → EH-1207" gibi satırlar
+   * birikir ve GERÇEK değişiklikleri bulmayı zorlaştırır. Denetim izinin
+   * işe yaraması, içindeki her satırın bir şey ANLATMASINA bağlıdır.
+   *
+   * Yazmanın kendisi de atlanıyor: giren_uid ve giris damgasını tazelemek,
+   * ilk girenin 15 dakikalık düzeltme süresini sessizce yeniden başlatırdı —
+   * kural o kişinin ilk girişine dayanıyor. */
+  if (eski && eski.deger === deger) return false;
+
   if (deger === '') {
     db.prepare('DELETE FROM stok_no WHERE kayit_id = ?').run(kayitId);
   } else {
@@ -368,6 +379,7 @@ function stokYaz(kayitId, deger, uid) {
   denetimYaz(uid, 'stok-no-yaz', 'stok_no', kayitId,
     eski ? { deger: eski.deger, giren: eski.giren_uid } : null,
     deger === '' ? null : { deger: deger }, null);
+  return true;
 }
 
 module.exports = {

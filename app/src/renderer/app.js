@@ -179,6 +179,7 @@
     'ui.shell.sunucu.bagli': 'Sunucuya bağlı: {kullanici} ({rol}) · kütüphane ORTAK',
     'ui.shell.sunucu.yonetici': 'yönetici',
     'ui.shell.sunucu.kullanici': 'kullanıcı',
+    'ui.shell.mn.yonetim': 'Yönetim…',
     'ui.shell.sunucu.kaydedildi': '{ad} sunucuya kaydedildi.',
     'ui.shell.sunucu.adsiz': '(adsız proje)',
     'ui.shell.sunucu.acildi': '{ad} açıldı.',
@@ -441,6 +442,7 @@
     'ui.shell.sunucu.bagli': 'Connected to server: {kullanici} ({rol}) · library is SHARED',
     'ui.shell.sunucu.yonetici': 'administrator',
     'ui.shell.sunucu.kullanici': 'user',
+    'ui.shell.mn.yonetim': 'Administration…',
     'ui.shell.sunucu.kaydedildi': '{ad} saved to the server.',
     'ui.shell.sunucu.adsiz': '(untitled project)',
     'ui.shell.sunucu.acildi': '{ad} opened.',
@@ -3109,6 +3111,7 @@
      * (HDiagram.VIEW_OPTIONS içinde showGrid / snapToGrid). */
 
     if (window.HLibraryUi) HLibraryUi.init();
+    if (window.HYonetim) HYonetim.init();
     /* getState AÇIK bağlanır: modül bağsız kalırsa HApp.getState()'e düşüyor,
        ama o dolaylı yol bağın koptuğunu gizler. */
     if (window.HDiffUi) HDiffUi.init({ getState });
@@ -3211,6 +3214,20 @@
   /* Sunucu kipinde kullanıcıya kim olarak bağlandığı ve kütüphanenin ORTAK
    * olduğu söylenir. Sessiz kalmak, kullanıcının kendi yerel kütüphanesine
    * yazdığını sanmasına yol açar. */
+  /* Yönetim menüsü YALNIZCA yöneticide görünür. Bu bir güvenlik önlemi
+   * DEĞİL — sunucu her işlemde yetkiyi yeniden sorar — gereksiz düğme
+   * göstermeme nezaketidir. */
+  function yonetimMenusunuAyarla() {
+    const d = document.getElementById('btnYonetim');
+    if (!d) return;
+    const goster = !!(window.HSunucu && HSunucu.acik() && HSunucu.yonetici());
+    d.style.display = goster ? '' : 'none';
+    if (goster && !d.dataset.bagli) {
+      d.dataset.bagli = '1';
+      d.addEventListener('click', () => { if (window.HYonetim) HYonetim.ac(); });
+    }
+  }
+
   function sunucuKipiBildir() {
     const b = HSunucu.ben();
     if (!b) return;
