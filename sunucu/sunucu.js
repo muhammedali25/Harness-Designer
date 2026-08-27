@@ -47,7 +47,18 @@ function ayarlar() {
     /* Geliştirme kipinde başlık yoksa bu kullanıcı varsayılır. Üretimde
        BOŞ bırakılmalı — boşken başlıksız istek reddedilir. */
     gelistirmeKullanicisi: '',
-    adminler: []
+    adminler: [],
+    /* LDAP grubunun adı. Yetki LDAP'ta tanımlanır, uygulamada değil —
+     * bkz. kimlik() başlığı. */
+    adminGrup: 'harness-admin',
+    /* Kimliğin okunacağı başlıklar. Vekiller farklı adlar kullanır:
+     * nginx auth_request genelde X-Remote-User, Apache mod_authnz_ldap
+     * REMOTE_USER, bazı SSO vekilleri X-Forwarded-User. Sabitlemek yerine
+     * ayarlanabilir bıraktık; yanlış başlık adı, herkesin kimliksiz
+     * görünmesi demektir ve sebebi kolay bulunmaz. */
+    basUser: 'x-remote-user',
+    basAd: 'x-remote-name',
+    basGrup: 'x-remote-groups'
   };
   const arg = process.argv.slice(2);
   for (let i = 0; i < arg.length; i++) {
@@ -59,6 +70,10 @@ function ayarlar() {
     else if (k === '--vt') a.vt = path.resolve(v);
     else if (k === '--gelistirme') a.gelistirmeKullanicisi = v;
     else if (k === '--admin') a.adminler = String(v).split(',').map((s) => s.trim()).filter(Boolean);
+    else if (k === '--admin-grup') a.adminGrup = String(v).trim();
+    else if (k === '--bas-user') a.basUser = String(v).toLowerCase();
+    else if (k === '--bas-ad') a.basAd = String(v).toLowerCase();
+    else if (k === '--bas-grup') a.basGrup = String(v).toLowerCase();
   }
   return a;
 }
@@ -67,21 +82,61 @@ const A = ayarlar();
 
 /* ================= Kimlik ================= */
 
+/* Kimlik ve yetki.
+ *
+ * ================= LDAP =================
+ * Kullanıcılar ve yetkiler LDAP'ta durur; uygulama LDAP'a KENDİSİ BAĞLANMAZ.
+ * Zinciri ters vekil kurar:
+ *
+ *   LDAP  ->  vekil (nginx auth_request / Apache mod_authnz_ldap / SSO)
+ *         ->  X-Remote-User, X-Remote-Groups başlıkları
+ *         ->  bu uygulama
+ *
+ * NEDEN DOĞRUDAN BAĞLANMIYOR: Node çekirdeğinde LDAP istemcisi yok; bir
+ * paket eklemek "bağımlılık sıfır" kuralını bozar ve kapalı ağda o paketi
+ * bütün alt bağımlılıklarıyla elle taşımayı gerektirir. Ayrıca vekilde
+ * yapılan kimlik doğrulama, uygulamanın LDAP parolalarını hiç görmemesi
+ * demektir — görmediği şeyi sızdıramaz.
+ *
+ * YÖNETİCİ YETKİSİ LDAP GRUBUNDAN GELİR (--admin-grup, varsayılan
+ * 'harness-admin'). Yetkiyi uygulama içinde ayrıca yönetmek, aynı kişiyi iki
+ * yerde tanımlamak olurdu; iki liste zamanla ayrışır ve hangisinin doğru
+ * olduğu belli olmaz. --admin listesi yalnızca LDAP'sız kurulum ve deneme
+ * içindir.
+ *
+ * Grup adı karşılaştırması BÜYÜK/KÜÇÜK HARF AYIRMAZ ve LDAP'ın tam ayırt
+ * edici adını (CN=Harness-Admin,OU=...) da kabul eder: bazı vekiller grubu
+ * kısa adıyla, bazıları DN olarak geçirir.
+ */
+function grupEslesir(gruplar, aranan) {
+  const a = String(aranan || '').trim().toLowerCase();
+  if (!a) return false;
+  return gruplar.some((g) => {
+    const s = String(g || '').trim().toLowerCase();
+    if (!s) return false;
+    if (s === a) return true;
+    /* "CN=harness-admin,OU=Gruplar,DC=ehsim,DC=local" -> ilk CN değeri */
+    const m = s.match(/^cn=([^,]+)/);
+    return !!(m && m[1].trim() === a);
+  });
+}
+
 function kimlik(req) {
-  let uid = req.headers['x-remote-user'];
-  let ad = req.headers['x-remote-name'] || '';
-  let gruplar = String(req.headers['x-remote-groups'] || '').split(',').map((s) => s.trim());
+  let uid = req.headers[A.basUser];
+  let ad = req.headers[A.basAd] || '';
+  /* Vekiller grubu virgülle ya da noktalı virgülle ayırır; ikisi de kabul. */
+  let gruplar = String(req.headers[A.basGrup] || '').split(/[,;]/).map((s) => s.trim());
 
   if (!uid && A.gelistirmeKullanicisi) {
     uid = A.gelistirmeKullanicisi;
     ad = A.gelistirmeKullanicisi;
-    gruplar = A.adminler.includes(uid) ? ['harness-admin'] : [];
+    gruplar = A.adminler.includes(uid) ? [A.adminGrup] : [];
   }
   if (!uid) return null;
 
   uid = String(uid).slice(0, 128);
-  const admin = A.adminler.includes(uid) || gruplar.includes('harness-admin');
-  return { uid: uid, ad: String(ad || uid).slice(0, 200), admin: admin };
+  const admin = A.adminler.includes(uid) || grupEslesir(gruplar, A.adminGrup);
+  return { uid: uid, ad: String(ad || uid).slice(0, 200), admin: admin, gruplar: gruplar };
 }
 
 /* ================= HTTP yardımcıları ================= */
@@ -400,6 +455,7 @@ function baslat() {
   console.log('EHSİM Harness Designer — sunucu');
   console.log('  kök        : ' + A.kok);
   console.log('  veritabanı : ' + A.vt);
+  console.log('  yönetici grubu: ' + A.adminGrup + '  (başlık: ' + A.basGrup + ')');
   VT.ac(A.vt);
 
   if (A.host !== '127.0.0.1' && A.host !== 'localhost') {

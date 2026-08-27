@@ -1404,3 +1404,32 @@ button { font-family: inherit; }
   color: var(--warn-fg, #e8a33d);
   border: 1px solid var(--warn-fg, #e8a33d);
 }
+
+/* ===== Kilitli alanlar (ortak kütüphaneden gelen veri) =====
+   Devre dışı olduğu GÖRÜLMELİ, tahmin edilmemeli. Tarayıcının varsayılan
+   disabled görünümü yalnızca metni soluklaştırıyor ve kullanıcı alanın
+   boş mu yoksa dokunulamaz mı olduğunu ayırt edemiyor. */
+.locked-wrap { position: relative; display: block; }
+
+.locked-wrap .locked-field {
+  width: 100%;
+  padding-right: 26px;                 /* kilit simgesine yer */
+  background: var(--locked-bg, rgba(255, 255, 255, .03));
+  border: 1px dashed var(--border);    /* kesikli kenar: "burası giriş değil" */
+  color: var(--text-dim);
+  cursor: not-allowed;
+  opacity: 1;                          /* soluklaştırma yerine ayrı zemin */
+  -webkit-text-fill-color: var(--text-dim);   /* Safari disabled input rengi */
+}
+
+.locked-wrap .locked-icon {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  line-height: 1;
+  opacity: .55;
+  pointer-events: auto;                /* ipucu simgeden de okunabilsin */
+  cursor: help;
+}

@@ -44,11 +44,21 @@
    * orada kütüphane zaten kullanıcının kendisine aittir.
    */
 
-  /* Bu konektörün üretici alanları kilitli mi? -> gerekçe metni | null */
+  /* Bu konektörün üretici alanları kilitli mi? -> gerekçe metni | null
+   *
+   * YÖNETİCİ DE MUAF DEĞİLDİR. Bu kasıtlı ve EHSİM stok numarasından farklı:
+   *
+   *   stok no   kuruma özgü, TEK BİR kaydın alanı, yönetici düzeltebilmeli
+   *   parça no  katalogdan gelir; bu ekrandan değiştirilmesi, o kaydı
+   *             kullanan BÜTÜN projelerin malzeme listesini değiştirmek olur
+   *
+   * Yöneticinin kütüphane kaydını düzeltmesi gereken bir durum varsa yeri
+   * Kütüphane Yöneticisi ekranıdır — orada hangi kaydı değiştirdiğini görür
+   * ve işlem denetim izine yazılır. Konektör denetçisi bir PROJE ekranıdır;
+   * oradan ortak veriye yazmak, yaptığı işin kapsamını gizler. */
   function libLocked(conn) {
     if (!window.HLibrary || !HLibrary.sunucuAcik || !HLibrary.sunucuAcik()) return null;
-    if (!conn || !conn.libraryId) return null;                 // bağsız: serbest
-    if (window.HSunucu && HSunucu.yonetici()) return null;      // yönetici serbest
+    if (!conn || !conn.libraryId) return null;                 // bağsız kayıt: serbest
     return T('ui.insp.lib.locked');
   }
 
@@ -152,17 +162,36 @@
   }
 
   /* Salt-okunur (türetilen) alan kutusu — değeri gösterir, düzenlemeye kapalıdır. */
+  /* Kilitli alan.
+   *
+   * DEVRE DIŞI OLDUĞU GÖRÜLMELİ, tahmin edilmemeli. Yalnızca `disabled`
+   * koymak yetmiyordu: tarayıcı varsayılanı soluk bir metin veriyor ve
+   * kullanıcı alanın dolmadığını mı yoksa dokunulamaz olduğunu mu
+   * anlamıyor. Kilit simgesi + ayrı zemin, farkı bakışta anlatır.
+   *
+   * `title` ŞART: simgeye ya da alana gelince NEDEN kilitli olduğu yazar.
+   * Sebepsiz bir kilit, kullanıcıyı kuralı dolanmanın yolunu aramaya iter. */
   function lockedInput(value, title) {
+    const sar = document.createElement('div');
+    sar.className = 'locked-wrap';
+
     const i = document.createElement('input');
     i.type = 'text';
     i.value = value == null ? '' : String(value);
     i.readOnly = true;
     i.disabled = true;
     i.className = 'locked-field';
-    i.style.opacity = '0.7';
-    i.style.cursor = 'not-allowed';
     if (title) i.title = title;
-    return i;
+    sar.appendChild(i);
+
+    const kilit = document.createElement('span');
+    kilit.className = 'locked-icon';
+    kilit.textContent = '🔒';
+    kilit.setAttribute('aria-hidden', 'true');
+    if (title) kilit.title = title;
+    sar.appendChild(kilit);
+
+    return sar;
   }
 
   /* ================= Referans tanımlayıcı (Ref Des) alanı =================
@@ -3124,7 +3153,7 @@
       /* Ortak kütüphane kilitleri. Sebep metni ŞART: neden yapamadığını
          bilmeyen kullanıcı kuralı dolanmanın yolunu arar. */
       'ui.insp.lib.unverified': 'Kayıt DOĞRULANMAMIŞ olarak eklendi. Yönetici onaylayana kadar listede ve malzeme listesinde bu rozetle görünür.',
-      'ui.insp.lib.locked': 'Bu alan kütüphane kaydından gelir ve ortaktır; değiştirmek için kütüphane bağını koparın veya yöneticiye başvurun.',
+      'ui.insp.lib.locked': 'Kütüphane kaydından gelir — bu ekrandan değiştirilemez. Farklı bir parça kullanacaksanız kütüphane bağını koparın; kaydın kendisi hatalıysa Kütüphane Yöneticisi ekranından düzeltilmelidir.',
       'ui.insp.stock.shared': 'Bu numara ORTAK kütüphaneye yazılır; girdikten sonra yalnızca kısa bir süre düzeltebilirsiniz.',
       'ui.insp.stock.window': 'Kendi girdiğiniz numarayı düzeltiyorsunuz. Düzeltme süreniz {n} dakika sonra doluyor.',
       'ui.insp.stock.diverged': 'Projedeki numara ({proje}) kütüphanedekinden ({kutuphane}) farklı. Malzeme listesi projedeki değeri kullanır.',
@@ -3723,7 +3752,7 @@
       'ui.insp.del.title': 'Delete (Delete key)',
       'ui.insp.f.stockNo': 'EHSİM Stock No',
       'ui.insp.lib.unverified': 'The entry was added as UNVERIFIED. Until an administrator approves it, it carries this badge in the library and the Bill of Materials.',
-      'ui.insp.lib.locked': 'This field comes from the shared library entry; detach the library link or ask an administrator to change it.',
+      'ui.insp.lib.locked': 'Comes from the library entry — it cannot be changed on this screen. To use a different part, detach the library link; if the entry itself is wrong, correct it in the Library Manager.',
       'ui.insp.stock.shared': 'This number is written to the SHARED library; after entering it you can only correct it for a short while.',
       'ui.insp.stock.window': 'You are correcting a number you entered. Your correction window closes in {n} minutes.',
       'ui.insp.stock.diverged': 'The number in this project ({proje}) differs from the library ({kutuphane}). The Bill of Materials uses the project value.',
