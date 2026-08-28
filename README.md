@@ -220,4 +220,8 @@ Kapanmamış boşlukların tam listesi `DEVAM.md`'dedir. Başlıklar:
 
 ## Lisans
 
-`UNLICENSED` — kurum içi kullanım. Dağıtım hakları için depo sahibine başvurun.
+Tescilli — açık kaynak değil. Şartlar `LICENSE` dosyasındadır: kopyalama,
+dağıtım ve üçüncü taraflara verme telif hakkı sahibinin yazılı iznine bağlıdır.
+
+`LICENSE` dosyasındaki telif hakkı satırı **bilerek tamamlanmamıştır**; çalışma
+bir iş ilişkisi kapsamında üretildiyse oraya çalışılan kurumun adı yazılmalıdır.
