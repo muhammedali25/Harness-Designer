@@ -220,8 +220,6 @@ Kapanmamış boşlukların tam listesi `DEVAM.md`'dedir. Başlıklar:
 
 ## Lisans
 
-Tescilli — açık kaynak değil. Şartlar `LICENSE` dosyasındadır: kopyalama,
-dağıtım ve üçüncü taraflara verme telif hakkı sahibinin yazılı iznine bağlıdır.
-
-`LICENSE` dosyasındaki telif hakkı satırı **bilerek tamamlanmamıştır**; çalışma
-bir iş ilişkisi kapsamında üretildiyse oraya çalışılan kurumun adı yazılmalıdır.
+Tescilli — açık kaynak değil. Telif hakkı Muhammed Ali HAŞILOĞLU'na aittir.
+Şartlar `LICENSE` dosyasındadır: kopyalama, dağıtım ve üçüncü taraflara verme
+telif hakkı sahibinin yazılı iznine bağlıdır.
