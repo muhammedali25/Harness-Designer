@@ -188,7 +188,26 @@ const TIPLER = {
 
 function statik(req, res, yol) {
   let p = yol === '/' ? '/index.html' : yol;
-  const dosya = path.join(A.kok, decodeURIComponent(p));
+
+  /* decodeURIComponent BOZUK yüzde kaçışında (GET /% gibi) URIError fırlatır.
+     Burası istek işleyicisinin senkron gövdesi olduğu için, yakalanmayan bir
+     fırlatma Node'un varsayılan davranışıyla SÜRECİ SONLANDIRIR: kimlik
+     doğrulaması bile gerektirmeyen tek bir istek sunucuyu düşürebilirdi. */
+  let cozulmus;
+  try {
+    cozulmus = decodeURIComponent(p);
+  } catch (e) {
+    return hata(res, 400, 'geçersiz yol kodlaması');
+  }
+
+  /* NUL baytı yolu erkenden keser: fs çağrıları NUL içeren yolda senkron
+     TypeError fırlatır ve yukarıdakiyle aynı sonucu doğurur. Ayrıca uzantı
+     denetimini atlatmanın klasik yoludur. */
+  if (cozulmus.indexOf('\0') !== -1) {
+    return hata(res, 400, 'geçersiz yol');
+  }
+
+  const dosya = path.join(A.kok, cozulmus);
 
   /* Dizin kaçışı. path.join('..') zincirini normalize eder; kökün DIŞINA
      çıkan her yol reddedilir. */
@@ -478,21 +497,31 @@ function baslat() {
   }
 
   const sunucu = http.createServer((req, res) => {
-    const yol = new URL(req.url, 'http://x').pathname;
+    /* SON SAVUNMA HATTI. İçerideki her yol kendi hatasını ele almalıdır; bu
+       sarmalayıcı, gözden kaçan senkron bir fırlatmanın tek bir isteği değil
+       BÜTÜN SUNUCUYU düşürmesini engeller. İstemciye ayrıntı sızdırmaz,
+       sunucu günlüğüne tam izi yazar. */
+    try {
+      const yol = new URL(req.url, 'http://x').pathname;
 
-    if (!yol.startsWith('/api/')) return statik(req, res, yol);
+      if (!yol.startsWith('/api/')) return statik(req, res, yol);
 
-    const k = kimlik(req);
-    if (!k) {
-      return hata(res, 401, 'kimlik yok. Ters vekil X-Remote-User başlığını ayarlamalı, ' +
-        'ya da geliştirme için --gelistirme <kullanici> ile başlatın.');
+      const k = kimlik(req);
+      if (!k) {
+        return hata(res, 401, 'kimlik yok. Ters vekil X-Remote-User başlığını ayarlamalı, ' +
+          'ya da geliştirme için --gelistirme <kullanici> ile başlatın.');
+      }
+      VT.kullaniciYaz(k.uid, k.ad, k.admin);
+
+      api(req, res, yol, k).catch((e) => {
+        console.error('API hatası ' + req.method + ' ' + yol + ' : ' + e.message);
+        if (!res.headersSent) hata(res, 500, e.message);
+      });
+    } catch (e) {
+      console.error('İstek hatası ' + req.method + ' ' + req.url + ' : ' + (e && e.stack || e));
+      if (!res.headersSent) hata(res, 400, 'istek işlenemedi');
+      else res.end();
     }
-    VT.kullaniciYaz(k.uid, k.ad, k.admin);
-
-    api(req, res, yol, k).catch((e) => {
-      console.error('API hatası ' + req.method + ' ' + yol + ' : ' + e.message);
-      if (!res.headersSent) hata(res, 500, e.message);
-    });
   });
 
   sunucu.listen(A.port, A.host, () => {
