@@ -12,7 +12,14 @@ const suites = ['model-test.js', 'numbering-test.js', 'face-test.js', 'assembly-
   /* v2.14.0 — menü birleştirme, sayfa menüsü ve kısayollar */
   'menubridge-test.js',
   /* v2.15.0 — ortogonal kablo güzergâhı ve ara noktalar */
-  'wireroute-test.js'];
+  'wireroute-test.js',
+  /* Arayüz metinleri. Paketler vardı ama bu listeye hiç eklenmemişti, yani
+     `npm test` onları hiç koşmuyordu — 121 sınama sessizce boştaydı. */
+  'i18n-test.js', 'i18n-diagram-test.js',
+  /* Sunucu API'si ve yetki kuralları. Aynı sebeple boştaydı; en sona konur
+     çünkü tek gerçek portu (8137) tutan ve diske veritabanı yazan paket
+     budur. */
+  'sunucu-test.js'];
 let failed = 0;
 
 suites.forEach((s) => {
