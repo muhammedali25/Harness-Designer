@@ -24,17 +24,18 @@ geçiyor.
 | `sunucu/` | Merkezî proje deposu + ortak kütüphane. Bağımlılık sıfır (`node:sqlite`). Ayrıntı: `sunucu/BENIOKU.md`, mimari: `SUNUCU-MIMARI.md` |
 | `tests/` | 46 paket. `node tests/run-all.js`, ya da `app/` içinden `npm test` |
 | `tools/` | `import-library.js` — dış katalogdan kütüphaneye içe aktarma |
-| `versions/vX.Y.Z/` | Her sürümün tam kaynak kopyası (bkz. aşağıdaki not) |
+| `versions/` | Etiketle eşleşmeyen üç sürümün kopyası; gerisi etiketlerde (bkz. `versions/BENIOKU.md`) |
 
 **`index.html`'deki script yükleme sırası önemlidir**: `data/colors.js` ve
 `data/contacts.js` → `core/schema.js`; `data/wirespec.js` → `data/cables.js`;
 `data/teststd.js` → `core/derive.js`. Sıra bozulursa uygulama sessizce eksik
 davranır, hata vermez.
 
-> **`versions/` hakkında.** Klasör 25 sürümün tam kaynak kopyasını tutuyor;
-> deponun 63 MB'ının 37 MB'ı burada ve kod aynı satırlar halinde onlarca kez
-> tekrarlanıyor. Aynı bilgiyi git etiketleri (`v2.18.0` vb.) zaten taşıyor.
-> Bu klasörün etiketlere devredilip ağaçtan çıkarılması bekleyen bir iştir.
+> **`versions/` hakkında.** Klasör 25 sürümün tam kaynak kopyasını tutuyordu;
+> 22'si git etiketleriyle birebir aynı olduğu doğrulanıp kaldırıldı. Geriye
+> etiketle eşleşmeyen üçü kaldı (`v1.1.0`, `v2.7.0`, `v2.13.0`) — sebepleri
+> `versions/BENIOKU.md`'de. Bir sürümün kaynağı artık `git checkout vX.Y.Z --
+> app/` ile alınır.
 
 ---
 
