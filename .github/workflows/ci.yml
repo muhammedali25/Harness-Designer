@@ -1,0 +1,39 @@
+# Sürekli tümleştirme.
+#
+# Depo bağımlılıksız düz JavaScript taşır: renderer'ın derleme adımı yoktur ve
+# testler düz Node ile koşar. Bu yüzden hattın kurulum aşaması da yoktur —
+# `npm ci` yalnızca Electron'u indirmek için gerekirdi ve testlerin hiçbiri
+# Electron'a dokunmuyor.
+#
+# İki aşama, ucuzdan pahalıya: önce sözdizimi (saniyeler, bir yazım hatasını
+# hemen bildirir), sonra test paketleri.
+
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  dogrula:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # node:sqlite Node 22.5+ çekirdeğinde geliyor; sunucu testleri onu
+      # kullanıyor. Daha eski bir sürüm sessizce değil, açık hatayla düşer.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Yarım kalmış bir düzenlemenin en ucuz yakalandığı yer burasıdır:
+      # versions/ altındaki anlık kopyalar hariç tutulur, onlar geçmiş
+      # kayıttır ve değişmez.
+      - name: Sözdizimi taraması
+        run: |
+          find app sunucu tests tools -name '*.js' -print0 \
+            | xargs -0 -n1 node --check
+
+      - name: Testler
+        run: node tests/run-all.js

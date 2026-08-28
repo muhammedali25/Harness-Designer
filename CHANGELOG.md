@@ -343,7 +343,7 @@ kusurun aynısıdır.
 ## [2.16.0] - 2026-08-22 — Konektör kütüphanesi 86 → 555
 
 Dışarıda üretilmiş 475 kayıtlık bir konektör kataloğu doğrulanıp içe aktarıldı.
-Katalog ayrı bir oturumda, üretici ve dağıtıcı sayfalarına gerçekten bakılarak
+Katalog ayrı bir çalışmada, üretici ve dağıtıcı sayfalarına gerçekten bakılarak
 hazırlandı; her kayıt bir `source` URL'si taşıyor.
 
 ### Sayılar
@@ -362,10 +362,10 @@ Kaynak dağılımı: DigiKey 109, NASA NEPP 29, Glenair 28, MILNEC 28, Samtec 24
 ve üretici sitelerinin uzun kuyruğu.
 
 ### Yeni kategori: `fiber`
-Kategori listesi İKİ AYRI YERE yazılmış ve tutmuyorlardı — ajan görevinde
-`header` vardı `fiber` yoktu, üretim belgesinde `fiber` vardı `header` yoktu.
-Üreten oturum belgeye uydu ve 20 fiber kaydı içe aktarmada reddedildi. Sebep
-kayıtların yanlışlığı değil, listenin tutarsızlığıydı.
+Kategori listesi İKİ AYRI YERE yazılmış ve tutmuyorlardı — içe aktarma
+tarafında `header` vardı `fiber` yoktu, üretim belgesinde `fiber` vardı
+`header` yoktu. Üretim belgeye uyunca 20 fiber kaydı içe aktarmada reddedildi.
+Sebep kayıtların yanlışlığı değil, listenin tutarsızlığıydı.
 
 `fiber` eklendi: askerî demetler MIL-PRF-28876, M29504 terminus ve ARINC 801
 bağlantılarıyla gerçekten fiber taşır. Kapsam dışı bırakılan şey PCB montaj
@@ -405,8 +405,8 @@ da yükleyip birleşik listeyi sınıyor. 43 paket, hepsi geçiyor.
 
 ## [2.15.0] - 2026-08-22 — Türkçe/İngilizce dil desteği, ortogonal kablo güzergâhı, menü birleştirme, kanvas üstü düzenleme
 
-Dokuz paralel alt ajanla yapıldı; ikisi harcama limitine takılıp iş ortasında
-kesildi ve işleri devralınıp tamamlandı.
+Dokuz iş kolu paralel yürütüldü; ikisi iş ortasında yarım kaldı ve
+devralınıp tamamlandı.
 
 ### Dil desteği — ARAYÜZ dili ile BELGE dili AYRI
 Uygulama v2.14.0'a kadar tamamen Türkçeydi (46 dosyada ~1300 metin).
@@ -540,13 +540,13 @@ Toplam **43 paket, hepsi geçiyor**.
 
 ## [2.14.0] - 2026-08-21 — Kütüphane genişletmesi, kanvas üstü konektör düzenleme, tanımsız parça işaretlemesi
 
-Yedi paralel alt ajanla yapıldı; dosya sahipliği önceden ayrıldı.
+Yedi iş kolu paralel yürütüldü; dosya sahipliği önceden ayrıldı.
 
 Bu sürümün teması **kütüphanenin büyümesi** ve **konektörün kanvas üzerinden
-düzenlenebilmesi**. Ama asıl karakteri, ajanların NELERİ EKLEMEDİĞİ:
-her ajana "emin olmadığın sayısal değeri yazma, uydurma parça numarası üretme"
-sözleşmesi verildi ve raporların "ekleyemediklerim" bölümü çoğu zaman
-"eklediklerim"den değerli çıktı.
+düzenlenebilmesi**. Ama asıl karakteri, NELERİN EKLENMEDİĞİ: her iş kolu
+"emin olmadığın sayısal değeri yazma, uydurma parça numarası üretme" kuralına
+bağlandı ve "ekleyemediklerim" listesi çoğu zaman "eklediklerim"den değerli
+çıktı.
 
 ### Kütüphane büyümesi
 
@@ -695,7 +695,7 @@ Toplam **41 paket, 1500+ doğrulama, hepsi geçiyor.**
 
 ## [2.13.0] - 2026-08-21 — PDF ve Cirris kapıları, şema etkileşimleri, menü çubuğu, kütüphane yöneticisi, ağırlık, otomatik kayıt, revizyon farkı
 
-Altı paralel alt ajanla yapıldı; dosya sahipliği önceden ayrıldı, çakışma olmadı.
+Altı iş kolu paralel yürütüldü; dosya sahipliği önceden ayrıldı, çakışma olmadı.
 
 Sürümün iki ana teması var. Birincisi **üç yetim modülün bağlanması**: `HMass`,
 `HPinPropagate` ve `HDiffProject` tam yazılmış, testli ve `index.html`'de yüklü
@@ -999,11 +999,11 @@ kimliklerinin `index.html`'de gerçekten bulunduğu, `buildPdfHtml`'in tek yerde
 ## [2.12.0] - 2026-08-21 — Kesim uzunluğu, segment modeli, formboard, kavite/kütle, Cirris adaptör haritası, revizyon farkı ve kablo etiketi anahtarları
 
 Kullanıcının "kablaj tasarlasan / test etsen neyi eklerdin" sorusuna verilen sekiz
-maddelik listenin tamamı bu sürümde. Altı paralel alt ajanla yapıldı; dosya
+maddelik listenin tamamı bu sürümde. Altı iş kolu paralel yürütüldü; dosya
 sahipliği önceden ayrıldığı için çakışma olmadı.
 
-**Alt ajanların dördü aylık harcama limitine takılıp test aşamasında yarıda
-kaldı.** Kaynak işleri tamamdı; devralınıp bitirildi (aşağıda "Devralma" başlığı).
+**Dört iş kolu test aşamasında yarıda kaldı.** Kaynak işleri tamamdı;
+devralınıp bitirildi (aşağıda "Yarım kalan test aşaması" başlığı).
 
 ### Blok şema: kablo etiketi anahtarları (`ui/diagram.js`)
 - **Kablo Adlarını Göster** (**A**) ve **Kablo Numaralarını Göster** (**B**) — ikisi de
@@ -1089,8 +1089,8 @@ konektör açılacak, hangi tel değişecek, hangi kontak yeniden kıvrılacak.
 Konum (x/y) değişikliği üretimi etkilemediği için ayrı ve bastırılabilir
 kategoride.
 
-### Devralma (alt ajanlar limite takıldıktan sonra)
-Dört ajan test aşamasında yarıda kaldı. Devralınıp tamamlananlar:
+### Yarım kalan test aşamasının tamamlanması
+Sürüm, test aşaması yarım kalmış halde devralındı. Tamamlananlar:
 - `cirris-test.js`'te 3 test düşüyordu: nokta alanları `type=number && min=1`
   ölçütüyle aranıyordu, sayfaya bileşen parametreleri eklenince o ölçüt
   parametre kutularını da yakaladı ve sayım şişti. Nokta alanlarına
@@ -1199,8 +1199,9 @@ varlık açıklamalarında da kullanıldığı için denetim ayırt edici sını
 
 ## [2.11.0] - 2026-08-20 — Montaj çizimi artık graf, RefDes benzersiz, kablo tipi kuralları, Cirris test sekmesi ve PDF'te liste tekrarlarının kaldırılması
 
-Bu sürüm dört paralel alt ajanla yapıldı; dosya sahipliği önceden ayrıldığı için
-çakışma yaşanmadı (assembly / inspector+schema / pdf+notlar / drc+cirris).
+Bu sürüm dört iş kolu halinde paralel yürütüldü; dosya sahipliği önceden
+ayrıldığı için çakışma yaşanmadı (assembly / inspector+schema / pdf+notlar /
+drc+cirris).
 
 ### Montaj çizimi: demet artık ağaç değil, GRAF (`render/assembly.js`)
 

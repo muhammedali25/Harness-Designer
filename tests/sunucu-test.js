@@ -383,6 +383,34 @@ async function calistir() {
     ok(r === 403 || r === 404, 'kök dışına çıkılabildi: ' + r);
   });
 
+  /* Bozuk yüzde kaçışı sunucuyu ÖLDÜRÜYORDU. decodeURIComponent istek
+     işleyicisinin senkron gövdesinde URIError fırlatıyor, Node yakalanmayan
+     istisnada süreci sonlandırıyordu — kimlik doğrulaması gerektirmeyen tek
+     bir GET /% bütün servisi düşürüyordu. Bu testlerin değeri dönen kodda
+     değil, ARDINDAN SUNUCUNUN AYAKTA OLMASINDA: son sınama onu doğrular. */
+  const bozukYollar = ['/%', '/%zz', '/a%E0%A4%A', '/%00x'];
+  for (const bozuk of bozukYollar) {
+    await t('bozuk yol reddediliyor, süreç yaşıyor: ' + bozuk, async () => {
+      const kod = await new Promise((coz, red) => {
+        const q = http.get({ host: '127.0.0.1', port: PORT, path: bozuk }, (s2) => {
+          s2.resume(); s2.on('end', () => coz(s2.statusCode));
+        });
+        q.on('error', red);   /* bağlantı sıfırlanması = sunucu öldü */
+      });
+      eq(kod, 400, bozuk + ' için beklenen 400');
+    });
+  }
+
+  await t('bozuk isteklerden SONRA sunucu hâlâ hizmet veriyor', async () => {
+    const kod = await new Promise((coz, red) => {
+      const q = http.get({ host: '127.0.0.1', port: PORT, path: '/' }, (s2) => {
+        s2.resume(); s2.on('end', () => coz(s2.statusCode));
+      });
+      q.on('error', red);
+    });
+    eq(kod, 200, 'sunucu bozuk isteklerden sonra ayakta kalmadı');
+  });
+
   /* ---------------------------------------------------------------- */
   await sunucuDurdur();
   console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + ' geçti, ' + fail + ' hata');

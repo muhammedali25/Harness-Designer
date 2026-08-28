@@ -17,3 +17,10 @@ kutuphane-eklenecek.js
 
 # Sunucu veritabanı — makineye özgü, depoya girmez
 sunucu/veri/
+
+# Yerel geliştirme aracı ayarları. Depoya girmemeli: makineye özgü mutlak
+# yollar ve kullanıcı adı taşır, başka hiçbir geliştiricide çalışmaz.
+.claude/
+.vscode/
+.idea/
+*.swp

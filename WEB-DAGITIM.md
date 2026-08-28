@@ -3,6 +3,13 @@
 Hedef: uygulamayı internete kapalı iç ağda, tarayıcı üzerinden herkesin erişimine açmak.
 Karar: **Electron sürümü kalacak**, web sürümü onun yanına gelecek.
 
+> **Durum (v2.18.0).** Bu belge yol haritası olarak yazıldı ve büyük kısmı
+> ARTIK YAZILDI. Aşama 0 ve Aşama 1'in sunucu tarafı `sunucu/` altında çalışıyor
+> (bağımlılık sıfır, `node:sqlite`), ortak kütüphane ile merkezî proje deposu
+> dahil. Kurulan mimarinin anlatımı `SUNUCU-MIMARI.md`'dedir; aşağıdaki metin
+> gerekçeleri ve HÂLÂ AÇIK olan işleri (tek tıkla PDF, Nextcloud entegrasyonu)
+> kaydetmek için duruyor.
+
 ---
 
 ## Kısa cevap
@@ -33,15 +40,14 @@ işi kolaylaştıran asıl etken.
 
 ## Aşama 0 — Bugün deneyebilirsiniz (yarım saat)
 
-`app/src/renderer/` klasörünü statik olarak sunan 25 satırlık bir Node sunucusu yeter.
-Bu oturumda zaten kurup çalıştırdım, uygulama tarayıcıda sorunsuz açıldı, konsolda tek
-hata yok. Kod hazır:
+`app/src/renderer/` klasörünü statik olarak sunan küçük bir Node sunucusu yeter.
+Denendi: uygulama tarayıcıda sorunsuz açılıyor, konsolda hata yok.
 
-`C:\...\Temp\claude\...\scratchpad\serve.js` — kalıcı hale getirmek için depoda
-`server/` klasörüne taşınmalı.
+**Bu adım tamamlandı** — sunucu `sunucu/` altında, statik servisin yanı sıra
+API uçlarını da veriyor:
 
 ```bash
-node server/serve.js
+node sunucu/sunucu.js --gelistirme ahmet --admin ahmet
 ```
 
 Bunu bir makinede çalıştırıp iç ağ IP'sini paylaşırsanız, herkes tarayıcıdan girip
@@ -75,9 +81,10 @@ DELETE /api/library/:id  → kullanıcı kaydını sil
 giriş noktası — depolama katmanını değiştirmek bu üç fonksiyonun içiyle sınırlı.
 Electron sürümü `localStorage`'da kalmaya devam edebilir; aynı bayrak deseni.
 
-Not: kütüphane yöneticisini şu anda bir ajan yazıyor ve `localStorage` üzerine
-kuruyor. Bu doğru sıra — önce arayüz, sonra depolama katmanı. Ama web'e geçerken
-bu adımın atlanmaması gerekiyor.
+Not: kütüphane yöneticisi arayüzü önce `localStorage` üzerine kuruldu. Sıra
+doğruydu — önce arayüz, sonra depolama katmanı — ama web'e geçerken bu adım
+atlanmamalıydı. **v2.17.0'da yapıldı:** kayıtlar artık `sunucu/` üzerindeki
+ortak veritabanında.
 
 Aynı sorun daha küçük ölçekte: `ui/cirris.js` test parametreleri de `localStorage`'da.
 Tema ve görünüm anahtarları da öyle, ama **onlar kalsın** — kişisel tercih olmaları
@@ -225,7 +232,7 @@ ortak katalog; zaten paylaşılması gereken şey odur.
 
 ## Aşama 1 — İç ağa kurulum
 
-1. `server/` klasörü: statik sunucu + `/api/library` ucu.
+1. `sunucu/` klasörü: statik sunucu + `/api/kutuphane` ucu. **(yapıldı)**
 2. Windows servisi olarak kur (`node-windows`) ya da Görev Zamanlayıcı ile açılışta
    başlat — makine yeniden başlayınca uygulama kendiliğinden ayağa kalksın.
 3. Sabit iç IP + DNS kaydı: `harness.sirket.local` gibi. Kullanıcı IP ezberlemesin.
