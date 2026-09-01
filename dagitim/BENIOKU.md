@@ -4,7 +4,7 @@
 
 | Paket | Sürüm | Boyut |
 |---|---|---|
-| `harness-designer-v2.16.1-sunucu.zip` | 2.16.1 | 0,83 MB |
+| `harness-designer-v2.18.0-sunucu.zip` | 2.18.0 | 0,83 MB |
 
 SHA-256:
 ```
@@ -13,7 +13,7 @@ SHA-256:
 
 Doğrulama:
 ```bash
-sha256sum harness-designer-v2.16.1-sunucu.zip
+sha256sum harness-designer-v2.18.0-sunucu.zip
 ```
 
 ## İçindekiler
@@ -29,7 +29,7 @@ harness-designer-v2.16.1/
 ## Hızlı kurulum
 
 ```bash
-unzip harness-designer-v2.16.1-sunucu.zip
+unzip harness-designer-v2.18.0-sunucu.zip
 mkdir -p /var/www/harness/v2.16.1
 cp -r harness-designer-v2.16.1/uygulama/* /var/www/harness/v2.16.1/
 ln -sfn /var/www/harness/v2.16.1 /var/www/harness/current
