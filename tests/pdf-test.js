@@ -38,7 +38,7 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
   /* ui/crimp.js yüklenmezse HCrimp bulunmadığı için kıvırma yaprağı hiç
    * üretilmiyor ve o yapraktaki tekrarlar test dışında kalıyordu. Dosya
    * modül düzeyinde DOM'a dokunmaz, sahte pencerede sorunsuz yüklenir. */
-  'ui/crimp.js', 'pdf-template.js'].forEach(load);
+  'ui/crimp.js', 'ui/bom.js', 'pdf-template.js'].forEach(load);
 
 const { HSchema, HDemo, HDerive, HPdf } = sandbox;
 
@@ -73,6 +73,16 @@ function count(s, needle) {
 const demo = HDemo.build();
 const html = buildDoc(demo);
 const pages = sections(html);
+
+t('test planı yöntem ve limit onayını belge dilinde tablonun önünde ister', () => {
+  const tr = pages[pages.length - 1];
+  ok(tr.includes('proje şartnamesine göre doğrulayın'));
+  ok(tr.indexOf('proje şartnamesine göre doğrulayın') < tr.indexOf('<table class="pdf-table small">'));
+  const state = HDemo.build();
+  state.meta.docLang = 'en';
+  const pagesEn = sections(buildDoc(state));
+  ok(pagesEn[pagesEn.length - 1].includes('Obtain project-specific approval before testing.'));
+});
 
 console.log('\n=== Belge yapısı ===');
 
@@ -358,14 +368,39 @@ t('formboard varsayılan olarak belgeye GİRMEZ', () => {
     'anahtar kapalıyken formboard yaprağı basılmamalı:');
 });
 
-const fbDemo = HDemo.build();
-fbDemo.meta.includeFormboard = true;
+function simpleFormboard(lengthMm) {
+  const s = HSchema.createEmpty();
+  const a = HSchema.addConnector(s, { refDes: 'J1', pinCount: 2 });
+  const b = HSchema.addConnector(s, { refDes: 'J2', pinCount: 2 });
+  HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: a.id, pinId: HSchema.signalPins(a)[0].id },
+    endB: { kind: 'connector', refId: b.id, pinId: HSchema.signalPins(b)[0].id },
+    lengthMm
+  });
+  s.meta.includeFormboard = true;
+  return s;
+}
+
+function formboardFailure(s, expected) {
+  let error;
+  try {
+    buildDoc(s);
+  } catch (e) {
+    error = e;
+  }
+  ok(error, 'geçersiz şablonla PDF üretildi');
+  eq(error.code, 'FORMBOARD_INVALID', 'yanlış dışa aktarma hatası');
+  eq(error.reason, expected, 'yanlış 1:1 engeli');
+  return error;
+}
+
+const fbDemo = simpleFormboard(600);
 const fbHtml = buildDoc(fbDemo);
 const fbSections = sections(fbHtml);
 const fbPages = fbSections.filter((p) => p.indexOf('pdf-fb-sheet') >= 0);
 
 t('formboard yaprakları belgeye giriyor', () => {
-  const beklenen = sandbox.HFormboard.build(demo).sheets.length;
+  const beklenen = sandbox.HFormboard.build(fbDemo).sheets.length;
   eq(fbPages.length, beklenen, 'formboard yaprağı:');
   ok(beklenen >= 2, 'örnek proje tek yaprağa sığmamalı: ' + beklenen);
   ok(fbHtml.indexOf('Formboard — 1:1 Üretim Şablonu') > 0, 'yaprak adı yok');
@@ -432,6 +467,35 @@ t('HFormboard yokken belge eskisi gibi üretiliyor', () => {
   eq(count(p[0], 'pdf-dcc-table'), 1, 'revizyon çizelgesi ilk yaprakta değil:');
 });
 
+t('1:1 açıkken modül yoksa veya hata verirse PDF oluşturulmaz', () => {
+  const saved = sandbox.HFormboard;
+  try {
+    sandbox.HFormboard = null;
+    formboardFailure(simpleFormboard(200), 'unavailable');
+    sandbox.HFormboard = { build: () => { throw new Error('motor arızası'); } };
+    formboardFailure(simpleFormboard(200), 'unavailable');
+  } finally {
+    sandbox.HFormboard = saved;
+  }
+});
+
+t('1:1 açıkken boş, boyu eksik veya çevrimi tutarsız şablon PDF oluşturmaz', () => {
+  const empty = HSchema.createEmpty();
+  empty.meta.includeFormboard = true;
+  formboardFailure(empty, 'empty');
+  ok(formboardFailure(simpleFormboard(0), 'geometry').details.some((x) => x.includes('boyu')));
+  const demo = HDemo.build();
+  demo.meta.includeFormboard = true;
+  ok(formboardFailure(demo, 'geometry').details.some((x) => x.includes('Çevrim')));
+});
+
+t('1:1 yaprak sınırı aşıldığında kısmi PDF oluşturulmaz ve gereken sayı bildirilir', () => {
+  const error = formboardFailure(simpleFormboard(20000), 'pageLimit');
+  eq(error.details.required, 80, 'gereken yaprak sayısı');
+  eq(error.details.limit, 60, 'yaprak sınırı');
+  ok(error.message.includes('80') && error.message.includes('60'), 'yaprak sayıları iletilmedi');
+});
+
 t('formboard yaprakları liste tekrarı üretmiyor', () => {
   const fb = fbPages.join('');
   /* Antet her yaprakta bulunur; sayılan VERİ satırlarıdır (bkz. dataRows). */
@@ -439,6 +503,84 @@ t('formboard yaprakları liste tekrarı üretmiyor', () => {
   eq(count(fb, 'pdf-notes-box'), 0, 'formboard yaprağında not kutusu var:');
   eq(count(fb, 'pdf-dcc-table'), 0, 'formboard yaprağı revizyon çizelgesini tekrarlıyor:');
   fbPages.forEach((p, i) => eq(count(p, 'pdf-top-slim'), 1, 'yaprak ' + (i + 1) + ' ince şerit:'));
+});
+
+t('Antet gerçek A4 çıktıyı bildirir; eski projenin A3 alanı değiştirilmez', () => {
+  const s=HDemo.build();s.meta.sheetSize='A3';const html=HPdf.buildPdfHtml(s,null);
+  ok(html.includes('@page { size: A4 landscape;'));
+  ok(/Syf\. Boyutu<\/span><span class="box-val">A4<\/span>/.test(html));
+  eq(s.meta.sheetSize,'A3');
+});
+
+t('Antet ölçeği çizim türünden gelir ve eski metadata korunur', () => {
+  const s = simpleFormboard(600);
+  s.meta.scale = '1:9';
+  const pages = sections(buildDoc(s));
+  const scaleOf = page => /js-sheet-scale">([^<]+)<\//.exec(page)[1];
+  eq(scaleOf(pages[0]), 'ÖLÇEKSİZ');
+  const templates = pages.filter(page => page.includes('pdf-fb-sheet'));
+  ok(templates.length > 0);
+  templates.forEach(page => eq(scaleOf(page), '1:1'));
+  const tables = pages.filter(page => page.includes('class="pdf-table bom"'));
+  ok(tables.length > 0);
+  tables.forEach(page => eq(scaleOf(page), '—'));
+  eq(s.meta.scale, '1:9');
+  s.meta.docLang = 'en';
+  eq(scaleOf(sections(buildDoc(s))[0]), 'NTS');
+});
+
+t('İngilizce PDF montaj, kaplama, bağlantı, yüz ve 1:1 şablon notlarını çevirir', () => {
+  const s = HDemo.build();
+  s.meta.docLang = 'en';
+  s.connectors[0].name = 'Kullanıcı adı Özel & Sembol';
+  s.connectors[0].faceView = 'rear';
+  s.manufacturingNotes = ['Özel üretim notu, aynen kalır.'];
+  const h = buildDoc(s);
+  const p = sections(h);
+  ok(h.includes('<html lang="en">'));
+  ['Not to scale. Written dimensions govern.', 'ROUTE SEGMENT TOTALS', 'WIRE AND BUNDLE COVERING GUIDE'].forEach((x) => ok(p[0].includes(x), x));
+  ok(p.some((x) => x.includes('class="wd-title">WIRING DIAGRAM</text>') && x.includes('Each row shows one wire.')));
+  ok(p.some((x) => x.includes('REAR VIEW — MIRRORED') && x.includes('SCHEMATIC ONLY — NOT A MANUFACTURER PIN MAP')));
+  const fb = simpleFormboard(600);
+  fb.meta.docLang = 'en';
+  ok(sections(buildDoc(fb)).some((x) => x.includes('SCALE CHECK') && x.includes('data-scale="1:1"')));
+  ok(h.includes('Kullanıcı adı Özel &amp; Sembol') && h.includes(s.manufacturingNotes[0]));
+  ok(!h.includes('Ölçeksizdir') && !h.includes('ŞEMATİK — ÜRETİCİ'));
+});
+
+t('PDF BOM şablon ve aday durumunu sipariş P/N hücresinde ayırır', () => {
+  const s = HDemo.build();
+  s.meta.docLang = 'en';
+  const h = buildDoc(s);
+  const p = sections(h).find((x) => x.includes('class="pdf-table bom"'));
+  ok(p && /<td>—<small class="pdf-pn-status">[^<]*[Tt]emplate[^<]*__/.test(p), 'şablon satırında sipariş P/N ayrımı yok');
+});
+
+t('PDF ortak kaplamanın bilinmeyen miktarını sıfır yerine durumuyla basar', () => {
+  const state = HDemo.build();
+  state.meta.docLang = 'en';
+  state.segments = [];
+  const wires = state.wires.slice(0, 2);
+  wires[0].lengthMm = 220;
+  wires[1].lengthMm = 260;
+  const bundle = HSchema.addWireGroup(state, {
+    type: 'bundle', wireIds: wires.map((wire) => wire.id), sleeveType: 'heatshrink'
+  });
+  const pages = sections(buildDoc(state));
+  const page = pages.find((section) => section.includes('class="pdf-table bom"'));
+  const row = page.split('<tr>').find((text) => text.includes(
+    '<td>Ortak Kılıf / Koruma</td><td>' + bundle.refDes + '</td>'));
+  ok(row, 'ortak kaplama satırı eksik');
+  ok(row.includes('<td class="c">—</td><td class="c">mm</td>'), 'miktar bilinmiyor imi eksik');
+  ok(row.includes('shared route length is incomplete'), 'ölçü durumu belge dilinde görünmüyor');
+});
+
+t('BOM baskı sütunları devam sayfasında içerik boyuyla yeniden ölçülmez', () => {
+  const h = buildDoc(HDemo.build());
+  ok(h.includes('.pdf-table.bom { font-size: 7.4pt; table-layout: fixed; }'));
+  ok(h.includes('.pdf-table.bom th:nth-child(6) { width: 64mm; }'));
+  ok(h.includes('function splitLongBomRows'));
+  ok(h.includes('Malzeme listesi satırı sayfaya sığmadı'));
 });
 
 console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + ' başarılı, ' + fail + ' başarısız\n');

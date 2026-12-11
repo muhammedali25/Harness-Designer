@@ -408,18 +408,20 @@ t('eski wire.twisted kablosu montajda da gösterim alır', () => {
 t('montaj çiziminde NaN yok ve içerik tuvalin içinde', () => {
   [asGroup, asNone, asLegacy].forEach((r) => {
     ok(!/NaN|undefined/.test(r.svg), 'NaN var');
-    const m = /viewBox="0 ([-\d.]+) ([\d.]+) ([\d.]+)"/.exec(r.svg);
+    const m = /viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/.exec(r.svg);
     ok(m, 'viewBox yok');
-    const top = parseFloat(m[1]), w = parseFloat(m[2]), h = parseFloat(m[3]);
+    const left = parseFloat(m[1]), top = parseFloat(m[2]), w = parseFloat(m[3]), h = parseFloat(m[4]);
     (r.svg.match(/<path d="([^"]+)" class="as-twist"/g) || []).forEach((tag) => {
       pointsOf(/d="([^"]+)"/.exec(tag)[1]).forEach((p) => {
-        ok(p.x >= 0 && p.x <= w, 'örgü yatayda taşıyor: ' + p.x + ' / ' + w);
+        ok(p.x >= left && p.x <= left + w, 'örgü yatayda taşıyor: ' + p.x + ' / ' + w);
         ok(p.y >= top && p.y <= top + h, 'örgü dikeyde taşıyor: ' + p.y);
       });
     });
     let g;
     const rx = / (?:x|cx|x1|x2)="([-\d.]+)"/g;
-    while ((g = rx.exec(r.svg))) ok(parseFloat(g[1]) <= w, 'x taşıyor: ' + g[1] + ' > ' + w);
+    // Symbol internals may use negative local x inside translated groups.
+    // Their world-space lower bounds are checked in the real-browser QA.
+    while ((g = rx.exec(r.svg))) ok(parseFloat(g[1]) <= left + w, 'x taşıyor: ' + g[1]);
   });
 });
 

@@ -139,8 +139,8 @@ console.log('\n=== 3. Her damar rengi HColors ile çözülüyor ===');
 t('damar renkleri (gövde ve şerit) tanımlı kodlar', () => {
   HCables.CATALOG.forEach((e) => {
     e.conductors.forEach((c) => {
-      ok(c.color && c.color.base, e.id + ' damar ' + c.num + ' rengi boş');
-      ok(HColors.info(c.color.base),
+      ok(e.template || c.color && c.color.base, e.id + ' damar ' + c.num + ' rengi boş');
+      ok(e.template && !c.color.base || HColors.info(c.color.base),
         e.id + ' damar ' + c.num + ' çözülemeyen renk: ' + c.color.base);
       if (c.color.stripe) {
         ok(HColors.info(c.color.stripe),
@@ -152,8 +152,8 @@ t('damar renkleri (gövde ve şerit) tanımlı kodlar', () => {
 t('renkler ekranda etiketlenebiliyor (boş etiket kalmıyor)', () => {
   HCables.CATALOG.forEach((e) => {
     e.conductors.forEach((c) => {
-      ok(HColors.codeLabel(c.color).length > 0, e.id + ' damar ' + c.num + ' kod etiketi boş');
-      ok(HColors.trLabel(c.color).length > 0, e.id + ' damar ' + c.num + ' Türkçe etiketi boş');
+      ok(e.template || HColors.codeLabel(c.color).length > 0, e.id + ' damar ' + c.num + ' kod etiketi boş');
+      ok(e.template || HColors.trLabel(c.color).length > 0, e.id + ' damar ' + c.num + ' Türkçe etiketi boş');
     });
   });
 });
@@ -162,12 +162,12 @@ t('kılıf rengi tanımlı bir kod', () => {
     ok(HColors.info(e.jacketColor), e.id + ' çözülemeyen kılıf rengi: ' + e.jacketColor);
   });
 });
-t('aynı kabloda iki damar aynı renkte DEĞİL', () => {
+t('damarlar renk veya flat kabloda sıra numarasıyla ayırt edilebilir', () => {
   /* Tezgâhta damar yalnızca renginden ayırt edilir. İki damar aynı renkteyse
      kontak yanlış tele kıvrılır ve çizim bunu göstermez — bu yüzden renk
      listesi eklemek kadar renklerin AYRIK olması da veri şartıdır. */
   HCables.CATALOG.forEach((e) => {
-    const labels = e.conductors.map((c) => HColors.codeLabel(c.color));
+    const labels = e.conductors.map((c) => e.template || e.category === 'flat' ? c.num : HColors.codeLabel(c.color));
     const dup = labels.filter((x, i) => labels.indexOf(x) !== i);
     eq(dup.length, 0, e.id + ' yinelenen damar rengi: ' + dup.join(', '));
   });
@@ -175,7 +175,7 @@ t('aynı kabloda iki damar aynı renkte DEĞİL', () => {
 t('damar kesitleri AWG tablosunda var', () => {
   HCables.CATALOG.forEach((e) => {
     e.conductors.forEach((c) => {
-      ok(HWireSpec.byAwg(c.awg), e.id + ' damar ' + c.num + ' AWG tabloda yok: ' + c.awg);
+      ok(e.template && c.awg === null || HWireSpec.byAwg(c.awg), e.id + ' damar ' + c.num + ' AWG tabloda yok: ' + c.awg);
     });
   });
 });

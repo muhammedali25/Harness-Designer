@@ -452,6 +452,66 @@ t('Bağlı demet soldan sağa akar (sütunlaşma)', () => {
   ok(xs[1] - xs[0] >= 230, 'sütun aralığı çok dar');
 });
 
+t('Beş serbest uç konektörün sağında tek sütunda, pin sırasına göre açılır', () => {
+  const c = makeCanvas();
+  const H = c.sb.HSchema, diagram = c.sb.HDiagram;
+  const state = H.createEmpty();
+  const connector = H.addConnector(state, { refDes: 'J1', pinCount: 5 });
+  const ends = [5, 2, 1, 4, 3].map((number) =>
+    H.addTerminal(state, { refDes: 'E' + number, type: 'loose' }));
+  const wires = [0, 3, 1, 4, 2].map((i) => {
+    const pin = { kind: 'connector', refId: connector.id, pinId: H.signalPins(connector)[i].id };
+    const end = { kind: 'terminal', refId: ends[i].id };
+    return H.addWire(state, i % 2 ? { endA: pin, endB: end } : { endA: end, endB: pin });
+  });
+  const positions = diagram.autoArrangePositions(state);
+  const root = positions[connector.id];
+  ok(!firstOverlap(positions));
+  ok(ends.every((end) => positions[end.id].x === positions[ends[0].id].x));
+  ok(root.x < positions[ends[0].id].x);
+  const rows = ends.map((end) => positions[end.id].y);
+  eq(JSON.stringify(rows), JSON.stringify(rows.slice().sort((a, b) => a - b)));
+  for (let i = 1; i < rows.length; i++) eq(rows[i] - rows[i - 1], rows[1] - rows[0]);
+
+  state.wires.reverse();
+  state.terminals.reverse();
+  ok(Object.keys(positions).every((id) =>
+    JSON.stringify(positions[id]) === JSON.stringify(diagram.autoArrangePositions(state)[id])));
+
+  c.setState(state);
+  diagram.autoArrange();
+  const bends = wires.map((wire) => {
+    const points = diagram.wireRoutePoints(state, wire);
+    return points.slice(1).flatMap((last, i) => {
+      const first = points[i];
+      return first.x === last.x && first.y !== last.y ? [{
+        x: last.x, top: Math.min(first.y, last.y), bottom: Math.max(first.y, last.y)
+      }] : [];
+    });
+  });
+  for (let i = 0; i < bends.length; i++) {
+    for (let j = i + 1; j < bends.length; j++) {
+      ok(!bends[i].some((a) => bends[j].some((b) =>
+        a.x === b.x && a.top < b.bottom && b.top < a.bottom)), 'ayrı teller aynı düşey şeritte');
+    }
+  }
+});
+
+t('Kayıtlı demet noktası bağlı sütunda, bağlantısız parçalar ayrı ızgarada kalır', () => {
+  const s = HSchema.createEmpty();
+  const j1 = conn(s, 'J1', 1);
+  const j2 = conn(s, 'J2', 1);
+  const guide = HSchema.addNode(s, { refDes: 'BP1', type: 'breakout' });
+  const loose = HSchema.addNode(s, { refDes: 'BP2', type: 'breakout' });
+  const w = wire(s, j1, 0, j2, 0);
+  w.route = [guide.id];
+  const original = JSON.stringify(s);
+  const pos = HDiagram.autoArrangePositions(s);
+  ok(pos[j1.id].x < pos[guide.id].x && pos[guide.id].x < pos[j2.id].x, 'kayıtlı ara nokta ayrı kümeye atıldı');
+  ok(pos[loose.id].box.y > pos[j1.id].box.y + pos[j1.id].box.h, 'serbest ızgara aynı bantta kaldı');
+  eq(JSON.stringify(s), original);
+});
+
 t('Kopuk uç referansı olan kablo çökmeye yol açmaz', () => {
   const { state, j1 } = twoGroupState();
   state.wires.push({

@@ -1,6 +1,6 @@
 /* Mühendislik modülleri testi
  *   core/drc.js       — tasarım kural denetimi
- *   data/inserts.js   — MIL insert (kavite) düzeni tabloları
+ *   data/inserts.js   — MIL insert (pin) düzeni tabloları
  *   data/wirespec.js  — kablo veritabanı
  *   core/mass.js      — demet çapı ve ağırlık
  *   data/library.js   — sivil / ticari konektör kayıtları
@@ -117,10 +117,13 @@ t('temiz bağlantıda çift-kablo hatası çıkmaz', () => {
 t('kontak boyutu ile AWG uyumsuzluğu yakalanır', () => {
   const { s, a, b } = twoConn(2);
   const w = connect(s, a, 0, b, 0, { awg: '16' });
-  HSchema.signalPins(a)[0].contactSize = '22D';      // AWG16 bu boya sığmaz
+  const pin = HSchema.signalPins(a)[0];
+  pin.contactSize = '22D';
+  pin.contactSpec = { awgMin: 28, awgMax: 22, source: 'TEST-DATASHEET' };
   eq(HContacts.isCompatible('22D', '16'), false, 'test önkoşulu geçersiz');
-  const errs = HDrc.check(s).findings.filter((f) => f.severity === 'error');
-  ok(errs.length >= 1, 'kontak/AWG uyumsuzluğu yakalanmadı');
+  const finding = HDrc.check(s).findings.find(f => f.ruleId === 'contact-awg-mismatch');
+  eq(finding?.severity, 'error', 'kaynaklı kontak/AWG uyumsuzluğu hata olmalı');
+  eq(finding?.evidence.source, 'contact-spec');
 });
 t('uyumlu kontak boyutunda uyumsuzluk hatası çıkmaz', () => {
   const { s, a, b } = twoConn(2);
@@ -133,8 +136,9 @@ t('uyumlu kontak boyutunda uyumsuzluk hatası çıkmaz', () => {
 t('akım taşıma kapasitesi aşımı yakalanır', () => {
   const { s, a, b } = twoConn(2);
   connect(s, a, 0, b, 0, { awg: '24', currentA: '40' });   // AWG24 için çok yüksek
-  const errs = HDrc.check(s).findings.filter((f) => f.severity === 'error');
-  ok(errs.length >= 1, 'aşırı akım yakalanmadı');
+  const finding = HDrc.check(s).findings.find(f => f.ruleId === 'current-over-awg');
+  eq(finding?.severity, 'warning', 'genel AWG tablosu ön inceleme uyarısı olmalı');
+  eq(finding?.evidence.source, 'awg-reference');
 });
 t('makul akımda aşım hatası çıkmaz', () => {
   const { s, a, b } = twoConn(2);
@@ -169,10 +173,10 @@ t('performans: 100 konektör / 400 kablo makul sürede biter', () => {
 });
 
 console.log('\n=== Insert düzeni tabloları ===');
-t('bilinen düzen doğru kavite sayısı verir', () => {
+t('bilinen düzen doğru pin sayısı verir', () => {
   const a = HInserts.lookup('38999', '11-35');
   ok(a, '11-35 bulunamadı');
-  eq(a.contacts, 13, '11-35 kavite sayısı');
+  eq(a.contacts, 13, '11-35 pin sayısı');
 });
 t('bilinmeyen düzen null döner', () => {
   eq(HInserts.lookup('38999', 'olmayan-kod'), null);
@@ -189,11 +193,11 @@ t('her düzenin kaynağı belirtilmiş', () => {
     ok(e.source && e.source.length > 5, code + ' için kaynak yok');
   });
 });
-t('kavite sayısı ile boyut dağılımı tutarlı', () => {
+t('pin sayısı ile boyut dağılımı tutarlı', () => {
   HInserts.list('38999').forEach((code) => {
     const e = HInserts.lookup('38999', code);
     const total = (e.sizeGroups || []).reduce((a, g) => a + g.count, 0);
-    if (total) eq(total, e.contacts, code + ' boyut dağılımı toplamı kavite sayısını tutmuyor');
+    if (total) eq(total, e.contacts, code + ' boyut dağılımı toplamı pin sayısını tutmuyor');
   });
 });
 
@@ -280,16 +284,16 @@ t('sivil aileler kütüphanede', () => {
   ['USB', 'Modüler Jak', 'Klemens', 'M12', 'XLR', 'IEC Güç', 'Powerpole']
     .forEach((f) => ok(fams.indexOf(f) >= 0, f + ' ailesi yok'));
 });
-t('USB ve RJ45 kayıtları doğru kavite sayısıyla uygulanır', () => {
-  /* Konektör kaydın kavite sayısıyla KURULUR, applyToConnector'a resize
+t('USB ve RJ45 kayıtları doğru pin sayısıyla uygulanır', () => {
+  /* Konektör kaydın pin sayısıyla KURULUR, applyToConnector'a resize
      ettirilmez: o fonksiyon artık pin sayısına dokunmuyor (veri kaybı kapısını
      atlıyordu; gerekçe data/library.js içinde, bekçi test model-test.js'te).
-     Bu sınamanın konusu kavite ETİKETLERİ ve yerleşimin doğru üretilmesi. */
+     Bu sınamanın konusu pin ETİKETLERİ ve yerleşimin doğru üretilmesi. */
   [['usb-a', 4], ['usb-c', 24], ['rj45', 8], ['iec-c13', 3], ['xlr3', 3]].forEach(([id, n]) => {
     const s = HSchema.createEmpty();
     const c = HSchema.addConnector(s, { pinCount: n });
     HLibrary.applyToConnector(c, HLibrary.findById(id));
-    eq(HSchema.signalPins(c).length, n, id + ' kavite sayısı');
+    eq(HSchema.signalPins(c).length, n, id + ' pin sayısı');
   });
 });
 t('klemenslerde gövde yok, USB/RJ45-STP gövdeli', () => {
@@ -306,13 +310,13 @@ t('klemenslerde gövde yok, USB/RJ45-STP gövdeli', () => {
 });
 t('özel etiketli kayıtlar doğru pin adlarını verir', () => {
   const s = HSchema.createEmpty();
-  /* IEC C13 üç kaviteli (L / N / PE); konektör o sayıyla kurulur. */
+  /* IEC C13 üç pinli (L / N / PE); konektör o sayıyla kurulur. */
   const c = HSchema.addConnector(s, { pinCount: 3 });
   HLibrary.applyToConnector(c, HLibrary.findById('iec-c13'));
   const nums = HSchema.signalPins(c).map((p) => p.num);
   ok(nums.indexOf('L') >= 0 && nums.indexOf('PE') >= 0, 'L/N/PE etiketleri yok: ' + nums.join(','));
 });
-t('tek sıra yerleşimi kaviteleri yan yana koyar', () => {
+t('tek sıra yerleşimi pinleri yan yana koyar', () => {
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { pinCount: 8 });
   HLibrary.applyToConnector(c, HLibrary.findById('rj45'));

@@ -235,6 +235,33 @@
 
   /* Enter / blur'da işleyen sayı alanı (pin sayısı gibi yıkıcı işlemler için) */
   function numCommit(value, onCommit, opts) {
+    if (opts?.step === 'any') {
+      const i = document.createElement('input');
+      i.type = 'text';
+      i.inputMode = 'decimal';
+      i.value = value == null ? '' : String(value);
+      let previous = i.value;
+      i.addEventListener('input', () => i.removeAttribute('aria-invalid'));
+      i.addEventListener('change', () => {
+        const raw = i.value.trim();
+        const n = window.HProjectFile?.userDecimal ? HProjectFile.userDecimal(raw) : Number(raw.replace(',', '.'));
+        if (raw !== '' && (
+            !Number.isFinite(n) || (opts.min != null && n < opts.min) || (opts.max != null && n > opts.max))) {
+          i.value = previous;
+          i.setAttribute('aria-invalid', 'true');
+          if (window.HI18n?.getUiLang() === 'en') toast('Enter a valid number within the allowed range.', 'warn');
+          else toast('İzin verilen aralıkta geçerli bir sayı girin.', 'warn');
+          return;
+        }
+        onCommit(raw ? String(n) : '');
+        i.value = previous = raw ? String(n) : '';
+      });
+      i.addEventListener('keydown', event => {
+        if (event.key === 'Enter') { event.preventDefault(); i.blur(); }
+        if (event.key === 'Escape') { event.stopPropagation(); i.value = previous; i.removeAttribute('aria-invalid'); }
+      });
+      return i;
+    }
     const i = numInput(value, () => {}, opts);
     i.addEventListener('change', () => onCommit(i.value));
     i.addEventListener('keydown', (e) => { if (e.key === 'Enter') i.blur(); });
@@ -359,6 +386,7 @@
       body.style.display = open ? 'block' : 'none';
       caret.textContent = open ? '▾' : '▸';
       head.classList.toggle('collapsed', !open);
+      head.setAttribute('aria-expanded', String(open));
     };
     head.addEventListener('click', () => { openSections[key] = !openSections[key]; sync(); });
     sync();
@@ -396,6 +424,23 @@
 
   function toast(msg, kind) {
     if (window.HApp && HApp.toast) HApp.toast(msg, kind || null);
+  }
+
+  function warnLegacyCatalogFields(fields) {
+    if (!fields.length) return false;
+    const labels = {
+      partNumber: 'ui.insp.f.partNumber', contactSize: 'ui.insp.connector.pinSize',
+      contactManufacturer: 'ui.insp.f.manufacturer', manufacturer: 'ui.insp.f.manufacturer',
+      contactStockNo: 'ui.insp.f.stockNo', ehsimStockNo: 'ui.insp.f.stockNo',
+      contactStripLengthMm: 'ui.insp.f.strip', stripLengthMm: 'ui.insp.f.strip',
+      crimpTool: 'ui.insp.f.crimpTool', contactPositioner: 'ui.insp.part.positioner',
+      awgMin: 'ui.insp.f.awgRange', awgMax: 'ui.insp.f.awgRange', awgRange: 'ui.insp.f.awgRange',
+      currentA: 'ui.insp.part.currentLimit', insulation: 'ui.insp.f.insulation',
+      studSize: 'ui.insp.f.studSize', massG: 'ui.insp.f.massG'
+    };
+    const list = [...new Set(fields.map(field => T(labels[field])))].join(', ');
+    if (window.HApp && HApp.toast) HApp.toast(T('ui.insp.part.legacyCleared', { fields: list }), 'warn', 8000);
+    return true;
   }
 
   /* ================= Bu panele ÖZGÜ biçimlendirme =================
@@ -461,6 +506,7 @@
       if (v === '') {
         inp.classList.remove('mismatch');
         entity.massG = null;
+        if (entity.catalogId) HContacts.markManualField(entity, 'massG', 'catalogFields');
         onEdit('kutle');
         return;
       }
@@ -473,6 +519,7 @@
       inp.classList.remove('mismatch');
       inp.title = '';
       entity.massG = n;
+      if (entity.catalogId) HContacts.markManualField(entity, 'massG', 'catalogFields');
       onEdit('kutle');
     }, { min: 0, step: 0.1 });
     return field(labelText || T('ui.insp.f.massG'), inp, massHint());
@@ -657,7 +704,7 @@
    *   25 pinli, kabloları çizilmiş bir konektöre D-Sub 9 uygulandığında 16 pin
    *   ve o pinlerdeki kablolar hiçbir şey sorulmadan gidiyordu. Kayıtta yalnızca
    *   `commonPinCounts` varsa ise pin sayısı HİÇ değişmiyordu: 4 pinli konektör
-   *   9 kaviteli bir parça numarasını üstünde taşıyordu — parça numarası ile
+   *   9 pinli bir parça numarasını üstünde taşıyordu — parça numarası ile
    *   şema birbirini yalanlıyor.
    *
    * SIRA ÖNEMLİ: ÖNCE PİN SAYISI, SONRA KAYIT
@@ -672,9 +719,9 @@
    *
    * ÇOK SEÇENEKLİ KAYITTA KARAR VERİLMEZ
    *   HConnectorFit.applyPlan `ask: true` derse (D38999 gibi 3, 6, 8, 10, 13…
-   *   kaviteli üretilen aileler) kayıt uygulanır ama PİN SAYISINA DOKUNULMAZ;
-   *   kullanıcıya denetçideki "Kavite Sayısı" düğmeleriyle sorulur. Tahmin
-   *   yürütmek (ör. "en yakını"), 55 kaviteli bir parça numarasını 66 kaviteli
+   *   pinli üretilen aileler) kayıt uygulanır ama PİN SAYISINA DOKUNULMAZ;
+   *   kullanıcıya denetçideki "Pin Sayısı" düğmeleriyle sorulur. Tahmin
+   *   yürütmek (ör. "en yakını"), 55 pinli bir parça numarasını 66 pinli
    *   bir şemaya yapıştırmak demektir.
    *
    * BU FONKSİYON onChange ÇAĞIRMAZ: çağıran taraf düzenleme bittikten sonra
@@ -703,7 +750,7 @@
       : null;
     rep.plan = plan;
 
-    /* Uyum modülü yüklenmemişse bile sabit kaviteli kayıt kapıdan geçmelidir:
+    /* Uyum modülü yüklenmemişse bile sabit pinli kayıt kapıdan geçmelidir:
        veri kaybı koruması başka bir modülün varlığına bağlanamaz. */
     const target = plan ? plan.pinCount : (Number(entry.fixedPinCount) || null);
     const from = HSchema.signalPins(conn).length;
@@ -808,6 +855,7 @@
       wrap.appendChild(infoChip(T('ui.insp.lib.missing', { id: conn.libraryId }), 'warn'));
     }
 
+    let draftLink;
     wrap.appendChild(miniButton(T('ui.insp.lib.add'), () => {
       /* Ad ZORUNLU. Doğrulamanın kendisi HLibrary içinde; burada yalnızca
        * gerekçe kullanıcıya bildiriliyor.
@@ -821,9 +869,16 @@
        * eklenmiş sanmaya yol açardı. */
       HLibrary.addCustomAsync(connectorToLibraryEntry(conn)).then((s) => {
         if (!s.ok) {
-          toast(s.sebep === 'ad-yok' ? T('ui.insp.lib.noName') : s.sebep, 'warn');
+          if (s.draft) {
+            draftLink?.remove();
+            draftLink = miniButton(T('ui.insp.lib.downloadDraft'), () => HLibraryXMLUi.downloadDraft([s.draft]));
+            wrap.appendChild(draftLink);
+          }
+          toast(s.draft ? T('ui.insp.lib.storageFailed')
+            : s.sebep === 'ad-yok' ? T('ui.insp.lib.noName') : s.sebep, 'warn');
           return;
         }
+        draftLink?.remove();
         conn.libraryId = s.kayit ? s.kayit.id : conn.libraryId;
         onEdit('kutuphane-ekle');
         render();
@@ -839,33 +894,224 @@
 
   /* ================= Konektör ================= */
 
-  function renderConnector(state, conn) {
-    box.appendChild(headerBar(T('ui.insp.kind.connector'), conn.refDes, () => {
+  function connectorPinPreview(state, conn, entry) {
+    const draft = HSchema.clone(state);
+    const cloned = HSchema.findConnector(draft, conn.id);
+    const staged = applyLibraryToConnector(draft, cloned, entry, { confirm: () => true });
+    if (!staged.applied) return [];
+    const targetPins = new Map(cloned.pins.map(pin => [pin.id, pin]));
+    return conn.pins.filter(pin => HSchema.wiresAtPin(state, 'connector', conn.id, pin.id).length)
+      .map(pin => ({ from: pin.num, to: targetPins.get(pin.id)?.num ?? null,
+        count: HSchema.wiresAtPin(state, 'connector', conn.id, pin.id).length }));
+  }
+
+  function openLibraryPicker(connId) {
+    const state=getState(),conn=HSchema.findConnector(state,connId);
+    if(!conn||!window.HConnectorPicker)return;
+    const fromInspector = box && box.contains(document.activeElement) &&
+      document.activeElement.dataset.connectorFocus === 'catalog';
+    return HConnectorPicker.open({connector:conn,state,refDes:conn.refDes,
+      pinCount:HSchema.signalPins(conn).length,currentId:conn.libraryId,
+      pinPreview: entry => connectorPinPreview(state, conn, entry),
+      onSelect:(entry)=>{
+        if(getState()!==state||HSchema.findConnector(state,connId)!==conn)return false;
+        const current=HLibrary.findById(entry.id);
+        if(!current)return false;
+        const preview = connectorPinPreview(state, conn, current);
+        const oldPort = preview.filter(pin => pin.to === null);
+        if (oldPort.length) {
+          toast(T('ui.insp.connector.pinUnresolved', { pins: oldPort.map(pin => pin.from).join(', ') }), 'warn');
+          return false;
+        }
+        const changed = preview.filter(pin => String(pin.from) !== String(pin.to));
+        if (changed.length && !window.confirm(T('ui.insp.connector.pinConfirm', {
+          map: changed.map(pin => pin.from + ' → ' + pin.to).join(', ')
+        }))) return false;
+        const rep=applyLibraryToConnector(state,conn,current);
+        if(rep.cancelled){toast(rep.message,'warn');return false;}
+        onChange('kutuphane');toast(rep.message,rep.needPinChoice?'warn':null);
+        if (fromInspector) queueMicrotask(() => focusConnectorControl('catalog'));
+        return true;
+      }});
+  }
+
+  const connectorTabs = [
+    { id: 'pins', label: 'ui.insp.sec.pins' },
+    { id: 'identity', label: 'ui.insp.sec.identity' },
+    { id: 'hardware', label: 'ui.insp.connector.hardware' }
+  ];
+  const defaultPinFilter = 'all';
+  let connectorView = null;
+
+  function viewForConnector(state, conn) {
+    if (!connectorView || connectorView.state !== state || connectorView.id !== conn.id) {
+      connectorView = { state, id: conn.id, tab: 'pins', query: '', filter: defaultPinFilter, pinId: null };
+      box.scrollTop = 0;
+    }
+    return connectorView;
+  }
+
+  function focusConnectorControl(key, scroll) {
+    const target = Array.from(box.querySelectorAll('[data-connector-focus]'))
+      .find((el) => el.dataset.connectorFocus === key && !el.disabled);
+    if (!target) return;
+    if (scroll) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    target.focus({ preventScroll: true });
+  }
+
+  function openConnectorSection(connId, tab, pinId) {
+    if (!box || !window.HDiagram || !HDiagram.setSelection || !connectorTabs.some((it) => it.id === tab)) return false;
+    const state = getState();
+    const conn = HSchema.findConnector(state, connId);
+    if (!conn || (pinId != null && !conn.pins.some((pin) => pin.id === pinId))) return false;
+
+    const view = viewForConnector(state, conn);
+    view.tab = tab;
+    if (pinId != null) {
+      view.query = '';
+      view.filter = defaultPinFilter;
+      view.pinId = pinId;
+    }
+
+    const selections = currentSelections();
+    if (selections.length !== 1 || selections[0].type !== 'connector' || selections[0].id !== conn.id) {
+      HDiagram.setSelection({ type: 'connector', id: conn.id });
+    } else {
+      render();
+    }
+
+    if (pinId != null) focusConnectorControl('signal:' + pinId, true);
+    else {
+      box.scrollTop = 0;
+      focusConnectorControl('tab:' + tab);
+    }
+    return true;
+  }
+
+  function openConnectorPin(connId, pinId) {
+    return openConnectorSection(connId, 'pins', pinId);
+  }
+
+  function connectorOverview(state, conn) {
+    const nod = headerBar(T('ui.insp.kind.connector'), conn.refDes, () => {
       HSchema.removeEntity(state, 'connector', conn.id);
       clearSelection();
       onChange('sil');
+    });
+    nod.classList.add('connector-inspector-heading');
+
+    const hero = h('header', 'connector-inspector-overview');
+    const name = h('div', 'connector-inspector-name');
+    const pn = h('strong', 'connector-inspector-pn-value');
+    const kv = h('div', 'connector-inspector-pn');
+    kv.append(h('span', null, 'P/N'), pn);
+
+    const pinCount = HSchema.signalPins(conn).length;
+    const occupied = HSchema.wiresAtEntity(state, 'connector', conn.id).reduce((pins, wire) => {
+      [wire.endA, wire.endB].forEach((end) => {
+        if (end && end.kind === 'connector' && end.refId === conn.id && end.pinId) pins.add(end.pinId);
+      });
+      return pins;
+    }, new Set());
+    const connectedCount = HSchema.signalPins(conn).filter((pin) => occupied.has(pin.id)).length;
+    const facts = h('div', 'connector-inspector-facts');
+    facts.append(
+      h('span', 'connector-inspector-count', T('ui.insp.connector.pinCount', { count: pinCount }) + (conn.shell.present ? ' + SH' : '')),
+      h('span', 'connector-inspector-count connected', T('ui.insp.connector.connectedCount', { count: connectedCount }))
+    );
+
+    const entry = conn.libraryId ? HLibrary.findById(conn.libraryId) : null;
+    if (conn.libraryId) {
+      facts.append(h('span', entry ? 'connector-inspector-source' : 'connector-inspector-source missing',
+        T(entry ? 'ui.insp.connector.catalogLinked' : 'ui.insp.connector.catalogMissing')));
+    }
+
+    const picker = miniButton(T(entry ? 'ui.insp.connector.catalogChange' : 'ui.insp.connector.catalogPick'),
+      () => openLibraryPicker(conn.id));
+    picker.classList.add('cp-open', 'connector-inspector-picker');
+    picker.dataset.connectorFocus = 'catalog';
+
+    const sync = () => {
+      nod.querySelector('.insp-title').textContent = conn.refDes || '—';
+      name.textContent = conn.name || conn.family || '';
+      name.hidden = !name.textContent;
+      pn.textContent = conn.partNumber || T('ui.insp.connector.pnEmpty');
+      pn.classList.toggle('missing', !conn.partNumber);
+    };
+    sync();
+    hero.append(nod, name, kv, facts, picker);
+    const fit = libraryFitChip(conn, entry);
+    if (fit) hero.append(fit);
+    return { hero, sync };
+  }
+
+  function renderConnector(state, conn, focusKey) {
+    const view = viewForConnector(state, conn);
+    const layout = h('div', 'connector-inspector');
+    const overview = connectorOverview(state, conn);
+    const tabs = h('div', 'connector-inspector-tabs');
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', T('ui.insp.kind.connector'));
+
+    const panel = h('div', 'connector-inspector-panel');
+    panel.id = 'connector-inspector-panel';
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', 'connector-inspector-tab-' + view.tab);
+    connectorTabs.forEach((tab, i) => {
+      const b = h('button', 'connector-inspector-tab', T(tab.label));
+      b.type = 'button';
+      b.id = 'connector-inspector-tab-' + tab.id;
+      b.dataset.connectorFocus = 'tab:' + tab.id;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-controls', panel.id);
+      b.setAttribute('aria-selected', String(view.tab === tab.id));
+      b.tabIndex = view.tab === tab.id ? 0 : -1;
+      b.addEventListener('click', () => openConnectorSection(conn.id, tab.id));
+      b.addEventListener('keydown', (event) => {
+        let next;
+        if (event.key === 'ArrowLeft') next = (i + connectorTabs.length - 1) % connectorTabs.length;
+        else if (event.key === 'ArrowRight') next = (i + 1) % connectorTabs.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = connectorTabs.length - 1;
+        else return;
+        event.preventDefault();
+        event.stopPropagation();
+        openConnectorSection(conn.id, connectorTabs[next].id);
+      });
+      tabs.append(b);
+    });
+
+    if (view.tab === 'identity') panel.append(buildConnectorIdentity(state, conn, overview.sync));
+    else if (view.tab === 'hardware') buildConnectorHardware(state, conn, panel);
+    else {
+      panel.append(
+        buildPinSection(state, conn, view),
+        buildFaceSection(state, conn, view),
+        buildNumberingSection(state, conn)
+      );
+    }
+
+    layout.append(overview.hero, tabs, panel);
+    box.append(layout);
+    if (focusKey) focusConnectorControl(focusKey);
+  }
+
+  function buildConnectorIdentity(state, conn, syncOverview) {
+    const idn = h('div', 'connector-inspector-identity');
+    if (conn.libraryId) idn.appendChild(miniButton(HConnectorPicker.t('unlink'),()=>{
+      const rep=applyLibraryToConnector(state,conn,null);onChange('kutuphane');toast(rep.message);
     }));
+    idn.appendChild(libraryLinkRow(conn));
 
-    /* -- Kimlik -- */
-    const idn = section(T('ui.insp.sec.identity'));
-    /* Kayıt adı ve üretici KATALOG VERİSİDİR; çevrilmez. */
-    const libOpts = [{ id: '', tr: T('ui.insp.opt.fromLibrary') }].concat(
-      HLibrary.all().map((e) => ({ id: e.id, tr: e.name + (e.manufacturer ? '  |  ' + e.manufacturer : '') })));
-    idn.body.appendChild(field(T('ui.insp.f.libEntry'), selectInput(libOpts, conn.libraryId, (v) => {
-      /* Kayıt uygulanması artık PİN SAYISINI da ayarlar (gerekçesi
-         applyLibraryToConnector başlığında); işlem iptal edilirse panel
-         yeniden çizilir ve açılır liste eski kayda geri döner. */
-      const rep = applyLibraryToConnector(state, conn, v ? HLibrary.findById(v) : null);
-      if (rep.cancelled) { toast(rep.message, 'warn'); render(); return; }
-      onChange('kutuphane');
-      toast(rep.message, rep.needPinChoice ? 'warn' : null);
-    }), T('ui.insp.f.libEntry.hint')));
-    idn.body.appendChild(libraryLinkRow(conn));
-
-    idn.body.appendChild(row(
-      refDesField(state, conn),
-      field(T('ui.insp.f.name'), textInput(conn.name, (v) => { conn.name = v; onEdit('ad'); HDiagram.renderSvg(); }))
-    ));
+    const refField = refDesField(state, conn);
+    refField.querySelector('input').addEventListener('change', syncOverview);
+    idn.appendChild(refField);
+    idn.appendChild(field(T('ui.insp.f.name'), textInput(conn.name, (v) => {
+      conn.name = v;
+      onEdit('ad');
+      HDiagram.renderSvg();
+      syncOverview();
+    })));
     /* ÜRETİCİ ALANLARI KÜTÜPHANEYE BAĞLIYKEN KİLİTLİDİR.
      *
      * Parça numarası katalogdan gelir ve o kayıt HERKESİN kütüphanesindedir;
@@ -877,18 +1123,18 @@
      * Kilit deseni yeni değil: kataloğa bağlı kablolarda AWG ve parça
      * numarası aynı şekilde kilitli gösteriliyor (bkz. fwhy). */
     const kilitliPn = libLocked(conn);
-    idn.body.appendChild(field(T('ui.insp.f.partNumber'),
+    idn.appendChild(field(T('ui.insp.f.partNumber'),
       kilitliPn
         ? lockedInput(conn.partNumber || T('ui.insp.v.undefined'), kilitliPn)
-        : textInput(conn.partNumber, (v) => { conn.partNumber = v; onEdit('pn'); HDiagram.renderSvg(); }),
+        : textInput(conn.partNumber, (v) => { conn.partNumber = v; onEdit('pn'); HDiagram.renderSvg(); syncOverview(); }),
       kilitliPn || ''));
 
-    idn.body.appendChild(stockNoField(conn));
+    idn.appendChild(stockNoField(conn));
     /* Kütle konektörün (buşon/backshell hariç) kendi ağırlığıdır. Kütüphane
      * kaydında değer varsa kayıt seçilince buraya kendiliğinden yazılır
      * (HLibrary.applyToConnector) — aynı parçayı her projede tartmak gerekmez. */
-    idn.body.appendChild(massField(conn));
-    idn.body.appendChild(row(
+    idn.appendChild(massField(conn));
+    idn.appendChild(row(
       field(T('ui.insp.f.manufacturer'), libLocked(conn)
         ? lockedInput(conn.manufacturer || T('ui.insp.v.undefined'), libLocked(conn))
         : textInput(conn.manufacturer, (v) => { conn.manufacturer = v; onEdit('uretici'); }), libLocked(conn) || ''),
@@ -896,7 +1142,7 @@
         ? lockedInput(conn.family || T('ui.insp.v.undefined'), libLocked(conn))
         : textInput(conn.family, (v) => { conn.family = v; onEdit('aile'); }), libLocked(conn) || '')
     ));
-    idn.body.appendChild(row(
+    idn.appendChild(row(
       field(T('ui.insp.f.gender'), selectInput(localOpts(HSchema.GENDERS), conn.gender, (v) => {
         conn.gender = v;
         conn.pins.forEach((p) => { if (!p.isShell) p.contactType = v === 'socket' ? 'socket' : 'pin'; });
@@ -905,12 +1151,14 @@
       field(T('ui.insp.f.mountType'), selectInput(localOpts(HSchema.MOUNT_TYPES), conn.mountType, (v) => { conn.mountType = v; onEdit('montaj'); }))
     ));
     /* Sembol ADLARI render/symbols.js'in kütüğünden gelir (çizim adı, veri). */
-    idn.body.appendChild(field(T('ui.insp.f.symbol'), selectInput(
+    idn.appendChild(field(T('ui.insp.f.symbol'), selectInput(
       Object.keys(HSymbols.SYMBOLS).filter((k) => HSymbols.SYMBOLS[k].group === T('ui.insp.x.connector'))
         .map((k) => ({ id: k, tr: HSymbols.SYMBOLS[k].label })),
       conn.symbol, (v) => { conn.symbol = v; onChange('sembol'); })));
-    box.appendChild(idn);
+    return idn;
+  }
 
+  function buildConnectorHardware(state, conn, panel) {
     /* -- Gövde (Shell) -- */
     const sh = section(T('ui.insp.sec.shell'), { badge: T(conn.shell.present ? 'ui.insp.badge.present' : 'ui.insp.badge.absent') });
     sh.body.appendChild(checkRow(T('ui.insp.chk.shell'), conn.shell.present, (v) => {
@@ -933,15 +1181,21 @@
       ));
       sh.body.appendChild(infoChip(T('ui.insp.shell.chip'), 'info'));
     }
-    box.appendChild(sh);
+    panel.appendChild(sh);
 
     /* -- Aksesuarlar -- */
     const acc = section(T('ui.insp.sec.accessories'), { collapsed: true, badge: accessoryCount(conn) ? String(accessoryCount(conn)) : '' });
     const A = conn.accessories;
     acc.body.appendChild(field(T('ui.insp.f.bootType'), selectInput(localOpts(HSchema.BOOT_TYPES), A.boot.type, (v) => { A.boot.type = v; onChange('boot'); })));
+    acc.body.appendChild(partPickerButton(state, 'boot', A.boot,
+      () => HLibrary.accessoryEntries('boot'), (entry, _warning, target = A.boot) => HLibrary.applyToAccessory(target, 'boot', entry, conn),
+      {fit: entry => HLibrary.accessoryFit(conn, entry)}));
     if (A.boot.type !== 'none') {
       acc.body.appendChild(row(
-        field(T('ui.insp.f.bootPN'), textInput(A.boot.partNumber, (v) => { A.boot.partNumber = v; onEdit('boot-pn'); })),
+        field(T('ui.insp.f.bootPN'), textCommit(A.boot.partNumber, (v, input) => {
+          if (HLibrary.setCatalogPartNumber(A.boot, v)) onEdit('boot-pn');
+          input.value = A.boot.partNumber || '';
+        })),
         field(T('ui.insp.f.bootLen'), numInput(A.boot.lengthMm, (v) => { A.boot.lengthMm = Number(v) || 0; onEdit('boot-len'); }))
       ));
       acc.body.appendChild(field(T('ui.insp.f.bootStock'), textInput(A.boot.ehsimStockNo, (v) => { A.boot.ehsimStockNo = v; onEdit('boot-stok'); })));
@@ -957,9 +1211,15 @@
       A.backshell.strainRelief = v === 'strain-relief';
       onChange('backshell');
     })));
+    acc.body.appendChild(partPickerButton(state, 'backshell', A.backshell,
+      () => HLibrary.accessoryEntries('backshell'), (entry, _warning, target = A.backshell) => HLibrary.applyToAccessory(target, 'backshell', entry, conn),
+      {fit: entry => HLibrary.accessoryFit(conn, entry)}));
     if (A.backshell.type !== 'none') {
       acc.body.appendChild(row(
-        field(T('ui.insp.f.backshellPN'), textInput(A.backshell.partNumber, (v) => { A.backshell.partNumber = v; onEdit('bs-pn'); })),
+        field(T('ui.insp.f.backshellPN'), textCommit(A.backshell.partNumber, (v, input) => {
+          if (HLibrary.setCatalogPartNumber(A.backshell, v)) onEdit('bs-pn');
+          input.value = A.backshell.partNumber || '';
+        })),
         field(T('ui.insp.f.backshellStock'), textInput(A.backshell.ehsimStockNo, (v) => { A.backshell.ehsimStockNo = v; onEdit('bs-stok'); }))
       ));
       acc.body.appendChild(massField(A.backshell, T('ui.insp.f.backshellMass')));
@@ -969,9 +1229,15 @@
 
     acc.body.appendChild(h('div', 'insp-divider'));
     acc.body.appendChild(checkRow(T('ui.insp.chk.dustCover'), A.dustCover.present, (v) => { A.dustCover.present = v; onChange('dust'); }));
+    acc.body.appendChild(partPickerButton(state, 'cover', A.dustCover,
+      () => HLibrary.accessoryEntries('cover'), (entry, _warning, target = A.dustCover) => HLibrary.applyToAccessory(target, 'cover', entry, conn),
+      {fit: entry => HLibrary.accessoryFit(conn, entry)}));
     if (A.dustCover.present) {
       acc.body.appendChild(row(
-        field(T('ui.insp.f.dustPN'), textInput(A.dustCover.partNumber, (v) => { A.dustCover.partNumber = v; onEdit('dust-pn'); })),
+        field(T('ui.insp.f.dustPN'), textCommit(A.dustCover.partNumber, (v, input) => {
+          if (HLibrary.setCatalogPartNumber(A.dustCover, v)) onEdit('dust-pn');
+          input.value = A.dustCover.partNumber || '';
+        })),
         field('', checkRow(T('ui.insp.chk.lanyard'), A.dustCover.lanyard, (v) => { A.dustCover.lanyard = v; onEdit('lanyard'); }))
       ));
       acc.body.appendChild(field(T('ui.insp.f.dustStock'), textInput(A.dustCover.ehsimStockNo, (v) => { A.dustCover.ehsimStockNo = v; onEdit('dust-stok'); })));
@@ -1000,20 +1266,21 @@
     }
 
     acc.body.appendChild(h('div', 'insp-divider'));
-    const emptyCav = Math.max(0, HSchema.signalPins(conn).length - usedPinCount(state, conn));
+    const emptyCav = HSchema.sealingPlugStatus(state, conn).free.length;
     acc.body.appendChild(row(
       field(T('ui.insp.f.plugPN'), textInput(A.sealingPlug.partNumber, (v) => { A.sealingPlug.partNumber = v; onEdit('sp-pn'); })),
-      field(T('ui.insp.f.plugQty'), numInput(A.sealingPlug.qty, (v) => { A.sealingPlug.qty = Number(v) || 0; onEdit('sp-qty'); }))
+      field(T('ui.insp.f.plugQty'), numInput(HSchema.sealingPlugStatus(state, conn).qty, (v) => { A.sealingPlug.autoFill = false; A.sealingPlug.qty = Math.max(0, Math.floor(Number(v) || 0)); onEdit('sp-qty'); }))
     ));
     acc.body.appendChild(field(T('ui.insp.f.plugStock'), textInput(A.sealingPlug.ehsimStockNo, (v) => { A.sealingPlug.ehsimStockNo = v; onEdit('sp-stok'); })));
+    acc.body.appendChild(checkRow(T('ui.insp.plug.auto'), !!A.sealingPlug.autoFill, (v) => { A.sealingPlug.autoFill = v; HSchema.syncSealingPlugs(state); onChange('tipa-otomatik'); }));
     if (emptyCav > 0) {
       const b = h('button', 'mini-btn', T('ui.insp.plug.fill', { n: emptyCav }));
       b.type = 'button';
-      b.addEventListener('click', () => { A.sealingPlug.qty = emptyCav; onChange('sp-auto'); });
+      b.addEventListener('click', () => { A.sealingPlug.autoFill = true; A.sealingPlug.qty = emptyCav; onChange('sp-auto'); });
       acc.body.appendChild(b);
     }
     acc.body.appendChild(field(T('ui.insp.f.markerText'), textInput(A.label.text, (v) => { A.label.text = v; onEdit('mark'); })));
-    box.appendChild(acc);
+    panel.appendChild(acc);
 
     /* -- İmalat ölçüleri -- */
     const mfg = section(T('ui.insp.sec.mfg'), { collapsed: true });
@@ -1022,24 +1289,15 @@
       field(T('ui.insp.f.strip'), numInput(conn.stripLengthMm, (v) => { conn.stripLengthMm = Number(v) || 0; onEdit('strip'); }))
     ));
     mfg.body.appendChild(field(T('ui.insp.f.faceViewSide'), selectInput(localOpts(HSchema.VIEW_SIDES), conn.faceView, (v) => { conn.faceView = v; onChange('faceview'); })));
-    box.appendChild(mfg);
+    panel.appendChild(mfg);
 
-    /* -- Numaralandırma -- */
-    box.appendChild(buildNumberingSection(state, conn));
-
-    /* -- Yüz diyagramı -- */
-    box.appendChild(buildFaceSection(state, conn));
-
-    /* -- Pinler -- */
-    box.appendChild(buildPinSection(state, conn));
   }
 
   /* ---------- Konektör yüz diyagramı ---------- */
 
-  let focusPinId = null;
-
-  function buildFaceSection(state, conn) {
+  function buildFaceSection(state, conn, view) {
     const sec = section(T('ui.insp.sec.face'), {
+      collapsed: true,
       badge: T(conn.faceView === 'rear' ? 'ui.insp.badge.solder' : 'ui.insp.badge.contact')
     });
 
@@ -1069,22 +1327,19 @@
     wrap.innerHTML = '<style>' + HFace.CSS + '</style>' + HFace.buildSvg(conn, { state, view: conn.faceView });
     sec.body.appendChild(wrap);
 
-    /* Kavitelere tıklayınca ilgili pin satırı işaretlenir */
     wrap.querySelectorAll('.fc-cav').forEach((g) => {
-      const pid = g.getAttribute('data-pin');
-      if (pid === focusPinId) g.classList.add('selected');
-      g.addEventListener('click', () => {
-        focusPinId = (focusPinId === pid) ? null : pid;
-        render();
-        if (focusPinId) {
-          const rowEl = box.querySelector('tr[data-pin="' + focusPinId + '"]');
-          if (rowEl) {
-            rowEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            const inp = rowEl.querySelector('input[type=text]:nth-of-type(1)');
-            const sig = rowEl.querySelectorAll('input[type=text]')[1] || inp;
-            if (sig) sig.focus();
-          }
-        }
+      const pin = conn.pins.find((item) => item.id === g.getAttribute('data-pin'));
+      if (!pin) return;
+      if (pin.id === view.pinId) g.classList.add('selected');
+      g.setAttribute('role', 'button');
+      g.setAttribute('tabindex', '0');
+      g.setAttribute('aria-label', T('ui.insp.connector.editPin', { pin: pin.num }));
+      g.addEventListener('click', () => openConnectorPin(conn.id, pin.id));
+      g.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        event.stopPropagation();
+        openConnectorPin(conn.id, pin.id);
       });
     });
 
@@ -1161,7 +1416,7 @@
     const applyBtn = h('button', 'mini-btn', T('ui.insp.num.apply'));
     applyBtn.type = 'button';
     applyBtn.title = T('ui.insp.num.apply.title');
-    applyBtn.addEventListener('click', () => {
+    const applyNumbering = () => {
       const res = HNumbering.applyToConnector(conn);
       onChange('num-uygula');
       if (window.HApp) {
@@ -1169,6 +1424,9 @@
           ? T('ui.insp.num.appliedDup', { list: res.duplicates.join(', ') })
           : T('ui.insp.num.applied'), res.duplicates.length ? 'warn' : null);
       }
+    };
+    applyBtn.addEventListener('click', () => {
+      if (!window.HFaces?.reviewNumbering(conn, getState(), applyNumbering, applyBtn)) applyNumbering();
     });
     sec.body.appendChild(applyBtn);
 
@@ -1263,14 +1521,14 @@
    *   Eskiden bu alan tek satırdı: `HSchema.resizeConnectorPins(conn, v)`.
    *   Üç şeyi sessizce yapıyordu: kablosu olan pinleri onaysız siliyordu,
    *   yeni pinleri numaralandırma şemasını yok sayıp "7, 8, 9" diye
-   *   etiketliyordu ve konektör 9 kaviteli bir kütüphane kaydından gelmiş
+   *   etiketliyordu ve konektör 9 pinli bir kütüphane kaydından gelmiş
    *   olsa bile 10 pinli hâlde o kaydın PARÇA NUMARASINI üstünde tutuyordu.
    *   Sonuncusu en pahalısı: numara malzeme listesine yazılır ve o listeden
    *   sipariş verilir. Üçünün de kararı artık core/connectorfit.js +
    *   HSchema.setPinCount'ta; burası yalnızca SORAR, GÖSTERİR ve ONAY ALIR.
    *
    * KİLİT NEDEN DUVAR DEĞİL
-   *   Sabit kaviteli kayıtlarda (D-Sub, koaksiyel…) alan kilitlenir ama
+   *   Sabit pinli kayıtlarda (D-Sub, koaksiyel…) alan kilitlenir ama
    *   yanına "Bağı Kopar" düğmesi konur. Kilidi duvara çevirmek, o kaydı
    *   seçen kullanıcıya tek çıkış olarak konektörü silip yeniden çizmeyi
    *   bırakırdı — çizilmiş kabloları da birlikte götüren bir çıkış.
@@ -1306,9 +1564,9 @@
       }, { title: T('ui.insp.pin.detach.title') }));
     }
 
-    /* ---- "Hangi kavite sayısı?" — kayıt SORDUĞUNDA ----
+    /* ---- "Hangi pin sayısı?" — kayıt SORDUĞUNDA ----
      *
-     * Kayıt birden çok kavite sayısı tanıyor (D38999: 3, 6, 8, 10, 13…) ve
+     * Kayıt birden çok pin sayısı tanıyor (D38999: 3, 6, 8, 10, 13…) ve
      * konektörün şu anki sayısı o listede yok. HConnectorFit.applyPlan bu
      * durumda bilerek KARAR VERMEZ; soru burada, kullanıcının önünde durur.
      *
@@ -1403,7 +1661,7 @@
   /* ================= Pin adlarını YAPIŞTIRARAK doldurma =================
    *
    * SORUN
-   *   61 kaviteli bir konektörün sinyal adlarını tek tek yazmak, arayüzde
+   *   61 pinli bir konektörün sinyal adlarını tek tek yazmak, arayüzde
    *   61 ayrı tıklama + yazma demektir. Bilgi zaten Excel'de bir sütun hâlinde
    *   duruyor; kopyalanabilmesi gerekir.
    *
@@ -1415,11 +1673,11 @@
    *   tek tek söyler.
    *
    * HEDEF ALAN SEÇİLEBİLİR — VARSAYILAN "SİNYAL ADI"
-   *   "Pin adı" iki ayrı sütun olabilir: kavitenin ETİKETİ (1, 2, A, B…) ya da
-   *   o kaviteye giden SİNYALİN adı (ADC1_GND…). Etiketler zaten
+   *   "Pin adı" iki ayrı sütun olabilir: pinin ETİKETİ (1, 2, A, B…) ya da
+   *   o pine giden SİNYALİN adı (ADC1_GND…). Etiketler zaten
    *   numaralandırma şemasından üretiliyor (core/numbering.js) ve elle
    *   girilmesi istisnadır; asıl elle doldurulan sütun sinyal adıdır. Bu yüzden
-   *   varsayılan odur. Ama seçenek KAPATILMADI: üreticinin kendi kavite düzeni
+   *   varsayılan odur. Ama seçenek KAPATILMADI: üreticinin kendi pin düzeni
    *   (atlanan harfler, bölünmüş bloklar) bir şemadan üretilemez ve o listenin
    *   de yapıştırılabilmesi gerekir. Hangi sütuna yazılacağı onay metninde de
    *   yazar — yanlış sütuna 61 ad yazmak, doğru sütunu boş bırakmaktan kötüdür.
@@ -1433,6 +1691,7 @@
       if (!open) { pasteText = ''; }
       render();
     }, { title: T('ui.insp.paste.title') }));
+    wrap.firstElementChild.dataset.connectorFocus = 'pin-paste';
     if (!open) return wrap;
 
     wrap.appendChild(field(T('ui.insp.paste.target'), selectInput([
@@ -1442,6 +1701,7 @@
     T('ui.insp.paste.targetHint')));
 
     const ta = textArea(pasteText, (v) => { pasteText = v; }, T('ui.insp.paste.ph'));
+    ta.dataset.connectorFocus = 'pin-paste-text';
     wrap.appendChild(field(T('ui.insp.paste.list'), ta));
 
     wrap.appendChild(h('div', 'fld-hint',
@@ -1514,128 +1774,317 @@
     return n;
   }
 
-  function buildPinSection(state, conn) {
-    const sig = HSchema.signalPins(conn);
-    const sec = section(T('ui.insp.sec.pins'), { badge: String(sig.length) + (conn.shell.present ? ' + SH' : '') });
+  const pinFilters = [
+    { id: 'all', label: 'ui.insp.connector.pinAll' },
+    { id: 'wired', label: 'ui.insp.connector.pinWired' },
+    { id: 'free', label: 'ui.insp.connector.pinFree' },
+    { id: 'plugged', label: 'ui.insp.connector.pinPlugged' },
+    { id: 'installed', label: 'ui.insp.connector.pinInstalled' }
+  ];
 
-    sec.body.appendChild(pinCountField(state, conn, sig));
-
-    /* Toplu kontak doldurma */
-    const fillBtn = h('button', 'mini-btn', T('ui.insp.pin.fill'));
-    fillBtn.type = 'button';
-    fillBtn.title = T('ui.insp.pin.fill.title');
-    fillBtn.addEventListener('click', () => {
-      let n = 0;
-      sig.forEach((p) => {
-        const awg = awgAtPin(state, conn, p);
-        if (!awg) return;
-        const size = HContacts.suggestSize(awg);
-        if (!size) return;
-        p.contactSize = size;
-        p.contactPN = HContacts.partNumberFor(size, conn.gender === 'socket' ? 'socket' : 'pin');
-        p.crimpTool = HContacts.toolFor(size).tool;
-        n++;
+  function connectorPins(state, conn, catalog) {
+    const directWires = HSchema.wiresAtEntity(state, 'connector', conn.id);
+    const wiresByPin = new Map();
+    directWires.forEach((wire) => {
+      const ids = new Set([wire.endA, wire.endB]
+        .filter((end) => end && end.kind === 'connector' && end.refId === conn.id)
+        .map((end) => end.pinId));
+      ids.forEach((id) => {
+        const wires = wiresByPin.get(id) || [];
+        wires.push(wire);
+        wiresByPin.set(id, wires);
       });
-      onChange('kontak-doldur');
-      if (window.HApp) HApp.toast(n ? T('ui.insp.pin.filled', { n: n }) : T('ui.insp.pin.noWired'), n ? null : 'warn');
     });
-    sec.body.appendChild(fillBtn);
-    sec.body.appendChild(buildPinPasteBlock(state, conn));
+    const plugged = new Set(HSchema.sealingPlugStatus(state, conn).plugged.map((pin) => pin.id));
+    return conn.pins.map((pin) => {
+      const wires = wiresByPin.get(pin.id) || [];
+      const awg = wires.length ? HSchema.wireAwg(state, wires[0]) : null;
+      const status = wires.length ? 'wired' : plugged.has(pin.id) ? 'plugged' : pin.contactInstalled ? 'installed' : 'free';
+      return {
+        pin, wires, awg, status,
+        contact: pin.isShell ? null : HContacts.pinContact(conn, pin, awg, catalog)
+      };
+    });
+  }
 
-    const table = document.createElement('table');
-    table.className = 'pin-table pin-table-wide';
-    const thead = document.createElement('tr');
-    [T('ui.insp.pin.col.pin'), T('ui.insp.pin.col.signal'), T('ui.insp.pin.col.contact'), ''].forEach((t) => {
-      const th = document.createElement('th'); th.textContent = t; thead.appendChild(th);
-    });
-    table.appendChild(thead);
+  function pinSearchWords(text) {
+    return String(text || '').replace(/[İı]/g, 'i').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  }
+
+  function connectorPinField(label, input, key, hint) {
+    input.setAttribute('aria-label', label);
+    input.dataset.connectorFocus = key;
+    return field(label, input, hint);
+  }
+
+  function buildPinEditor(conn, item, parts, refresh) {
+    const { pin, awg } = item;
+    const body = h('div', 'connector-pin-editor');
+    const group = ':' + pin.id;
+    const updateLabel = (key, update) => (value) => {
+      update(value);
+      onEdit(key, key + group);
+      HDiagram.renderSvg();
+      refresh(true);
+    };
+
+    if (!pin.isShell) {
+      body.append(connectorPinField(T('ui.insp.pin.col.pin'), textInput(pin.num,
+        updateLabel('pin-num', (v) => { pin.num = v; })), 'number' + group));
+    }
+    body.append(connectorPinField(T('ui.insp.pin.col.signal'), textInput(pin.signal,
+      updateLabel('pin-signal', (v) => { pin.signal = v; }), pin.isShell ? 'SHIELD' : T('ui.insp.pin.sigPh')),
+    'signal' + group));
+    if (pin.isShell) return body;
 
     const sizeOpts = [{ id: '', tr: '—' }].concat(HContacts.CONTACTS.map((c) => ({ id: c.size, tr: c.size })));
-    const mismatches = [];
-
-    conn.pins.forEach((p) => {
-      const tr = document.createElement('tr');
-      tr.setAttribute('data-pin', p.id);
-      if (p.isShell) tr.className = 'shell-row';
-      if (p.id === focusPinId) tr.classList.add('focus-row');
-
-      /* Pin etiketi */
-      const tdNum = document.createElement('td');
-      if (p.isShell) {
-        tdNum.textContent = 'SH';
-        tdNum.title = T('ui.insp.pin.shellTitle');
-      } else {
-        const ni = document.createElement('input');
-        ni.type = 'text'; ni.value = p.num; ni.className = 'pin-num-input';
-        ni.addEventListener('input', () => { p.num = ni.value; onEdit('pin-num'); HDiagram.renderSvg(); });
-        tdNum.appendChild(ni);
-        if (p.group) tdNum.title = T('ui.insp.pin.groupTitle', { name: p.group });
-      }
-
-      /* Sinyal */
-      const tdSig = document.createElement('td');
-      const si = document.createElement('input');
-      si.type = 'text'; si.value = p.signal || '';
-      /* 'SHIELD' bir SİNYAL ADI kalıbıdır (kullanıcı verisi biçimi), çevrilmez. */
-      si.placeholder = p.isShell ? 'SHIELD' : T('ui.insp.pin.sigPh');
-      si.addEventListener('input', () => { p.signal = si.value; onEdit('pin-signal'); HDiagram.renderSvg(); });
-      tdSig.appendChild(si);
-
-      /* Kontak boyutu */
-      const tdCon = document.createElement('td');
-      if (p.isShell) {
-        tdCon.textContent = '—';
-      } else {
-        const sel = selectInput(sizeOpts, p.contactSize, (v) => {
-          p.contactSize = v;
-          if (v) {
-            p.contactPN = HContacts.partNumberFor(v, conn.gender === 'socket' ? 'socket' : 'pin');
-            p.crimpTool = HContacts.toolFor(v).tool;
-          }
-          onChange('pin-kontak');
-        });
-        sel.className = 'pin-contact-select';
-        const awg = awgAtPin(state, conn, p);
-        if (p.contactSize) {
-          const t = HContacts.toolFor(p.contactSize);
-          /* Akım null olabilir: kontak tablosuna doğrulanmamış akım değeriyle bir
-           * boyut eklendiğinde (data/contacts.js bunu bilerek yapabiliyor) düz
-           * birleştirme ipucuya "null A" yazardı — uydurma değerden beter, çünkü
-           * hata gibi görünmez, veri gibi görünür. Bilinmiyorsa alan hiç yazılmaz. */
-          const amp = HContacts.currentFor(p.contactSize);
-          sel.title = HContacts.awgRangeLabel(p.contactSize) +
-            (amp == null ? T('ui.insp.pin.contactNoAmp') : T('ui.insp.pin.contactAmp', { a: amp })) +
-            (t.tool ? T('ui.insp.pin.contactTool', { tool: t.tool, pos: t.positioner }) : '');
-        }
-        if (awg && p.contactSize) {
-          const compat = HContacts.isCompatible(p.contactSize, awg);
-          if (compat === false) {
-            sel.classList.add('mismatch');
-            mismatches.push(T('ui.insp.pin.mismatchItem', { num: p.num, size: p.contactSize, awg: awg }));
-          }
-        }
-        tdCon.appendChild(sel);
-      }
-
-      /* Durum */
-      const tdSt = document.createElement('td');
-      const used = HSchema.wiresAtPin(state, 'connector', conn.id, p.id).length;
-      const dot = h('span', 'pin-state ' + (used ? 'used' : 'free'));
-      dot.title = used ? T('ui.insp.pin.used', { n: used }) : T('ui.insp.pin.free');
-      tdSt.appendChild(dot);
-
-      tr.appendChild(tdNum); tr.appendChild(tdSig); tr.appendChild(tdCon); tr.appendChild(tdSt);
-      table.appendChild(tr);
+    const size = selectInput(sizeOpts, pin.contactSize, (value) => {
+      HContacts.clearPart(pin);
+      pin.contactSize = value;
+      onChange('pin-kontak');
     });
-    sec.body.appendChild(table);
-
-    if (mismatches.length) {
-      sec.body.appendChild(infoChip(T('ui.insp.pin.mismatch', { list: mismatches.join(', ') }), 'warn'));
+    const mismatch = awg && pin.contactSize && HContacts.pinCompatible(pin, awg) === false;
+    if (mismatch) size.classList.add('mismatch');
+    let details = '';
+    if (pin.contactSize) {
+      const tool = pin.contactCatalogId
+        ? { tool: pin.crimpTool || '', positioner: pin.contactPositioner || '' }
+        : HContacts.toolFor(pin.contactSize);
+      const amp = HContacts.pinCurrent(pin);
+      details = HContacts.pinRangeLabel(pin) +
+        (amp == null ? T('ui.insp.pin.contactNoAmp') : T('ui.insp.pin.contactAmp', { a: amp })) +
+        (tool.tool ? T('ui.insp.pin.contactTool', { tool: tool.tool, pos: tool.positioner }) : '');
     }
-    sec.body.appendChild(h('div', 'fld-hint', T('ui.insp.pin.tableHint')));
+    body.append(connectorPinField(T('ui.insp.connector.pinSize'), size, 'size' + group, details));
+    if (mismatch) body.append(infoChip(T('ui.insp.pin.mismatchItem', { num: pin.num, size: pin.contactSize, awg }), 'warn'));
 
-    return sec;
+    const socket = item.contact.type === 'socket';
+    const pnFor = (record) => socket ? record.socketPN : record.pinPN;
+    const usable = parts.filter(record => String(pnFor(record) || '').trim());
+    const partOptions = [{ id: '', tr: '—' }]
+      .concat(usable.map((record) => ({ id: record.id, tr: record.name + ' · ' + pnFor(record) })));
+    if (pin.contactCatalogId && !usable.some((record) => record.id === pin.contactCatalogId)) {
+      partOptions.push({ id: pin.contactCatalogId, tr: (pin.contactPN || '—') + ' (' + T('ui.insp.pin.savedPart') + ')' });
+    }
+
+    const partSel = selectInput(partOptions, pin.contactCatalogId || '', (id) => {
+      if (!id) {
+        partSel.value = pin.contactCatalogId || '';
+        return;
+      }
+      const result = HContacts.assignPart(pin, usable.find((record) => record.id === id), item.contact.type);
+      if (!result.ok) {
+        toast(result.reason, 'warn');
+        partSel.value = pin.contactCatalogId || '';
+        return;
+      }
+      onChange('pin-katalog-kontak');
+      warnLegacyCatalogFields(result.uncertain);
+    });
+    partSel.className = 'pin-part-select';
+    partSel.disabled = !usable.length && !pin.contactCatalogId;
+    body.append(connectorPinField(T('ui.insp.pin.catalog'), partSel, 'part' + group,
+      partSel.disabled
+        ? T(parts.length ? 'ui.insp.connector.pinCatalogNoNumber' : 'ui.insp.connector.pinCatalogEmpty')
+        : T('ui.insp.pin.catalogHint')));
+    if (partSel.disabled) {
+      body.append(miniButton(T('ui.insp.connector.pinCatalogOpen'), () => {
+        if (window.HApp && HApp.openLibrary) HApp.openLibrary('contacts');
+      }));
+    }
+
+    const pn = textCommit(pin.contactPN, (value, input) => {
+      const changed = HContacts.setManualPartNumber(pin, value, warnLegacyCatalogFields);
+      input.value = pin.contactPN || '';
+      if (!changed) return;
+      onEdit('pin-kontak-pn');
+      HDiagram.renderSvg();
+      partSel.value = pin.contactCatalogId || '';
+      partSel.disabled = !usable.length && !pin.contactCatalogId;
+      const contact = HContacts.pinContact(conn, pin, awg);
+      updateContactNote(contact);
+      refresh(true, true);
+    });
+    body.append(connectorPinField(T('ui.insp.pin.partNumber'), pn, 'pn' + group));
+
+    const note = h('div', 'connector-pin-contact-note');
+    const removePart = miniButton(T('ui.insp.pin.removePart'), () => {
+      HContacts.clearPart(pin);
+      pin.contactSize = '';
+      onChange('pin-kontak-kaldir');
+      focusConnectorControl('pn' + group);
+    });
+    removePart.dataset.connectorFocus = 'remove-part' + group;
+    const updateContactNote = (contact) => {
+      note.hidden = contact.kind !== 'suggested' && !contact.assigned;
+      note.textContent = contact.assigned
+        ? T('ui.insp.connector.pnAssigned', { pn: contact.pn })
+        : T('ui.insp.pin.refPn', { pn: contact.pn });
+      removePart.hidden = !pin.contactInstalled && !contact.assigned;
+    };
+    updateContactNote(item.contact);
+    body.append(note, removePart);
+    return body;
   }
+
+  function buildPinSection(state, conn, view) {
+    const sectionWrap = h('div', 'connector-pin-section');
+    const controls = h('div', 'connector-pin-filters');
+    const search = h('input', 'connector-pin-search');
+    search.type = 'search';
+    search.value = view.query;
+    search.placeholder = T('ui.insp.connector.pinSearch');
+    search.setAttribute('aria-label', search.placeholder);
+    search.dataset.connectorFocus = 'search-pins';
+    search.addEventListener('input', () => { view.query = search.value; refresh(); });
+
+    const filter = selectInput(pinFilters.map((item) => ({ id: item.id, tr: T(item.label) })), view.filter, (value) => {
+      view.filter = value;
+      refresh();
+    });
+    filter.setAttribute('aria-label', T('ui.insp.connector.pinFilter'));
+    filter.dataset.connectorFocus = 'filter-pins';
+    const result = h('div', 'connector-pin-count');
+    result.setAttribute('role', 'status');
+    const clear = miniButton(T('ui.insp.connector.pinClear'), () => {
+      search.value = view.query = '';
+      filter.value = view.filter = defaultPinFilter;
+      refresh();
+      search.focus({ preventScroll: true });
+    });
+    const resultLine = h('div', 'connector-pin-result');
+    resultLine.append(result, clear);
+    controls.append(search, filter, resultLine);
+
+    const list = h('div', 'connector-pin-list');
+    const empty = h('div', 'connector-pin-empty', T('ui.insp.connector.pinNoMatch'));
+    const rows = new Map();
+    const parts = HContacts.catalogParts();
+    const catalog = new Map(parts.map((record) => [record.id, record]));
+    let inventory = connectorPins(state, conn, catalog);
+
+    function drawDetails(item, open) {
+      const row = rows.get(item.pin.id);
+      row.button.setAttribute('aria-expanded', String(open));
+      row.block.classList.toggle('editing', open);
+      row.detail.hidden = !open;
+      row.detail.replaceChildren();
+      if (open) row.detail.append(buildPinEditor(conn, item, parts, refresh));
+    }
+
+    function activate(id) {
+      const previous = inventory.find((item) => item.pin.id === view.pinId);
+      if (previous) drawDetails(previous, false);
+      view.pinId = view.pinId === id ? null : id;
+      const item = inventory.find((entry) => entry.pin.id === view.pinId);
+      if (item) drawDetails(item, true);
+      refresh();
+    }
+
+    inventory.forEach((item, index) => {
+      const { pin } = item;
+      const block = h('div', 'connector-pin');
+      const button = h('button', 'connector-pin-summary');
+      button.type = 'button';
+      button.dataset.connectorFocus = 'pin:' + pin.id;
+      const number = h('span', 'connector-pin-number');
+      const line = h('span', 'connector-pin-signal');
+      const status = h('span', 'connector-pin-status');
+      const contact = h('span', 'connector-pin-part');
+      const content = h('span', 'connector-pin-text');
+      content.append(line, contact);
+      button.append(number, content, status);
+      button.addEventListener('click', () => activate(pin.id));
+
+      const detail = h('div', 'connector-pin-detail');
+      detail.id = 'connector-pin-detail-' + index;
+      button.setAttribute('aria-controls', detail.id);
+      block.append(button, detail);
+      list.append(block);
+      rows.set(pin.id, { block, button, detail, number, line, status, contact });
+      drawDetails(item, view.pinId === pin.id);
+    });
+
+    function refresh(keepEdited, changedContact) {
+      if (changedContact) inventory = connectorPins(state, conn, catalog);
+      const query = pinSearchWords(view.query);
+      const tokens = query ? query.split(/\s+/) : [];
+      const counts = new Map(pinFilters.map(({ id }) => [id, 0]));
+      let shown = 0;
+      inventory.forEach(({ pin, status: pinState, wires, contact }) => {
+        const row = rows.get(pin.id);
+        const number = pin.isShell ? 'SH' : pin.num || '—';
+        const signal = pin.signal || T('ui.insp.connector.pinNoSignal');
+        const contactText = contact && [contact.size, contact.assigned ? contact.pn : ''].filter(Boolean).join(' · ');
+        const text = pinSearchWords([number, pin.signal, contact && contact.pn].filter(Boolean).join(' '));
+        const match = tokens.every((token) => text.includes(token));
+        if (match) {
+          counts.set('all', counts.get('all') + 1);
+          counts.set(pinState, counts.get(pinState) + 1);
+        }
+        const visible = (match && (view.filter === defaultPinFilter || view.filter === pinState)) ||
+          (keepEdited === true && view.pinId === pin.id);
+        row.block.hidden = !visible;
+        shown += Number(visible);
+        row.number.textContent = number;
+        row.line.textContent = signal;
+        row.line.classList.toggle('empty', !pin.signal);
+        row.contact.textContent = contactText || '';
+        row.contact.hidden = !contactText;
+        row.status.className = 'connector-pin-status ' + pinState;
+        const status = T(pinFilters.find((item) => item.id === pinState).label);
+        row.status.textContent = status;
+        row.status.title = wires.length ? T('ui.insp.pin.used', { n: wires.length }) : '';
+        row.button.setAttribute('aria-label', T('ui.insp.connector.pinSummary', { pin: number, signal, status }));
+      });
+      pinFilters.forEach(({ id, label }, i) => {
+        filter.options[i].textContent = T(label) + ' · ' + counts.get(id);
+      });
+      const count = T('ui.insp.connector.pinShown', { count: shown, total: inventory.length });
+      if (result.textContent !== count) result.textContent = count;
+      empty.hidden = shown !== 0;
+      clear.hidden = !view.query && view.filter === defaultPinFilter;
+    }
+
+    search.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && view.query) {
+        event.preventDefault();
+        event.stopPropagation();
+        search.value = view.query = '';
+        refresh();
+      }
+      if (event.key !== 'Enter') return;
+      const row = Array.from(rows.values()).find(({ block }) => !block.hidden);
+      if (row) {
+        event.preventDefault();
+        row.button.focus();
+      }
+    });
+    refresh();
+    sectionWrap.append(controls, list, empty);
+
+    const settings = section(T('ui.insp.connector.pinSettings'), { collapsed: true });
+    const signals = HSchema.signalPins(conn);
+    settings.body.append(pinCountField(state, conn, signals));
+    const fill = miniButton(T('ui.insp.pin.fill'), () => {
+      let count = 0;
+      signals.forEach((pin) => {
+        const awg = awgAtPin(state, conn, pin);
+        const size = awg && HContacts.referenceAllowed(conn) ? HContacts.suggestSize(awg) : '';
+        if (!size || pin.contactCatalogId || pin.contactPN || pin.contactSize) return;
+        pin.contactSize = size;
+        count++;
+      });
+      if (count) onChange('kontak-doldur');
+      toast(count ? T('ui.insp.pin.filled', { n: count }) : T('ui.insp.pin.noWired'), count ? null : 'warn');
+    }, { title: T('ui.insp.pin.fill.title') });
+    fill.dataset.connectorFocus = 'fill-pin-sizes';
+    settings.body.append(fill, buildPinPasteBlock(state, conn));
+    sectionWrap.append(settings);
+    return sectionWrap;
+  }
+
 
   function accessoryCount(conn) {
     const A = conn.accessories;
@@ -1649,8 +2098,177 @@
     return n;
   }
 
-  function usedPinCount(state, conn) {
-    return HSchema.signalPins(conn).filter((p) => HSchema.wiresAtPin(state, 'connector', conn.id, p.id).length > 0).length;
+  /* ================= Parça seçimi ================= */
+
+  function partPickerButton(state, kind, item, entries, apply, options = {}) {
+    const category = T('ui.insp.part.' + kind);
+    const choose = miniButton(T('ui.insp.part.choose'), () => {
+      if (document.querySelector('#componentLibraryPicker[open]')) return;
+      const records = entries();
+      const isCable = kind === 'cable' || kind === 'wire';
+      const unknownCount = options.unknown?.() || 0;
+      const fit = record => options.fit?.(record);
+      const fitLabel = record => fit(record) ? T('ui.insp.part.fit.' + fit(record)) : '';
+      const available = record => fit(record) !== 'mismatch';
+      const dialog = h('dialog', 'modal-box component-library-picker');
+      dialog.id = 'componentLibraryPicker';
+      dialog.dataset.partType = kind;
+      dialog.setAttribute('aria-labelledby', 'componentLibraryPickerTitle');
+      const heading = h('h2', null, category);
+      heading.id = 'componentLibraryPickerTitle';
+      dialog.append(heading);
+      if (kind === 'cable' || kind === 'wire') dialog.append(h('p', 'fld-hint', T('ui.insp.part.cableHint')));
+      const search = h('input', 'component-part-search');
+      search.type = 'search';
+      search.placeholder = T('ui.insp.part.search');
+      search.setAttribute('aria-label', T('ui.insp.part.search'));
+      dialog.append(search);
+
+      const count = h('div', 'component-part-count');
+      count.setAttribute('role', 'status');
+      const list = h('div', 'component-part-results');
+      const summary = h('div', 'component-part-summary');
+      summary.setAttribute('aria-live', 'polite');
+      const actions = h('div', 'modal-actions');
+      const cancel = h('button', 'btn-secondary', T('ui.insp.part.cancel'));
+      const save = h('button', null, T('ui.insp.part.apply'));
+      cancel.type = save.type = 'button';
+      save.dataset.partApply = '';
+      actions.append(cancel, save);
+      dialog.append(count, list, summary, actions);
+
+      let selected = records.find(record => record.id === item.catalogId && available(record)) || null;
+      const fold = text => String(text || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').toLowerCase();
+      const describe = record => {
+        const pn = [record.partNumber, record.partPattern, record.ehsimStockNo].filter(Boolean).join(' · ');
+        const type = kind === 'terminal' && record.terminalType
+          ? labelIn(HSchema.TERMINAL_TYPES, record.terminalType) : '';
+        const maker = record.manufacturer || (record.manufacturerExamples || []).join(' / ');
+        const exact = isCable && !HLibrary.catalogPartNumber(record, 'cable') ? T('ui.insp.part.numberUnknown') : '';
+        return [pn, type, maker, exact, fitLabel(record)].filter(Boolean).join(' · ');
+      };
+
+      function updateSelection() {
+        list.querySelectorAll('[data-part-record]').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.partRecord === selected?.id));
+        });
+        save.disabled = !selected;
+        summary.textContent = [
+          selected && fitLabel(selected),
+          selected && HLibrary.isUnverified(selected) && T('ui.insp.part.review'),
+          isCable && unknownCount && T('ui.insp.part.constructionUnknown', { n:unknownCount })
+        ].filter(Boolean).join(' ');
+        if (selected) {
+          const shadow = HSchema.clone(item);
+          const preview = isCable ? options.preview?.(selected) : apply(selected, () => {}, shadow);
+          const keys = {
+            partNumber: 'partNumber', manufacturer: 'manufacturer', ehsimStockNo: 'stockNo',
+            type: 'type', awgRange: 'awgRange', insulation: 'insulation', crimpTool: 'crimpTool',
+            stripLengthMm: 'strip', lengthMm: 'length', massG: 'mass', partType: 'type',
+            studSize: 'studSize'
+          };
+          if (preview) {
+            const changes = h('dl', 'catalog-change-preview');
+            Object.entries(keys).forEach(([key, label]) => {
+              if (item[key] === preview[key]) return;
+              changes.append(h('dt', null, T('ui.insp.f.' + label)),
+                h('dd', null, String(item[key] ?? '—') + ' → ' + String(preview[key] ?? '—')));
+            });
+            if (changes.childNodes.length) {
+              summary.appendChild(changes);
+              window.HMotion?.reveal(changes);
+            }
+          }
+        }
+      }
+
+      function renderResults() {
+        const query = fold(search.value).trim();
+        const compact = text => fold(text).replace(/[^a-z0-9]/g, '');
+        const needle = compact(query);
+        const rank = record => {
+          if (!query) return 0;
+          const numbers = [record.partNumber, record.partPattern, record.ehsimStockNo].filter(Boolean);
+          if (numbers.some(number => fold(number).trim() === query)) return 0;
+          if (needle && numbers.some(number => compact(number) === needle)) return 1;
+          return 2;
+        };
+        const visible = records.filter(record => {
+          const key = fold([record.name, describe(record), record.id].join(' '));
+          return key.includes(query) || (needle && compact(key).includes(needle));
+        }).sort((a, b) => rank(a) - rank(b));
+        if (!visible.includes(selected)) selected = null;
+        count.textContent = visible.length
+          ? T('ui.insp.part.results', { n: visible.length })
+          : T(records.length ? 'ui.insp.part.noMatch' : isCable
+            ? 'ui.insp.part.cableEmpty' : 'ui.insp.part.empty');
+        list.replaceChildren(...visible.map(record => {
+          const button = h('button', 'component-part-option');
+          button.type = 'button';
+          button.dataset.partRecord = record.id;
+          button.disabled = !available(record);
+          button.append(h('strong', null, record.name || record.id));
+          const details = describe(record);
+          if (details) button.append(h('span', null, details));
+          button.addEventListener('click', () => {
+            selected = record;
+            updateSelection();
+          });
+          return button;
+        }));
+        updateSelection();
+      }
+
+      function close() {
+        dialog.close();
+        dialog.remove();
+      }
+
+      dialog.addEventListener('close', () => {
+        dialog.remove();
+        if (choose.isConnected) HDialogKeyboard.restoreFocus(choose);
+      });
+      dialog.addEventListener('keydown', (event) => {
+        event.stopPropagation();
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+          event.preventDefault();
+          search.focus();
+          search.select();
+          return;
+        }
+        HDialogKeyboard.trapTab(event, dialog);
+        HDialogKeyboard.navigateResults(event, search, list, '[data-part-record]');
+      });
+      cancel.addEventListener('click', close);
+      search.addEventListener('input', renderResults);
+      save.addEventListener('click', () => {
+        if (!selected || getState() !== state) return close();
+        if (!available(selected)) {
+          toast(T('ui.insp.part.fit.mismatch'), 'warn');
+          return;
+        }
+        let uncertain = [];
+        const result = apply(selected, fields => { uncertain = fields; });
+        if (!result) {
+          toast(T('ui.insp.part.failed'), 'warn');
+          return;
+        }
+        close();
+        onChange('parca-katalog');
+        box.querySelector('[data-part-picker-kind="' + kind + '"]')?.focus();
+        if (!warnLegacyCatalogFields(uncertain)) toast(T('ui.insp.part.applied', { name: selected.name || selected.id }));
+      });
+
+      renderResults();
+      document.body.append(dialog);
+      dialog.showModal();
+      search.focus();
+    });
+    choose.classList.add('component-picker-open');
+    choose.dataset.partPickerKind = kind;
+    choose.setAttribute('aria-label', category + ' · ' + T('ui.insp.part.choose'));
+    choose.setAttribute('aria-haspopup', 'dialog');
+    return choose;
   }
 
   /* ================= Terminal ================= */
@@ -1663,33 +2281,41 @@
     }));
 
     const s1 = section(T('ui.insp.sec.def'));
+    if (!t.temporaryCableEnd) {
+      s1.body.appendChild(partPickerButton(state, 'terminal', t,
+        () => HLibrary.effectiveEntries('terminal', HLibrary.TERMINAL_LIBRARY),
+        (entry, onUncertain, target = t) => HLibrary.applyToTerminal(target, entry, onUncertain)));
+    }
     s1.body.appendChild(row(
       refDesField(state, t),
       field(T('ui.insp.f.signal'), textInput(t.signal, (v) => { t.signal = v; onEdit('signal'); HDiagram.renderSvg(); }))
     ));
     s1.body.appendChild(field(T('ui.insp.f.terminalType'), selectInput(localOpts(HSchema.TERMINAL_TYPES), t.type, (v) => { t.type = v; onChange('term-tip'); })));
     s1.body.appendChild(row(
-      field(T('ui.insp.f.partNumber'), textInput(t.partNumber, (v) => { t.partNumber = v; onEdit('pn'); })),
-      field(T('ui.insp.f.manufacturer'), textInput(t.manufacturer, (v) => { t.manufacturer = v; onEdit('mfr'); }))
+      field(T('ui.insp.f.partNumber'), textCommit(t.partNumber, (v, input) => {
+        if (HLibrary.setTerminalField(t, 'partNumber', v, warnLegacyCatalogFields)) onChange('pn');
+        input.value = t.partNumber || '';
+      })),
+      field(T('ui.insp.f.manufacturer'), textInput(t.manufacturer, (v) => { HLibrary.setTerminalField(t, 'manufacturer', v); onEdit('mfr'); }))
     ));
-    s1.body.appendChild(field(T('ui.insp.f.stockNo'), textInput(t.ehsimStockNo, (v) => { t.ehsimStockNo = v; onEdit('ehsim-stok'); }), ehsimHint()));
+    s1.body.appendChild(field(T('ui.insp.f.stockNo'), textInput(t.ehsimStockNo, (v) => { HLibrary.setTerminalField(t, 'ehsimStockNo', v); onEdit('ehsim-stok'); }), ehsimHint()));
     box.appendChild(s1);
 
     const s2 = section(T('ui.insp.sec.mfgDetail'));
     const def = HSchema.TERMINAL_TYPES.find((x) => x.id === t.type);
     if (def && def.stud) {
-      s2.body.appendChild(field(T('ui.insp.f.studSize'), textInput(t.studSize, (v) => { t.studSize = v; onEdit('stud'); }, T('ui.insp.ph.studSize'))));
+      s2.body.appendChild(field(T('ui.insp.f.studSize'), textInput(t.studSize, (v) => { HLibrary.setTerminalField(t, 'studSize', v); onEdit('stud'); }, T('ui.insp.ph.studSize'))));
     }
     s2.body.appendChild(row(
-      field(T('ui.insp.f.awgRange'), textInput(t.awgRange, (v) => { t.awgRange = v; onEdit('awg'); }, T('ui.insp.ph.awgRange'))),
-      field(T('ui.insp.f.insulation'), textInput(t.insulation, (v) => { t.insulation = v; onEdit('ins'); }, T('ui.insp.ph.insulation')))
+      field(T('ui.insp.f.awgRange'), textInput(t.awgRange, (v) => { HLibrary.setTerminalField(t, 'awgRange', v); onEdit('awg'); }, T('ui.insp.ph.awgRange'))),
+      field(T('ui.insp.f.insulation'), textInput(t.insulation, (v) => { HLibrary.setTerminalField(t, 'insulation', v); onEdit('ins'); }, T('ui.insp.ph.insulation')))
     ));
-    s2.body.appendChild(field(T('ui.insp.f.crimpTool'), textInput(t.crimpTool, (v) => { t.crimpTool = v; onEdit('tool'); }, T('ui.insp.ph.crimpTool'))));
+    s2.body.appendChild(field(T('ui.insp.f.crimpTool'), textInput(t.crimpTool, (v) => { HLibrary.setTerminalField(t, 'crimpTool', v); onEdit('tool'); }, T('ui.insp.ph.crimpTool'))));
     /* Kesim uzunluğu payı: pabucun namlusunda tüketilen boy. Doluysa proje
        düzeyindeki genel terminal payını EZER (parça bazlı veri daha doğrudur). */
     s2.body.appendChild(field(T('ui.insp.f.strip'),
       numInput(t.stripLengthMm == null ? '' : t.stripLengthMm, (v) => {
-        t.stripLengthMm = v === '' ? null : (Number(v) || 0);
+        HLibrary.setTerminalField(t, 'stripLengthMm', v === '' ? null : (Number(v) || 0));
         onEdit('strip');
       }, { min: 0, step: 1 }),
       T('ui.insp.term.stripHint')));
@@ -1817,6 +2443,7 @@
 
     const a = HSchema.endpointInfo(state, w.endA);
     const b = HSchema.endpointInfo(state, w.endB);
+    const cutPreview = h('div');
 
     const s0 = section(T('ui.insp.sec.connection'));
     const route = h('div', 'wire-route');
@@ -1824,14 +2451,56 @@
     route.appendChild(h('span', 'route-arrow', '→'));
     route.appendChild(h('span', 'route-end', b.label));
     s0.body.appendChild(route);
+    const ownedCable = w.cableId && HSchema.findCable(state, w.cableId);
+    if (ownedCable && ownedCable.conductors?.length) {
+      const en = window.HI18n?.getUiLang() === 'en';
+      const body = h('details', 'wire-cable-contents');
+      body.appendChild(h('summary', null, ownedCable.refDes + ' · ' + (en ? 'Show conductors' : 'Damarları göster')));
+      const members = new Map(state.wires.filter(wire => wire.cableId === ownedCable.id).map(wire => [wire.conductorId, wire]));
+      const list = h('ul');
+      ownedCable.conductors.forEach(conductor => {
+        const member = members.get(conductor.id);
+        const label = String(conductor.num ?? conductor.id);
+        const item = h('li', null, label + ' · ');
+        if (member) {
+          const ends = [member.endA, member.endB].map(end => HSchema.endpointInfo(state, end).short);
+          const go = miniButton(ends.join(' ↔ '), () => HDiagram.focusEntity({ type: 'wire', id: member.id }, { attention: true }));
+          item.appendChild(go);
+        } else item.append(document.createTextNode(en ? 'Unassigned' : 'Atanmamış'));
+        list.appendChild(item);
+      });
+      body.appendChild(list);
+      s0.body.appendChild(body);
+    }
+
+    const traceBtn = h('button', 'mini-btn', T('ui.insp.wire.trace'));
+    traceBtn.type = 'button';
+    traceBtn.addEventListener('click', () => window.HApp.openConnectionTrace(w.id));
+    s0.body.appendChild(traceBtn);
+    if (window.HApp?.openWireJourney) s0.body.appendChild(miniButton(
+      window.HI18n?.getUiLang() === 'en' ? 'Wire walkthrough' : 'Çizimden tezgâha tel izi',
+      () => HApp.openWireJourney(w.id)));
 
     const swapBtn = h('button', 'mini-btn', T('ui.insp.wire.swap'));
     swapBtn.type = 'button';
     swapBtn.addEventListener('click', () => {
-      const t = w.endA; w.endA = w.endB; w.endB = t;
+      HSchema.swapWireEnds(w);
       onChange('uc-degistir');
     });
     s0.body.appendChild(swapBtn);
+    ['endA', 'endB'].forEach((side) => {
+      const name = side === 'endA' ? 'A' : 'B';
+      const move = h('button', 'mini-btn', name + ' — ' + T('ui.insp.wire.reconnect'));
+      move.type = 'button';
+      move.addEventListener('click', () => HDiagram.startReconnect(w.id, side));
+      s0.body.appendChild(move);
+      const detach = h('button', 'mini-btn', name + ' — ' + T('ui.insp.wire.disconnect'));
+      detach.type = 'button';
+      detach.addEventListener('click', () => {
+        if (HSchema.disconnectWire(state, w.id, side)) onChange('uc-ayir');
+      });
+      s0.body.appendChild(detach);
+    });
 
     s0.body.appendChild(infoChip(T('ui.insp.wire.label', { label: HSchema.computeWireLabel(state, w) }), 'computed'));
     s0.body.appendChild(checkRow(T('ui.insp.chk.labelOverride'), w.labelOverride, (v) => {
@@ -1843,6 +2512,9 @@
       s0.body.appendChild(field(T('ui.insp.f.customLabel'), textInput(w.label, (v) => { w.label = v; onEdit('label'); HDiagram.renderSvg(); })));
     }
     box.appendChild(s0);
+    if (window.HCutLength?.wireStripInfo) {
+      box.appendChild(buildWireStripSection(state, w, () => updateWireCutPreview(cutPreview, state, w)));
+    }
 
     /* -- Elektriksel --
      *
@@ -1876,6 +2548,18 @@
      * Bir damar, projedeki çok damarlı bir kablonun belirli bir damarı olabilir.
      * Bağlandığında tip, renk ve kesit o kayıttan gelir; elle girilenler kilitlenir. */
     const cables = state.cables || [];
+    const linkedCable = w.cableId ? HSchema.findCable(state, w.cableId) : null;
+    const catalogKind = linkedCable ? 'cable' : 'wire';
+    const catalogItem = linkedCable || w;
+    s1.body.appendChild(partPickerButton(state, catalogKind, catalogItem,
+      () => HCables.catalogReplacements(catalogItem, catalogKind),
+      entry => HCables.applyCatalogReplacement(state, catalogItem, catalogKind, entry),
+      { unknown: () => HCables.catalogAvailability(catalogItem, catalogKind).unknown,
+        preview: entry => {
+          const draft = HSchema.clone(state);
+          const target = catalogKind === 'cable' ? HSchema.findCable(draft, catalogItem.id) : HSchema.findWire(draft, catalogItem.id);
+          return target && HCables.applyCatalogReplacement(draft, target, catalogKind, entry) ? target : null;
+        } }));
     if (cables.length) {
       const cabOpts = [{ id: '', tr: T('ui.insp.opt.standalone') }].concat(
         cables.map((c) => ({ id: c.id, tr: c.refDes + ' · ' + (c.partNumber || labelIn(HSchema.CABLE_TYPES, c.type)) })));
@@ -1885,7 +2569,24 @@
         normalizeNow('kablo-ata');
       }), fhint('cableId')));
 
-      const cab = w.cableId ? HSchema.findCable(state, w.cableId) : null;
+      const cab = linkedCable;
+      if (cab) {
+        s1.body.appendChild(field(T('ui.insp.f.cablePN'), textCommit(cab.partNumber, (v, input) => {
+          if (HLibrary.setCatalogPartNumber(cab, v)) onEdit('kablo-pn');
+          input.value = cab.partNumber || '';
+        })));
+        if (cab.template) {
+          s1.body.appendChild(field(T('ui.insp.f.cableAwg'), textInput((cab.conductors.find((c) => !c.isShield) || {}).awg, (v) => {
+            cab.conductors.filter((c) => !c.isShield).forEach((c) => { c.awg = v.trim(); });
+            state.wires.filter((x) => x.cableId === cab.id).forEach((x) => { x.awg = v.trim(); });
+            onEdit('kablo-kesit');
+          })));
+          const cd = cab.conductors.find((c) => c.id === w.conductorId);
+          if (cd) s1.body.appendChild(field(T('ui.insp.f.conductorColor'), textInput(HColors.codeLabel(cd.color), (v) => {
+            cd.color = HColors.parse(v); w.color = HColors.parse(v); onEdit('damar-renk');
+          })));
+        }
+      }
       if (cab && fmode('conductorId') !== 'hidden') {
         /* Damar numarası, renk kodu ve işlev adı KATALOG VERİSİDİR. */
         const condOpts = [{ id: '', tr: T('ui.insp.opt.pickConductor') }].concat(
@@ -1960,7 +2661,8 @@
        telin değil, telin geçtiği demet parçasının özelliğidir. */
 
     /* AWG'ye uygun kontak boyutu önerisi */
-    const sugSize = HContacts.suggestSize(HSchema.wireAwg(state, w));
+    const refEnd = [w.endA,w.endB].some(e => e && e.kind === 'connector' && HContacts.referenceAllowed(HSchema.findEntity(state,'connector',e.refId)));
+    const sugSize = refEnd ? HContacts.suggestSize(HSchema.wireAwg(state, w)) : '';
     if (sugSize) {
       const tool = HContacts.toolFor(sugSize);
       s1.body.appendChild(infoChip(T('ui.insp.wire.suggestContact', {
@@ -1983,7 +2685,10 @@
       s1.body.appendChild(field(T('ui.insp.f.cablePN'),
         lockedInput((FS.partNumber.value || T('ui.insp.wire.pnUndefined')), fwhy('partNumber')), fwhy('partNumber')));
     } else {
-      s1.body.appendChild(field(T('ui.insp.f.cablePN'), textInput(w.partNumber, (v) => { w.partNumber = v; onEdit('pn'); }, T('ui.insp.ph.cablePN'))));
+      s1.body.appendChild(field(T('ui.insp.f.cablePN'), textCommit(w.partNumber, (v, input) => {
+          if (HLibrary.setCatalogPartNumber(w, v)) onEdit('pn');
+          input.value = w.partNumber || '';
+        }, T('ui.insp.ph.cablePN'))));
       s1.body.appendChild(field(T('ui.insp.f.stockNo'), textInput(w.ehsimStockNo, (v) => { w.ehsimStockNo = v; onEdit('ehsim-stok'); }), ehsimHint()));
     }
 
@@ -2053,7 +2758,7 @@
     box.appendChild(s1);
 
     /* -- Uzunluk ve demet parçaları -- */
-    box.appendChild(buildWireLengthSection(state, w));
+    box.appendChild(buildWireLengthSection(state, w, cutPreview));
 
     /* -- Damar grubu (eski "Bükümlü (twisted)" onay kutusunun yerine) -- */
     box.appendChild(buildWireGroupSection(state, w));
@@ -2069,6 +2774,19 @@
     s3.body.appendChild(row(
       field(T('ui.insp.f.currentA'), numInput(w.currentA, (v) => { w.currentA = v; onEdit('akim'); }, { step: 0.1 })),
       field(T('ui.insp.f.voltageV'), numInput(w.voltageV, (v) => { w.voltageV = v; onEdit('gerilim'); }))
+    ));
+    const directions = [
+      { id: '', tr: T('ui.insp.wire.currentDirection.unknown') },
+      { id: 'a-to-b', tr: T('ui.insp.wire.currentDirection.fromA', { a: a.label, b: b.label }) },
+      { id: 'b-to-a', tr: T('ui.insp.wire.currentDirection.fromB', { a: a.label, b: b.label }) }
+    ];
+    s3.body.appendChild(field(T('ui.insp.f.currentDirection'),
+      selectInput(directions, w.currentDirection || '', (value) => {
+        if (value) w.currentDirection = value;
+        else delete w.currentDirection;
+        onChange('akim-yonu');
+      }),
+      T('ui.insp.wire.currentDirection.hint')
     ));
     const cap = ampacity(HSchema.wireAwg(state, w));
     if (cap) {
@@ -2112,7 +2830,7 @@
 
   /* Telin geçtiği parçaların çizelgesi. Buradaki boy düzenlemesi PARÇAYA
      yazılır; aynı parçadan geçen bütün tellerin boyu birlikte değişir. */
-  function segmentTable(state, w, path) {
+  function segmentTable(state, path, updateReadouts) {
     const table = document.createElement('table');
     table.className = 'pin-table';
     const thead = document.createElement('tr');
@@ -2134,6 +2852,7 @@
           /* Parça boyu değişti: ondan beslenen BÜTÜN tellerin boyu tazelenir. */
           HSchema.syncWireLengths(state);
           onEdit('parca-boy');
+          updateReadouts();
           if (window.HDiagram && HDiagram.renderSvg) HDiagram.renderSvg();
         }, { min: 0, step: 5 });
         tdLen.appendChild(inp);
@@ -2193,11 +2912,64 @@
     return wrap;
   }
 
-  function buildWireLengthSection(state, w) {
+  function buildWireStripSection(state, wire, updatePreview) {
+    const sec = section(T('ui.insp.wireStrip.title'));
+    sec.body.appendChild(h('div', 'fld-hint', T('ui.insp.wireStrip.hint')));
+    ['endA', 'endB'].forEach((side) => {
+      const info = HCutLength.wireStripInfo(state, wire, side);
+      const label = T('ui.insp.wireStrip.end', {
+        side: side === 'endA' ? 'A' : 'B',
+        ref: HSchema.endpointInfo(state, wire[side]).short
+      });
+      if (!info.applicable) {
+        sec.body.appendChild(field(label, h('div', 'fld-hint', T('ui.insp.wireStrip.inapplicable'))));
+        return;
+      }
+
+      const key = side === 'endA' ? 'stripLengthAMm' : 'stripLengthBMm';
+      const input = numCommit(info.overrideMm, (v) => {
+        const value = v === '' ? null : Number(v);
+        if (input.validity.badInput || (value !== null && (!Number.isFinite(value) || value < 0))) {
+          input.value = HSchema.wireStripLengthMm(wire, side) ?? '';
+          toast(T('ui.insp.wireStrip.invalid'), 'warn');
+          return;
+        }
+        if (HSchema.wireStripLengthMm(wire, side) === value) return;
+        if (value === null) delete wire[key];
+        else wire[key] = value;
+        onEdit('tel-soyma', 'tel-soyma:' + wire.id + ':' + side);
+        updatePreview();
+      }, { min: 0, step: 'any' });
+      input.id = 'wire-strip-' + side;
+      input.placeholder = info.inheritedMm !== null && info.inheritedMm >= 0
+        ? T('ui.insp.wireStrip.default', { mm: info.inheritedMm }) : '';
+      const control = field(label, input);
+      control.firstElementChild.htmlFor = input.id;
+      sec.body.appendChild(control);
+    });
+    return sec;
+  }
+
+  function buildWireLengthSection(state, w, cutPreview) {
     const segMode = HSchema.isSegmentMode(w);
     const path = HSchema.wireSegmentPath(state, w);
-    const sum = HSchema.segmentLengthSum(state, w);
     const sec = section('Uzunluk', { badge: segMode ? T('ui.insp.x.segBadge') : 'ELLE' });
+    let derivedField;
+    const warnings = h('div');
+    const hasCutPreview = !!window.HCutLength?.forWire;
+    const updateReadouts = () => {
+      if (derivedField) {
+        const sum = HSchema.segmentLengthSum(state, w);
+        derivedField.querySelector('.locked-field').value = sum ?? '';
+        derivedField.lastElementChild.textContent = sum != null
+          ? T('ui.insp.len.passesPrefix') + path.length + T('ui.insp.len.segSumSuffix')
+          : T('ui.insp.len.sumFailed');
+      }
+      const issues = HSchema.lengthIssues(state, w);
+      warnings.replaceChildren(...issues.map((iss) => infoChip('⚠ ' + iss.tr, 'warn')));
+      warnings.hidden = !issues.length;
+      if (hasCutPreview) updateWireCutPreview(cutPreview, state, w);
+    };
 
     sec.body.appendChild(field(T('ui.insp.len.source'), selectInput([
       { id: 'manual', tr: 'Elle girilen boy' },
@@ -2211,15 +2983,14 @@
       T('ui.insp.len.why2')));
 
     if (segMode) {
-      sec.body.appendChild(field('Uzunluk (mm)',
-        lockedInput(w.lengthMm, T('ui.insp.len.derivedHint')),
-        sum != null
-          ? T('ui.insp.len.passesPrefix') + path.length + T('ui.insp.len.segSumSuffix')
-          : T('ui.insp.len.sumFailed')));
+      derivedField = field('Uzunluk (mm)',
+        lockedInput('', T('ui.insp.len.derivedHint')), T('ui.insp.len.sumFailed'));
+      sec.body.appendChild(derivedField);
     } else {
       sec.body.appendChild(field('Uzunluk (mm)', numInput(w.lengthMm, (v) => {
         w.lengthMm = Number(v) || 0;
         onEdit('uzunluk');
+        updateReadouts();
         if (window.HDiagram && HDiagram.renderSvg) HDiagram.renderSvg();
       })));
     }
@@ -2233,7 +3004,7 @@
     if (asmCable && !segMode) {
       const sibs = state.wires.filter((x) => x.cableId === asmCable.id);
       if (sibs.length > 1) {
-        const lens = sibs.map((x) => Number(x.lengthMm) || 0);
+        const lens = sibs.map((x) => HSchema.effectiveWireLength(state, x));
         const uniform = lens.every((v) => v === lens[0]);
         sec.body.appendChild(field(T('ui.insp.len.assyLen'),
           numCommit(uniform ? lens[0] : '', (v) => {
@@ -2253,7 +3024,7 @@
       sec.body.appendChild(h('div', 'fld-hint',
         'Telin yolu: ' + [refShortLabel(state, HSchema.wirePathRefs(state, w)[0])]
           .concat(path.map((st) => refShortLabel(state, st.toRef))).join(' → ')));
-      sec.body.appendChild(segmentTable(state, w, path));
+      sec.body.appendChild(segmentTable(state, path, updateReadouts));
       sec.body.appendChild(h('div', 'fld-hint',
         T('ui.insp.len.writesToSeg')));
     }
@@ -2280,30 +3051,27 @@
     }
 
     /* --- Tutarlılık (DENETÇİ raporu; DRC'ye girmez) --- */
-    HSchema.lengthIssues(state, w).forEach((iss) => {
-      sec.body.appendChild(infoChip('⚠ ' + iss.tr, 'warn'));
-    });
-
-    /* --- Kesim boyu önizlemesi ---
-     * core/cutlength.js yüklü değilse bölüm sessizce atlanır (index.html
-     * script satırı başka bir dosyanın sorumluluğunda). */
-    if (window.HCutLength && HCutLength.forWire) {
-      const cut = HCutLength.forWire(state, w, null);
-      if (cut.cutMm !== null) {
-        sec.body.appendChild(infoChip(
-          '✂ Kesim boyu: ' + cut.cutMm + T('ui.insp.len.cutRoute') + cut.routeMm +
-          T('ui.insp.len.cutEnds') + cut.allowanceMm +
-          (cut.serviceApplied ? T('ui.insp.len.cutService') + cut.serviceMm : T('ui.insp.len.cutNoService')),
-          'computed'));
-      } else {
-        sec.body.appendChild(infoChip(
-          T('ui.insp.len.cutFailed') + (cut.missing.join(' ') || 'eksik veri.'), 'info'));
-      }
-      sec.body.appendChild(h('div', 'fld-hint',
-        T('ui.insp.len.allowanceHint')));
+    sec.body.appendChild(warnings);
+    updateReadouts();
+    if (hasCutPreview) {
+      sec.body.appendChild(cutPreview);
+      sec.body.appendChild(h('div', 'fld-hint', T('ui.insp.len.allowanceHint')));
     }
-
     return sec;
+  }
+
+  function updateWireCutPreview(host, state, wire) {
+    const cut = HCutLength.forWire(state, wire);
+    if (cut.fixedCut) {
+      host.replaceChildren(infoChip(T('ui.insp.len.fixedCut', { mm: cut.cutMm }), 'computed'));
+    } else if (cut.cutMm !== null) {
+      const service = cut.serviceApplied ? T('ui.insp.cut.service', { mm: cut.serviceMm }) : T('ui.insp.cut.noService');
+      host.replaceChildren(infoChip(T('ui.insp.cut.ok', {
+        cut: cut.cutMm, route: cut.routeMm, allow: cut.allowanceMm, service
+      }), 'computed'));
+    } else {
+      host.replaceChildren(infoChip(T('ui.insp.cut.fail', { why: cut.missing.join(' ') || T('ui.insp.cut.missing') }), 'info'));
+    }
   }
 
   /* ================= Damar grupları (bükümlü çift / üçlü / demet) =================
@@ -2385,6 +3153,60 @@
     else toast(T('ui.insp.grp.detached'));
   }
 
+  function appendGroupCovering(state, group, card) {
+    const id = 'group-sleeve-' + group.id;
+    const select = selectInput(localOpts(HSchema.SLEEVE_TYPES), group.sleeveType || 'none', (value) => {
+      if (value === 'none') delete group.sleeveType;
+      else group.sleeveType = value;
+      const restoreFocus = document.activeElement === select;
+      onChange('grup-kaplama');
+      if (restoreFocus) document.getElementById(id)?.focus({ preventScroll: true });
+    });
+    select.id = id;
+    select.setAttribute('aria-label', T('ui.insp.grp.covering') + ' · ' + group.refDes);
+    card.appendChild(field(T('ui.insp.grp.covering'), select, T('ui.insp.grp.coveringHint')));
+    const result = HSchema.groupCovering(state, group);
+    let message;
+    if (result.fanout) {
+      const fanout = result.fanout;
+      const source = HSchema.endpointInfo(state, fanout.sourceRef).refDes;
+      const length = numCommit(group.fanoutLengthMm ?? '', (raw) => {
+        const mm = raw === '' ? null : Number(raw);
+        if (length.validity.badInput || (mm !== null && (!Number.isFinite(mm) || mm <= 0 ||
+            (fanout.limitMm !== null && mm > fanout.limitMm)))) {
+          length.value = group.fanoutLengthMm ?? '';
+          toast(T(fanout.limitMm === null ? 'ui.insp.grp.fanoutInvalid' : 'ui.insp.grp.fanoutLimit',
+            { mm: fanout.limitMm }), 'warn');
+          return;
+        }
+        if (mm === (group.fanoutLengthMm ?? null)) return;
+        if (mm === null) delete group.fanoutLengthMm;
+        else group.fanoutLengthMm = mm;
+        onChange('grup-ortak-cikis-boyu');
+      }, { min: 0, step: 'any' });
+      length.dataset.groupFanoutLength = group.id;
+      length.setAttribute('aria-label', T('ui.insp.grp.fanoutLength'));
+      const prompt = T('ui.insp.grp.fanoutHint', { source });
+      card.appendChild(field(T('ui.insp.grp.fanoutLength'), length, prompt));
+      message = result.lengthMm === null ? T('ui.insp.grp.fanoutUnknown') : T('ui.insp.grp.coveringLength', {
+        n: 1, mm: new Intl.NumberFormat(uiLang(), { maximumFractionDigits: 3 }).format(result.lengthMm)
+      });
+    } else if (!result.spans.length) message = T('ui.insp.grp.coveringNoPath');
+    else if (result.lengthMm === null) message = T('ui.insp.grp.coveringMissingLength', { n: result.spans.length });
+    else message = T('ui.insp.grp.coveringLength', {
+      n: result.spans.length,
+      mm: new Intl.NumberFormat(uiLang(), { maximumFractionDigits: 3 }).format(result.lengthMm)
+    });
+    card.appendChild(infoChip(message, result.lengthMm === null ? 'warn' : 'computed'));
+    if (group.sleeveType && group.sleeveType !== 'none') {
+      const independent = group.wireIds.filter((wireId) => {
+        const type = HSchema.findWire(state, wireId)?.sleeveType;
+        return type && type !== 'none';
+      }).length;
+      if (independent) card.appendChild(infoChip(T('ui.insp.grp.coveringIndependent', { n: independent }), 'info'));
+    }
+  }
+
   /* -- Tek kablo görünümündeki grup bölümü -- */
   function buildWireGroupSection(state, w) {
     const groups = HSchema.groupsOfWire(state, w.id);
@@ -2420,12 +3242,13 @@
       del.addEventListener('click', () => {
         HSchema.removeWireGroup(state, g.id);
         onChange('grup-coz');
-        toast(g.refDes + T('ui.insp.grp.dissolved'));
+        toast(T('ui.insp.grp.dissolved', { ref: g.refDes }));
       });
       head.appendChild(del);
       card.appendChild(head);
 
       const members = (g.wireIds || []).map((id) => HSchema.findWire(state, id)).filter(Boolean);
+      appendGroupCovering(state, g, card);
       card.appendChild(wireListTable(state, members, w.id));
 
       if (HSchema.isTwistedGroupType(g.type)) {
@@ -2496,7 +3319,7 @@
           /* Üyelerin ekran / büküm alanları grup üyeliğinden türetilir. */
           syncGroupMemberRules(state, g);
           onChange('grup-olustur');
-          toast(HSchema.wireGroupLabel(state, g) + T('ui.insp.grp.created'));
+          toast(T('ui.insp.grp.created', { name: g.refDes }));
         }, { title: def.tr }));
       } else {
         sec.body.appendChild(miniButton(label, null, { disabled: true, title: val.errors.join(' · ') }));
@@ -2530,9 +3353,10 @@
       head.appendChild(miniButton(T('ui.insp.grp.dissolveBtn'), () => {
         HSchema.removeWireGroup(state, g.id);
         onChange('grup-coz');
-        toast(g.refDes + T('ui.insp.grp.dissolved'));
+        toast(T('ui.insp.grp.dissolved', { ref: g.refDes }));
       }, { title: T('ui.insp.grp.dissolveHint') }));
       card.appendChild(head);
+      appendGroupCovering(state, g, card);
       sec.body.appendChild(card);
     });
     return sec;
@@ -2567,7 +3391,7 @@
 
     /* Uzunluk — DEMET PARÇASI kipindeki teller ATLANIR: onların boyu parçadan
        türetilir, elle yazılan değer ilk tazelemede geri alınırdı. */
-    const lenCommon = common((w) => w.lengthMm);
+    const lenCommon = common((w) => HSchema.effectiveWireLength(state, w));
     const segCount = wires.filter((w) => HSchema.isSegmentMode(w)).length;
     sec.body.appendChild(field('Uzunluk (mm)', numInput(lenCommon == null ? '' : lenCommon, (v) => {
       if (v === '') return;
@@ -2593,14 +3417,14 @@
       ? T('ui.insp.bulk.diffColors')
       : T('ui.insp.bulk.colorFromCable')));
 
-    /* Kılıf tipi */
+    /* Bu işlem yalnız tekil kablo kılıflarını düzenler. */
     const slCommon = common((w) => w.sleeveType);
-    const slOpts = [{ id: '', tr: slCommon == null ? MIXED : T('ui.insp.x.noChange') }].concat(HSchema.SLEEVE_TYPES);
+    const slOpts = [{ id: '', tr: slCommon == null ? MIXED : T('ui.insp.x.noChange') }].concat(localOpts(HSchema.SLEEVE_TYPES));
     sec.body.appendChild(field(T('ui.insp.bulk.covering'), selectInput(slOpts, '', (v) => {
       if (!v) return;
       wires.forEach((w) => { w.sleeveType = v; });
       onChange('toplu-kilif');
-    }), slCommon == null ? T('ui.insp.bulk.diffCovering') : T('ui.insp.bulk.allNow') + HSchema.labelOf(HSchema.SLEEVE_TYPES, slCommon)));
+    }), T('ui.insp.bulk.coveringHint')));
 
     /* Kablo tipi — toplu değişimde de kural katmanı geçerlidir:
      * bir damara verilemeyen tip (çok iletkenli gövde) listede KİLİTLİ durur ve
@@ -2653,15 +3477,16 @@
 
     const list = section(T('ui.insp.bulk.selWiresPrefix') + wires.length + ')');
     list.body.appendChild(wireListTable(state, wires, null));
-    const total = wires.reduce((a, w) => a + (Number(w.lengthMm) || 0), 0);
-    list.body.appendChild(infoChip('Toplam kablo boyu: ' + total + ' mm', 'computed'));
+    const lengths = wires.map((w) => HSchema.effectiveWireLength(state, w));
+    const unknown = lengths.includes(null);
+    const total = unknown ? null : lengths.reduce((sum, mm) => sum + mm, 0);
+    list.body.appendChild(infoChip(unknown ? T('ui.insp.multi.totalLenUnknown') :
+      T('ui.insp.multi.totalLen', { mm: total }), unknown ? 'warn' : 'computed'));
     box.appendChild(list);
-
-    box.appendChild(buildGroupCreateSection(state, wires));
 
     const exist = buildExistingGroupsSection(state, wires);
     if (exist) box.appendChild(exist);
-
+    box.appendChild(buildGroupCreateSection(state, wires));
     box.appendChild(buildBulkEditSection(state, wires));
   }
 
@@ -2912,10 +3737,19 @@
   function render() {
     if (!box) return;
     ensureStyle();
-    box.innerHTML = '';
     const state = getState();
     const sels = currentSelections();
     const sel = sels[0] || null;
+    const keepConnector = sels.length === 1 && sel.type === 'connector' && connectorView &&
+      connectorView.state === state && connectorView.id === sel.id;
+    const active = document.activeElement;
+    const activeField = sel && sels.length === 1 && active?.id && box.contains(active)
+      && box.dataset.editedId === String(sel.id) ? active.id : '';
+    box.dataset.editedId = sel && sels.length === 1 ? String(sel.id) : '';
+    const focusKey = keepConnector && active && box.contains(active) ? active.dataset.connectorFocus : null;
+    const scrollTop = keepConnector ? box.scrollTop : 0;
+    if (!keepConnector) connectorView = null;
+    box.innerHTML = '';
 
     if (!sel) {
       const empty = h('div', 'inspector-empty');
@@ -2946,7 +3780,11 @@
 
     if (sel.type === 'connector') {
       const c = HSchema.findConnector(state, sel.id);
-      if (c) return renderConnector(state, c);
+      if (c) {
+        renderConnector(state, c, focusKey);
+        box.scrollTop = scrollTop;
+        return;
+      }
     } else if (sel.type === 'terminal') {
       const t = HSchema.findTerminal(state, sel.id);
       if (t) return renderTerminal(state, t);
@@ -2958,7 +3796,11 @@
       if (c) return renderComponent(state, c);
     } else if (sel.type === 'wire') {
       const w = HSchema.findWire(state, sel.id);
-      if (w) return renderWire(state, w);
+      if (w) {
+        renderWire(state, w);
+        if (activeField) document.getElementById(activeField)?.focus({ preventScroll: true });
+        return;
+      }
     }
 
     clearSelection();
@@ -2969,6 +3811,7 @@
     getState = opts.getState;
     onChange = opts.onChange;
     onEdit = opts.onEdit || opts.onChange;
+    connectorView = null;
   }
 
   /* ================= Çeviri sözlüğü (ui.insp.*) =================
@@ -2998,7 +3841,7 @@
    *     HWireRules alan/uyarı metinleri, HConnectorFit derece etiketi ve bulkFields
    *     etiketleri de kendi modüllerinden gelir.
    * (2) KULLANICI VERİSİ: Ref Des, ad, sinyal adı, parça/stok numarası, kablo
-   *     etiketi, montaj notu, grup adı. Yeni kavite grubuna verilen
+   *     etiketi, montaj notu, grup adı. Yeni pin grubuna verilen
    *     BAŞLANGIÇ ADI ('Güç' / 'Sinyal') da çevrilmez: o ad projeye yazılır ve
    *     dosyayla birlikte taşınır — arayüz dili değişince projedeki veri
    *     değişmemelidir.
@@ -3032,7 +3875,7 @@
       'ui.insp.len.derivedHint': 'Demet parçalarından türetildi; parçanın boyunu aşağıdaki çizelgeden değiştirin.',
       'ui.insp.len.passesPrefix': 'Geçtiği ',
       'ui.insp.len.segSumSuffix': ' parçanın toplamı.',
-      'ui.insp.len.sumFailed': 'Parça toplamı hesaplanamadı; son bilinen değer korunuyor.',
+      'ui.insp.len.sumFailed': 'Parça toplamı doğrulanamadığı için boy bilinmiyor.',
       'ui.insp.len.assyLen': 'Takım Uzunluğu (mm)',
       'ui.insp.len.allCores': ' damarın tamamına ve kablo kaydına birlikte yazılır.',
       'ui.insp.len.coresDiffer': ' (Şu an damarların uzunlukları farklı.)',
@@ -3101,8 +3944,19 @@
       'ui.insp.bulk.segModeNote': ' tel demet parçası kipinde — boyları parçadan türetildiği için değişmez.',
       'ui.insp.bulk.diffColors': 'Seçili kablolarda farklı renkler var; seçim, rengi kablo kaydından gelmeyen damarlara uygulanır.',
       'ui.insp.bulk.colorFromCable': 'Rengi kablo kaydından gelen damarlar değişmez.',
-      'ui.insp.bulk.covering': 'Kılıf / Koruma',
-      'ui.insp.bulk.diffCovering': 'Seçili kablolarda farklı kılıf tipleri var.',
+      'ui.insp.grp.covering': 'Grubun ortak kaplaması',
+      'ui.insp.grp.coveringHint': 'Kılıf, tüm üyelerin birlikte geçtiği demet parçalarını sarar.',
+      'ui.insp.grp.coveringIndependent': '{n} üyenin ayrı kılıfı da tanımlı. Malzeme listesinde ayrıca hesaplanır.',
+      'ui.insp.grp.coveringNoPath': 'Ortak güzergâh yok. Kabloların aynı demet parçasından geçtiğini kontrol edin.',
+      'ui.insp.grp.coveringMissingLength': '{n} ortak parça · kaplama boyu için eksik demet ölçülerini girin.',
+      'ui.insp.grp.coveringLength': '{n} ortak parça · toplam {mm} mm',
+      'ui.insp.grp.fanoutLength': 'Ortak çıkış boyu (mm)',
+      'ui.insp.grp.fanoutHint': '{source} ile dallanma arasındaki kaplı kısmı ölçüp girin.',
+      'ui.insp.grp.fanoutUnknown': 'Ortak çıkış çizimde gösterilir. Kaplama miktarı için ölçü girin.',
+      'ui.insp.grp.fanoutInvalid': 'Ortak çıkış boyu sıfırdan büyük olmalı.',
+      'ui.insp.grp.fanoutLimit': 'Ortak çıkış boyu 0 mm’nin üstünde ve en kısa telin {mm} mm güzergâhı içinde olmalı.',
+      'ui.insp.bulk.covering': 'Her kabloya ayrı kılıf',
+      'ui.insp.bulk.coveringHint': 'Ortak kılıf için grubun kaplama alanını kullanın.',
       'ui.insp.bulk.noneAccept': 'Seçili damarların hiçbirine verilemez: ',
       'ui.insp.bulk.coresChanged': ' damar değiştirildi; ',
       'ui.insp.bulk.typeInvalid': ' damarda bu tip geçersiz (',
@@ -3168,8 +4022,8 @@
       /* --- birim kütle (g/m) --- */
       'ui.insp.f.massPerM': 'Birim Kütle (g/m)',
       'ui.insp.massPerM.locked': '— bu damarda girilmez —',
-      'ui.insp.massPerM.lockedHint': ' Kablonun tamamının ağırlığı, kablo kaydının fiziksel boyu modele girdiği gün ' +
-        'oraya yazılacaktır; damara yazılan bir sayı bugün toplamı yanlışlardı.',
+      'ui.insp.massPerM.lockedHint': ' Kablonun bütününe ait g/m değeri tek damara yazılamaz; ' +
+        'aksi halde toplam kütle damar sayısı kadar katlanır.',
       'ui.insp.massPerM.present': '⚠ Bu damarda {v} g/m girilmiş ancak kütle hesabına KATILMIYOR. Değer silinmedi; kablo kaydı ' +
         'tek damarlıya dönerse yeniden geçerli olur.',
       'ui.insp.massPerM.negative': 'Birim kütle negatif olamaz.',
@@ -3194,7 +4048,7 @@
       'ui.insp.lib.pinFail': 'Pin sayısı ayarlanamadı; kayıt uygulanmadı.',
       'ui.insp.lib.applied': '{ref} konektörüne "{name}" kaydı uygulandı',
       'ui.insp.lib.resized': 'pin sayısı {from} → {to} yapıldı',
-      'ui.insp.lib.askPins': 'kayıt {list} kaviteli hâllerde üretiliyor; ' +
+      'ui.insp.lib.askPins': 'kayıt {list} pinli hâllerde üretiliyor; ' +
         'hangisinin isteneceğine KARAR VERİLMEDİ — Pinler bölümünden seçin',
       'ui.insp.lib.fitChip': 'Pin sayısı ({n}): {fit} — {reason}',
       'ui.insp.lib.source': 'Bu konektör kütüphane kaydından geliyor: {name}{kind}',
@@ -3208,17 +4062,74 @@
       'ui.insp.lib.add.title': 'Konektörün mevcut alanlarından bir kütüphane kaydı üretir ve bu konektörü ona bağlar',
       'ui.insp.lib.noName': 'Konektörün "Adı / İşlevi" alanı boş; kütüphaneye eklenmedi.',
       'ui.insp.lib.added': 'Kütüphaneye eklendi: {name}',
+      'ui.insp.lib.downloadDraft': 'Taslak XML indir',
+      'ui.insp.lib.storageFailed': 'Kayıt yazılamadı. Hazırlanan kaydı XML olarak indirebilirsiniz.',
       'ui.insp.lib.hint': 'Kütüphaneden seçilmemiş konektörler yalnızca bu projede yaşar. Kaydettiğinizde ' +
         'sembol, cinsiyet, yüz yerleşimi, aksesuar ve parça numarası bir sonraki projede ' +
         'hazır gelir. Kayıt, konektörün ŞU ANKİ pin sayısını ({n}) tipik değer olarak taşır; ' +
         'parça numarasını kaydetmeden ÖNCE girin.',
       /* --- konektör paneli --- */
       'ui.insp.kind.connector': 'Konektör',
+      'ui.insp.connector.hardware': 'Donanım',
+      'ui.insp.connector.pinCount': '{count} pin',
+      'ui.insp.connector.connectedCount': '{count} bağlı',
+      'ui.insp.connector.catalogLinked': 'Katalog kaydı bağlı',
+      'ui.insp.connector.catalogMissing': 'Katalog kaydı eksik',
+      'ui.insp.connector.catalogChange': 'Katalog kaydını değiştir',
+      'ui.insp.connector.catalogPick': 'Kütüphaneden konektör seç',
+      'ui.insp.connector.pinUnresolved': 'Yeni kayıtta şu bağlı pinler eksik · {pins}. Bu uçları başka pinlere bağladıktan sonra tekrar deneyin.',
+      'ui.insp.connector.pinConfirm': 'Bağlı pinlerin etiketleri değişecek · {map}. Eşlemeyi uygulamak istiyor musunuz?',
+      'ui.insp.connector.pnEmpty': 'Girilmedi',
+      'ui.insp.connector.editPin': 'Pin {pin} düzenle',
+      'ui.insp.connector.pinSearch': 'Pin, sinyal veya kontak P/N ara',
+      'ui.insp.connector.pinFilter': 'Pin durumuna göre filtrele',
+      'ui.insp.connector.pinAll': 'Tüm pinler',
+      'ui.insp.connector.pinWired': 'Bağlı',
+      'ui.insp.connector.pinFree': 'Boş',
+      'ui.insp.connector.pinPlugged': 'Tıpalı',
+      'ui.insp.connector.pinInstalled': 'Kontak takılı',
+      'ui.insp.connector.pinShown': '{count} / {total} pin',
+      'ui.insp.connector.pinNoMatch': 'Filtrelere uyan pin bulunamadı.',
+      'ui.insp.connector.pinClear': 'Filtreleri temizle',
+      'ui.insp.connector.pinSize': 'Kontak boyutu',
+      'ui.insp.connector.pinSettings': 'Pin sayısı ve toplu düzenleme',
+      'ui.insp.connector.pinCatalogEmpty': 'Siparişe uygun kontak kataloğu boş. Yerleşik boyut tabloları mühendislik referansıdır.',
+      'ui.insp.connector.pinCatalogNoNumber': 'Katalogda kontak kayıtları var. Bu pim veya soket türü için parça numarası tanımlanmamış.',
+      'ui.insp.connector.pinCatalogOpen': 'Kontak kütüphanesini aç',
+      'ui.insp.connector.pnAssigned': 'Atanmış kontak P/N · {pn}',
+      'ui.insp.connector.pinNoSignal': 'Sinyal adı girilmedi',
+      'ui.insp.connector.pinSummary': 'Pin {pin} · {signal} · {status}',
       'ui.insp.sec.identity': 'Kimlik',
+      'ui.insp.part.choose': "Kütüphaneden seç",
+      'ui.insp.part.positioner': 'Pozisyoner',
+      'ui.insp.part.currentLimit': 'Akım sınırı',
+      'ui.insp.part.legacyCleared': 'Önceki katalog kaydı bulunamadı. Kaynağı belirlenemeyen alanlar temizlendi ({fields}). Ctrl+Z ile geri alabilirsiniz.',
+      'ui.insp.part.terminal': "Terminal seç",
+      'ui.insp.part.wire': "Kablo seç",
+      'ui.insp.part.cable': "Kablo gövdesi seç",
+      'ui.insp.part.backshell': "Backshell seç",
+      'ui.insp.part.boot': "Boot seç",
+      'ui.insp.part.cover': "Toz kapağı seç",
+      'ui.insp.part.search': "Ad, parça numarası veya stok numarası ara",
+      'ui.insp.part.results': "{n} kayıt",
+      'ui.insp.part.empty': "Bu parça için uygun türde katalog kaydı yok.",
+      'ui.insp.part.cableEmpty': 'Bu kablo yapısıyla eşleşen katalog kaydı yok.',
+      'ui.insp.part.numberUnknown': 'Kesin sipariş P/N bilinmiyor',
+      'ui.insp.part.constructionUnknown': 'Kablo yapısı {n} katalog kaydında belirtilmemiş. Bu kayıtlar uyum açısından değerlendirilemedi.',
+      'ui.insp.part.fit.fit': 'Katalogdaki gövde boyutu eşleşiyor.',
+      'ui.insp.part.fit.unknown': 'Gövde boyutu uyumu bilinmiyor.',
+      'ui.insp.part.fit.mismatch': 'Konektörün gövde boyutu bu aksesuara uymuyor.',
+      'ui.insp.part.noMatch': "Aramayla eşleşen kayıt yok.",
+      'ui.insp.part.review': "Katalog bilgisi doğrulama gerektiriyor. Sipariş numarasını ve parça uyumunu üretici verisinden kontrol edin.",
+      'ui.insp.part.cableHint': "Mevcut kablo yapısına uyan kayıtlar gösteriliyor. Damar düzeni ve bağlantılar korunur.",
+      'ui.insp.part.failed': "Katalog kaydı uygulanamadı.",
+      'ui.insp.part.applied': "Katalog kaydı uygulandı · {name}",
+      'ui.insp.part.cancel': "Vazgeç",
+      'ui.insp.part.apply': "Seçili kaydı uygula",
       'ui.insp.opt.fromLibrary': '— Kütüphaneden seç —',
       'ui.insp.f.libEntry': 'Kütüphane Kaydı',
       'ui.insp.f.libEntry.hint': 'Seçim; sembol, shell, numaralandırma, varsayılan aksesuarlar ve — kayıt ' +
-        'tek bir kavite sayısı tanımlıyorsa — PİN SAYISI dahil doldurur.',
+        'tek bir pin sayısı tanımlıyorsa — PİN SAYISI dahil doldurur.',
       'ui.insp.f.name': 'Adı / İşlevi',
       'ui.insp.f.partNumber': 'Parça Numarası',
       'ui.insp.f.manufacturer': 'Üretici',
@@ -3226,14 +4137,14 @@
       'ui.insp.f.gender': 'Cinsiyet',
       'ui.insp.f.mountType': 'Montaj Tipi',
       'ui.insp.f.symbol': 'Çizim Sembolü',
-      'ui.insp.sec.shell': 'Gövde / Shell',
+      'ui.insp.sec.shell': 'Konektör Gövdesi',
       'ui.insp.badge.present': 'VAR',
       'ui.insp.badge.absent': 'YOK',
-      'ui.insp.chk.shell': 'Konektörde metal gövde (shell) var',
+      'ui.insp.chk.shell': 'Konektörde metal gövde var',
       'ui.insp.chk.shellGnd': 'Gövde bağlanabilir (ekran / şase topraklama noktası)',
-      'ui.insp.f.shellSize': 'Gövde Boyutu (Shell Size)',
+      'ui.insp.f.shellSize': 'Gövde Boyutu',
       'ui.insp.ph.shellSize': 'ör. 13',
-      'ui.insp.f.keying': 'Anahtarlama (Keying)',
+      'ui.insp.f.keying': 'Yönlendirme Anahtarı',
       'ui.insp.ph.keying': 'N / A / B / C / D / E',
       'ui.insp.f.shellStyle': 'Gövde Stili',
       'ui.insp.ph.shellStyle': 'ör. MIL-DTL-38999 Seri III',
@@ -3243,40 +4154,47 @@
       'ui.insp.ph.finish': 'Kadmiyum / Zn-Ni',
       'ui.insp.shell.chip': 'Gövde, pin listesinde "SH" olarak yer alır; ekran kablolarını doğrudan buraya bağlayabilirsiniz.',
       'ui.insp.sec.accessories': 'Aksesuarlar',
-      'ui.insp.f.bootType': 'Buşon (Boot) Tipi',
-      'ui.insp.f.bootPN': 'Buşon Parça No',
-      'ui.insp.f.bootLen': 'Buşon Boyu (mm)',
-      'ui.insp.f.bootStock': 'Buşon EHSİM Stok No',
-      'ui.insp.f.bootMass': 'Buşon Kütlesi (g)',
-      'ui.insp.f.backshellType': 'Backshell Tipi',
-      'ui.insp.f.backshellPN': 'Backshell Parça No',
-      'ui.insp.f.backshellStock': 'Backshell EHSİM Stok No',
-      'ui.insp.f.backshellMass': 'Backshell Kütlesi (g)',
+      'ui.insp.f.bootType': 'Boot tipi',
+      'ui.insp.f.bootPN': 'Boot P/N',
+      'ui.insp.f.bootLen': 'Boot boyu (mm)',
+      'ui.insp.f.bootStock': 'Boot EHSİM stok no',
+      'ui.insp.f.bootMass': 'Boot kütlesi (g)',
+      'ui.insp.f.backshellType': 'Backshell tipi',
+      'ui.insp.f.backshellPN': 'Backshell P/N',
+      'ui.insp.f.backshellStock': 'Backshell EHSİM stok no',
+      'ui.insp.f.backshellMass': 'Backshell kütlesi (g)',
       'ui.insp.chk.emiBand': 'EMI bandı (band-strap ile ekran sonlandırma)',
-      'ui.insp.chk.strainRelief': 'Gerilim azaltıcı (strain relief) kelepçesi',
-      'ui.insp.chk.dustCover': 'Toz kapağı (dust cover)',
+      'ui.insp.chk.strainRelief': 'Kabloyu çekmeye karşı tutan kelepçe',
+      'ui.insp.chk.dustCover': 'Toz kapağı',
       'ui.insp.f.dustPN': 'Toz Kapağı Parça No',
-      'ui.insp.chk.lanyard': 'Zincirli (lanyard)',
+      'ui.insp.chk.lanyard': 'Bağlantı zincirli',
       'ui.insp.f.dustStock': 'Toz Kapağı EHSİM Stok No',
       'ui.insp.chk.lockRing': 'Kilit halkası / kaplin (lock ring)',
       'ui.insp.f.lockPN': 'Kilit Parça No',
       'ui.insp.f.lockType': 'Kilit Tipi',
       'ui.insp.ph.lockType': 'bayonet / vidalı',
       'ui.insp.f.lockStock': 'Kilit Halkası EHSİM Stok No',
-      'ui.insp.chk.jamNut': 'Panel somunu (jam nut)',
-      'ui.insp.f.jamPN': 'Jam Nut Parça No',
-      'ui.insp.f.jamStock': 'Jam Nut EHSİM Stok No',
-      'ui.insp.chk.grommet': 'Sızdırmazlık lastiği (grommet)',
-      'ui.insp.f.grommetPN': 'Grommet Parça No',
-      'ui.insp.f.grommetStock': 'Grommet EHSİM Stok No',
-      'ui.insp.f.plugPN': 'Boş Kavite Tıpası (Sealing Plug) P/N',
+      'ui.insp.chk.jamNut': 'Panel Sabitleme Somunu',
+      'ui.insp.f.jamPN': 'Panel Sabitleme Somunu Parça No',
+      'ui.insp.f.jamStock': 'Panel Sabitleme Somunu EHSİM Stok No',
+      'ui.insp.chk.grommet': 'Sızdırmazlık Lastiği (Grommet)',
+      'ui.insp.f.grommetPN': 'Sızdırmazlık Lastiği Parça No',
+      'ui.insp.f.grommetStock': 'Sızdırmazlık Lastiği EHSİM Stok No',
+      'ui.insp.f.plugPN': 'Boş Pin Yuvası Tıpası Parça No',
       'ui.insp.f.plugQty': 'Tıpa Adedi',
-      'ui.insp.f.plugStock': 'Kavite Tıpası EHSİM Stok No',
-      'ui.insp.plug.fill': 'Boş kavite sayısından doldur ({n})',
-      'ui.insp.f.markerText': 'Konektör Etiketi (Marker) Metni',
+      'ui.insp.f.plugStock': 'Pin Tıpası EHSİM Stok No',
+      'ui.insp.plug.auto': 'Boş pinleri otomatik tıpala',
+      'ui.insp.plug.fill': 'Boş pin sayısından doldur ({n})',
+      'ui.insp.f.markerText': 'Konektör Etiketi Metni',
       'ui.insp.sec.mfg': 'İmalat Ölçüleri',
-      'ui.insp.f.breakout': 'Dal Mesafesi (mm)',
-      'ui.insp.f.strip': 'Soyma Boyu (mm)',
+      'ui.insp.f.breakout': 'Kablo Dallanma Mesafesi (mm)',
+      'ui.insp.f.strip': 'Yalıtım Soyma Uzunluğu (mm)',
+      'ui.insp.wireStrip.title': 'Uç soyma boyları',
+      'ui.insp.wireStrip.end': 'Uç {side} · {ref} (mm)',
+      'ui.insp.wireStrip.hint': 'Boş alanda konektör veya terminal ayarı kullanılır. Burada girilen ölçü seçili telin ucuna özeldir.',
+      'ui.insp.wireStrip.inapplicable': 'Bu uçta ayrı soyma boyu uygulanmaz.',
+      'ui.insp.wireStrip.default': 'Varsayılan {mm} mm',
+      'ui.insp.wireStrip.invalid': 'Soyma boyu 0 veya pozitif bir sayı olmalı.',
       'ui.insp.f.faceViewSide': 'Yüz Diyagramı Görünüş Yönü',
       /* --- konektör yüzü --- */
       'ui.insp.sec.face': 'Konektör Yüzü',
@@ -3292,7 +4210,7 @@
       'ui.insp.sec.numbering': 'Pin Numaralandırma',
       'ui.insp.f.scheme': 'Numaralandırma Şeması',
       'ui.insp.f.customLabels': 'Etiket Listesi (virgül veya satır ile ayırın)',
-      'ui.insp.num.customHint': '{cav} kavite için {n} etiket girildi.',
+      'ui.insp.num.customHint': '{cav} pin için {n} etiket girildi.',
       'ui.insp.f.start': 'Başlangıç',
       'ui.insp.f.prefix': 'Ön Ek',
       'ui.insp.ph.prefix': 'ör. P',
@@ -3308,27 +4226,27 @@
       'ui.insp.num.applied': 'Pin numaraları yeniden üretildi.',
       'ui.insp.num.dup': 'Çakışan pin etiketi: {list}',
       'ui.insp.num.empties': '{n} pinin etiketi boş.',
-      'ui.insp.f.cavityGroups': 'Kavite Grupları (karışık kontak boyutu için)',
-      'ui.insp.num.noGroups': 'Grup tanımlanmadı — tüm kaviteler yukarıdaki şemayı kullanır. ' +
-        'Örnek: ilk 4 kavite güç (size 16), kalanlar sinyal (size 22).',
+      'ui.insp.f.cavityGroups': 'Pin Grupları (karışık kontak boyutu için)',
+      'ui.insp.num.noGroups': 'Grup tanımlanmadı — tüm pinler yukarıdaki şemayı kullanır. ' +
+        'Örnek: ilk 4 pin güç (size 16), kalanlar sinyal (size 22).',
       'ui.insp.num.groupN': 'Grup {n}',
       'ui.insp.f.groupName': 'Grup Adı',
       'ui.insp.ph.groupName': 'ör. Güç',
-      'ui.insp.f.groupCount': 'Kavite Adedi',
+      'ui.insp.f.groupCount': 'Pin Adedi',
       'ui.insp.f.groupScheme': 'Şema',
       'ui.insp.f.contactSize': 'Kontak Boyutu',
-      'ui.insp.num.addGroup': '＋ Kavite Grubu Ekle',
+      'ui.insp.num.addGroup': '＋ Pin Grubu Ekle',
       /* --- pinler --- */
       'ui.insp.sec.pins': 'Pinler',
       'ui.insp.f.pinCount': 'Pin Sayısı',
       'ui.insp.pin.hintBase': 'Gövde (SH) bu sayıya dahil değildir.',
-      'ui.insp.pin.hintSnap': ' Kaydın standart kavite sayıları: {list}.',
+      'ui.insp.pin.hintSnap': ' Kaydın standart pin sayıları: {list}.',
       'ui.insp.pin.locked': '🔒 {reason}',
       'ui.insp.pin.detach': 'Bağı Kopar ve Pin Sayısını Serbest Bırak',
       'ui.insp.pin.detach.title': 'Kütüphane bağını koparır; kayıttan gelen parça numarası ve kabuk bilgisi temizlenir.',
-      'ui.insp.pin.askWhich': 'Bu kayıt {list} kaviteli hâllerde üretiliyor; konektör {n} pinli. ' +
+      'ui.insp.pin.askWhich': 'Bu kayıt {list} pinli hâllerde üretiliyor; konektör {n} pinli. ' +
         'Hangisi isteniyor? (Karar sizin — yanlış seçim, parça numarasının tarif etmediği bir şema demektir.)',
-      'ui.insp.pin.makeN': '{n} kaviteli hâle getir',
+      'ui.insp.pin.makeN': '{n} pinli hâle getir',
       'ui.insp.pin.changeFail': 'Pin sayısı değiştirilemedi.',
       'ui.insp.pin.detachNote': 'Pin sayısı {from} → {to} olduğu için bu konektör artık seçtiğiniz ' +
         'kütüphane kaydı değildir; bağ KOPTU{fields} Yeni parça numarasını girip aşağıdaki düğmeyle ' +
@@ -3342,9 +4260,9 @@
       'ui.insp.paste.title': 'Excel’den kopyalanan bir sütunu pin listesine dağıtır. Önizleme ve onay ister.',
       'ui.insp.paste.target': 'Hedef Sütun',
       'ui.insp.paste.optSignal': 'Sinyal Adı',
-      'ui.insp.paste.optNum': 'Pin Etiketi (kavite numarası)',
+      'ui.insp.paste.optNum': 'Pin Etiketi (pin numarası)',
       'ui.insp.paste.targetHint': 'Pin etiketleri normalde numaralandırma şemasından üretilir; elle liste ' +
-        'yapıştırmak üreticinin kendi kavite düzeni için gerekir.',
+        'yapıştırmak üreticinin kendi pin düzeni için gerekir.',
       'ui.insp.paste.ph': 'Excel’den bir sütun kopyalayıp buraya yapıştırın.\nHer satır bir pin.',
       'ui.insp.paste.list': 'Yapıştırılan Liste',
       'ui.insp.paste.hint': 'Satır ayracı yeni satırdır. Çok sütunlu bir kopyada (sekme ya da noktalı ' +
@@ -3369,12 +4287,18 @@
       'ui.insp.paste.untouched': '; son {n} pine dokunulmadı',
       /* --- pin tablosu --- */
       'ui.insp.pin.fill': '⟳ Kontakları Bağlı Kablo AWG\'sinden Doldur',
-      'ui.insp.pin.fill.title': 'Her pine bağlı kablonun AWG değerine göre kontak boyutu, parça no ve kıvırma aleti önerilir.',
-      'ui.insp.pin.filled': '{n} pinin kontak bilgisi dolduruldu.',
+      'ui.insp.pin.fill.title': 'Yalnız boş kontak boyutlarını kablonun AWG değerinden doldurur.',
+      'ui.insp.pin.refPn': 'Referans önerisi · {pn}',
+      'ui.insp.pin.filled': '{n} pinin boş kontak boyutu dolduruldu.',
       'ui.insp.pin.noWired': 'Bağlı kablosu olan pin bulunamadı.',
       'ui.insp.pin.col.pin': 'Pin',
       'ui.insp.pin.col.signal': 'Sinyal Adı',
       'ui.insp.pin.col.contact': 'Kontak',
+      'ui.insp.pin.catalog': 'Kütüphaneden kontak seç',
+      'ui.insp.pin.savedPart': 'projedeki kayıt',
+      'ui.insp.pin.catalogHint': 'Kütüphane → Kontaklar / Pinler kayıtları. Seçilen kontak, kablo bağlanmamış olsa da monte edilmiş kontak olarak BOM’a eklenir. Boyut ve aile uyumunu doğrulayın.',
+      'ui.insp.pin.partNumber': 'Kontak P/N',
+      'ui.insp.pin.removePart': 'Kontak atamasını kaldır',
       'ui.insp.pin.shellTitle': 'Gövde / ekran bağlantısı',
       'ui.insp.pin.groupTitle': 'Grup: {name}',
       'ui.insp.pin.sigPh': 'ör. ADC1_GND',
@@ -3383,7 +4307,9 @@
       'ui.insp.pin.contactTool': ' · Alet: {tool} / {pos}',
       'ui.insp.pin.mismatchItem': '{num} (kontak {size} ↔ AWG{awg})',
       'ui.insp.pin.used': '{n} bağlantı',
-      'ui.insp.pin.free': 'Boş kavite',
+      'ui.insp.pin.free': 'Boş pin',
+      'ui.insp.pin.plugged': 'Tıpalı pin',
+      'ui.insp.len.fixedCut': '✂ Kablo kesim boyu: {mm} mm. Uç payları bu boya dahildir; yeniden eklenmez.',
       'ui.insp.pin.mismatch': 'Kontak / kablo kesiti uyumsuz: {list}',
       'ui.insp.pin.tableHint': 'Kontak parça numaraları ve kıvırma aletleri M39029 / M22520 referans tablosundan gelir; ' +
         'nihai seçimi konektör üreticisinin veri sayfasından doğrulayın.',
@@ -3399,7 +4325,7 @@
       'ui.insp.ph.awgRange': 'ör. 22-18',
       'ui.insp.f.insulation': 'Yalıtım',
       'ui.insp.ph.insulation': 'PIDG / yalıtımsız',
-      'ui.insp.f.crimpTool': 'Kıvırma Aleti (Crimp Tool)',
+      'ui.insp.f.crimpTool': 'Kontak Sıkma Aleti',
       'ui.insp.ph.crimpTool': 'ör. M22520/5-01',
       'ui.insp.term.stripHint': 'Kesim uzunluğu hesabında bu ucun payıdır. Boş bırakılırsa Kesim Listesi ' +
         'sayfasındaki genel terminal payı kullanılır; o da boşsa kesim boyu üretilmez. ' +
@@ -3408,9 +4334,9 @@
       'ui.insp.kind.node': 'Demet Noktası',
       'ui.insp.f.nodeType': 'Nokta Tipi',
       'ui.insp.node.wireCount': 'Bu noktaya bağlı kablo sayısı: {n}',
-      'ui.insp.sec.splice': 'Ek (Splice) Detayı',
+      'ui.insp.sec.splice': 'Kablo Eki Detayı',
       'ui.insp.f.spliceMethod': 'Birleştirme Yöntemi',
-      'ui.insp.f.splicePN': 'Splice Parça No',
+      'ui.insp.f.splicePN': 'Kablo Eki Parça No',
       'ui.insp.ph.splicePN': 'ör. D-436-36',
       'ui.insp.f.sleevePN': 'Manşon / Kılıf P/N',
       'ui.insp.sec.ground': 'Topraklama Detayı',
@@ -3429,9 +4355,12 @@
       'ui.insp.comp.col.lead': 'Uç',
       'ui.insp.comp.notConnected': 'Bağlanmadı',
       /* --- kablo --- */
+      'ui.insp.wire.reconnect': 'Başka pine bağla',
+      'ui.insp.wire.disconnect': 'Bağlantıyı ayır',
       'ui.insp.kind.wire': 'Kablo Bağlantısı',
       'ui.insp.sec.connection': 'Bağlantı',
       'ui.insp.wire.swap': 'Uçları Yer Değiştir',
+      'ui.insp.wire.trace': 'Montajda bağlantıyı izle',
       'ui.insp.wire.label': 'Bağlantı Adı: {label}',
       'ui.insp.chk.labelOverride': 'Bağlantı adını elle belirle',
       'ui.insp.f.customLabel': 'Özel Bağlantı Adı',
@@ -3441,6 +4370,9 @@
       'ui.insp.opt.pickConductor': '— damar seçin —',
       'ui.insp.wire.shieldCond': 'EKRAN',
       'ui.insp.wire.condN': 'Damar {n}',
+      'ui.insp.f.cablePN': 'Kablo Parça Numarası',
+      'ui.insp.f.cableAwg': 'Kablo Damar Kesiti (AWG)',
+      'ui.insp.f.conductorColor': 'Bu Damarın Renk Kodu',
       'ui.insp.f.conductor': 'Damar',
       'ui.insp.f.cableStock': '{ref} Kablosunun EHSİM Stok No',
       'ui.insp.f.cableStock.hint': 'Damarın kendi stok numarası boşsa malzeme listesine bu değer yazılır.',
@@ -3468,6 +4400,11 @@
       'ui.insp.f.markerWire': 'Kablo Etiketi (Marker)',
       'ui.insp.sec.load': 'Elektriksel Yük',
       'ui.insp.f.currentA': 'Akım (A)',
+      'ui.insp.f.currentDirection': 'Akım yönü',
+      'ui.insp.wire.currentDirection.unknown': 'Belirtilmedi',
+      'ui.insp.wire.currentDirection.fromA': 'A → B · {a} → {b}',
+      'ui.insp.wire.currentDirection.fromB': 'B → A · {b} → {a}',
+      'ui.insp.wire.currentDirection.hint': 'Ek noktasında yönlü akım denetimi için akım taşıyan her kolun yönünü belirtin.',
       'ui.insp.f.voltageV': 'Gerilim (V)',
       'ui.insp.wire.ampacity': 'AWG{awg} için tipik taşıma kapasitesi ≈ {cap} A{load}',
       'ui.insp.wire.ampacityLoad': ' (tanımlı yük: {a} A)',
@@ -3486,7 +4423,7 @@
       'ui.insp.f.lengthMm': 'Uzunluk (mm)',
       'ui.insp.len.lockedWhy': 'Demet parçalarından türetildi; parçanın boyunu aşağıdaki çizelgeden değiştirin.',
       'ui.insp.len.sumHint': 'Geçtiği {n} parçanın toplamı.',
-      'ui.insp.len.sumFail': 'Parça toplamı hesaplanamadı; son bilinen değer korunuyor.',
+      'ui.insp.len.sumFail': 'Parça toplamı doğrulanamadığı için boy bilinmiyor.',
       'ui.insp.f.assemblyLength': 'Takım Uzunluğu (mm)',
       'ui.insp.len.assemblyHint': '{ref} kablosundaki {n} damarın tamamına ve kablo kaydına birlikte yazılır.{extra}',
       'ui.insp.len.assemblyMixed': ' (Şu an damarların uzunlukları farklı.)',
@@ -3581,6 +4518,7 @@
       'ui.insp.multi.wireCount': '{n} bağlantı',
       'ui.insp.sec.selectedWires': 'Seçili Kablolar ({n})',
       'ui.insp.multi.totalLen': 'Toplam kablo boyu: {mm} mm',
+      'ui.insp.multi.totalLenUnknown': 'Toplam kablo boyu bilinmiyor. Seçimde ölçüsü eksik kablo var.',
       /* --- toplu düzenleme (kablo dışı) --- */
       'ui.insp.bulk.nothing': 'Seçili {n} öğede "{field}" zaten bu değerde; hiçbir şey yazılmadı.',
       'ui.insp.bulk.clearConfirm': '"{field}" alanı {n} öğede DOLU ve boşaltılacak ({list}).\n\nBoşaltılsın mı?',
@@ -3637,7 +4575,7 @@
       'ui.insp.len.derivedHint': 'Derived from harness segments; change the segment length in the table below.',
       'ui.insp.len.passesPrefix': 'Passes through ',
       'ui.insp.len.segSumSuffix': ' segments in total.',
-      'ui.insp.len.sumFailed': 'Segment total could not be computed; the last known value is kept.',
+      'ui.insp.len.sumFailed': 'Length is unknown because the segment total could not be verified.',
       'ui.insp.len.assyLen': 'Assembly Length (mm)',
       'ui.insp.len.allCores': ' cores and the cable record are written together.',
       'ui.insp.len.coresDiffer': ' (Core lengths currently differ.)',
@@ -3703,8 +4641,19 @@
       'ui.insp.bulk.segModeNote': ' wires are in harness-segment mode — their lengths are derived from the segment and will not change.',
       'ui.insp.bulk.diffColors': 'The selected wires have different colours; the choice is applied to cores whose colour does not come from the cable record.',
       'ui.insp.bulk.colorFromCable': 'Cores whose colour comes from the cable record are unchanged.',
-      'ui.insp.bulk.covering': 'Sleeve / Covering',
-      'ui.insp.bulk.diffCovering': 'The selected wires have different sleeve types.',
+      'ui.insp.grp.covering': 'Shared group covering',
+      'ui.insp.grp.coveringHint': 'The sleeve wraps the harness segments shared by all members.',
+      'ui.insp.grp.coveringIndependent': '{n} members also have individual sleeves. These are counted separately in the BOM.',
+      'ui.insp.grp.coveringNoPath': 'No shared route. Check that all wires pass through the same harness segment.',
+      'ui.insp.grp.coveringMissingLength': '{n} common segments · enter the missing lengths to size the covering.',
+      'ui.insp.grp.coveringLength': '{n} common segments · {mm} mm total',
+      'ui.insp.grp.fanoutLength': 'Shared trunk length (mm)',
+      'ui.insp.grp.fanoutHint': 'Enter the measured covered section between {source} and the breakout.',
+      'ui.insp.grp.fanoutUnknown': 'The shared trunk is drawn. Enter its measured length to calculate the covering quantity.',
+      'ui.insp.grp.fanoutInvalid': 'The shared trunk length must be greater than zero.',
+      'ui.insp.grp.fanoutLimit': 'The shared trunk must be positive and within the shortest wire route of {mm} mm.',
+      'ui.insp.bulk.covering': 'Individual sleeve on each wire',
+      'ui.insp.bulk.coveringHint': 'Use the group covering field for a shared sleeve.',
       'ui.insp.bulk.noneAccept': 'Cannot be applied to any selected core: ',
       'ui.insp.bulk.coresChanged': ' cores changed; ',
       'ui.insp.bulk.typeInvalid': ' cores reject this type (',
@@ -3764,8 +4713,8 @@
       'ui.insp.mass.negative': 'Mass cannot be negative.',
       'ui.insp.f.massPerM': 'Mass per Metre (g/m)',
       'ui.insp.massPerM.locked': '— not entered on this conductor —',
-      'ui.insp.massPerM.lockedHint': ' The weight of the whole cable will be written on the cable record the day its ' +
-        'physical length enters the model; a number written on the conductor would falsify today\'s total.',
+      'ui.insp.massPerM.lockedHint': ' The g/m value for the whole cable cannot be assigned to one conductor; ' +
+        'otherwise the total mass would be multiplied by the conductor count.',
       'ui.insp.massPerM.present': '⚠ {v} g/m is entered on this conductor but is NOT INCLUDED in the mass calculation. ' +
         'The value was not deleted; it becomes valid again if the cable record returns to a single conductor.',
       'ui.insp.massPerM.negative': 'Mass per metre cannot be negative.',
@@ -3803,11 +4752,68 @@
       'ui.insp.lib.add.title': 'Creates a library record from the connector\'s current fields and links this connector to it',
       'ui.insp.lib.noName': 'The connector\'s "Name / Function" field is empty; it was not added to the library.',
       'ui.insp.lib.added': 'Added to the library: {name}',
+      'ui.insp.lib.downloadDraft': 'Download XML draft',
+      'ui.insp.lib.storageFailed': 'The record could not be saved. You can download the draft as XML.',
       'ui.insp.lib.hint': 'Connectors not chosen from the library live only in this project. Once you save it, the ' +
         'symbol, gender, face layout, accessories and part number come ready in the next project. The record carries ' +
         'the connector\'s CURRENT pin count ({n}) as a typical value; enter the part number BEFORE saving.',
       'ui.insp.kind.connector': 'Connector',
+      'ui.insp.connector.hardware': 'Hardware',
+      'ui.insp.connector.pinCount': '{count} pins',
+      'ui.insp.connector.connectedCount': '{count} wired',
+      'ui.insp.connector.catalogLinked': 'Catalog linked',
+      'ui.insp.connector.catalogMissing': 'Catalog record missing',
+      'ui.insp.connector.catalogChange': 'Change catalog record',
+      'ui.insp.connector.catalogPick': 'Select connector from library',
+      'ui.insp.connector.pinUnresolved': 'The new record is missing these wired pins · {pins}. Reassign the ends before trying again.',
+      'ui.insp.connector.pinConfirm': 'The labels of wired pins will change · {map}. Apply the mapping?',
+      'ui.insp.connector.pnEmpty': 'Not entered',
+      'ui.insp.connector.editPin': 'Edit pin {pin}',
+      'ui.insp.connector.pinSearch': 'Search pin, signal, or contact P/N',
+      'ui.insp.connector.pinFilter': 'Filter by pin state',
+      'ui.insp.connector.pinAll': 'All pins',
+      'ui.insp.connector.pinWired': 'Wired',
+      'ui.insp.connector.pinFree': 'Free',
+      'ui.insp.connector.pinPlugged': 'Plugged',
+      'ui.insp.connector.pinInstalled': 'Contact installed',
+      'ui.insp.connector.pinShown': '{count} / {total} pins',
+      'ui.insp.connector.pinNoMatch': 'No pins match the filters.',
+      'ui.insp.connector.pinClear': 'Clear filters',
+      'ui.insp.connector.pinSize': 'Contact size',
+      'ui.insp.connector.pinSettings': 'Pin count and bulk editing',
+      'ui.insp.connector.pinCatalogEmpty': 'The orderable contact catalog is empty. Built-in sizes are engineering references.',
+      'ui.insp.connector.pinCatalogNoNumber': 'The catalog contains contacts, but their part number for this pin or socket type is missing.',
+      'ui.insp.connector.pinCatalogOpen': 'Open the contact library',
+      'ui.insp.connector.pnAssigned': 'Assigned contact P/N · {pn}',
+      'ui.insp.connector.pinNoSignal': 'No signal name',
+      'ui.insp.connector.pinSummary': 'Pin {pin} · {signal} · {status}',
       'ui.insp.sec.identity': 'Identity',
+      'ui.insp.part.choose': "Select from library",
+      'ui.insp.part.positioner': 'Positioner',
+      'ui.insp.part.currentLimit': 'Current limit',
+      'ui.insp.part.legacyCleared': 'The previous library record is unavailable. Fields of unknown origin were cleared ({fields}). Press Ctrl+Z to undo.',
+      'ui.insp.part.terminal': "Select terminal",
+      'ui.insp.part.wire': "Select wire",
+      'ui.insp.part.cable': "Select cable body",
+      'ui.insp.part.backshell': "Select backshell",
+      'ui.insp.part.boot': "Select cable boot",
+      'ui.insp.part.cover': "Select dust cover",
+      'ui.insp.part.search': "Search name, part number or stock number",
+      'ui.insp.part.results': "{n} records",
+      'ui.insp.part.empty': "There are no catalog records of this part type.",
+      'ui.insp.part.cableEmpty': 'No catalog record matches this cable construction.',
+      'ui.insp.part.numberUnknown': 'Exact ordering P/N unknown',
+      'ui.insp.part.constructionUnknown': '{n} catalog records lack construction data. Their compatibility could not be assessed.',
+      'ui.insp.part.fit.fit': 'The listed shell size matches.',
+      'ui.insp.part.fit.unknown': 'Shell-size fit is unknown.',
+      'ui.insp.part.fit.mismatch': 'The connector shell size is incompatible with this accessory.',
+      'ui.insp.part.noMatch': "No records match the search.",
+      'ui.insp.part.review': "Verify the catalog data. Check the ordering number and part fit against manufacturer data.",
+      'ui.insp.part.cableHint': "Records that fit the current cable construction are shown. Conductor layout and connections are retained.",
+      'ui.insp.part.failed': "The catalog record could not be applied.",
+      'ui.insp.part.applied': "Catalog record applied · {name}",
+      'ui.insp.part.cancel': "Cancel",
+      'ui.insp.part.apply': "Apply selected record",
       'ui.insp.opt.fromLibrary': '— choose from the library —',
       'ui.insp.f.libEntry': 'Library Record',
       'ui.insp.f.libEntry.hint': 'The choice fills the symbol, shell, numbering, default accessories and — if the record ' +
@@ -3865,11 +4871,18 @@
       'ui.insp.f.plugPN': 'Sealing Plug P/N (empty cavities)',
       'ui.insp.f.plugQty': 'Plug Quantity',
       'ui.insp.f.plugStock': 'Sealing Plug EHSİM Stock No',
+      'ui.insp.plug.auto': 'Automatically plug unused pins',
       'ui.insp.plug.fill': 'Fill from the empty cavity count ({n})',
       'ui.insp.f.markerText': 'Connector Marker Text',
       'ui.insp.sec.mfg': 'Manufacturing Dimensions',
       'ui.insp.f.breakout': 'Breakout Distance (mm)',
       'ui.insp.f.strip': 'Strip Length (mm)',
+      'ui.insp.wireStrip.title': 'End strip lengths',
+      'ui.insp.wireStrip.end': 'End {side} · {ref} (mm)',
+      'ui.insp.wireStrip.hint': 'Leave a field empty to use the connector or terminal setting. Entered measurements apply to the selected wire end.',
+      'ui.insp.wireStrip.inapplicable': 'This end has no separate strip length.',
+      'ui.insp.wireStrip.default': 'Default {mm} mm',
+      'ui.insp.wireStrip.invalid': 'Enter zero or a positive strip length.',
       'ui.insp.f.faceViewSide': 'Face Diagram View Side',
       'ui.insp.sec.face': 'Connector Face',
       'ui.insp.badge.solder': 'SOLDER',
@@ -3957,12 +4970,18 @@
       'ui.insp.paste.extra': '; {n} surplus line(s) ignored',
       'ui.insp.paste.untouched': '; the last {n} pin(s) were left untouched',
       'ui.insp.pin.fill': '⟳ Fill Contacts from the Connected Wire AWG',
-      'ui.insp.pin.fill.title': 'Suggests contact size, part number and crimp tool from the AWG of the wire connected to each pin.',
-      'ui.insp.pin.filled': 'Contact data filled for {n} pin(s).',
+      'ui.insp.pin.fill.title': 'Fills blank contact sizes from the connected wire gauge.',
+      'ui.insp.pin.refPn': 'Reference suggestion · {pn}',
+      'ui.insp.pin.filled': 'Blank contact sizes filled for {n} pin(s).',
       'ui.insp.pin.noWired': 'No pin with a connected wire was found.',
       'ui.insp.pin.col.pin': 'Pin',
       'ui.insp.pin.col.signal': 'Signal Name',
       'ui.insp.pin.col.contact': 'Contact',
+      'ui.insp.pin.catalog': 'Select a library contact',
+      'ui.insp.pin.savedPart': 'saved project record',
+      'ui.insp.pin.catalogHint': 'Library → Contacts / Pins records. A selected contact is installed and counted in the BOM even without a wire. Verify size and family compatibility.',
+      'ui.insp.pin.partNumber': 'Contact P/N',
+      'ui.insp.pin.removePart': 'Remove contact assignment',
       'ui.insp.pin.shellTitle': 'Shell / shield connection',
       'ui.insp.pin.groupTitle': 'Group: {name}',
       'ui.insp.pin.sigPh': 'e.g. ADC1_GND',
@@ -3972,6 +4991,8 @@
       'ui.insp.pin.mismatchItem': '{num} (contact {size} ↔ AWG{awg})',
       'ui.insp.pin.used': '{n} connection(s)',
       'ui.insp.pin.free': 'Empty cavity',
+      'ui.insp.pin.plugged': 'Plugged pin',
+      'ui.insp.len.fixedCut': '✂ Cable cut length: {mm} mm. End allowances are included and are not added again.',
       'ui.insp.pin.mismatch': 'Contact / wire size mismatch: {list}',
       'ui.insp.pin.tableHint': 'Contact part numbers and crimp tools come from the M39029 / M22520 reference table; ' +
         'verify the final choice from the connector manufacturer\'s datasheet.',
@@ -4013,9 +5034,12 @@
       'ui.insp.sec.leads': 'Leads',
       'ui.insp.comp.col.lead': 'Lead',
       'ui.insp.comp.notConnected': 'Not connected',
+      'ui.insp.wire.reconnect': 'Reconnect to another pin',
+      'ui.insp.wire.disconnect': 'Disconnect',
       'ui.insp.kind.wire': 'Wire Connection',
       'ui.insp.sec.connection': 'Connection',
       'ui.insp.wire.swap': 'Swap the Ends',
+      'ui.insp.wire.trace': 'Trace in Assembly',
       'ui.insp.wire.label': 'Connection Name: {label}',
       'ui.insp.chk.labelOverride': 'Set the connection name manually',
       'ui.insp.f.customLabel': 'Custom Connection Name',
@@ -4025,6 +5049,9 @@
       'ui.insp.opt.pickConductor': '— choose a conductor —',
       'ui.insp.wire.shieldCond': 'SHIELD',
       'ui.insp.wire.condN': 'Conductor {n}',
+      'ui.insp.f.cablePN': 'Cable Part Number',
+      'ui.insp.f.cableAwg': 'Cable Conductor AWG',
+      'ui.insp.f.conductorColor': 'This Conductor Colour Code',
       'ui.insp.f.conductor': 'Conductor',
       'ui.insp.f.cableStock': 'EHSİM Stock No of Cable {ref}',
       'ui.insp.f.cableStock.hint': 'If the conductor has no stock number of its own, this value is written to the bill of materials.',
@@ -4052,6 +5079,11 @@
       'ui.insp.f.markerWire': 'Wire Marker',
       'ui.insp.sec.load': 'Electrical Load',
       'ui.insp.f.currentA': 'Current (A)',
+      'ui.insp.f.currentDirection': 'Current direction',
+      'ui.insp.wire.currentDirection.unknown': 'Unspecified',
+      'ui.insp.wire.currentDirection.fromA': 'A → B · {a} → {b}',
+      'ui.insp.wire.currentDirection.fromB': 'B → A · {b} → {a}',
+      'ui.insp.wire.currentDirection.hint': 'Set the direction of every current-carrying branch for directional splice checks.',
       'ui.insp.f.voltageV': 'Voltage (V)',
       'ui.insp.wire.ampacity': 'Typical ampacity for AWG{awg} ≈ {cap} A{load}',
       'ui.insp.wire.ampacityLoad': ' (defined load: {a} A)',
@@ -4069,7 +5101,7 @@
       'ui.insp.f.lengthMm': 'Length (mm)',
       'ui.insp.len.lockedWhy': 'Derived from the harness segments; change the segment length in the table below.',
       'ui.insp.len.sumHint': 'Sum of the {n} segment(s) it runs through.',
-      'ui.insp.len.sumFail': 'The segment sum could not be computed; the last known value is kept.',
+      'ui.insp.len.sumFail': 'Length is unknown because the segment total could not be verified.',
       'ui.insp.f.assemblyLength': 'Assembly Length (mm)',
       'ui.insp.len.assemblyHint': 'Written together to all {n} conductor(s) of cable {ref} and to the cable record.{extra}',
       'ui.insp.len.assemblyMixed': ' (The conductor lengths currently differ.)',
@@ -4161,6 +5193,7 @@
       'ui.insp.multi.wireCount': '{n} connection(s)',
       'ui.insp.sec.selectedWires': 'Selected Wires ({n})',
       'ui.insp.multi.totalLen': 'Total wire length: {mm} mm',
+      'ui.insp.multi.totalLenUnknown': 'Total wire length is unknown. A selected wire lacks a measurement.',
       'ui.insp.bulk.nothing': '"{field}" already has this value on the {n} selected item(s); nothing was written.',
       'ui.insp.bulk.clearConfirm': 'The "{field}" field is FILLED on {n} item(s) and will be cleared ({list}).\n\nClear it?',
       'ui.insp.bulk.written': 'The "{field}" field of {n} item(s) was written{rest}',
@@ -4252,7 +5285,7 @@
    * saf uygulayıcılardır; tests/connectorfit-test.js bunları doğrudan çağırır
    * (sessiz ezme yakalayıcı testler DOM olmadan çalışmalıdır). */
   window.HInspector = {
-    init, render,
-    applyLibraryToConnector, applyBulkEdit, applyPinPaste
+    init, render, openConnectorSection, openConnectorPin, warnLegacyCatalogFields,
+    applyLibraryToConnector, openLibraryPicker, applyBulkEdit, applyPinPaste
   };
 })();

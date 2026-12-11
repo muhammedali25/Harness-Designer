@@ -512,10 +512,10 @@ t('cirris-test.js\'in bekçilediği CSV çıpaları yerinde', () => {
   const csv = csvOf(HDemo.build());
   ['1) AĞ TABLOSU', '2) ADAPTÖR / TEST NOKTASI HARİTASI',
     '3) GÖMÜLÜ BİLEŞEN TEST PARAMETRELERİ', '4) BULGULAR',
-    'Önerilen Üst Limit (Ω)', 'Ağ Toplam İletken Direnci (Ω)', 'Kontak Sayısı',
+    'Tasarım Tahmini (Ω)', 'Ölçüm Paylarıyla Tahmin (Ω)', 'Ağ Toplam İletken Direnci (Ω)', 'Kontak Sayısı',
     'Erişim Noktaları (adaptör:nokta)', 'Ölçüm Yolu (adaptör:nokta)',
-    'ADP-1:1 ↔ ADP-2:1', '# Adaptör nokta sayısı',
-    'TANIMLANMADAN TEST PROGRAMI ÜRETİLEMEZ'].forEach((anchor) => {
+    'ADP-1:1 · yerel öneri ↔ ADP-2:1 · yerel öneri', '# Adaptör nokta sayısı',
+    'Test bilgisi veya erişim eksik'].forEach((anchor) => {
     ok(csv.indexOf(anchor) >= 0, 'çıpa kaybolmuş: ' + anchor);
   });
 });
@@ -524,7 +524,7 @@ t('Sayfanın mevcut bölümleri duruyor', () => {
   const txt = allText(renderPage(HDemo.build()));
   ['Adaptör / Test Noktası Haritası', 'Gömülü Bileşen Test Parametreleri',
     'Hesap Parametreleri', 'Test Edilebilirlik Denetimi',
-    'PROGRAM DOSYASI ÜRETMEZ'].forEach((s) => {
+    'Cirris tezgâhında hazırlanır', 'Fikstürü eşleştir'].forEach((s) => {
     ok(txt.indexOf(s) >= 0, s + ' kaybolmuş');
   });
 });
@@ -620,10 +620,31 @@ t('ENGEL varken kip açılır ve "Devam Et" düğmesi YOKTUR', () => {
   ok(txt.indexOf('üretilemez') >= 0, 'kip başlığı engellediğini söylemiyor');
 });
 
-t('Kip NİÇİN durdurduğunu söyler — makine okuyacağı için', () => {
+t('Kip çalışma taslağının neden durduğunu gösterir', () => {
   const txt = allText(clickCsv(blockedState(), true).gate);
-  ok(txt.indexOf('MAKİNE') >= 0, 'gerekçe yazılmamış');
-  ok(txt.indexOf('GEÇTİ') >= 0, 'hatalı kablajın onaylanma riski yazılmamış');
+  ok(txt.indexOf('Çalışma taslağını indirebilmek için') >= 0, 'taslak açıklaması kayıp');
+  ok(txt.indexOf('Ölçülemez') >= 0, 'test edilebilirlik gerekçesi yok');
+});
+
+t('CSV kimliği, revizyonu ve fiziksel doğrulama durumunu taşır', () => {
+  const s = gatePassing();
+  s.meta.drawingNumber = 'TEST-001';
+  s.meta.revision = 'F';
+  const csv = csvOf(s);
+  ok(csv.includes('"# Doküman No";"TEST-001"'));
+  ok(csv.includes('"# Revizyon No";"F"'));
+  ok(csv.includes('"# Cihaz / yazılım / fikstür doğrulaması";"Yapılmadı"'));
+  ok(HCirrisUi.csvFileName(s).includes('TEST-001_Rev-F'));
+  s.meta.revision = 'G';
+  ok(HCirrisUi.csvFileName(s).includes('TEST-001_Rev-G'));
+});
+
+t('CSV kullanıcı metnindeki elektronik tablo ifadesini metne dönüştürür', () => {
+  const s = HDemo.build();
+  s.connectors[0].name = ' =1+1';
+  const csv = csvOf(s);
+  ok(csv.includes('"\' =1+1"'));
+  ok(!csv.includes('" =1+1"'));
 });
 
 t('Ölçülemezlik engelleri kipte AYRI ve ÖNCE gösterilir', () => {

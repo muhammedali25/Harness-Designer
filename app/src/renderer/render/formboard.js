@@ -86,7 +86,6 @@
   const PAD_MM = 16;         /* sembol ve yazılar için çizim kenar payı */
   const COMP_GAP_MM = 90;    /* ayrı demetler arası boşluk */
   const NOMINAL_MM = 120;    /* BOYU GİRİLMEMİŞ parçanın çizim boyu (işaretlenir) */
-  const STUB_MIN_MM = 12;
 
   function esc(v) {
     return String(v == null ? '' : v)
@@ -124,32 +123,56 @@
     return s;
   }
 
-  function buildGraph(state) {
-    const adj = {}, edges = {}, seen = {};
-    const nodeKeys = [];
-    (state.wires || []).forEach((w) => {
-      if (!w || !w.endA || !w.endB) return;
-      if (!w.endA.kind || !w.endB.kind) return;
-      const ka = keyOf(w.endA), kb = keyOf(w.endB);
-      if (ka === kb) return;
-      if (!entityOf(state, ka) || !entityOf(state, kb)) return;
-      const id = ka < kb ? ka + '|' + kb : kb + '|' + ka;
-      if (!edges[id]) {
-        edges[id] = {
-          id, a: ka < kb ? ka : kb, b: ka < kb ? kb : ka,
-          wires: [], lengthMm: 0, sleeve: 'none'
-        };
-        (adj[ka] = adj[ka] || []).push(id);
-        (adj[kb] = adj[kb] || []).push(id);
+  function buildGraph(state, warnings, lang) {
+    const adj = {}, edges = {};
+    const nodeKeys = new Set();
+    state.wires.forEach((w, index) => {
+      const parts = w && HSchema.wireSegmentPath(state, w);
+      if (!parts || !parts.length ||
+          parts.some((part) => !entityOf(state, keyOf(part.fromRef)) || !entityOf(state, keyOf(part.toRef)))) {
+        const label = w ? HSchema.computeWireLabel(state, w) : '#' + (index + 1);
+        warnings.push(label + (lang === 'en' ? ': no valid physical route.' : ': geçerli bir fiziksel güzergâh yok.'));
+        return;
       }
-      const e = edges[id];
-      e.wires.push(w);
-      e.lengthMm = Math.max(e.lengthMm, Number(w.lengthMm) || 0);
-      if (w.sleeveType && w.sleeveType !== 'none' && e.sleeve === 'none') e.sleeve = w.sleeveType;
-      if (!seen[ka]) { seen[ka] = true; nodeKeys.push(ka); }
-      if (!seen[kb]) { seen[kb] = true; nodeKeys.push(kb); }
+
+      const used = new Set();
+      parts.forEach(({ key, fromRef, toRef, segment, duplicate }) => {
+        const ka = keyOf(fromRef), kb = keyOf(toRef);
+        if (used.has(key)) {
+          const label = HSchema.computeWireLabel(state, w);
+          warnings.push(label + (lang === 'en'
+            ? ': the same harness segment occurs more than once in the route.'
+            : ': güzergâhta aynı demet parçası birden çok kez geçiliyor.'));
+          return;
+        }
+        used.add(key);
+        if (!edges[key]) {
+          edges[key] = {
+            id: key, a: ka < kb ? ka : kb, b: ka < kb ? kb : ka,
+            wires: [], lengthMm: 0, dimensionsKnown: true,
+            sleeve: segment && segment.sleeveType || 'none'
+          };
+          (adj[ka] = adj[ka] || []).push(key);
+          (adj[kb] = adj[kb] || []).push(key);
+        }
+        const e = edges[key];
+        e.wires.push(w);
+        const directLength = parts.length === 1 && !segment ? HSchema.effectiveWireLength(state, w) : null;
+        const length = Number(duplicate ? NaN : segment ? segment.lengthMm : directLength);
+        if (!Number.isFinite(length) || length <= 0 || (e.lengthMm && e.lengthMm !== length)) {
+          e.dimensionsKnown = false;
+        } else {
+          e.lengthMm = length;
+        }
+        if (!segment && w.sleeveType && w.sleeveType !== 'none' && e.sleeve === 'none') e.sleeve = w.sleeveType;
+        nodeKeys.add(ka);
+        nodeKeys.add(kb);
+      });
     });
-    return { adj, edges, nodeKeys };
+    Object.values(edges).forEach((edge) => {
+      if (!edge.dimensionsKnown) edge.lengthMm = 0;
+    });
+    return { adj, edges, nodeKeys: Array.from(nodeKeys) };
   }
 
   function pickRoot(state, g, pool) {
@@ -252,8 +275,7 @@
           return;
         }
         const vk = VIRT + (vi++);
-        let stub = stubLenOf(state, c.key);
-        if (L > 0 && stub > L * 0.4) stub = Math.max(STUB_MIN_MM, L * 0.4);
+        const stub = stubLenOf(state, c.key);
         attachOf[c.key] = vk;
         add(drawParent, vk, { key: vk, edge: c.edge, routeLen: Math.max(0, L - stub), stub: false, virtual: true });
         walk(c.key, vk);                    /* konektörün diğer dalları da buradan ayrılır */
@@ -292,7 +314,7 @@
     };
   }
 
-  function placeComponent(state, g, dt, warnings) {
+  function placeComponent(state, g, dt, warnings, lang) {
     const pos = {};                       /* key -> {x, y} */
     const segs = [];
     const lanes = [];                     /* {y, x1, x2} — dolu yatay şeritler */
@@ -363,8 +385,9 @@
           sleeve: c.edge ? c.edge.sleeve : 'none'
         });
         if (!known) {
-          warnings.push('Parça boyu girilmemiş: ' + shortOf(state, k) + ' → ' + shortOf(state, c.key) +
-            '. Şablonda kesikli çizildi, tahtaya çakılmadan önce boy tanımlanmalıdır.');
+          const span = shortOf(state, k) + ' → ' + shortOf(state, c.key);
+          warnings.push(lang === 'en' ? 'Missing or conflicting segment length: ' + span
+            : 'Parça boyu girilmemiş veya tutarsız: ' + span);
         }
         stack.push(c.key);
       });
@@ -395,10 +418,12 @@
          * bir yol çizilmez: parça düz ve alarm biçiminde çizilip işaretlenir. */
         pts = [{ x: A.x, y: A.y }, { x: B.x, y: B.y }];
         mismatch = true;
-        warnings.push('Çevrim boyu tutarsız — ' + shortOf(state, e.a) + ' — ' + shortOf(state, e.b) +
-          ': girilen boy ' + mmTxt(L) + ' mm, bu iki nokta arasındaki asgari yol ' +
-          mmTxt(Math.abs(B.x - A.x) + Math.abs(B.y - A.y)) + ' mm. Şablon çakılmadan önce ' +
-          'çevrimdeki boylar gözden geçirilmelidir.');
+        const span = shortOf(state, e.a) + ' — ' + shortOf(state, e.b);
+        const length = mmTxt(L);
+        const minimum = mmTxt(Math.abs(B.x - A.x) + Math.abs(B.y - A.y));
+        warnings.push(lang === 'en'
+          ? 'Loop does not fit the layout — ' + span + '. Entered length ' + length + ' mm. Minimum orthogonal path ' + minimum + ' mm.'
+          : 'Çevrim boyu tutarsız — ' + span + '. Girilen boy ' + length + ' mm. En kısa dik açılı güzergâh ' + minimum + ' mm.');
       }
       segs.push({
         a: ka, b: kb, pts, mode: 'geri', stub: false, ret: true, mismatch,
@@ -416,11 +441,47 @@
     return (e && e.refDes) || String(key);
   }
 
+  /* Basılan hassasiyette aynı yer veya yol farklı bağlantılar için tekrar
+     kullanılırsa cetvel doğru olsa bile yerleştirme şablonu ayırt edilemez.
+     Aynı fiziksel kenarı kullanan teller grafikte zaten tek parçadır. */
+  function checkCoincidentGeometry(nodes, segments, warnings, lang) {
+    const coordinate = ({ x, y }) => n2(x) + ', ' + n2(y);
+    const append = (map, key, item) => {
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(item);
+    };
+    const byPosition = new Map();
+    const byKey = new Map();
+    for (const node of nodes) {
+      append(byPosition, coordinate(node), node.refDes);
+      byKey.set(node.key, node.refDes);
+    }
+    for (const [point, refs] of byPosition) {
+      if (refs.length < 2) continue;
+      warnings.push((lang === 'en' ? 'Distinct connection points share a location — '
+        : 'Farklı bağlantı noktaları aynı koordinatta — ') + refs.join(', ') + ' (' + point + ' mm).');
+    }
+
+    const byPath = new Map();
+    for (const segment of segments) {
+      const points = segment.pts.map(coordinate).filter((point, i, all) => i === 0 || point !== all[i - 1]);
+      const forward = points.join(';');
+      const reverse = points.slice().reverse().join(';');
+      append(byPath, forward < reverse ? forward : reverse,
+        (byKey.get(segment.a) || segment.a) + ' ↔ ' + (byKey.get(segment.b) || segment.b));
+    }
+    for (const refs of byPath.values()) {
+      if (refs.length < 2) continue;
+      warnings.push((lang === 'en' ? 'Distinct harness segments share the same drawn path — '
+        : 'Farklı demet parçaları aynı çizgi üzerinde — ') + refs.join(', ') + '.');
+    }
+  }
+
   /* Tüm demet ağaçlarını gerçek ölçekte yerleştirir. */
-  function buildLayout(state) {
+  function buildLayout(state, lang) {
     const st = normalize(state);
     const warnings = [];
-    const g = buildGraph(st);
+    const g = buildGraph(st, warnings, lang);
     const nodes = [];
     const segments = [];
 
@@ -440,7 +501,7 @@
       const pool = g.nodeKeys.filter((k) => !visited[k]);
       const tree = buildTree(g, pickRoot(st, g, pool), visited);
       const dt = drawTreeOf(st, g, tree);
-      const res = placeComponent(st, g, dt, warnings);
+      const res = placeComponent(st, g, dt, warnings, lang);
 
       /* Bileşen yerel koordinatlarda kuruldu; dikeyde bir öncekinin altına alınır. */
       let lo = Infinity, hi = -Infinity;
@@ -480,6 +541,7 @@
     if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 0; maxY = 0; }
 
     minX -= PAD_MM; minY -= PAD_MM; maxX += PAD_MM; maxY += PAD_MM;
+    checkCoincidentGeometry(nodes, segments, warnings, lang);
     return {
       nodes, segments, warnings, empty: false, scale: 1,
       bounds: { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY }
@@ -500,8 +562,9 @@
     const cols = w <= win.w ? 1 : Math.max(1, Math.ceil((w - ov) / stepX));
     const rows = h <= win.h ? 1 : Math.max(1, Math.ceil((h - ov) / stepY));
     const tiles = [];
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
+    const maxTiles = o.maxTiles == null ? Infinity : o.maxTiles;
+    for (let r = 0; r < rows && tiles.length < maxTiles; r++) {
+      for (let c = 0; c < cols && tiles.length < maxTiles; c++) {
         tiles.push({
           row: r + 1, col: c + 1,
           originX: bounds.minX + c * stepX,
@@ -521,7 +584,7 @@
   }
 
   /* Ölçek doğrulama cetveli — basılan yaprakta ELLE ölçülür. */
-  function scaleRuler(x, y) {
+  function scaleRuler(x, y, lang) {
     let s = '<g class="fb-ruler">';
     s += '<line x1="' + n2(x) + '" y1="' + n2(y) + '" x2="' + n2(x + RULER_MM) + '" y2="' + n2(y) + '" class="fb-ruler-line" />';
     for (let i = 0; i <= RULER_MM; i += 10) {
@@ -531,8 +594,9 @@
     s += '<text x="' + n2(x) + '" y="' + n2(y - 4.6) + '" class="fb-ruler-cap">0</text>';
     s += '<text x="' + n2(x + RULER_MM) + '" y="' + n2(y - 4.6) + '" text-anchor="middle" class="fb-ruler-cap">100</text>';
     s += '<text x="' + n2(x) + '" y="' + n2(y + 4.2) + '" class="fb-ruler-text">' +
-      'ÖLÇEK DOĞRULAMA — bu çizginin basılı boyu tam 100 mm olmalıdır (1:1). ' +
-      'Değilse baskıyı %100 ölçekte, "sayfaya sığdır" KAPALI olarak yineleyin.' +
+      (lang === 'en' ? 'SCALE CHECK — the printed line must measure exactly 100 mm. Reprint at 100% with fit to page disabled if needed.' :
+        'ÖLÇEK DOĞRULAMA — bu çizginin basılı boyu tam 100 mm olmalıdır (1:1). ' +
+        'Değilse baskıyı %100 ölçekte, "sayfaya sığdır" KAPALI olarak yineleyin.') +
       '</text>';
     s += '</g>';
     return s;
@@ -575,20 +639,22 @@
     return s;
   }
 
-  function sheetStrip(state, tile, plan, index, total) {
+  function sheetStrip(state, tile, plan, index, total, lang) {
     const m = state.meta || {};
+    const en = lang === 'en';
     const y = 8.2;
     let s = '<g class="fb-strip">';
     s += '<text x="' + n2(WIN.x) + '" y="' + n2(y) + '" class="fb-strip-main">FORMBOARD 1:1 — ' +
       esc(m.projectName || '') + '</text>';
     s += '<text x="' + n2(SHEET.w / 2) + '" y="' + n2(y) + '" text-anchor="middle" class="fb-strip-sheet">' +
-      'Yaprak ' + index + ' / ' + total + '  (satır ' + tile.row + '/' + plan.rows +
-      ', sütun ' + tile.col + '/' + plan.cols + ')</text>';
+      (en ? 'Sheet ' : 'Yaprak ') + index + ' / ' + total + (en ? '  (row ' : '  (satır ') + tile.row + '/' + plan.rows +
+      (en ? ', column ' : ', sütun ') + tile.col + '/' + plan.cols + ')</text>';
     s += '<text x="' + n2(WIN.x + WIN.w) + '" y="' + n2(y) + '" text-anchor="end" class="fb-strip-doc">' +
       esc(m.drawingNumber || '') + '  Rev. ' + esc(m.revision || '-') + '</text>';
     s += '<text x="' + n2(WIN.x) + '" y="' + n2(y + 3.4) + '" class="fb-strip-org">' +
-      'Yaprak başlangıcı: X = ' + mmTxt(tile.originX) + ' mm, Y = ' + mmTxt(tile.originY) +
-      ' mm · Örtüşme ' + mmTxt(plan.overlapMm) + ' mm (taralı band komşu yaprakla üst üste getirilir)</text>';
+      (en ? 'Sheet origin: X = ' : 'Yaprak başlangıcı: X = ') + mmTxt(tile.originX) + ' mm, Y = ' + mmTxt(tile.originY) +
+      (en ? ' mm · Overlap ' : ' mm · Örtüşme ') + mmTxt(plan.overlapMm) +
+      (en ? ' mm (align shaded band with adjoining sheet)' : ' mm (taralı band komşu yaprakla üst üste getirilir)') + '</text>';
     s += '</g>';
     return s;
   }
@@ -615,7 +681,7 @@
     return 'fb-run';
   }
 
-  function drawSegment(seg) {
+  function drawSegment(seg, lang) {
     const d = seg.pts.map((p, i) => (i ? 'L ' : 'M ') + n2(p.x) + ' ' + n2(p.y)).join(' ');
     let s = '<path d="' + d + '" class="' + segClass(seg) + '" data-a="' + esc(seg.a) +
       '" data-b="' + esc(seg.b) + '" data-len="' + mmTxt(seg.lengthMm) +
@@ -633,10 +699,11 @@
     }
     /* Parçanın toplam yol boyu + damar sayısı */
     const mid = seg.pts[Math.floor(seg.pts.length / 2)];
-    let cap;
-    if (!seg.known) cap = 'BOY YOK · ' + seg.count + ' damar';
-    else if (seg.mismatch) cap = 'BOY TUTARSIZ (' + mmTxt(seg.lengthMm) + ' mm) · ' + seg.count + ' damar';
-    else cap = mmTxt(seg.lengthMm) + ' mm · ' + seg.count + ' damar';
+    const en = lang === 'en';
+    const length = mmTxt(seg.lengthMm) + ' mm';
+    const cap = (!seg.known ? (en ? 'LENGTH MISSING' : 'BOY YOK') :
+      (seg.mismatch ? (en ? 'LENGTH CONFLICT' : 'BOY TUTARSIZ') + ' (' + length + ')' : length)) + ' · ' + seg.count +
+      (en ? (seg.count === 1 ? ' conductor' : ' conductors') : ' damar');
     s += '<text x="' + n2(mid.x + 2) + '" y="' + n2(mid.y + 3.6) + '" class="fb-seg-cap' +
       (seg.known && !seg.mismatch ? '' : ' fb-alarm') + '">' + esc(cap) + '</text>';
     return s;
@@ -662,7 +729,7 @@
 
   /* ================= Yaprak üretimi ================= */
 
-  function renderSheet(state, layout, plan, tile, index, total, ov) {
+  function renderSheet(state, layout, plan, tile, index, total, ov, lang) {
     const win = {
       x1: tile.originX, y1: tile.originY,
       x2: tile.originX + tile.w, y2: tile.originY + tile.h
@@ -670,7 +737,7 @@
     const cid = 'fbclip' + index;
     let body = '';
 
-    layout.segments.forEach((s) => { if (hits(segBBox(s), win)) body += drawSegment(s); });
+    layout.segments.forEach((s) => { if (hits(segBBox(s), win)) body += drawSegment(s, lang); });
     layout.nodes.forEach((nd) => {
       const b = { x1: nd.x - 14, y1: nd.y - 12, x2: nd.x + 14, y2: nd.y + 12 };
       if (hits(b, win)) body += drawNode(nd);
@@ -686,52 +753,63 @@
       '" width="' + n2(WIN.w) + '" height="' + n2(WIN.h) + '" /></clipPath></defs>';
     s += '<rect x="0" y="0" width="' + SHEET.w + '" height="' + SHEET.h + '" class="fb-paper" />';
     s += tileMarks(tile, plan);
-    s += sheetStrip(state, tile, plan, index, total);
+    s += sheetStrip(state, tile, plan, index, total, lang);
     s += overlapBands(tile, plan, ov);
     s += '<rect x="' + n2(WIN.x) + '" y="' + n2(WIN.y) + '" width="' + n2(WIN.w) + '" height="' + n2(WIN.h) +
       '" class="fb-win" />';
     s += '<g clip-path="url(#' + cid + ')"><g transform="translate(' + n2(tx) + ' ' + n2(ty) + ')">' +
       body + '</g></g>';
-    s += scaleRuler(WIN.x, SHEET.h - 9);
+    s += scaleRuler(WIN.x, SHEET.h - 9, lang);
     s += '<text x="' + n2(SHEET.w - 4) + '" y="' + n2(SHEET.h - 4.2) + '" text-anchor="end" class="fb-foot">' +
-      'Ölçüler mm · yol boyu ölçülür · konektör gövdesi şematiktir, düğüm merkezleri gerçektir' +
+      (lang === 'en' ? 'Dimensions in mm · measure along the route · connector bodies are schematic, node centers are to scale' :
+        'Ölçüler mm · yol boyu ölçülür · konektör gövdesi şematiktir, düğüm merkezleri gerçektir') +
       '</text>';
     s += '</svg>';
     return s;
   }
 
-  function emptySheet(msg) {
+  function emptySheet(msg, lang) {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + SHEET.w + 'mm" height="60mm" viewBox="0 0 ' +
       SHEET.w + ' 60" class="fb-svg" data-scale="1:1">' +
       '<rect x="0" y="0" width="' + SHEET.w + '" height="60" class="fb-paper" />' +
       '<text x="' + n2(SHEET.w / 2) + '" y="26" text-anchor="middle" class="fb-empty">' + esc(msg) + '</text>' +
-      scaleRuler(WIN.x, 48) + '</svg>';
+      scaleRuler(WIN.x, 48, lang) + '</svg>';
   }
 
   /* Ana giriş: gerçek ölçekli, sayfaya bölünmüş formboard yaprakları. */
   function build(state, opts) {
     const o = opts || {};
+    const lang = o.lang === 'en' ? 'en' : 'tr';
     const st = normalize(state);
-    const layout = buildLayout(st);
+    const layout = buildLayout(st, lang);
     const warnings = layout.warnings.slice();
     const ov = o.overlapMm != null ? o.overlapMm : OVERLAP_MM;
 
+    const geometryInvalid = warnings.length > 0 ||
+      !Number.isFinite(layout.bounds.w) || !Number.isFinite(layout.bounds.h);
+    if (o.production && geometryInvalid) {
+      return { failure: { reason: 'geometry', details: warnings } };
+    }
     if (layout.empty) {
+      if (o.production) return { failure: { reason: 'empty', details: null } };
       return {
         sheets: [{ index: 1, total: 1, row: 1, col: 1, originX: 0, originY: 0, svg: emptySheet(
-          'Çizilebilir bağlantı bulunamadı — formboard için en az bir kablo ve iki uç gerekir.') }],
+          lang === 'en' ? 'No drawable connection. The formboard requires a wire and two endpoints.' :
+            'Çizilebilir bağlantı bulunamadı — formboard için en az bir kablo ve iki uç gerekir.', lang) }],
         cols: 1, rows: 1, layout, warnings, scale: '1:1',
         overlapMm: ov, tile: { w: SHEET.w, h: SHEET.h, win: WIN }
       };
     }
 
-    const plan = planTiles(layout.bounds, { win: WIN, overlapMm: ov });
     const limit = o.maxSheets > 0 ? o.maxSheets : MAX_SHEETS;
-    let tiles = plan.tiles;
-    if (tiles.length > limit) {
-      warnings.push('Formboard ' + tiles.length + ' yaprağa bölünüyor; ilk ' + limit +
-        ' yaprak basıldı. Demeti bölerek ayrı şablonlar hazırlayın.');
-      tiles = tiles.slice(0, limit);
+    const plan = planTiles(layout.bounds, { win: WIN, overlapMm: ov, maxTiles: limit });
+    const required = plan.cols * plan.rows;
+    const tiles = plan.tiles;
+    if (required > limit) {
+      if (o.production) return { failure: { reason: 'pageLimit', details: { required, limit } } };
+      warnings.push(lang === 'en'
+        ? 'The formboard requires ' + required + ' sheets. The preview contains the first ' + limit + ' sheets.'
+        : 'Formboard ' + required + ' yaprağa bölünüyor; önizleme ilk ' + limit + ' yaprağı içeriyor.');
     }
 
     const total = tiles.length;
@@ -739,7 +817,7 @@
       index: i + 1, total, row: tile.row, col: tile.col,
       originX: tile.originX, originY: tile.originY,
       widthMm: SHEET.w, heightMm: SHEET.h,
-      svg: renderSheet(st, layout, plan, tile, i + 1, total, ov)
+      svg: renderSheet(st, layout, plan, tile, i + 1, total, ov, lang)
     }));
 
     return {

@@ -34,19 +34,38 @@
       "family": "Neutrik XX Series XLR",
       "category": "audio",
       "manufacturer": "Neutrik",
-      "partPattern": "NC4F__",
+      "partPattern": "NC4FXX",
       "symbol": "xlr",
       "faceLayout": "circular",
       "gender": "socket",
       "mountType": "plug",
-      "shell": {"present":true,"style":null,"material":"zinc diecast (ZnAl4Cu1)","finish":"nickel","keying":null,"groundable":true},
-      "numbering": {"scheme":"numeric","order":"ring-cw"},
+      "shell": {
+        "present": true,
+        "style": null,
+        "material": "zinc diecast (ZnAl4Cu1)",
+        "finish": "nickel",
+        "keying": null,
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "molded",
       "defaultBackshell": "strain-relief",
-      "commonPinCounts": [4],
+      "commonPinCounts": [
+        4
+      ],
       "ehsimStockNo": null,
       "source": "https://www.neutrik.com/en/product/nc4fxx",
-      "note": "4 kutuplu XLR dişi kablo konektörü; latch-lock (mandal) kilit. Lehim kontak, kontak başına 10 A, <50 V, kablo dış çapı 3,5-8,0 mm. IEC 61076-2-103. Aynı ailenin 6 kutuplu sürümü NC6FXX (7,5 A) ve 5 kutuplu NC5FXX ayrıca mevcuttur. Kontak numaralandırma yönü (ring-cw) doğrulanmalı - Neutrik yüz görselinden teyit edilmedi."
+      "note": "4 kutuplu XLR dişi kablo konektörü; latch-lock (mandal) kilit. Lehim kontak, kontak başına 10 A, <50 V, kablo dış çapı 3,5-8,0 mm. IEC 61076-2-103. Aynı ailenin 6 kutuplu sürümü NC6FXX (7,5 A) ve 5 kutuplu NC5FXX ayrıca mevcuttur. Kontak numaralandırma yönü (ring-cw) doğrulanmalı - Neutrik yüz görselinden teyit edilmedi.",
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity",
+        "partPattern",
+        "commonPinCounts"
+      ]
     },
     {
       "id": "neutrik-nc7mxx",
@@ -54,19 +73,38 @@
       "family": "Neutrik XX Series XLR",
       "category": "audio",
       "manufacturer": "Neutrik",
-      "partPattern": "NC7M__",
+      "partPattern": "NC7MXX",
       "symbol": "xlr",
       "faceLayout": "circular",
       "gender": "pin",
       "mountType": "plug",
-      "shell": {"present":true,"style":null,"material":"zinc diecast","finish":"nickel","keying":null,"groundable":true},
-      "numbering": {"scheme":"numeric","order":"ring-cw"},
+      "shell": {
+        "present": true,
+        "style": null,
+        "material": "zinc diecast",
+        "finish": "nickel",
+        "keying": null,
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "molded",
       "defaultBackshell": "strain-relief",
-      "commonPinCounts": [7],
+      "commonPinCounts": [
+        7
+      ],
       "ehsimStockNo": null,
       "source": "https://www.neutrik.com/en/product/nc7mxx",
-      "note": "7 kutuplu XLR erkek kablo konektörü. Kontak başına 5 A, <50 V, kablo OD 3,5-8,0 mm, max 1,0 mm2 (18 AWG) tel. IP40, chuck tipi kablo tutucu. Yüksek kutup sayısında akım düşer - güç değil sinyal/kontrol hattı için kullanın. Numaralandırma yönü doğrulanmalı."
+      "note": "7 kutuplu XLR erkek kablo konektörü. Kontak başına 5 A, <50 V, kablo OD 3,5-8,0 mm, max 1,0 mm2 (18 AWG) tel. IP40, chuck tipi kablo tutucu. Yüksek kutup sayısında akım düşer - güç değil sinyal/kontrol hattı için kullanın. Numaralandırma yönü doğrulanmalı.",
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity",
+        "partPattern",
+        "commonPinCounts"
+      ]
     },
     {
       "id": "neutrik-nc3fd-panel",
@@ -74,19 +112,38 @@
       "family": "Neutrik D Series XLR",
       "category": "audio",
       "manufacturer": "Neutrik",
-      "partPattern": "NC3FD-__-__",
+      "partPattern": "NC3FD-L-1",
       "symbol": "xlr",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":true,"style":"D-shape 24 mm panel cutout","material":"zinc diecast","finish":"nickel","keying":null,"groundable":true},
-      "numbering": {"scheme":"numeric","order":"ring-cw"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": true,
+        "style": "D-shape 24 mm panel cutout",
+        "material": "zinc diecast",
+        "finish": "nickel",
+        "keying": null,
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [3],
+      "commonPinCounts": [
+        3
+      ],
       "ehsimStockNo": null,
       "source": "https://www.neutrik.com/en/product/nc3fd-l-1",
-      "note": "D serisi metal gövdeli XLR dişi panel konektörü, standart 24 mm D delik. Lehim kovanlı, max 2,5 mm2 (14 AWG), kontak başına 16 A. Latch-lock. -L- kodu latch yönü/montaj varyantını, sondaki -1 lehim ucu varyantını gösterir; sipariş öncesi tam sonek doğrulanmalı."
+      "note": "D serisi metal gövdeli XLR dişi panel konektörü, standart 24 mm D delik. Lehim kovanlı, max 2,5 mm2 (14 AWG), kontak başına 16 A. Latch-lock. -L- kodu latch yönü/montaj varyantını, sondaki -1 lehim ucu varyantını gösterir; sipariş öncesi tam sonek doğrulanmalı.",
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity",
+        "partPattern",
+        "commonPinCounts"
+      ]
     },
     {
       "id": "neutrik-nc3md-panel",
@@ -94,19 +151,38 @@
       "family": "Neutrik D Series XLR",
       "category": "audio",
       "manufacturer": "Neutrik",
-      "partPattern": "NC3MD-__-__",
+      "partPattern": "NC3MD-L-1",
       "symbol": "xlr",
       "faceLayout": "circular",
       "gender": "pin",
-      "mountType": "panel",
-      "shell": {"present":true,"style":"D-shape 24 mm panel cutout","material":"zinc diecast","finish":"nickel","keying":null,"groundable":true},
-      "numbering": {"scheme":"numeric","order":"ring-cw"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": true,
+        "style": "D-shape 24 mm panel cutout",
+        "material": "zinc diecast",
+        "finish": "nickel",
+        "keying": null,
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [3],
+      "commonPinCounts": [
+        3
+      ],
       "ehsimStockNo": null,
       "source": "https://www.neutrik.com/en/product/nc3md-l-1",
-      "note": "D serisi XLR erkek panel konektörü, önden montaj, 24 mm standart D kesit. Lehim kovanı, kontak başına 16 A, 1,5 kVdc dielektrik, IP40. Pirinç kontak Ag/Ni kaplı. NC3FD ile aynı panel deliği - yön (önden/arkadan montaj) sipariş kodunda değişir, doğrulanmalı."
+      "note": "D serisi XLR erkek panel konektörü, önden montaj, 24 mm standart D kesit. Lehim kovanı, kontak başına 16 A, 1,5 kVdc dielektrik, IP40. Pirinç kontak Ag/Ni kaplı. NC3FD ile aynı panel deliği - yön (önden/arkadan montaj) sipariş kodunda değişir, doğrulanmalı.",
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity",
+        "partPattern",
+        "commonPinCounts"
+      ]
     },
     {
       "id": "neutrik-ncj6fi-combo",
@@ -114,19 +190,35 @@
       "family": "Neutrik Combo",
       "category": "audio",
       "manufacturer": "Neutrik",
-      "partPattern": "NCJ6F__-__",
+      "partPattern": "NCJ6FI-S",
       "symbol": "xlr",
-      "faceLayout": "circular",
+      "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":true,"style":null,"material":null,"finish":null,"keying":null,"groundable":true},
-      "numbering": {"scheme":"numeric","order":"ring-cw"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": true,
+        "style": null,
+        "material": null,
+        "finish": null,
+        "keying": null,
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [3],
+      "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.neutrik.com/en/product/ncj6fi-s",
-      "note": "Tek gövdede 3 kutuplu XLR dişi priz + 1/4\" (6,35 mm) stereo jak; arkadan montaj, max 7 mm panel kalınlığı, lehim kovanı. Kontak başına 7,5 A. Kablajda DİKKAT: XLR 3 ucu + jak T/R/S uçları ayrı ayrı lehimlenir, toplam terminal sayısı 3'ten fazladır; uygulamada combo için ayrı sembol yok, xlr sembolü kullanıldı."
+      "note": "XLR ve TRS iki ayrı arayüzdür. Yalnız üç XLR pini bütün konektörü temsil etmez. Toplam terminal sayısı ve 1/2/3 ile T/R/S bağlantıları üreticinin Combo Circuits ve arka yüz çiziminden girilmelidir. Otomatik pin sayısı kaldırıldı; çizim şematiktir.",
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity",
+        "partPattern"
+      ]
     },
     {
       "id": "neutrik-nf2d-rca",
@@ -134,19 +226,38 @@
       "family": "Neutrik NF Phono",
       "category": "audio",
       "manufacturer": "Neutrik",
-      "partPattern": "NF2D-__-__",
+      "partPattern": "NF2D-B-2",
       "symbol": "coax",
       "faceLayout": "coax",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":true,"style":"D-shape housing","material":"zinc diecast","finish":"black chrome","keying":null,"groundable":true},
-      "numbering": {"scheme":"numeric","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": true,
+        "style": "D-shape housing",
+        "material": "zinc diecast",
+        "finish": "black chrome",
+        "keying": null,
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [2],
+      "commonPinCounts": [
+        1
+      ],
       "ehsimStockNo": null,
       "source": "https://www.neutrik.com/en/product/nf2d-b-2",
-      "note": "D gövde siyah krom kaplı RCA (phono) dişi panel konektörü, kırmızı izolasyon pulları, lehim versiyonu. 2 iletken (sinyal + ekran/toprak). >2000 eşleşme, IP40. Uygulamada RCA sembolü tanımlı olmadığı için coax sembolü kullanıldı; renk kodu (kırmızı/siyah) sonekle değişir."
+      "note": "RCA merkez kontağı bir sinyal pini olarak, dış iletken SH gövde/ekran bağlantısı olarak modellenir. Bir merkez + bir dış iletken toplam iki elektriksel bağlantıdır. Şematik gösterimdir.",
+      "fixedPinCount": 1,
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity",
+        "partPattern"
+      ]
     },
     {
       "id": "neutrik-nj3fp6c-jack",
@@ -158,7 +269,7 @@
       "symbol": "jack-trs",
       "faceLayout": "single",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"D-size shell 31 x 26 mm","material":"zinc diecast","finish":"nickel","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -178,7 +289,7 @@
       "symbol": "jack-trs",
       "faceLayout": "single",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"brass","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -190,23 +301,23 @@
     },
     {
       "id": "pomona-1325-double-banana",
-      "name": "Pomona 1325 Çift Muz (Double Banana) Fiş Seti",
-      "family": "Pomona 1325 Stackable Banana",
+      "name": "Pomona 1325 Banana Fiş Seti (Bağımsız Fişler)",
+      "family": "Pomona 1325 İstiflenebilir Banana Fiş",
       "category": "audio",
       "manufacturer": "Pomona Electronics (Fluke)",
       "partPattern": "1325-__",
-      "symbol": "terminal-block",
-      "faceLayout": "row",
+      "symbol": "banana-plug",
+      "faceLayout": "single",
       "gender": "pin",
       "mountType": "inline",
       "shell": {"present":false,"style":null,"material":"polypropylene (PP)","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [1,2],
+      "commonPinCounts": [1],
       "ehsimStockNo": null,
-      "source": "https://www.digikey.com/en/products/detail/pomona-electronics/1325-02/736149",
-      "note": "Standart 4 mm muz fişi, istiflenebilir (stackable), lehimsiz set vidalı + çapraz delikli. 18-22 AWG, berilyum bakır kontak / nikel kaplama. 1325-02 siyah+kırmızı ikili paket = klasik test/ölçüm 'double banana' çifti (0,75\" merkez aralığı DigiKey sayfasında doğrulanamadı). Gerilim/akım değeri sayfada verilmiyor - null bırakıldı. Uygulamada muz fişi sembolü yok; terminal-block sembolü kullanıldı."
+      "source": "https://www.pomonaelectronics.com/products/banana-plugs-jacks-and-hardware/banana-plugs-and-jacks/banana-plug-solderless",
+      "note": "1325 tek kutuplu, lehimsiz, istiflenebilir banana fiştir. 1325-02 siyah ve kırmızı bağımsız fiş setidir; sabit aralıklı iki kutuplu bir konektör değildir. Eski katalog kimliği proje uyumluluğu için korunmuştur. Üretici, iki kutuplu banana fişi 1330 modeli olarak ayrı listeler. Kesin montaj ve elektrik değerleri sipariş edilen varyantın üretici veri sayfasından doğrulanmalıdır."
     },
     {
       "id": "neutrik-nc3fxx",
@@ -214,19 +325,38 @@
       "family": "XLR",
       "category": "audio",
       "manufacturer": "Neutrik",
-      "partPattern": "NC3FXX__",
+      "partPattern": "NC3FXX",
       "symbol": "xlr",
       "faceLayout": "ring",
       "gender": "socket",
       "mountType": "inline",
-      "shell": {"present":true,"style":"XLR kabuk","material":"Çinko enjeksiyon (ZnAl4Cu1)","finish":"Nikel","keying":null,"groundable":true},
-      "numbering": {"scheme":"numeric","order":"ring-cw"},
+      "shell": {
+        "present": true,
+        "style": "XLR kabuk",
+        "material": "Çinko enjeksiyon (ZnAl4Cu1)",
+        "finish": "Nikel",
+        "keying": null,
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "straight",
       "defaultBackshell": "strain-relief",
-      "commonPinCounts": [3],
+      "commonPinCounts": [
+        3
+      ],
       "ehsimStockNo": null,
       "source": "https://www.neutrik.com/en/product/nc3fxx",
-      "note": "IEC 61076-2-103, UL94 V-0. 2 µm gümüş kaplı bronz kontak, kontak direnci ≤3 mΩ, 16 A'e kadar. Kablo dış çapı 3,5-8,0 mm, azami 2,5 mm² (14 AWG). Kovan tipi çekme emniyeti. Erkek karşılığı NC3MXX."
+      "note": "IEC 61076-2-103, UL94 V-0. 2 µm gümüş kaplı bronz kontak, kontak direnci ≤3 mΩ, 16 A'e kadar. Kablo dış çapı 3,5-8,0 mm, azami 2,5 mm² (14 AWG). Kovan tipi çekme emniyeti. Erkek karşılığı NC3MXX.",
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity",
+        "partPattern",
+        "commonPinCounts"
+      ]
     },
     {
       "id": "neutrik-nc3mxx",
@@ -234,19 +364,38 @@
       "family": "XLR",
       "category": "audio",
       "manufacturer": "Neutrik",
-      "partPattern": "NC3MXX__",
+      "partPattern": "NC3MXX",
       "symbol": "xlr",
       "faceLayout": "ring",
       "gender": "pin",
       "mountType": "plug",
-      "shell": {"present":true,"style":"XLR kabuk","material":"Çinko enjeksiyon (ZnAl4Cu1)","finish":"Nikel","keying":null,"groundable":true},
-      "numbering": {"scheme":"numeric","order":"ring-cw"},
+      "shell": {
+        "present": true,
+        "style": "XLR kabuk",
+        "material": "Çinko enjeksiyon (ZnAl4Cu1)",
+        "finish": "Nikel",
+        "keying": null,
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "straight",
       "defaultBackshell": "strain-relief",
-      "commonPinCounts": [3],
+      "commonPinCounts": [
+        3
+      ],
       "ehsimStockNo": null,
-      "source": "https://www.neutrik.com/en/product/nc3fxx",
-      "note": "NC3FXX'in erkek karşılığı; aynı kabuk ve kablo aralığı. Kaynak sayfa dişi sürüme aittir, erkek sürüm aynı ürün ailesinde tanımlanır."
+      "source": "https://www.neutrik.com/en/product/nc3mxx",
+      "note": "NC3FXX'in erkek karşılığı; aynı kabuk ve kablo aralığı. Kaynak sayfa dişi sürüme aittir, erkek sürüm aynı ürün ailesinde tanımlanır.",
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity",
+        "partPattern",
+        "commonPinCounts"
+      ]
     },
     {
       "id": "neutrik-nl4fxx",
@@ -254,19 +403,45 @@
       "family": "speakON",
       "category": "audio",
       "manufacturer": "Neutrik",
-      "partPattern": "NL4FXX-W-__",
-      "symbol": "xlr",
+      "partPattern": "NL4FXX-W-S",
+      "symbol": "circular-plug",
       "faceLayout": "ring",
       "gender": "socket",
       "mountType": "inline",
-      "shell": {"present":false,"style":"speakON kilitli gövde","material":"Termoplastik","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"ring-cw"},
+      "shell": {
+        "present": false,
+        "style": "speakON kilitli gövde",
+        "material": "Termoplastik",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "custom",
+        "order": "ring-cw",
+        "customLabels": [
+          "1+",
+          "1-",
+          "2+",
+          "2-"
+        ]
+      },
       "defaultBoot": "straight",
       "defaultBackshell": "strain-relief",
-      "commonPinCounts": [4],
+      "commonPinCounts": [
+        4
+      ],
       "ehsimStockNo": null,
-      "source": "https://www.neutrik.com/en/product/nl4fx",
-      "note": "Hoparlör bağlantısı için burmalı kilit. 40 A rms sürekli, 50 A ses sinyali (%50 görev), 4 kVdc tepe dielektrik. NL4FXX-W-S 6-12 mm, NL4FXX-W-L 10-16 mm kablo çapı. UYARI: speakON şebeke/güç besleme konektörü olarak KULLANILMAZ. Kaynak sayfa, üretimden kalkan NL4FX ürünüdür ve yerine bu iki modeli gösterir."
+      "source": "https://www.neutrik.com/en/product/nl4fxx-w-s",
+      "note": "Üretici ürünü ve kutup sayısı kontrol edildi. speakON, XLR değildir. 1+/1− vb. etiketlerin açısal yerleri şematiktir; imalat konum haritası değildir. Hoparlör bağlantısı için burmalı kilit. 40 A rms sürekli, 50 A ses sinyali (%50 görev), 4 kVdc tepe dielektrik. NL4FXX-W-S 6-12 mm, NL4FXX-W-L 10-16 mm kablo çapı. UYARI: speakON şebeke/güç besleme konektörü olarak KULLANILMAZ. Kaynak sayfa, üretimden kalkan NL4FX ürünüdür ve yerine bu iki modeli gösterir.",
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity",
+        "partPattern",
+        "commonPinCounts",
+        "terminalLabels"
+      ]
     },
     {
       "id": "neutrik-nl2",
@@ -274,19 +449,43 @@
       "family": "speakON",
       "category": "audio",
       "manufacturer": "Neutrik",
-      "partPattern": "NL2FXX-W-__",
-      "symbol": "xlr",
+      "partPattern": "NL2FXX-W-S",
+      "symbol": "circular-plug",
       "faceLayout": "ring",
       "gender": "socket",
       "mountType": "inline",
-      "shell": {"present":false,"style":"speakON kilitli gövde","material":"Termoplastik","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"ring-cw"},
+      "shell": {
+        "present": false,
+        "style": "speakON kilitli gövde",
+        "material": "Termoplastik",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "custom",
+        "order": "ring-cw",
+        "customLabels": [
+          "1+",
+          "1-"
+        ]
+      },
       "defaultBoot": "straight",
       "defaultBackshell": "strain-relief",
-      "commonPinCounts": [2],
+      "commonPinCounts": [
+        2
+      ],
       "ehsimStockNo": null,
-      "source": "https://www.neutrik.com/en/product/nl4fx",
-      "note": "Tek hoparlör devresi taşır (NL4 iki, NL8 dört devre). Numaralandırma 1+/1− biçimindedir, bu yüzden alphaNum seçildi."
+      "source": "https://www.neutrik.com/en/product/nl2fxx-w-s",
+      "note": "Üretici ürünü ve kutup sayısı kontrol edildi. speakON, XLR değildir. 1+/1− vb. etiketlerin açısal yerleri şematiktir; imalat konum haritası değildir. Tek hoparlör devresi taşır (NL4 iki, NL8 dört devre). Numaralandırma 1+/1− biçimindedir, bu yüzden alphaNum seçildi.",
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity",
+        "partPattern",
+        "commonPinCounts",
+        "terminalLabels"
+      ]
     },
     {
       "id": "neutrik-nl8",
@@ -295,18 +494,35 @@
       "category": "audio",
       "manufacturer": "Neutrik",
       "partPattern": null,
-      "symbol": "xlr",
+      "symbol": "circular-plug",
       "faceLayout": "ring",
       "gender": "socket",
       "mountType": "inline",
-      "shell": {"present":false,"style":"speakON kilitli gövde","material":"Termoplastik","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"ring-cw"},
+      "shell": {
+        "present": false,
+        "style": "speakON kilitli gövde",
+        "material": "Termoplastik",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "straight",
       "defaultBackshell": "strain-relief",
-      "commonPinCounts": [8],
+      "commonPinCounts": [
+        8
+      ],
       "ehsimStockNo": null,
-      "source": "https://www.neutrik.com/en/product/nl4fx",
-      "note": "Dört hoparlör devresi (8 kutup). Çok yollu hoparlör sistemlerinde tek kabloyla bağlantı sağlar. NL8 gövde parça numarası bu oturumda doğrulanamadığı için partPattern boş bırakıldı — Neutrik kataloğundan alınmalıdır."
+      "source": "https://www.neutrik.com/en/products/audio/speakon",
+      "note": "8 kutuplu speakON ailesi; kesin model ve terminal haritası seçilmelidir. XLR değildir. Genel dairesel sembol şematiktir; sipariş P/N belirtilmedi. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin.",
+      "verified": false,
+      "sourceCheckedAt": "2026-11-06",
+      "checkedFields": [
+        "identity"
+      ]
     },
     {
       "id": "xlr5-pin",
@@ -326,7 +542,7 @@
       "commonPinCounts": [5],
       "ehsimStockNo": null,
       "source": "https://www.neutrik.com/en/product/nc3fxx",
-      "note": "DMX512 aydınlatma kontrolü ve stereo ses uygulamalarında kullanılan 5 kutuplu XLR. Kaynak sayfa 3 kutuplu NC3FXX ürünüdür; 5 kutuplu sürüm aynı NC ailesindedir ve kavite sayısı dışında yapısı aynıdır — sipariş öncesi Neutrik kataloğundan doğrulanmalıdır."
+      "note": "DMX512 aydınlatma kontrolü ve stereo ses uygulamalarında kullanılan 5 kutuplu XLR. Kaynak sayfa 3 kutuplu NC3FXX ürünüdür; 5 kutuplu sürüm aynı NC ailesindedir ve pin sayısı dışında yapısı aynıdır — sipariş öncesi Neutrik kataloğundan doğrulanmalıdır."
     },
     {
       "id": "audio-barrel-jack",
@@ -338,7 +554,7 @@
       "symbol": "jack-trs",
       "faceLayout": "single",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik / metal","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -346,7 +562,7 @@
       "commonPinCounts": [2,3,4],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/products/category/barrel-connectors/2002",
-      "note": "DigiKey'de barel konektörlerin altında ayrı bir 'Audio Connectors' alt kategorisi (434) bulunur. Kavite sayısı TS (2), TRS (3) veya TRRS (4) yapısına göre değişir."
+      "note": "DigiKey'de barel konektörlerin altında ayrı bir 'Audio Connectors' alt kategorisi (434) bulunur. Pin sayısı TS (2), TRS (3) veya TRRS (4) yapısına göre değişir."
     },
     {
       "id": "audio-barrel-plug",
@@ -720,7 +936,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":null,"finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
       "defaultBoot": "none",
@@ -740,7 +956,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":null,"finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
       "defaultBoot": "none",
@@ -760,7 +976,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":null,"finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
       "defaultBoot": "none",
@@ -868,7 +1084,7 @@
       "commonPinCounts": [8],
       "ehsimStockNo": null,
       "source": "https://amphenolltw.com/news-events/m12-connector-types-coding.html",
-      "note": "8 kontak, 10 Gb/s'e kadar; Cat6A kablo ile. Çiftler metal X kodlamasıyla birbirinden ayrılır. IEC 61076-2-109. Kavite yerleşimi 4 çift halindedir; uygulamada tek halka olarak modellenir."
+      "note": "8 kontak, 10 Gb/s'e kadar; Cat6A kablo ile. Çiftler metal X kodlamasıyla birbirinden ayrılır. IEC 61076-2-109. Pin yerleşimi 4 çift halindedir; uygulamada tek halka olarak modellenir."
     },
     {
       "id": "m12-l-coded",
@@ -1008,7 +1224,7 @@
       "commonPinCounts": [3,4,5,6,8],
       "ehsimStockNo": null,
       "source": "https://www.farnell.com/datasheets/1849636.pdf",
-      "note": "Sensör/aktüatör arayüzü; IEC 61076-2-104. Vidalı veya geçmeli (snap) kilit sürümleri vardır. Önden ve arkadan panel montaj gövdeleri ayrı sipariş numaralarıdır. Kavite listesi yaygın sürümleri gösterir; 6 ve 8 kutuplu sürümler üreticiye göre değişir."
+      "note": "Sensör/aktüatör arayüzü; IEC 61076-2-104. Vidalı veya geçmeli (snap) kilit sürümleri vardır. Önden ve arkadan panel montaj gövdeleri ayrı sipariş numaralarıdır. Pin listesi yaygın sürümleri gösterir; 6 ve 8 kutuplu sürümler üreticiye göre değişir."
     },
     {
       "id": "seven-eighths-power",
@@ -1048,7 +1264,7 @@
       "commonPinCounts": [2,3,4,5,6,7,8,10,12,14,16,19,26,32],
       "ehsimStockNo": null,
       "source": "https://media.digikey.com/PDF/Data%20Sheets/Lemo%20PDFs/S&B_Series_Catalog.pdf",
-      "note": "İt-çek (push-pull) kilit. Numara örneği FGG.1B.306.CLAD62 = düz fiş, 1B kabuk, çok kontaklı 6 kavite, krom kaplı pirinç gövde, PEEK izolatör, erkek lehim kontak, 6,0 mm kablo için D tipi kovan. Kabuk boyutları 00, 0B, 1B, 2B, 2G, 3B, 4B, 5B. Kavite listesi B serisinin yayımlanan 2-32 kontak aralığından türetilmiştir; kesin liste kabuk boyutuna bağlıdır. İdeal sembol push-pull olurdu."
+      "note": "İt-çek (push-pull) kilit. Numara örneği FGG.1B.306.CLAD62 = düz fiş, 1B kabuk, çok kontaklı 6 pin, krom kaplı pirinç gövde, PEEK izolatör, erkek lehim kontak, 6,0 mm kablo için D tipi kovan. Kabuk boyutları 00, 0B, 1B, 2B, 2G, 3B, 4B, 5B. Pin listesi B serisinin yayımlanan 2-32 kontak aralığından türetilmiştir; kesin liste kabuk boyutuna bağlıdır. İdeal sembol push-pull olurdu."
     },
     {
       "id": "lemo-b-recep-egg",
@@ -1068,7 +1284,7 @@
       "commonPinCounts": [2,3,4,5,6,7,8,10,12,14,16,19,26,32],
       "ehsimStockNo": null,
       "source": "https://media.digikey.com/PDF/Data%20Sheets/Lemo%20PDFs/S&B_Series_Catalog.pdf",
-      "note": "Somunla sabitlenen panel prizi. Örnek: EGG.2B.319.KLM = 2B kabuk, 19 kavite, siyah krom kaplı pirinç gövde, PEEK izolatör, dişi kıvırmalı kontak."
+      "note": "Somunla sabitlenen panel prizi. Örnek: EGG.2B.319.KLM = 2B kabuk, 19 pin, siyah krom kaplı pirinç gövde, PEEK izolatör, dişi kıvırmalı kontak."
     },
     {
       "id": "lemo-b-coupler-rjg",
@@ -1080,7 +1296,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "herm",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"LEMO B (push-pull, kamalı)","material":"Krom kaplı pirinç","finish":"Krom","keying":"J + G kama","groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
       "defaultBoot": "none",
@@ -1088,7 +1304,7 @@
       "commonPinCounts": [2,3,4,5,6,7,8,10,12,14,16,19,26,32],
       "ehsimStockNo": null,
       "source": "https://media.digikey.com/PDF/Data%20Sheets/Lemo%20PDFs/S&B_Series_Catalog.pdf",
-      "note": "Panelden geçen düz kuplör; bir ucu erkek diğer ucu dişi kontak taşıdığı için gender 'herm' seçildi. Örnek: RJG.0B.304.CLA = 0B kabuk, 4 kavite, erkek-dişi kontak."
+      "note": "Panelden geçen düz kuplör; bir ucu erkek diğer ucu dişi kontak taşıdığı için gender 'herm' seçildi. Örnek: RJG.0B.304.CLA = 0B kabuk, 4 pin, erkek-dişi kontak."
     },
     {
       "id": "lemo-s-plug-ffa",
@@ -1108,7 +1324,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://media.digikey.com/PDF/Data%20Sheets/Lemo%20PDFs/S&B_Series_Catalog.pdf",
-      "note": "S serisi kabuk boyutları 00, 0S, 1S, 2C, 2S, 3S, 4S, 5S, 6S. Eşleşen sabit priz ERA/ERN modelleridir. S serisi B'den farklı olarak mekanik kamasızdır. Kavite listesi kabuk boyutuna bağlı olduğundan null bırakıldı."
+      "note": "S serisi kabuk boyutları 00, 0S, 1S, 2C, 2S, 3S, 4S, 5S, 6S. Eşleşen sabit priz ERA/ERN modelleridir. S serisi B'den farklı olarak mekanik kamasızdır. Pin listesi kabuk boyutuna bağlı olduğundan null bırakıldı."
     },
 
     /* ===== circular-mil — 85 kayıt ===== */
@@ -1143,7 +1359,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "38999",
       "shell": {"present":true,"style":"square-flange","material":"aluminum","finish":null,"keying":"N/A/B/C/D","groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
@@ -1164,7 +1380,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "38999",
       "shell": {"present":true,"style":"jam-nut","material":"aluminum","finish":null,"keying":"N/A/B/C/D","groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
@@ -1185,7 +1401,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"square-flange","material":"aluminum","finish":"black anodized","keying":"N/6/7/8/9/Y","groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
       "defaultBoot": "none",
@@ -1205,7 +1421,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"jam-nut","material":"aluminum","finish":"black anodized","keying":"N/6/7/8/9/Y","groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
       "defaultBoot": "none",
@@ -1245,15 +1461,25 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "pin",
-      "mountType": "panel",
-      "shell": {"present":true,"style":"rack-and-panel","material":null,"finish":"surtec","keying":"polarizing eye 00-M6","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": true,
+        "style": "rack-and-panel",
+        "material": null,
+        "finish": "surtec",
+        "keying": "polarizing eye 00-M6",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://jowo.ag/wp-content/uploads/2021/03/ARINC-600-Series.pdf",
-      "note": "10 adımlı sipariş kodu: SB6 + sızdırmazlık/kaplama (5 sızdırmaz surtec, 4 sızdırmaz değil) + kabuk ölçüsü (1/2/3) + kabuk tipi (M = rack fişi, F = ekipman prizi) + kontak tutma/çıkarma + montaj stili + C ve F kavitesi insert kodu (2 hane) + kontak tipi (rack fişi daima P = erkek #22) + A,B,D,E kavitelerinin insert kodu (2 hane) + kutuplama kodu + ambalaj kodu. Kabuk 1 max 125, kabuk 2 max 400, kabuk 3 max 800 kontak. Dikdörtgen rack&panel gövdedir; ideal sembol 'rect-housing' seçildi, faceLayout için 'grid' kullanıldı. Insert kod tablosu (sayfa 23) olmadan tam parça numarası üretilemez."
+      "note": "10 adımlı sipariş kodu: SB6 + sızdırmazlık/kaplama (5 sızdırmaz surtec, 4 sızdırmaz değil) + kabuk ölçüsü (1/2/3) + kabuk tipi (M = rack fişi, F = ekipman prizi) + kontak tutma/çıkarma + montaj stili + C ve F pinsi insert kodu (2 hane) + kontak tipi (rack fişi daima P = erkek #22) + A,B,D,E pinlerinin insert kodu (2 hane) + kutuplama kodu + ambalaj kodu. Kabuk 1 max 125, kabuk 2 max 400, kabuk 3 max 800 kontak. Dikdörtgen rack&panel gövdedir; ideal sembol 'rect-housing' seçildi, faceLayout için 'grid' kullanıldı. Insert kod tablosu (sayfa 23) olmadan tam parça numarası üretilemez. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "arinc600-equip-recep",
@@ -1265,15 +1491,25 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":true,"style":"rack-and-panel","material":null,"finish":"surtec","keying":"polarizing eye 00-M6","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": true,
+        "style": "rack-and-panel",
+        "material": null,
+        "finish": "surtec",
+        "keying": "polarizing eye 00-M6",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://jowo.ag/wp-content/uploads/2021/03/ARINC-600-Series.pdf",
-      "note": "Kabuk tipi hanesi F = ekipman prizi; sinyal kontakları daima S (dişi #22). Kontak çıkarma sınıfları: ön çıkışlı (front release), arka çıkışlı (rear release) ve karma (G, J, K, Y kodları) — PC-tail ve wire-wrap sonlandırmalar yalnız prizde mevcuttur. Montaj: 05 standart (kabuk 2 ve 3), 13 = float montaj 6-32 gözlü (4 adet). Insert kod tablosu olmadan tam parça numarası üretilemez."
+      "note": "Kabuk tipi hanesi F = ekipman prizi; sinyal kontakları daima S (dişi #22). Kontak çıkarma sınıfları: ön çıkışlı (front release), arka çıkışlı (rear release) ve karma (G, J, K, Y kodları) — PC-tail ve wire-wrap sonlandırmalar yalnız prizde mevcuttur. Montaj: 05 standart (kabuk 2 ve 3), 13 = float montaj 6-32 gözlü (4 adet). Insert kod tablosu olmadan tam parça numarası üretilemez. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "vg95234-panel-recep",
@@ -1285,7 +1521,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"square-flange","material":"aluminum","finish":null,"keying":"N/W/X/Y/Z","groundable":true},
       "numbering": {"scheme":"alphaMil","order":"ring-cw"},
       "defaultBoot": "none",
@@ -1293,7 +1529,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.glenair.com/catalogs/vg95234.pdf",
-      "note": "MIL-DTL-5015 kabuk/insert ölçülerine dayanan Alman VG standardı; farkı 3 noktalı TERS BAYONET kilittir, MIL-DTL-5015 dişli kilitle takılmaz. Sipariş: VG95234 + stil (A ön panel kare flanş, B1/B2 arka panel, C1/C2 bulkhead feed-thru, D düz fiş, E 90° fiş, F hat üstü priz, J1/J2 duvar prizi, M EMI/RFI backshell'li fiş) + kabuk-insert düzeni + kontak cinsiyeti (P/S) + kontak opsiyonu (1 standart AWG, metrik için boş) + alternatif insert dönüşü (N/W/X/Y/Z) + modifikasyon (1 = kontaksız) + malzeme/kaplama (B marin bronz, J kalay-çinko). insertFamily yazılmadı: MIL-DTL-5015 kavite tablosu 38999/dsub tablolarından farklıdır."
+      "note": "MIL-DTL-5015 kabuk/insert ölçülerine dayanan Alman VG standardı; farkı 3 noktalı TERS BAYONET kilittir, MIL-DTL-5015 dişli kilitle takılmaz. Sipariş: VG95234 + stil (A ön panel kare flanş, B1/B2 arka panel, C1/C2 bulkhead feed-thru, D düz fiş, E 90° fiş, F hat üstü priz, J1/J2 duvar prizi, M EMI/RFI backshell'li fiş) + kabuk-insert düzeni + kontak cinsiyeti (P/S) + kontak opsiyonu (1 standart AWG, metrik için boş) + alternatif insert dönüşü (N/W/X/Y/Z) + modifikasyon (1 = kontaksız) + malzeme/kaplama (B marin bronz, J kalay-çinko). insertFamily yazılmadı: MIL-DTL-5015 pin tablosu 38999/dsub tablolarından farklıdır."
     },
     {
       "id": "vg95234-plug",
@@ -1325,7 +1561,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"square-flange","material":"aluminum","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"alphaMil","order":"ring-cw"},
       "defaultBoot": "none",
@@ -1387,7 +1623,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "38999",
       "shell": {"present":true,"style":"square-flange","material":"aluminum","finish":null,"keying":"N/A/B/C/D","groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
@@ -1408,7 +1644,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "38999",
       "shell": {"present":true,"style":"dummy","material":"aluminum","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
@@ -1437,7 +1673,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://datasheet.octopart.com/8533-0ES14-04PV600L-Souriau-datasheet-11899577.pdf",
-      "note": "EN2997 türevi 230 V yüksek gerilim varyantı. Sipariş: 8533 + kabuk tipi (0 kare flanşlı priz, 3 RFI ekran halkalı fiş, 7 jam-nut priz) + sınıf ES (260 °C paslanmaz çelik, 360° dişli) + kabuk ölçüsü 12/14/20 + kontak düzeni + kontak tipi (P/S) + yönlendirme T veya V + spesifikasyon (600 kontaklı, 600L kontaksız). DİKKAT: T ve V kilitleme SADECE 230 V nitelikli karşı konektörle eşleşir, standart konektöre takılmaz. insertFamily yazılmadı — EN2997 kendi kavite tablosunu kullanır. Standart (230 V olmayan) EN2997 853 serisi kodlaması bu kaynakta yoktur."
+      "note": "EN2997 türevi 230 V yüksek gerilim varyantı. Sipariş: 8533 + kabuk tipi (0 kare flanşlı priz, 3 RFI ekran halkalı fiş, 7 jam-nut priz) + sınıf ES (260 °C paslanmaz çelik, 360° dişli) + kabuk ölçüsü 12/14/20 + kontak düzeni + kontak tipi (P/S) + yönlendirme T veya V + spesifikasyon (600 kontaklı, 600L kontaksız). DİKKAT: T ve V kilitleme SADECE 230 V nitelikli karşı konektörle eşleşir, standart konektöre takılmaz. insertFamily yazılmadı — EN2997 kendi pin tablosunu kullanır. Standart (230 V olmayan) EN2997 853 serisi kodlaması bu kaynakta yoktur."
     },
     {
       "id": "souriau-8533-en2997-flange-recep",
@@ -1449,7 +1685,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"square-flange","material":"stainless-steel","finish":null,"keying":"T/V","groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
       "defaultBoot": "none",
@@ -1489,15 +1725,25 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "pin",
-      "mountType": "panel",
-      "shell": {"present":true,"style":"rack-and-panel","material":"aluminum","finish":"cadmium","keying":"polarizing post 00-99","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": true,
+        "style": "rack-and-panel",
+        "material": "aluminum",
+        "finish": "cadmium",
+        "keying": "polarizing post 00-99",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://datasheet.octopart.com/DPXB-13-34P-0101-ITT---Cannon-datasheet-180395355.pdf",
-      "note": "MIL-DTL-81659 / ARINC 404 blind-mate rack&panel konektörü. Sipariş: DPX + kabuk stili (A tek kabuk, B ARINC-B kutuplu kabuk) + RoHS (R) + sınıf (kod yok = lehimli, MA = LITTLE CAESAR arkadan çıkışlı krimp, ME = çevre korumalı krimp, MB wire separator, MK montaj yayı) + kontak düzeni (2-106) + kabuk tipi (33 = fiş, 34 = priz) + kontak tipi (P/S) + modifikasyon + kutuplama pozisyonu. Çok gangli versiyonlar DPX2/DPX3/DPX4 ön ekiyle kodlanır (DPX2 57P-57P-33B-0001 gibi). Keystone kesitli kabuk; ideal sembol 'rect-housing'. Çalışma sıcaklığı -54.2/+125 °C, 500 eşleşme çevrimi."
+      "note": "MIL-DTL-81659 / ARINC 404 blind-mate rack&panel konektörü. Sipariş: DPX + kabuk stili (A tek kabuk, B ARINC-B kutuplu kabuk) + RoHS (R) + sınıf (kod yok = lehimli, MA = LITTLE CAESAR arkadan çıkışlı krimp, ME = çevre korumalı krimp, MB wire separator, MK montaj yayı) + kontak düzeni (2-106) + kabuk tipi (33 = fiş, 34 = priz) + kontak tipi (P/S) + modifikasyon + kutuplama pozisyonu. Çok gangli versiyonlar DPX2/DPX3/DPX4 ön ekiyle kodlanır (DPX2 57P-57P-33B-0001 gibi). Keystone kesitli kabuk; ideal sembol 'rect-housing'. Çalışma sıcaklığı -54.2/+125 °C, 500 eşleşme çevrimi. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "dpx-arinc404-recep",
@@ -1509,15 +1755,25 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":true,"style":"rack-and-panel","material":"aluminum","finish":"cadmium","keying":"polarizing post 00-99","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": true,
+        "style": "rack-and-panel",
+        "material": "aluminum",
+        "finish": "cadmium",
+        "keying": "polarizing post 00-99",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://datasheet.octopart.com/DPXB-13-34P-0101-ITT---Cannon-datasheet-180395355.pdf",
-      "note": "Kabuk tipi 34 = priz. Doğrulanmış örnek parça: DPXB-13-34P-0101 (ARINC-B kabuk, 13 düzeni, priz, pin kontak, mod 01, kutuplama 01). DİKKAT: kabuk tipi (33/34) ile kontak cinsiyeti (P/S) BAĞIMSIZ kodlanır — priz pin kontaklı da sipariş edilebilir; kablaj öncesi teyit edilmelidir. DPXA tek kabukta max 106, DPX2 212, DPX3 318, DPX4 424 kontak. Krimp kontaklar M22501 aleti ile sıkılır."
+      "note": "Kabuk tipi 34 = priz. Doğrulanmış örnek parça: DPXB-13-34P-0101 (ARINC-B kabuk, 13 düzeni, priz, pin kontak, mod 01, kutuplama 01). DİKKAT: kabuk tipi (33/34) ile kontak cinsiyeti (P/S) BAĞIMSIZ kodlanır — priz pin kontaklı da sipariş edilebilir; kablaj öncesi teyit edilmelidir. DPXA tek kabukta max 106, DPX2 212, DPX3 318, DPX4 424 kontak. Krimp kontaklar M22501 aleti ile sıkılır. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "ittcannon-kjl-wall-recep",
@@ -1529,7 +1785,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "38999",
       "shell": {"present":true,"style":"square-flange","material":"aluminum","finish":"electroless nickel","keying":"N/A/B/C/D","groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
@@ -1570,7 +1826,7 @@
       "symbol": "circular-receptacle",
       "faceLayout": "circular",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"jam-nut","material":"aluminum","finish":null,"keying":"A/B/C/D/N","groundable":true},
       "numbering": {"scheme":"numeric","order":"ring-cw"},
       "defaultBoot": "none",
@@ -1620,7 +1876,7 @@
       "commonPinCounts": [2,3,4,5,6,7,8,10,11,12,13,15,16,18,19,21,22,23,24,26,29,32,37,39,41,43,53,55,61,66,79,100,128],
       "ehsimStockNo": null,
       "source": "https://nepp.nasa.gov/npsl/connectors/m38999/38999_s1.htm",
-      "note": "Dört delikli flanş, panelin önünden montaj. Bayonet kilit. partPattern sırası: sınıf harfi, kabuk boyutu, düzen kodu, kontak stili (P/S). commonPinCounts MIL-STD-1560 düzenlerinin kavite sayılarıdır (TE ACT kataloğu düzen tablosundan alındı). Kaplama ve keying üretici veri sayfasından doğrulanmalıdır."
+      "note": "Dört delikli flanş, panelin önünden montaj. Bayonet kilit. partPattern sırası: sınıf harfi, kabuk boyutu, düzen kodu, kontak stili (P/S). commonPinCounts MIL-STD-1560 düzenlerinin pin sayılarıdır (TE ACT kataloğu düzen tablosundan alındı). Kaplama ve keying üretici veri sayfasından doğrulanmalıdır."
     },
     {
       "id": "ms27467-plug",
@@ -2124,7 +2380,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/product-highlight/a/amphenol-aerospace-operations/ljt-series-connectors",
-      "note": "Amphenol'ün 38999 Seri I ticari karşılığı; ITT Cannon, Deutsch, Souriau ve Matrix Seri I ürünleriyle eşleşir. Üç noktalı bayonet, beş anahtar/kanal. Kabuk boyutları 9 adet. Kavite sayıları 6-128 aralığındadır ancak kabuk boyutu başına liste doğrulanamadı."
+      "note": "Amphenol'ün 38999 Seri I ticari karşılığı; ITT Cannon, Deutsch, Souriau ve Matrix Seri I ürünleriyle eşleşir. Üç noktalı bayonet, beş anahtar/kanal. Kabuk boyutları 9 adet. Pin sayıları 6-128 aralığındadır ancak kabuk boyutu başına liste doğrulanamadı."
     },
     {
       "id": "amphenol-jt-plug",
@@ -2145,7 +2401,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://forum.digikey.com/t/mil-dtl-38999-series-ii-jt-part-numbering-contacts-accs/511",
-      "note": "Kabuk boyutları 8, 10, 12, 14, 16, 18, 20, 22, 24. Örnek tam numara biçimi JT06R-12-98S-LC (LC = kontaksız). Kavite sayıları düzen koduna bağlıdır, kabuk başına liste doğrulanamadı."
+      "note": "Kabuk boyutları 8, 10, 12, 14, 16, 18, 20, 22, 24. Örnek tam numara biçimi JT06R-12-98S-LC (LC = kontaksız). Pin sayıları düzen koduna bağlıdır, kabuk başına liste doğrulanamadı."
     },
     {
       "id": "souriau-8d-plug",
@@ -2186,7 +2442,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.glenair.com/mighty-mouse/series-805-triple-start/",
-      "note": "805-001 / 805-002: kıvırmalı kontaklı çevresel fiş. Üçlü başlangıçlı ACME diş + titreşime karşı tırnak mekanizması. Kontak boyutları #23 (5 A), #20HD (7,5 A), #16 (13 A), #12 (23 A). 50'den fazla insert düzeni; kavite listesi kabuk başına doğrulanamadı."
+      "note": "805-001 / 805-002: kıvırmalı kontaklı çevresel fiş. Üçlü başlangıçlı ACME diş + titreşime karşı tırnak mekanizması. Kontak boyutları #23 (5 A), #20HD (7,5 A), #16 (13 A), #12 (23 A). 50'den fazla insert düzeni; pin listesi kabuk başına doğrulanamadı."
     },
     {
       "id": "glenair-mm-805-recep",
@@ -2226,7 +2482,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.glenair.com/mightymouse/series-80/d.htm",
-      "note": "Çeyrek tur bayonet kilitli mikro-minyatür dairesel. Serisi 80 ailesi toplam 67 insert düzeni, 1-130 kavite sunar; bu seriye ait tam numara deseni doğrulanamadı."
+      "note": "Çeyrek tur bayonet kilitli mikro-minyatür dairesel. Serisi 80 ailesi toplam 67 insert düzeni, 1-130 pin sunar; bu seriye ait tam numara deseni doğrulanamadı."
     },
     {
       "id": "glenair-mm-804-pushpull",
@@ -2266,7 +2522,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.milnec.com/mil-5015-connectors/ms3100-datasheet.pdf",
-      "note": "Entegre sızdırmaz backshell ve kablo kelepçeli duvar prizi. Numara sırası: malzeme/kaplama harfi, kabuk boyutu ve insert düzeni (ör. 16S-1), kontak stili (P/S), insert dönüşü (N/W/X/Y/Z). Kabuk boyutları 10SL, 12S, 14S, 16S, 16, 18, 20, 22, 24 ve üzeri. MS3106/MS3108 ile eşleşir. Kavite sayıları MIL-STD-1651 tablosuna dayanır; doğrulanmış liste elde edilemediği için null bırakıldı."
+      "note": "Entegre sızdırmaz backshell ve kablo kelepçeli duvar prizi. Numara sırası: malzeme/kaplama harfi, kabuk boyutu ve insert düzeni (ör. 16S-1), kontak stili (P/S), insert dönüşü (N/W/X/Y/Z). Kabuk boyutları 10SL, 12S, 14S, 16S, 16, 18, 20, 22, 24 ve üzeri. MS3106/MS3108 ile eşleşir. Pin sayıları MIL-STD-1651 tablosuna dayanır; doğrulanmış liste elde edilemediği için null bırakıldı."
     },
     {
       "id": "ms3101-inline-recep",
@@ -2346,7 +2602,7 @@
       "commonPinCounts": [2,3,4,5,6,8,10,11,12,14,15,16,18,19,21,23,24,26,27,30,31,32,34,39,41,55,61],
       "ehsimStockNo": null,
       "source": "https://www.apollo-aerospace.com/mil-dtl-26482-connectors/",
-      "note": "Lehim kaplı (solder cup) Seri 1. Kabuk boyutları 08-24. Numara sırası: servis sınıfı (A/E/F/P), kabuk boyutu, insert düzeni, kontak stili (P/S), alternatif insert konumu (W/X/Y/Z). Kavite sayıları MIL-STD-1669 düzen kodunun ikinci sayısıdır (-33, -98 gibi özel kodlar hariç)."
+      "note": "Lehim kaplı (solder cup) Seri 1. Kabuk boyutları 08-24. Numara sırası: servis sınıfı (A/E/F/P), kabuk boyutu, insert düzeni, kontak stili (P/S), alternatif insert konumu (W/X/Y/Z). Pin sayıları MIL-STD-1669 düzen kodunun ikinci sayısıdır (-33, -98 gibi özel kodlar hariç)."
     },
     {
       "id": "ms3111-inline-recep",
@@ -2566,7 +2822,7 @@
       "commonPinCounts": [2,3,4,5,6,7,8,12,14,15,16,19,24,25,28,31,32,39,41,43,55,57,61],
       "ehsimStockNo": null,
       "source": "https://www.milnec.com/m83723-series-3/m83723-connector-catalog.pdf",
-      "note": "Kabuk boyutları 08, 10, 12, 14, 16, 18, 20, 22, 24. Numara sırası: kaplama harfi (W/R/A/G), kabuk boyutu, insert düzeni, insert dönüşü. Örnek: M83723/72R14047. Kavite sayıları katalogtaki insert düzeni tablosundan alınmıştır."
+      "note": "Kabuk boyutları 08, 10, 12, 14, 16, 18, 20, 22, 24. Numara sırası: kaplama harfi (W/R/A/G), kabuk boyutu, insert düzeni, insert dönüşü. Örnek: M83723/72R14047. Pin sayıları katalogtaki insert düzeni tablosundan alınmıştır."
     },
     {
       "id": "m83723-71-wall-recep",
@@ -2766,7 +3022,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.milnec.com/mil-dtl-22992-class-l/",
-      "note": "Ağır hizmet güç konektörü, IP67, 40-200 A. Güç kaynağı tarafına takılır ve güvenlik gereği YALNIZ yuva (socket) kontakla üretilir. MILNEC stil kodu LM00. Kavite sayıları doğrulanamadı."
+      "note": "Ağır hizmet güç konektörü, IP67, 40-200 A. Güç kaynağı tarafına takılır ve güvenlik gereği YALNIZ yuva (socket) kontakla üretilir. MILNEC stil kodu LM00. Pin sayıları doğrulanamadı."
     },
     {
       "id": "ms90556-plug",
@@ -2818,7 +3074,7 @@
       "symbol": "circular-plug",
       "faceLayout": "circular",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"MIL-DTL-22992 Sınıf L","material":"Alüminyum","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"alphaMil","order":"ring-cw"},
       "defaultBoot": "none",
@@ -2846,7 +3102,7 @@
       "commonPinCounts": [7,12,13,19,23,37],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/product-highlight/a/amphenol-aerospace-operations/2m-micro-circular-connectors",
-      "note": "2M801'in halefi; üçlü başlangıçlı diş ve EMI bandı ile. MIL-DTL-38999'a göre ~%70 daha hafif, ~%50 daha küçük. Tam numara deseni doğrulanamadı — sipariş öncesi Amphenol kataloğundan alınmalıdır. commonPinCounts DigiKey ürün listesinde görülen kavite sayılarıdır, tam liste değildir."
+      "note": "2M801'in halefi; üçlü başlangıçlı diş ve EMI bandı ile. MIL-DTL-38999'a göre ~%70 daha hafif, ~%50 daha küçük. Tam numara deseni doğrulanamadı — sipariş öncesi Amphenol kataloğundan alınmalıdır. commonPinCounts DigiKey ürün listesinde görülen pin sayılarıdır, tam liste değildir."
     },
 
     /* ===== data — 40 kayıt ===== */
@@ -2862,14 +3118,24 @@
       "gender": "herm",
       "mountType": "plug",
       "insertFamily": null,
-      "shell": {"present":true,"style":null,"material":"aluminyum alaşım","finish":null,"keying":"polarizasyon postu/anahtarı (pozisyon 01...)","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "shell": {
+        "present": true,
+        "style": null,
+        "material": "aluminyum alaşım",
+        "finish": null,
+        "keying": "polarizasyon postu/anahtarı (pozisyon 01...)",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://datasheet.octopart.com/AC-771616-303-Amphenol-datasheet-182278408.pdf",
-      "note": "DİKKAT — CİNSİYET DOĞRULANMADI: bu seride pim/yuva seçimi kontak veya insert seçeneğiyle belirlenir ve kaynak sayfada tek bir varsayılan verilmemiştir. gender alanına yer tutucu olarak 'herm' yazıldı; konektör projeye eklenirken pin veya socket olarak DÜZELTİLMELİDİR. Aviyonik raf/kutu arayüzü. Sipariş anahtarı: 1) RoHS 'E' 2) seri 'A' 3) sınıf (D=non-env, E=env, F, C, S, Y, J) 4) kabuk boyu 1/2/3 (maks. kontak kapasitesi sırasıyla 160/400/800) 5) insert layout numarası 6) kabuk tipi '3'=fiş (raf tarafı) 7) montaj modifiyesi 8) polarizasyon pozisyonu 9) kontak modifiyesi (OO=arka çıkarmalı krimp kontaklar dahil, FO=kontaksız). Takma kuvveti kabuk 1'de 120 N, 2'de 267 N, 3'te 467 N. Kontak boyları 22/20/16/12/8/5/1 + koaks/quadraks/fiber. gender kontak modifiyesine göre değişir; sipariş öncesi insert layout'tan doğrulanmalı. faceLayout ideal olarak 'modular-bay' olurdu, uygulamada tanımlı değil; 'grid' seçildi."
+      "note": "DİKKAT — CİNSİYET DOĞRULANMADI: bu seride pim/yuva seçimi kontak veya insert seçeneğiyle belirlenir ve kaynak sayfada tek bir varsayılan verilmemiştir. gender alanına yer tutucu olarak 'herm' yazıldı; konektör projeye eklenirken pin veya socket olarak DÜZELTİLMELİDİR. Aviyonik raf/kutu arayüzü. Sipariş anahtarı: 1) RoHS 'E' 2) seri 'A' 3) sınıf (D=non-env, E=env, F, C, S, Y, J) 4) kabuk boyu 1/2/3 (maks. kontak kapasitesi sırasıyla 160/400/800) 5) insert layout numarası 6) kabuk tipi '3'=fiş (raf tarafı) 7) montaj modifiyesi 8) polarizasyon pozisyonu 9) kontak modifiyesi (OO=arka çıkarmalı krimp kontaklar dahil, FO=kontaksız). Takma kuvveti kabuk 1'de 120 N, 2'de 267 N, 3'te 467 N. Kontak boyları 22/20/16/12/8/5/1 + koaks/quadraks/fiber. gender kontak modifiyesine göre değişir; sipariş öncesi insert layout'tan doğrulanmalı. faceLayout ideal olarak 'modular-bay' olurdu, uygulamada tanımlı değil; 'grid' seçildi. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "arinc600-recep-box",
@@ -2883,14 +3149,24 @@
       "gender": "herm",
       "mountType": "receptacle",
       "insertFamily": null,
-      "shell": {"present":true,"style":null,"material":"aluminyum alaşım","finish":null,"keying":"polarizasyon postu/anahtarı","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "shell": {
+        "present": true,
+        "style": null,
+        "material": "aluminyum alaşım",
+        "finish": null,
+        "keying": "polarizasyon postu/anahtarı",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://datasheet.octopart.com/AC-771616-303-Amphenol-datasheet-182278408.pdf",
-      "note": "DİKKAT — CİNSİYET DOĞRULANMADI: bu seride pim/yuva seçimi kontak veya insert seçeneğiyle belirlenir ve kaynak sayfada tek bir varsayılan verilmemiştir. gender alanına yer tutucu olarak 'herm' yazıldı; konektör projeye eklenirken pin veya socket olarak DÜZELTİLMELİDİR. Fiş ile aynı sipariş anahtarı; 6. hane '4' = priz (kutu/LRU tarafı). Yeni nesil board-mount prizler için ayrı bir sipariş anahtarı var (kabuk tipi 4 = priz, 5 = entegre stand-off'lu priz). Kabuk 1 dar (11.1 mm) insert kullanır, kabuk 2 ve 3 standart 26.34 mm insert alır. gender doğrulanmalı."
+      "note": "DİKKAT — CİNSİYET DOĞRULANMADI: bu seride pim/yuva seçimi kontak veya insert seçeneğiyle belirlenir ve kaynak sayfada tek bir varsayılan verilmemiştir. gender alanına yer tutucu olarak 'herm' yazıldı; konektör projeye eklenirken pin veya socket olarak DÜZELTİLMELİDİR. Fiş ile aynı sipariş anahtarı; 6. hane '4' = priz (kutu/LRU tarafı). Yeni nesil board-mount prizler için ayrı bir sipariş anahtarı var (kabuk tipi 4 = priz, 5 = entegre stand-off'lu priz). Kabuk 1 dar (11.1 mm) insert kullanır, kabuk 2 ve 3 standart 26.34 mm insert alır. gender doğrulanmalı. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "arinc404-ar-plug",
@@ -2904,14 +3180,24 @@
       "gender": "herm",
       "mountType": "plug",
       "insertFamily": null,
-      "shell": {"present":true,"style":null,"material":"aluminyum alaşım","finish":null,"keying":"polarizasyon postu (tek/çift/üçlü göz)","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "shell": {
+        "present": true,
+        "style": null,
+        "material": "aluminyum alaşım",
+        "finish": null,
+        "keying": "polarizasyon postu (tek/çift/üçlü göz)",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://aeroproducts.amphenolcanada.com/viewitems/all-categories/arinc-404-rack-and-panel-connectors",
-      "note": "DİKKAT — CİNSİYET DOĞRULANMADI: bu seride pim/yuva seçimi kontak veya insert seçeneğiyle belirlenir ve kaynak sayfada tek bir varsayılan verilmemiştir. gender alanına yer tutucu olarak 'herm' yazıldı; konektör projeye eklenirken pin veya socket olarak DÜZELTİLMELİDİR. ARINC 600'ün selefi. AR öneki + kabuk stili harfleri + tire numarası + konfigürasyon kodu; gerçek örnekler: ARAA-041-3AA00202, AR3B-094-3DA56205, ARBE-902-3ND01203, AR2B-089-3NT34204. Beş kabuk stili, dört inserte kadar; tek göz (polarizesiz/polarize), çift göz ve üçlü göz. Kontak boyları 12/16/20/22, koaks 5 ve 9. Çevresel (tel sızdırmazlık grometi + arayüz contası) ve çevresel-olmayan sürüm var. Fiş raf tarafına, priz kutu tarafına monte edilir; priz için aynı desen farklı kabuk stili harfiyle kullanılır. Kod hanelerinin anlamı katalogda tam çözülemedi — sipariş öncesi Amphenol Canada konfigüratöründen doğrulanmalı."
+      "note": "DİKKAT — CİNSİYET DOĞRULANMADI: bu seride pim/yuva seçimi kontak veya insert seçeneğiyle belirlenir ve kaynak sayfada tek bir varsayılan verilmemiştir. gender alanına yer tutucu olarak 'herm' yazıldı; konektör projeye eklenirken pin veya socket olarak DÜZELTİLMELİDİR. ARINC 600'ün selefi. AR öneki + kabuk stili harfleri + tire numarası + konfigürasyon kodu; gerçek örnekler: ARAA-041-3AA00202, AR3B-094-3DA56205, ARBE-902-3ND01203, AR2B-089-3NT34204. Beş kabuk stili, dört inserte kadar; tek göz (polarizesiz/polarize), çift göz ve üçlü göz. Kontak boyları 12/16/20/22, koaks 5 ve 9. Çevresel (tel sızdırmazlık grometi + arayüz contası) ve çevresel-olmayan sürüm var. Fiş raf tarafına, priz kutu tarafına monte edilir; priz için aynı desen farklı kabuk stili harfiyle kullanılır. Kod hanelerinin anlamı katalogda tam çözülemedi — sipariş öncesi Amphenol Canada konfigüratöründen doğrulanmalı. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "d38999-quadrax-100ohm-plug",
@@ -2995,7 +3281,7 @@
       "commonPinCounts": [2],
       "ehsimStockNo": null,
       "source": "https://www.farnell.com/datasheets/3767629.pdf",
-      "note": "DİKKAT — CİNSİYET DOĞRULANMADI: bu seride pim/yuva seçimi kontak veya insert seçeneğiyle belirlenir ve kaynak sayfada tek bir varsayılan verilmemiştir. gender alanına yer tutucu olarak 'herm' yazıldı; konektör projeye eklenirken pin veya socket olarak DÜZELTİLMELİDİR. Bir quadraks kontak = iki twinaks kontak; diferansiyel twinaks tek bir kontrollü empedans çifti taşır ve boy 8 kavitede quadraks ile aynı yerlere takılır. Amphenol kataloğunda 90° ve düz diferansiyel twinaks geçiş adaptörleri (ör. 21-33832-91) ve insert düzeni tabloları var. Kontak sipariş numaraları Amphenol sisteminde sıfır eklenerek yazılır (21-33384-21 → 21-033384-021). Tam parça numarası kablo tipine göre değişir; kablo referansı olmadan sipariş edilmemeli. gender ve tam desen doğrulanmalı."
+      "note": "DİKKAT — CİNSİYET DOĞRULANMADI: bu seride pim/yuva seçimi kontak veya insert seçeneğiyle belirlenir ve kaynak sayfada tek bir varsayılan verilmemiştir. gender alanına yer tutucu olarak 'herm' yazıldı; konektör projeye eklenirken pin veya socket olarak DÜZELTİLMELİDİR. Bir quadraks kontak = iki twinaks kontak; diferansiyel twinaks tek bir kontrollü empedans çifti taşır ve boy 8 pinde quadraks ile aynı yerlere takılır. Amphenol kataloğunda 90° ve düz diferansiyel twinaks geçiş adaptörleri (ör. 21-33832-91) ve insert düzeni tabloları var. Kontak sipariş numaraları Amphenol sisteminde sıfır eklenerek yazılır (21-33384-21 → 21-033384-021). Tam parça numarası kablo tipine göre değişir; kablo referansı olmadan sipariş edilmemeli. gender ve tam desen doğrulanmalı."
     },
     {
       "id": "d38999-concentric-twinax-size8",
@@ -3028,7 +3314,7 @@
       "symbol": "rj45",
       "faceLayout": "rj",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": null,
       "shell": {"present":true,"style":"bayonet kilitli silindirik kovan","material":"polyester / ABS nikel kaplı plastik","finish":null,"keying":"1/6 tur çift bayonet","groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3070,7 +3356,7 @@
       "symbol": "rj45",
       "faceLayout": "rj",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": null,
       "shell": {"present":true,"style":"PushPull bulkhead gövde","material":"plastik, siyah (UL94 V0)","finish":null,"keying":"PushPull IEC 61076-3-117 variant 14","groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3091,7 +3377,7 @@
       "symbol": "rj45",
       "faceLayout": "rj",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": null,
       "shell": {"present":true,"style":"PushPull bulkhead gövde (dikdörtgen veya dairesel panel kesiti)","material":"çinko döküm, nikel kaplı","finish":"nikel","keying":"PushPull IEC 61076-3-117 variant 14","groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3133,7 +3419,7 @@
       "symbol": "rj45",
       "faceLayout": "rj",
       "gender": "herm",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": null,
       "shell": {"present":true,"style":"T1 Industrial mating face","material":null,"finish":null,"keying":"IEC 63171-6 simetrik arayüz","groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3196,16 +3482,28 @@
       "symbol": "usb-c",
       "faceLayout": "usbc",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": null,
-      "shell": {"present":true,"style":"USB-C metal kovan","material":"SUS304 paslanmaz çelik","finish":null,"keying":"USB-C (ters takılabilir)","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "shell": {
+        "present": true,
+        "style": "USB-C metal kovan",
+        "material": "SUS304 paslanmaz çelik",
+        "finish": null,
+        "keying": "USB-C (ters takılabilir)",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [24],
+      "commonPinCounts": [
+        24
+      ],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/products/detail/gct/USB4115-03-C/13557449",
-      "note": "Doğrulanmış örnek: GCT USB4115-03-C — 24 kontaklı dikey USB-C prizi, USB 3.2 Gen 2 (eski adıyla USB 3.1 Gen 2, 10 Gbit/s), 5 A / 48 V DC, altın kaplı kontak, 20.000 eşleşme, UL94 V-0, SMT + through-hole karma, board guide ve lehim tutma tırnaklı. USB41xx serisinin diğer sonekleri farklı montaj yönü (dikey/yatay/right-angle) verir; sipariş öncesi tam sonek doğrulanmalı. mountType için ideal 'pcb' olurdu, uygulamada tanımlı değil; 'panel' seçildi."
+      "note": "Doğrulanmış örnek: GCT USB4115-03-C — 24 kontaklı dikey USB-C prizi, USB 3.2 Gen 2 (eski adıyla USB 3.1 Gen 2, 10 Gbit/s), 5 A / 48 V DC, altın kaplı kontak, 20.000 eşleşme, UL94 V-0, SMT + through-hole karma, board guide ve lehim tutma tırnaklı. USB41xx serisinin diğer sonekleri farklı montaj yönü (dikey/yatay/right-angle) verir; sipariş öncesi tam sonek doğrulanmalı. mountType için ideal 'pcb' olurdu, uygulamada tanımlı değil; 'panel' seçildi. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "usb-micro-b-30-recep-10p",
@@ -3217,7 +3515,7 @@
       "symbol": "usb-micro",
       "faceLayout": "usb",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": null,
       "shell": {"present":true,"style":"USB micro-B SuperSpeed metal kovan","material":null,"finish":null,"keying":"micro-B 3.0 (5+5 çift gözlü ağız)","groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3343,7 +3641,7 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": null,
       "shell": {"present":true,"style":null,"material":null,"finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3446,7 +3744,7 @@
       "symbol": "rj45",
       "faceLayout": "rj",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"MIL-DTL-26482 türevi, kabuk 18","material":"Alüminyum","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -3475,7 +3773,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.airelectro.com/downloads/8d-series.pdf",
-      "note": "#8 kavitelere quadraks (Ethernet), konsantrik twinaks (= triaks), koaksiyel, güç veya ELIO fiber optik kontak takılabilir; sinyal kaviteleriyle karıştırılabilir. ARINC 664 / AFDX kablajında kullanılan yerleşim budur. ÖNEMLİ: MIL-DTL-38999 standardı, çok eksenli kontak (koaks, twinaks, quadraks) içeren insert düzenlerinin YANGIN DUVARI (firewall) uygulamalarında kullanılmamasını belirtir. Kavite sayısı seçilen düzene bağlı olduğundan null."
+      "note": "#8 pinlere quadraks (Ethernet), konsantrik twinaks (= triaks), koaksiyel, güç veya ELIO fiber optik kontak takılabilir; sinyal pinleriyle karıştırılabilir. ARINC 664 / AFDX kablajında kullanılan yerleşim budur. ÖNEMLİ: MIL-DTL-38999 standardı, çok eksenli kontak (koaks, twinaks, quadraks) içeren insert düzenlerinin YANGIN DUVARI (firewall) uygulamalarında kullanılmamasını belirtir. Pin sayısı seçilen düzene bağlı olduğundan null."
     },
     {
       "id": "hdmi-type-a",
@@ -3495,7 +3793,7 @@
       "commonPinCounts": [19],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/products/category/usb-dvi-hdmi-connectors/2032",
-      "note": "19 kontaklı standart HDMI. Mini (Tip C) ve mikro (Tip D) sürümleri de aynı kategoride yer alır. Uygulamada HDMI için ayrı sembol/yüz yerleşimi bulunmadığından usb-a/usb kullanıldı; kavite sayısı doğru işlenir ancak yüz çizimi HDMI ağzını birebir göstermez."
+      "note": "19 kontaklı standart HDMI. Mini (Tip C) ve mikro (Tip D) sürümleri de aynı kategoride yer alır. Uygulamada HDMI için ayrı sembol/yüz yerleşimi bulunmadığından usb-a/usb kullanıldı; pin sayısı doğru işlenir ancak yüz çizimi HDMI ağzını birebir göstermez."
     },
     {
       "id": "displayport-connector",
@@ -3535,7 +3833,7 @@
       "commonPinCounts": [24],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/products/category/usb-dvi-hdmi-connectors/2032",
-      "note": "DVI-A, DVI-D ve DVI-I varyantları vardır; kavite sayısı varyanta göre değişir (DVI-D tek bağlantı 18+1, çift bağlantı 24+1). Burada çift bağlantı DVI-D esas alınmıştır. Yüz yerleşimi yaklaşık."
+      "note": "DVI-A, DVI-D ve DVI-I varyantları vardır; pin sayısı varyanta göre değişir (DVI-D tek bağlantı 18+1, çift bağlantı 24+1). Burada çift bağlantı DVI-D esas alınmıştır. Yüz yerleşimi yaklaşık."
     },
     {
       "id": "firewire-1394",
@@ -3575,7 +3873,7 @@
       "commonPinCounts": [9],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/products/category/usb-dvi-hdmi-connectors/2032",
-      "note": "USB 2.0 Tip A'nın 4 kontağına ek 5 yüksek hız kontağı (toplam 9). Mevcut kütüphanedeki usb-a kaydı USB 2.0 (4 kavite) içindir."
+      "note": "USB 2.0 Tip A'nın 4 kontağına ek 5 yüksek hız kontağı (toplam 9). Mevcut kütüphanedeki usb-a kaydı USB 2.0 (4 pin) içindir."
     },
     {
       "id": "dms-59-connector",
@@ -3627,7 +3925,7 @@
       "symbol": "rj45",
       "faceLayout": "rj",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"Ekranlı RJ45 panel gövdesi","material":"Metal","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -3655,7 +3953,7 @@
       "commonPinCounts": [4,5,9],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/product-highlight/a/amphenol-pcd/rjf-series-ruggedized-rj45-ethernet-connectors",
-      "note": "RJF ailesiyle aynı sağlamlaştırma yaklaşımını USB'ye uygulayan ürün grubu. Kavite sayısı USB sürümüne göre değişir (2.0 Tip A: 4, mikro-B: 5, 3.0 Tip A: 9). Üretici sayfası bot korumasıyla açılamadığı için parça deseni verilmedi; sipariş öncesi Amphenol kataloğundan doğrulanmalıdır."
+      "note": "RJF ailesiyle aynı sağlamlaştırma yaklaşımını USB'ye uygulayan ürün grubu. Pin sayısı USB sürümüne göre değişir (2.0 Tip A: 4, mikro-B: 5, 3.0 Tip A: 9). Üretici sayfası bot korumasıyla açılamadığı için parça deseni verilmedi; sipariş öncesi Amphenol kataloğundan doğrulanmalıdır."
     },
     {
       "id": "mini-displayport-rugged",
@@ -3675,7 +3973,7 @@
       "commonPinCounts": [20],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/products/category/usb-dvi-hdmi-connectors/2032",
-      "note": "Zorlu ortam için kabuklanmış Mini DisplayPort. Kavite sayısı DisplayPort standardından (20) alınmıştır; sağlamlaştırılmış sürümün parça numarası üretici kataloğundan doğrulanmalıdır."
+      "note": "Zorlu ortam için kabuklanmış Mini DisplayPort. Pin sayısı DisplayPort standardından (20) alınmıştır; sağlamlaştırılmış sürümün parça numarası üretici kataloğundan doğrulanmalıdır."
     },
 
     /* ===== dsub — 56 kayıt ===== */
@@ -3752,7 +4050,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "microd",
       "shell": {"present":true,"style":null,"material":"aluminum","finish":"electroless nickel","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3773,7 +4071,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "microd",
       "shell": {"present":true,"style":null,"material":"aluminum","finish":"electroless nickel","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3794,7 +4092,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "microd",
       "shell": {"present":true,"style":null,"material":"aluminum","finish":"electroless nickel","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3815,7 +4113,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "microd",
       "shell": {"present":true,"style":null,"material":"aluminum","finish":"electroless nickel","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3836,7 +4134,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "nanod",
       "shell": {"present":true,"style":null,"material":null,"finish":null,"keying":"polarized shell","groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3845,7 +4143,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.glenair.com/nano-miniature-circular-and-rectangular-connectors/m32139/",
-      "note": "UYGULAMA NOTU: Uygulamada 'nano-d' sembolü ve 'nanod' yüz yerleşimi tanımlı değildir; bu yüzden symbol=micro-d, faceLayout=microd seçildi, insertFamily=nanod ile gerçek kavite ailesi korundu. İdeal sembol nano-d olurdu. DLA başlığı: Single Row, Plug, Polarized Shell, Pin Contacts, Vertical PCB Through-Hole Type. Kontak adımı 0.025 inç (0.635 mm), 1 A / kontak, 250 VAC DWV. Tek sıra kontak sayıları üreticiye göre değiştiğinden commonPinCounts null bırakıldı — QPL üreticisinin (Glenair 89 serisi, Omnetics, Airborn) tablosundan doğrulanmalı."
+      "note": "UYGULAMA NOTU: Uygulamada 'nano-d' sembolü ve 'nanod' yüz yerleşimi tanımlı değildir; bu yüzden symbol=micro-d, faceLayout=microd seçildi, insertFamily=nanod ile gerçek pin ailesi korundu. İdeal sembol nano-d olurdu. DLA başlığı: Single Row, Plug, Polarized Shell, Pin Contacts, Vertical PCB Through-Hole Type. Kontak adımı 0.025 inç (0.635 mm), 1 A / kontak, 250 VAC DWV. Tek sıra kontak sayıları üreticiye göre değiştiğinden commonPinCounts null bırakıldı — QPL üreticisinin (Glenair 89 serisi, Omnetics, Airborn) tablosundan doğrulanmalı."
     },
     {
       "id": "m32139-06-recep-pcb-vertical",
@@ -3857,7 +4155,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "nanod",
       "shell": {"present":true,"style":null,"material":null,"finish":null,"keying":"polarized shell","groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3878,7 +4176,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "nanod",
       "shell": {"present":true,"style":null,"material":null,"finish":null,"keying":"polarized shell","groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3899,7 +4197,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "nanod",
       "shell": {"present":true,"style":null,"material":null,"finish":null,"keying":"polarized shell","groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3950,7 +4248,7 @@
       "commonPinCounts": [4,6,8,10,12],
       "ehsimStockNo": null,
       "source": "https://www.omnetics.com/product-category/connectors/polarized-nano/",
-      "note": "PZN serisi: tek sıra, 0.025 inç (0.64 mm) adım, kutuplu yalıtkan içinde HEM pin HEM soket kontak bulunur — bu yüzden gender=herm işaretlendi. Metal kabuk yoktur (shell.present=false), ekranlanamaz; nano-D kavite tablosunu kullanmadığı için insertFamily YAZILMADI. Varyantlar: WD (ön kablolu), AA (yatay SMT), VV (dikey SMT), DD (düz delikli). Katalogda 4-24 pozisyona kadar; DigiKey'de yaygın olanlar 4/6/8/10/12. Örnek parça: A79600-001 (4 poz) ... A79620-001 (12 poz) — tam parça numarası pozisyon sayısına göre değişir, sipariş öncesi doğrulanmalı. faceLayout için 'row' seçildi (tek sıra), microd yerleşimi uymuyor."
+      "note": "PZN serisi: tek sıra, 0.025 inç (0.64 mm) adım, kutuplu yalıtkan içinde HEM pin HEM soket kontak bulunur — bu yüzden gender=herm işaretlendi. Metal kabuk yoktur (shell.present=false), ekranlanamaz; nano-D pin tablosunu kullanmadığı için insertFamily YAZILMADI. Varyantlar: WD (ön kablolu), AA (yatay SMT), VV (dikey SMT), DD (düz delikli). Katalogda 4-24 pozisyona kadar; DigiKey'de yaygın olanlar 4/6/8/10/12. Örnek parça: A79600-001 (4 poz) ... A79620-001 (12 poz) — tam parça numarası pozisyon sayısına göre değişir, sipariş öncesi doğrulanmalı. faceLayout için 'row' seçildi (tek sıra), microd yerleşimi uymuyor."
     },
     {
       "id": "glenair-891-nano-smt-vertical",
@@ -3962,7 +4260,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "nanod",
       "shell": {"present":true,"style":null,"material":"aluminum","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -3983,7 +4281,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "nanod",
       "shell": {"present":true,"style":null,"material":"aluminum","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -4013,7 +4311,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.glenair.com/micro-crimp/",
-      "note": "Micro-Crimp: değiştirilmiş M83513 tipi Micro-D kabuğu + M39029 tipi ARKADAN sökülebilir kıvırma (rear-release crimp) kontak. Kablajcı için önemli: kontaklar sahada takılıp sökülebilir (M83513 lehim kaşıklı tiplerin aksine), M39029 kontak ve standart sökme aleti gerekir. Kablo, panel, PCB (düz ve 90°), besleme/hermetik ve FİLTRELİ versiyonları vardır; karışık sinyal/güç/koaks yerleşimleri mevcuttur. Scoop-proof DEĞİLDİR (low-profile, non scoop-proof). Kontak sayısı ve tam parça numarası Glenair 790 serisi tablosundan seçilir — doğrulanmadığı için commonPinCounts null. insertFamily yazılmadı: M83513 kavite tablosunun birebir aynısı olduğu doğrulanamadı."
+      "note": "Micro-Crimp: değiştirilmiş M83513 tipi Micro-D kabuğu + M39029 tipi ARKADAN sökülebilir kıvırma (rear-release crimp) kontak. Kablajcı için önemli: kontaklar sahada takılıp sökülebilir (M83513 lehim kaşıklı tiplerin aksine), M39029 kontak ve standart sökme aleti gerekir. Kablo, panel, PCB (düz ve 90°), besleme/hermetik ve FİLTRELİ versiyonları vardır; karışık sinyal/güç/koaks yerleşimleri mevcuttur. Scoop-proof DEĞİLDİR (low-profile, non scoop-proof). Kontak sayısı ve tam parça numarası Glenair 790 serisi tablosundan seçilir — doğrulanmadığı için commonPinCounts null. insertFamily yazılmadı: M83513 pin tablosunun birebir aynısı olduğu doğrulanamadı."
     },
     {
       "id": "sunkye-r06-nanod",
@@ -4046,7 +4344,7 @@
       "symbol": "dsub",
       "faceLayout": "dsub",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "dsub",
       "shell": {"present":true,"style":null,"material":"metal","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -4067,7 +4365,7 @@
       "symbol": "dsub",
       "faceLayout": "dsub",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "dsub",
       "shell": {"present":true,"style":null,"material":"metal","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -4101,7 +4399,7 @@
     },
     {
       "id": "dsub-combod-7w2",
-      "name": "Kombine D-Sub 7W2 (Kabuk A) — 7 Sinyal + 2 Güç/Koaks",
+      "name": "Kombine D-Sub 7W2 (Kabuk A) — 5 Sinyal + 2 Güç/Koaks",
       "family": "Combo-D / MIL-DTL-24308 tipi",
       "category": "dsub",
       "manufacturer": "ITT Cannon",
@@ -4115,14 +4413,14 @@
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [9],
+      "commonPinCounts": [7],
       "ehsimStockNo": null,
-      "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8884/ITT_Cannon_Combo_D_Catalog.pdf",
-      "note": "ITT Cannon Combo-D, DA (kabuk boyu A) gövde, 7 adet #20 sinyal + 2 adet #8 büyük kavite. #8 kaviteye takılabilenler: W = boş, C = 75 ohm koaks, X = 50 ohm koaks, H = yüksek güç (ABD), P = yüksek güç (Euro, sadece 90°), V = yüksek gerilim, R = mini yüksek güç 90°. Sinyal kontak 7.5 A, yüksek güç kontak 40 A'e kadar, yüksek gerilim 2800 V. Parça numarası şeması: DAM (lehim kaşıklı) / DAA (kıvırma) / DAMM (askeri Hi-Rel) + kavite kodu + P (pin) veya S (soket) + donanım/kaplama son eki. commonPinCounts toplam kavite sayısı (7+2) olarak verildi."
+      "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1989/dsubrectangularconnectors.pdfpage%3D43.pdf",
+      "note": "7W2 toplam 7 pin yuvası içerir: 5 sinyal ve 2 büyük kontak yuvası. Yerleşim kodunun ilk sayısı sinyal sayısı değildir. Kaynak: ITT Cannon D Subminiature Rectangular Connectors, Contact Arrangements, s.31. Büyük kontak türü ve elektrik değerleri seçilen varyantın veri sayfasıyla doğrulanmalıdır. Eski projelerin pin sayıları açılışta değiştirilmez."
     },
     {
       "id": "dsub-combod-11w1",
-      "name": "Kombine D-Sub 11W1 (Kabuk A) — 11 Sinyal + 1 Güç/Koaks",
+      "name": "Kombine D-Sub 11W1 (Kabuk A) — 10 Sinyal + 1 Güç/Koaks",
       "family": "Combo-D / MIL-DTL-24308 tipi",
       "category": "dsub",
       "manufacturer": "ITT Cannon",
@@ -4136,14 +4434,14 @@
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [12],
+      "commonPinCounts": [11],
       "ehsimStockNo": null,
-      "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8884/ITT_Cannon_Combo_D_Catalog.pdf",
-      "note": "Kabuk A yerleşimi: 11 sinyal (#20) + 1 adet #8 güç/koaks kavite. Katalogda doğrulanan örnek parçalar: DAMP11C1P-JK87 (75 ohm koaks takılı, pin), DAM11X1P-JNMB (50 ohm koaks, uzay/manyetik olmayan). Kabuk A'nın diğer kombine yerleşimleri: 3W3, 3WK3, 7W2. Kaplama son ekleri: K87 = kalay-nikel (yalnız fişler), A197 = kalay-nikel (yalnız prizler), F225 = paslanmaz, A101 = kadmiyum, NMBK52 = uzay/manyetik olmayan altın kaplı."
+      "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1989/dsubrectangularconnectors.pdfpage%3D43.pdf",
+      "note": "11W1 toplam 11 pin yuvası içerir: 10 sinyal ve 1 büyük kontak yuvası. Yerleşim kodunun ilk sayısı sinyal sayısı değildir. Kaynak: ITT Cannon D Subminiature Rectangular Connectors, Contact Arrangements, s.31. Büyük kontak türü ve elektrik değerleri seçilen varyantın veri sayfasıyla doğrulanmalıdır. Eski projelerin pin sayıları açılışta değiştirilmez."
     },
     {
       "id": "dsub-combod-9w4",
-      "name": "Kombine D-Sub 9W4 (Kabuk B) — 9 Sinyal + 4 Güç/Koaks",
+      "name": "Kombine D-Sub 9W4 (Kabuk B) — 5 Sinyal + 4 Güç/Koaks",
       "family": "Combo-D / MIL-DTL-24308 tipi",
       "category": "dsub",
       "manufacturer": "ITT Cannon",
@@ -4157,14 +4455,14 @@
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [13],
+      "commonPinCounts": [9],
       "ehsimStockNo": null,
-      "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8884/ITT_Cannon_Combo_D_Catalog.pdf",
-      "note": "Kabuk B (DB-25 gövdesi) kombine yerleşimi: 9 sinyal + 4 adet #8 kavite. Doğrulanan örnekler: DBMP9C4P-JK87, DBMC9C4S-JA197, DBM9X4P-JNMB. Kabuk B'nin diğer kombine yerleşimleri: 5W5, 13W3, 17W2, 21W1. 4 adet 40 A güç kontağı taşıyabildiği için güç dağıtım harness'lerinde yaygındır; #8 kontaklar için ayrı kıvırma aleti gerekir."
+      "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1989/dsubrectangularconnectors.pdfpage%3D43.pdf",
+      "note": "9W4 toplam 9 pin yuvası içerir: 5 sinyal ve 4 büyük kontak yuvası. Yerleşim kodunun ilk sayısı sinyal sayısı değildir. Kaynak: ITT Cannon D Subminiature Rectangular Connectors, Contact Arrangements, s.31. Büyük kontak türü ve elektrik değerleri seçilen varyantın veri sayfasıyla doğrulanmalıdır. Eski projelerin pin sayıları açılışta değiştirilmez."
     },
     {
       "id": "dsub-combod-17w5",
-      "name": "Kombine D-Sub 17W5 (Kabuk C) — 17 Sinyal + 5 Güç/Koaks",
+      "name": "Kombine D-Sub 17W5 (Kabuk C) — 12 Sinyal + 5 Güç/Koaks",
       "family": "Combo-D / MIL-DTL-24308 tipi",
       "category": "dsub",
       "manufacturer": "ITT Cannon",
@@ -4178,10 +4476,10 @@
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [22],
+      "commonPinCounts": [17],
       "ehsimStockNo": null,
-      "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8884/ITT_Cannon_Combo_D_Catalog.pdf",
-      "note": "Kabuk C (DC-37 gövdesi) kombine yerleşimi: 17 sinyal + 5 adet #8 kavite. Doğrulanan örnekler: DCMP17C5P-JK87, DCMC17C5S-JA197, DCM17X5P-JNMB. Kabuk C'nin diğer kombine yerleşimleri: 8W8, 13W6, 21WA4, 25W3, 27W2 (kabuk D: 24W7, 36W4, 43W2, 47W1). Karışık sinyal + koaks uygulamalarında koaks VSWR < 1.40, 1 GHz'de 0.2 dB ekleme kaybı."
+      "source": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1989/dsubrectangularconnectors.pdfpage%3D43.pdf",
+      "note": "17W5 toplam 17 pin yuvası içerir: 12 sinyal ve 5 büyük kontak yuvası. Yerleşim kodunun ilk sayısı sinyal sayısı değildir. Kaynak: ITT Cannon D Subminiature Rectangular Connectors, Contact Arrangements, s.31. Büyük kontak türü ve elektrik değerleri seçilen varyantın veri sayfasıyla doğrulanmalıdır. Eski projelerin pin sayıları açılışta değiştirilmez."
     },
     {
       "id": "nicomatic-dmm-90pcb",
@@ -4193,7 +4491,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "microd",
       "shell": {"present":true,"style":null,"material":"aluminium","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -4214,7 +4512,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "microd",
       "shell": {"present":true,"style":null,"material":"aluminium","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -4319,7 +4617,7 @@
       "symbol": "micro-d",
       "faceLayout": "microd",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": "microd",
       "shell": {"present":true,"style":null,"material":"ULTEM composite + Cu/Ni metallization","finish":"Cu + Ni","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -4416,7 +4714,7 @@
     },
     {
       "id": "dsub-50",
-      "name": "D-Sub DD-50 (Standart Yoğunluk, 50 Kavite)",
+      "name": "D-Sub DD-50 (Standart Yoğunluk, 50 Pin)",
       "family": "D-Sub",
       "category": "dsub",
       "manufacturer": "ITT Cannon / Amphenol / Cinch / TE / Molex",
@@ -4433,11 +4731,11 @@
       "commonPinCounts": [50],
       "ehsimStockNo": null,
       "source": "https://www.ittcannon.com/mil-dtl-24308-d-mm-d-subminiature",
-      "note": "Standart yoğunluk 50 kavite; DD kabuk. Üç sıralı yerleşim olduğu için faceLayout 'dsub3' seçildi. Üretici bazında parça numarası değiştiğinden desen verilmedi."
+      "note": "Standart yoğunluk 50 pin; DD kabuk. Üç sıralı yerleşim olduğu için faceLayout 'dsub3' seçildi. Üretici bazında parça numarası değiştiğinden desen verilmedi."
     },
     {
       "id": "dsub-hd26",
-      "name": "D-Sub DA-26 (Yüksek Yoğunluk, 26 Kavite)",
+      "name": "D-Sub DA-26 (Yüksek Yoğunluk, 26 Pin)",
       "family": "D-Sub HD",
       "category": "dsub",
       "manufacturer": "ITT Cannon / Amphenol / Cinch / TE",
@@ -4454,11 +4752,11 @@
       "commonPinCounts": [26],
       "ehsimStockNo": null,
       "source": "https://www.ittcannon.com/mil-dtl-24308-d-mm-d-subminiature",
-      "note": "Yüksek yoğunluk üç sıra; DA (15 kaviteli standart) kabuğuna 26 kavite sığar."
+      "note": "Yüksek yoğunluk üç sıra; DA (15 pinli standart) kabuğuna 26 pin sığar."
     },
     {
       "id": "dsub-hd44",
-      "name": "D-Sub DB-44 (Yüksek Yoğunluk, 44 Kavite)",
+      "name": "D-Sub DB-44 (Yüksek Yoğunluk, 44 Pin)",
       "family": "D-Sub HD",
       "category": "dsub",
       "manufacturer": "ITT Cannon / Amphenol / Cinch / TE",
@@ -4475,11 +4773,11 @@
       "commonPinCounts": [44],
       "ehsimStockNo": null,
       "source": "https://www.ittcannon.com/mil-dtl-24308-d-mm-d-subminiature",
-      "note": "DB (25 kaviteli standart) kabuğuna 44 kavite."
+      "note": "DB (25 pinli standart) kabuğuna 44 pin."
     },
     {
       "id": "dsub-hd62",
-      "name": "D-Sub DC-62 (Yüksek Yoğunluk, 62 Kavite)",
+      "name": "D-Sub DC-62 (Yüksek Yoğunluk, 62 Pin)",
       "family": "D-Sub HD",
       "category": "dsub",
       "manufacturer": "ITT Cannon / Amphenol / Cinch / TE",
@@ -4496,11 +4794,11 @@
       "commonPinCounts": [62],
       "ehsimStockNo": null,
       "source": "https://www.ittcannon.com/mil-dtl-24308-d-mm-d-subminiature",
-      "note": "DC (37 kaviteli standart) kabuğuna 62 kavite."
+      "note": "DC (37 pinli standart) kabuğuna 62 pin."
     },
     {
       "id": "dsub-hd78",
-      "name": "D-Sub DD-78 (Yüksek Yoğunluk, 78 Kavite)",
+      "name": "D-Sub DD-78 (Yüksek Yoğunluk, 78 Pin)",
       "family": "D-Sub HD",
       "category": "dsub",
       "manufacturer": "ITT Cannon / Amphenol / Cinch / TE",
@@ -4517,7 +4815,7 @@
       "commonPinCounts": [78],
       "ehsimStockNo": null,
       "source": "https://www.ittcannon.com/mil-dtl-24308-d-mm-d-subminiature",
-      "note": "DD kabuğuna 78 kavite; D-Sub ailesinin en yüksek yoğunluklu standart yerleşimi."
+      "note": "DD kabuğuna 78 pin; D-Sub ailesinin en yüksek yoğunluklu standart yerleşimi."
     },
     {
       "id": "ittcannon-dmm-dsub",
@@ -4558,7 +4856,7 @@
       "commonPinCounts": [8],
       "ehsimStockNo": null,
       "source": "http://www.elimec.co.il/_uploads/dbsattachedfiles/d_connectors.pdf",
-      "note": "Kombine-D gösterimi: W'den önceki sayı TOPLAM kavite, sonraki sayı ÖZEL (güç/koaksiyel) kavite adedidir — 8W8 = 8 kavitenin tamamı güç. Kabuk boyutu 1-6 aralığı. Uygulamada kombine-D için ayrı bir yüz yerleşimi bulunmadığından faceLayout 'dsub' seçildi; yüz elle düzenlenmelidir."
+      "note": "Kombine-D gösterimi: W'den önceki sayı TOPLAM pin, sonraki sayı ÖZEL (güç/koaksiyel) pin adedidir — 8W8 = 8 pinin tamamı güç. Kabuk boyutu 1-6 aralığı. Uygulamada kombine-D için ayrı bir yüz yerleşimi bulunmadığından faceLayout 'dsub' seçildi; yüz elle düzenlenmelidir."
     },
     {
       "id": "combod-13w3",
@@ -4578,7 +4876,7 @@
       "commonPinCounts": [13],
       "ehsimStockNo": null,
       "source": "http://www.elimec.co.il/_uploads/dbsattachedfiles/d_connectors.pdf",
-      "note": "13 kavite; 3'ü özel (güç/koaksiyel), 10'u sinyal. Video/RGB uygulamalarında koaksiyel varyantı yaygındır."
+      "note": "13 pin; 3'ü özel (güç/koaksiyel), 10'u sinyal. Video/RGB uygulamalarında koaksiyel varyantı yaygındır."
     },
     {
       "id": "combod-21w1",
@@ -4598,7 +4896,7 @@
       "commonPinCounts": [21],
       "ehsimStockNo": null,
       "source": "http://www.elimec.co.il/_uploads/dbsattachedfiles/d_connectors.pdf",
-      "note": "21 kavite, 1'i özel."
+      "note": "21 pin, 1'i özel."
     },
     {
       "id": "combod-24w7",
@@ -4618,7 +4916,7 @@
       "commonPinCounts": [24],
       "ehsimStockNo": null,
       "source": "http://www.elimec.co.il/_uploads/dbsattachedfiles/d_connectors.pdf",
-      "note": "24 kavite, 7'si özel. Yüksek akım gerektiren güç+sinyal karma kablajlarda kullanılır."
+      "note": "24 pin, 7'si özel. Yüksek akım gerektiren güç+sinyal karma kablajlarda kullanılır."
     },
     {
       "id": "combod-43w2",
@@ -4638,7 +4936,7 @@
       "commonPinCounts": [43],
       "ehsimStockNo": null,
       "source": "http://www.elimec.co.il/_uploads/dbsattachedfiles/d_connectors.pdf",
-      "note": "43 kavite, 2'si özel. Kabuk boyutu 6."
+      "note": "43 pin, 2'si özel. Kabuk boyutu 6."
     },
     {
       "id": "positronic-scbm-combod",
@@ -4784,7 +5082,7 @@
       "commonPinCounts": [9,15,21,25,31,37,51],
       "ehsimStockNo": null,
       "source": "https://www.glenair.com/nano-miniature-circular-and-rectangular-connectors/m32139/index.htm",
-      "note": "0,025\" kontak aralığı, 1 A, 250 VAC. TwistPin kontak, AWG 30 tel. Slash sheet /01 ve /02 tek sıra ön kablolu; /05-/08 tek sıra PCB. Uygulamada henüz ayrı bir nano-d sembolü/nanod yüz yerleşimi bulunmadığı için micro-d/microd kullanıldı; insertFamily 'nanod' doğru kavite tablosunu seçer."
+      "note": "0,025\" kontak aralığı, 1 A, 250 VAC. TwistPin kontak, AWG 30 tel. Slash sheet /01 ve /02 tek sıra ön kablolu; /05-/08 tek sıra PCB. Uygulamada henüz ayrı bir nano-d sembolü/nanod yüz yerleşimi bulunmadığı için micro-d/microd kullanıldı; insertFamily 'nanod' doğru pin tablosunu seçer."
     },
     {
       "id": "m32139-nano-dual-row",
@@ -4805,7 +5103,7 @@
       "commonPinCounts": [9,15,21,25,31,37,51],
       "ehsimStockNo": null,
       "source": "https://www.glenair.com/nano-miniature-circular-and-rectangular-connectors/m32139/index.htm",
-      "note": "Slash sheet /03, /04, /09 ve /10 çift sıra ön kablolu sürümlerdir. 9-85 kaviteye kadar yerleşim mevcuttur; buradaki liste doğrulanmış standart aileyi gösterir."
+      "note": "Slash sheet /03, /04, /09 ve /10 çift sıra ön kablolu sürümlerdir. 9-85 pine kadar yerleşim mevcuttur; buradaki liste doğrulanmış standart aileyi gösterir."
     },
     {
       "id": "nicomatic-dmm",
@@ -4825,7 +5123,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://configurator.nicomatic.com/sites/default/files/library/2020-07/DMM%20catalogue.pdf",
-      "note": "MIL-DTL-83513G uyumlu, 2 mm adımlı metal kabuklu micro-D tipi; 1-4 sıra, 120 kaviteye kadar. Sinyal + HF koaksiyel + HP güç karma yerleşim. Kablaj sürümleri: DMM-S (ikiye ayrılan backshell), DMM-M (tek parça backshell), DLMM (metalize). Parça numarası konfigüratörle üretilir; sabit desen yayımlanmadığı için kavite listesi null."
+      "note": "MIL-DTL-83513G uyumlu, 2 mm adımlı metal kabuklu micro-D tipi; 1-4 sıra, 120 pine kadar. Sinyal + HF koaksiyel + HP güç karma yerleşim. Kablaj sürümleri: DMM-S (ikiye ayrılan backshell), DMM-M (tek parça backshell), DLMM (metalize). Parça numarası konfigüratörle üretilir; sabit desen yayımlanmadığı için pin listesi null."
     },
     {
       "id": "glenair-89-nano-circular",
@@ -4867,7 +5165,7 @@
       "commonPinCounts": [4,6,8,18,31],
       "ehsimStockNo": null,
       "source": "https://www.fibersystems.com/images/products/afsi-catalog/m28876-catalog-8.5x11-rev6.pdf",
-      "note": "Deniz (shipboard) fiber optik dairesel fiş, düz backshell'li. Örnek P/N M28876/7-B12P1: B=kabuk 13, 1=4 kavite, 2=kablo çapı kodu, P=pin terminus, 1=anahtar 1. Kabuk boyutları 13(B)/15(C)/23(F), kavite sayıları 4/6/8/18/31. M29504/14 (pin) ve /15 (socket) terminusları kullanır. Uygulamada fiber için ayrı sembol/yüz yerleşimi YOK - circular-plug + circular kullanıldı, kaviteler optik terminus'tur, elektriksel kontak değildir."
+      "note": "Deniz (shipboard) fiber optik dairesel fiş, düz backshell'li. Örnek P/N M28876/7-B12P1: B=kabuk 13, 1=4 pin, 2=kablo çapı kodu, P=pin terminus, 1=anahtar 1. Kabuk boyutları 13(B)/15(C)/23(F), pin sayıları 4/6/8/18/31. M29504/14 (pin) ve /15 (socket) terminusları kullanır. Uygulamada fiber için ayrı sembol/yüz yerleşimi YOK - circular-plug + circular kullanıldı, pinler optik terminus'tur, elektriksel kontak değildir."
     },
     {
       "id": "m28876-1-wall-recep",
@@ -4907,7 +5205,7 @@
       "commonPinCounts": [4,6,8,18,31],
       "ehsimStockNo": null,
       "source": "https://www.milnec.com/m28876-connectors/",
-      "note": "Tek delikli jam-nut montajlı fiber optik priz. Jam-nut grubu M28876/11 (strain relief) ... /14 (90° backshell) arası; duvar tipi /1-/4, kablo (inline) tipi /5, fişler /6-/9. IP67 (uygun conta ile), MIL-STD-901 Grade A Class I şok. Terminus M29504/14-/15. Kavite sayısı ve kabuk boyutu insert designator ile seçilir."
+      "note": "Tek delikli jam-nut montajlı fiber optik priz. Jam-nut grubu M28876/11 (strain relief) ... /14 (90° backshell) arası; duvar tipi /1-/4, kablo (inline) tipi /5, fişler /6-/9. IP67 (uygun conta ile), MIL-STD-901 Grade A Class I şok. Terminus M29504/14-/15. Pin sayısı ve kabuk boyutu insert designator ile seçilir."
     },
     {
       "id": "m28876-5-cable-recep",
@@ -4927,7 +5225,7 @@
       "commonPinCounts": [4,6,8,18,31],
       "ehsimStockNo": null,
       "source": "https://www.milnec.com/m28876-connectors/",
-      "note": "Kablo üzerine monte edilen (inline) fiber optik priz; iki kablo parçasını M28876 fişi ile birleştirmek için kullanılır. DigiKey'de örnek stok kodu M28876/5F11S5 (F=kabuk 23, S=socket terminus) görülmüştür. Kabuk/kavite kombinasyonu insert designator ile belirlenir."
+      "note": "Kablo üzerine monte edilen (inline) fiber optik priz; iki kablo parçasını M28876 fişi ile birleştirmek için kullanılır. DigiKey'de örnek stok kodu M28876/5F11S5 (F=kabuk 23, S=socket terminus) görülmüştür. Kabuk/pin kombinasyonu insert designator ile belirlenir."
     },
     {
       "id": "m29504-14-pin-terminus",
@@ -4967,7 +5265,7 @@
       "commonPinCounts": [1],
       "ehsimStockNo": null,
       "source": "https://www.fibersystems.com/images/product-pdfs/termini/M29504-14-15.pdf",
-      "note": "M28876 konektörleri için socket terminus; kaviteye tutturulmuş (captivated) seramik split hizalama kovanı ve berilyum bakır kovan başlığı içerir - pin terminus ile eşleşen tarafın hizalamasını bu parça sağlar. /14 pin ile daima çift kullanılır. Ferrül zirkonya seramik. Metal ferrül M29504 ailesinde kullanılmaz; seramik ferrül standarttır."
+      "note": "M28876 konektörleri için socket terminus; pine tutturulmuş (captivated) seramik split hizalama kovanı ve berilyum bakır kovan başlığı içerir - pin terminus ile eşleşen tarafın hizalamasını bu parça sağlar. /14 pin ile daima çift kullanılır. Ferrül zirkonya seramik. Metal ferrül M29504 ailesinde kullanılmaz; seramik ferrül standarttır."
     },
     {
       "id": "glenair-181-076-arinc801-terminus",
@@ -5007,7 +5305,7 @@
       "commonPinCounts": [2,4,6,8,12,16,24,32],
       "ehsimStockNo": null,
       "source": "https://www.glenair.com/fiber-optics/arinc-801/pdf/180-159-08.pdf",
-      "note": "MIL-DTL-38999 Series III mekaniğini kullanan ARINC 801 fiber jam-nut prizi. Sipariş: 180-159 + malzeme/kaplama kodu (NF, TZ, ZN, ZR, XM...) + 08 (jam nut) + kabuk-insert (11-2, 13-4, 15-6, 17-8, 19-12, 21-16, 23-24, 25-32) + anahtar konumu. #16 cinsiyetsiz 181-076 terminusları alır, kaviteler harfle (A, B, C...) numaralanır. Universal anahtar sadece test tesisleri içindir. Dummy terminus 181-128."
+      "note": "MIL-DTL-38999 Series III mekaniğini kullanan ARINC 801 fiber jam-nut prizi. Sipariş: 180-159 + malzeme/kaplama kodu (NF, TZ, ZN, ZR, XM...) + 08 (jam nut) + kabuk-insert (11-2, 13-4, 15-6, 17-8, 19-12, 21-16, 23-24, 25-32) + anahtar konumu. #16 cinsiyetsiz 181-076 terminusları alır, pinler harfle (A, B, C...) numaralanır. Universal anahtar sadece test tesisleri içindir. Dummy terminus 181-128."
     },
     {
       "id": "glenair-gfoca-83526",
@@ -5108,7 +5406,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://dsiac.dtic.mil/technical-inquiries/notable/fiber-optic-connectors-for-military-use/",
-      "note": "Standart 38999 kabuğuna M29504/4 (pim) ve M29504/5 (yuva) fiber termini takılır; herhangi bir #16 kaviteye girer. Elektriksel ve optik kaviteler aynı konektörde karıştırılabilir. F-35 ve F-22 dahil pek çok platformda kullanılır. Kavite sayısı seçilen 38999 düzenine bağlı olduğundan null. Uygulamada fiber için ayrı sembol bulunmadığından circular-plug kullanıldı."
+      "note": "Standart 38999 kabuğuna M29504/4 (pim) ve M29504/5 (yuva) fiber termini takılır; herhangi bir #16 pine girer. Elektriksel ve optik pinler aynı konektörde karıştırılabilir. F-35 ve F-22 dahil pek çok platformda kullanılır. Pin sayısı seçilen 38999 düzenine bağlı olduğundan null. Uygulamada fiber için ayrı sembol bulunmadığından circular-plug kullanıldı."
     },
     {
       "id": "d38999-fiber-recep",
@@ -5149,7 +5447,7 @@
       "commonPinCounts": [1],
       "ehsimStockNo": null,
       "source": "https://www.xioptics.com/products/m29504/",
-      "note": "DLA/DSCC QPL listeli çıkarılabilir fiber terminus; herhangi bir MIL-DTL-38999 konektörünün #16 kavitesine takılır. Stil 1 ve Stil 2 sonlandırma seçenekleri. Bu bir KONTAK'tır, konektör değildir — malzeme listesinde kavite başına ayrı satır olarak görünmelidir."
+      "note": "DLA/DSCC QPL listeli çıkarılabilir fiber terminus; herhangi bir MIL-DTL-38999 konektörünün #16 pinsine takılır. Stil 1 ve Stil 2 sonlandırma seçenekleri. Bu bir KONTAK'tır, konektör değildir — malzeme listesinde pin başına ayrı satır olarak görünmelidir."
     },
     {
       "id": "m29504-5-socket-terminus",
@@ -5189,7 +5487,7 @@
       "commonPinCounts": [1],
       "ehsimStockNo": null,
       "source": "https://www.xioptics.com/products/m29504/",
-      "note": "ARINC 600/404 gang ekleme içindeki herhangi bir #16 kaviteye girer; optik yolların elektriksel ve RF kontaklarla aynı gövdede taşınmasını sağlar. Yuva muadili /7."
+      "note": "ARINC 600/404 gang ekleme içindeki herhangi bir #16 pine girer; optik yolların elektriksel ve RF kontaklarla aynı gövdede taşınmasını sağlar. Yuva muadili /7."
     },
     {
       "id": "arinc801-connector",
@@ -5371,7 +5669,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/product-highlight/h/harting/han-modular-connectors",
-      "note": "Farklı iletim ortamlarına ait modüllerin (güç, sinyal, veri, pnömatik) tek gövdede birleştirilmesini sağlar. Çerçeve tipleri: Han B, Han-Modular Compact, ECO ve Twin. Modül karışımı proje bazında değiştiği için kavite sayısı verilmedi; gender karma olduğundan 'herm' seçildi."
+      "note": "Farklı iletim ortamlarına ait modüllerin (güç, sinyal, veri, pnömatik) tek gövdede birleştirilmesini sağlar. Çerçeve tipleri: Han B, Han-Modular Compact, ECO ve Twin. Modül karışımı proje bazında değiştiği için pin sayısı verilmedi; gender karma olduğundan 'herm' seçildi."
     },
     {
       "id": "harting-han-modular-rj45",
@@ -5465,7 +5763,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"alphaMil","order":"row"},
       "defaultBoot": "none",
@@ -5485,7 +5783,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"alphaMil","order":"row"},
       "defaultBoot": "none",
@@ -5505,7 +5803,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"alphaMil","order":"row"},
       "defaultBoot": "none",
@@ -5525,7 +5823,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"alphaMil","order":"row"},
       "defaultBoot": "none",
@@ -5545,7 +5843,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"alphaMil","order":"row"},
       "defaultBoot": "none",
@@ -5553,7 +5851,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.amphenol.co.jp/military/catalog/T81714series2/0-T81714-II.pdf",
-      "note": "Karma kontak boyutlu güç dağıtım modülü. M81714/61-0Z (SJM000100, bir bara başına altı boyut 16), -0Y (SJM000800, altı boyut 20), -0X (SJM000200, bara başına üç boyut 16), -0W (SJM000500). Katalogda kontak adetleri sütunu kaymış görünüyor; toplam kavite sayısını Amphenol çiziminden doğrula — bu yüzden commonPinCounts null bırakıldı."
+      "note": "Karma kontak boyutlu güç dağıtım modülü. M81714/61-0Z (SJM000100, bir bara başına altı boyut 16), -0Y (SJM000800, altı boyut 20), -0X (SJM000200, bara başına üç boyut 16), -0W (SJM000500). Katalogda kontak adetleri sütunu kaymış görünüyor; toplam pin sayısını Amphenol çiziminden doğrula — bu yüzden commonPinCounts null bırakıldı."
     },
     {
       "id": "sjg-series2-stud-ground",
@@ -5565,7 +5863,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"Copper Alloy","finish":"Gold (alternatif kalay)","keying":null,"groundable":true},
       "numbering": {"scheme":"alphaMil","order":"row"},
       "defaultBoot": "none",
@@ -5585,7 +5883,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"Copper Alloy","finish":"Gold (alternatif kalay)","keying":null,"groundable":true},
       "numbering": {"scheme":"alphaMil","order":"row"},
       "defaultBoot": "none",
@@ -5625,7 +5923,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "herm",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"Alüminyum alaşım","finish":"Siyah anodize","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -5645,7 +5943,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"alphaMil","order":"row"},
       "defaultBoot": "none",
@@ -5653,7 +5951,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.amphenol.co.jp/military/catalog/T81714series2/0-T81714-II.pdf",
-      "note": "Gövde içine diyot, direnç, sigorta, tristör veya bobin gömülü Series II modülü. Katalogdaki örnekler: SJE020001/020003 (5 ve 4 diyot), SJE020008/020009, SJE020016/020017, SJE020022 (4 direnç), SJE020045, SJE020290 (2 direnç), SJE020297 (5 sigorta). MIL slash sheet numarası yok — bunlar üretici parçalarıdır, devre şemasını mutlaka Amphenol'den al. Kavite sayısı katalogda verilmediği için commonPinCounts null."
+      "note": "Gövde içine diyot, direnç, sigorta, tristör veya bobin gömülü Series II modülü. Katalogdaki örnekler: SJE020001/020003 (5 ve 4 diyot), SJE020008/020009, SJE020016/020017, SJE020022 (4 direnç), SJE020045, SJE020290 (2 direnç), SJE020297 (5 sigorta). MIL slash sheet numarası yok — bunlar üretici parçalarıdır, devre şemasını mutlaka Amphenol'den al. Pin sayısı katalogda verilmediği için commonPinCounts null."
     },
     {
       "id": "sjp-series2-board-mount",
@@ -5665,7 +5963,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"alphaMil","order":"row"},
       "defaultBoot": "none",
@@ -5705,15 +6003,25 @@
       "symbol": "terminal-block",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":false,"style":null,"material":"Polieterimid","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": "Polieterimid",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.airelectro.com/downloads/Amphenol-Catalogs/MIL-T81714%20(Junction%20Modules)/Amphenol-MIL-T-81714%20(Junction%20Modules).pdf",
-      "note": "Sınıf D, #22 kontak (22, 24, 26 AWG), 5 A. Feedback modülde teller aynı yüzden girer. Bara düzeni (DA1, DB1, DB2, DC1…) sonekle seçilir; her düzenin kavite sayısı farklıdır, bu yüzden null. MIL-C-39029/1 kontak kullanır. Amphenol PCD karşılığı TJM1227xx."
+      "note": "Sınıf D, #22 kontak (22, 24, 26 AWG), 5 A. Feedback modülde teller aynı yüzden girer. Bara düzeni (DA1, DB1, DB2, DC1…) sonekle seçilir; her düzenin pin sayısı farklıdır, bu yüzden null. MIL-C-39029/1 kontak kullanır. Amphenol PCD karşılığı TJM1227xx. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "m81714-2-feedback-20",
@@ -5725,15 +6033,25 @@
       "symbol": "terminal-block",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":false,"style":null,"material":"Polieterimid","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": "Polieterimid",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.airelectro.com/downloads/Amphenol-Catalogs/MIL-T81714%20(Junction%20Modules)/Amphenol-MIL-T-81714%20(Junction%20Modules).pdf",
-      "note": "Sınıf D, #20 kontak (20, 22, 24 AWG), 7,5 A. Amphenol PCD karşılığı TJM1207xx."
+      "note": "Sınıf D, #20 kontak (20, 22, 24 AWG), 7,5 A. Amphenol PCD karşılığı TJM1207xx. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "m81714-6-feedthru-22",
@@ -5745,15 +6063,25 @@
       "symbol": "terminal-block",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":false,"style":null,"material":"Polieterimid","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": "Polieterimid",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.airelectro.com/downloads/Amphenol-Catalogs/MIL-T81714%20(Junction%20Modules)/Amphenol-MIL-T-81714%20(Junction%20Modules).pdf",
-      "note": "Feedthru modülde teller karşılıklı iki yüzden girer. #22 kontak, 5 A. Amphenol PCD karşılığı TJM2227xx."
+      "note": "Feedthru modülde teller karşılıklı iki yüzden girer. #22 kontak, 5 A. Amphenol PCD karşılığı TJM2227xx. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "m81714-7-feedthru-20",
@@ -5765,15 +6093,25 @@
       "symbol": "terminal-block",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":false,"style":null,"material":"Polieterimid","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": "Polieterimid",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.airelectro.com/downloads/Amphenol-Catalogs/MIL-T81714%20(Junction%20Modules)/Amphenol-MIL-T-81714%20(Junction%20Modules).pdf",
-      "note": "#20 kontak, 7,5 A. Amphenol PCD karşılığı TJM2207xx."
+      "note": "#20 kontak, 7,5 A. Amphenol PCD karşılığı TJM2207xx. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "m81714-8-feedthru-16",
@@ -5785,15 +6123,25 @@
       "symbol": "terminal-block",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":false,"style":null,"material":"Polieterimid","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": "Polieterimid",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.airelectro.com/downloads/Amphenol-Catalogs/MIL-T81714%20(Junction%20Modules)/Amphenol-MIL-T-81714%20(Junction%20Modules).pdf",
-      "note": "#16 kontak (16, 18, 20 AWG), 13 A. Amphenol PCD karşılığı TJM2167xx."
+      "note": "#16 kontak (16, 18, 20 AWG), 13 A. Amphenol PCD karşılığı TJM2167xx. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "m81714-size12-module",
@@ -5805,15 +6153,25 @@
       "symbol": "terminal-block",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":false,"style":null,"material":"Polieterimid","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": "Polieterimid",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.airelectro.com/downloads/Amphenol-Catalogs/MIL-T81714%20(Junction%20Modules)/Amphenol-MIL-T-81714%20(Junction%20Modules).pdf",
-      "note": "#12 kontak (12, 14 AWG), 23 A — TJS ailesinin en büyük modülü. Rayda bir #12 modül, #22/#20/#16 modüllerin üç katı yer kaplar. Slash sheet numarası feedback/feedthru seçimine göre değişir; katalogdan doğrulanmalıdır."
+      "note": "#12 kontak (12, 14 AWG), 23 A — TJS ailesinin en büyük modülü. Rayda bir #12 modül, #22/#20/#16 modüllerin üç katı yer kaplar. Slash sheet numarası feedback/feedthru seçimine göre değişir; katalogdan doğrulanmalıdır. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "m81714-17-hd-module",
@@ -5825,15 +6183,27 @@
       "symbol": "terminal-block",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":false,"style":null,"material":"Polieterimid","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": "Polieterimid",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [21],
+      "commonPinCounts": [
+        21
+      ],
       "ehsimStockNo": null,
       "source": "https://www.airelectro.com/downloads/Amphenol-Catalogs/MIL-T81714%20(Junction%20Modules)/Amphenol-MIL-T-81714%20(Junction%20Modules).pdf",
-      "note": "3×7 düzende 21 adet #22 kontak. Tek parça işlenmiş kontak, yarık soket tasarımı. Geniş bara düzeni seçeneği."
+      "note": "3×7 düzende 21 adet #22 kontak. Tek parça işlenmiş kontak, yarık soket tasarımı. Geniş bara düzeni seçeneği. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "tjs-ground-module",
@@ -5845,15 +6215,25 @@
       "symbol": "terminal-block",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
-      "shell": {"present":false,"style":null,"material":"Polieterimid","finish":null,"keying":null,"groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "mountType": "receptacle",
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": "Polieterimid",
+        "finish": null,
+        "keying": null,
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.airelectro.com/downloads/Amphenol-Catalogs/MIL-T81714%20(Junction%20Modules)/Amphenol-MIL-T-81714%20(Junction%20Modules).pdf",
-      "note": "Tüm kaviteleri ortak baraya bağlı topraklama modülü. Kablaj topraklama noktalarının tek yerde toplanması için kullanılır."
+      "note": "Tüm pinleri ortak baraya bağlı topraklama modülü. Kablaj topraklama noktalarının tek yerde toplanması için kullanılır. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "tjs-inline-splice",
@@ -5885,7 +6265,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "herm",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Alüminyum","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -5893,7 +6273,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.airelectro.com/downloads/Amphenol-Catalogs/MIL-T81714%20(Junction%20Modules)/Amphenol-MIL-T-81714%20(Junction%20Modules).pdf",
-      "note": "Tek tip ray tüm modül boyutlarını kabul eder; #22/#20/#16 modüller bir birim, #12 modüller üç birim yer kaplar. Ray, kablaj panelinde modüllerin sabitlenmesini ve topraklanmasını sağlar. Elektriksel kavite taşımadığı için gender 'herm' olarak işaretlendi."
+      "note": "Tek tip ray tüm modül boyutlarını kabul eder; #22/#20/#16 modüller bir birim, #12 modüller üç birim yer kaplar. Ray, kablaj panelinde modüllerin sabitlenmesini ve topraklanmasını sağlar. Elektriksel pin taşımadığı için gender 'herm' olarak işaretlendi."
     },
 
     /* ===== power — 40 kayıt ===== */
@@ -6108,14 +6488,24 @@
       "faceLayout": "circular",
       "gender": "socket",
       "mountType": "plug",
-      "shell": {"present":true,"style":"push-pull yaylı kilit (P-Lok)","material":"tek parça alüminyum, anahtarlı","finish":"siyah hard-coat kaplama","keying":"kabuk anahtarı + alternatif insert rotasyonu (W/X/Y/Z)","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"ring-cw"},
+      "shell": {
+        "present": true,
+        "style": "push-pull yaylı kilit (P-Lok)",
+        "material": "tek parça alüminyum, anahtarlı",
+        "finish": "siyah hard-coat kaplama",
+        "keying": "kabuk anahtarı + alternatif insert rotasyonu (W/X/Y/Z)",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "strain-relief",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.farnell.com/datasheets/318185.pdf",
-      "note": "MIL-C-5015 tarzı ağır hizmet silindirik gövde, RADSOK (hiperbolik örgü soket) kontaklarla donatılmış. RADSOK kontak akımları: size 12 = 35 A, size 8 = 69 A, size 4 = 120 A, size 0 = 250 A; Amphe-Power ürün hattı toplamda 50 A - 1000 A sürekli. Kabuk ölçüleri P-Lok'ta 18, 20, 22, 24, 28. Kilit: push-pull, sesli/hissedilir tam eşleşme onayı; IP67 sızdırmazlık (ön/arka O-ring + kablo grommet). Parça numarası alanları: P + kabuk tipi (3100 flanşlı priz / 3101 inline priz / 3102 kutu priz / 3106 fiş) + donanım harfi (A/B/D/F/K/M/X/Y/Z) + kabuk ölçüsü-insert + kontak stili (P pin, S soket) + kontak tipi (7 = gümüş kaplı RADSOK) + grommet ölçüsü (2-8). Bu kayıt FİŞ (3106) içindir; priz stilleri ayrı kayıt gerektirir. Aynı RADSOK kontak seti Amphe-Power GT (ters bayonet, GTC__ ... (RDS)) ve Amphe-Power AC 5015 (vidalı, ACC__ ... R) serilerinde de sunulur. commonPinCounts insert düzenine bağlı olduğu için null."
+      "note": "MIL-C-5015 tarzı ağır hizmet silindirik gövde, RADSOK (hiperbolik örgü soket) kontaklarla donatılmış. RADSOK kontak akımları: size 12 = 35 A, size 8 = 69 A, size 4 = 120 A, size 0 = 250 A; Amphe-Power ürün hattı toplamda 50 A - 1000 A sürekli. Kabuk ölçüleri P-Lok'ta 18, 20, 22, 24, 28. Kilit: push-pull, sesli/hissedilir tam eşleşme onayı; IP67 sızdırmazlık (ön/arka O-ring + kablo grommet). Parça numarası alanları: P + kabuk tipi (3100 flanşlı priz / 3101 inline priz / 3102 kutu priz / 3106 fiş) + donanım harfi (A/B/D/F/K/M/X/Y/Z) + kabuk ölçüsü-insert + kontak stili (P pin, S soket) + kontak tipi (7 = gümüş kaplı RADSOK) + grommet ölçüsü (2-8). Bu kayıt FİŞ (3106) içindir; priz stilleri ayrı kayıt gerektirir. Aynı RADSOK kontak seti Amphe-Power GT (ters bayonet, GTC__ ... (RDS)) ve Amphe-Power AC 5015 (vidalı, ACC__ ... R) serilerinde de sunulur. commonPinCounts insert düzenine bağlı olduğu için null. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "amphenol-radsok-pgy",
@@ -6127,12 +6517,12 @@
       "symbol": "header",
       "faceLayout": "header",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"UL94-V0 termoplastik","finish":"gümüş kaplı temas bölgesi","keying":"push-pull kilit","groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [1,2],
+      "commonPinCounts": [1],
       "ehsimStockNo": null,
       "source": "https://amphenol-industrial.com/products/radsok-pgy/",
       "note": "Kart üstü (power-to-board) yüksek akım arayüzü; busbar veya ara terminal gerektirmez. 35 A - 120 A aralığı; 3.6 mm RADSOK kontak 70 A, 5.7 mm kontak 120 A. Temas direnci 0.1 mOhm'a kadar, 100+ eşleşme çevrimi, -40 C ... +125 C. Sonlandırma: press-fit veya lehim kuyruk. Kablo pabuçları reflow lehimle bağlanır - özel kırpma (crimp) takımı gerekmez. Kablo dış çapı seçenekleri 2.4 / 3.6 / 5.7 / 8.0 / 10.3 mm. Tam parça numarası deseni sayfada verilmediği için partPattern null - Amphenol PGY datasheet'inden doğrulanmalıdır. Ideal sembol 'dikey PCB güç soketi' olurdu; uygulamada tanımlı değil, header seçildi."
@@ -6247,7 +6637,7 @@
       "symbol": "fuse-holder",
       "faceLayout": "single",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"termoplastik gövde","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -6267,7 +6657,7 @@
       "symbol": "fuse-holder",
       "faceLayout": "single",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"termoplastik taban + pirinç/bakır bara","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -6288,14 +6678,26 @@
       "faceLayout": "row",
       "gender": "socket",
       "mountType": "inline",
-      "shell": {"present":false,"style":"kilitli, IP65 dış mekan","material":"UL94 V-0 termoplastik","finish":null,"keying":"mavi/gri renk + mekanik anahtar (giriş/çıkış ayrımı)","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "shell": {
+        "present": false,
+        "style": "kilitli, IP65 dış mekan",
+        "material": "UL94 V-0 termoplastik",
+        "finish": null,
+        "keying": "mavi/gri renk + mekanik anahtar (giriş/çıkış ayrımı)",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "strain-relief",
-      "commonPinCounts": [3],
+      "commonPinCounts": [
+        3
+      ],
       "ehsimStockNo": null,
       "source": "https://www.neutrik.com/en/product/nac3fx-w-top",
-      "note": "2 + PE kutuplu, kilitlemeli gerçek şebeke (true mains) konektörü; ENERJİ ALTINDA takılıp çıkarılabilir (breaking capacity, IEC/EN/UL 60320-1 uyumlu). 16 A (Avrupa) / 20 A (ABD), 250 VAC, temas direnci <= 2 mOhm, >5000 eşleşme çevrimi, -30 C ... +80 C. Kablo konektörü NAC3FX-W-TOP: kablo çapı 6-12 mm, iletken 1.0-2.5 mm2 (maks. 12 AWG), SCNAC-FX kapağı ile IP65. Şase girişi NAC3MPX-TOP: 1/4 inch flat tab (2.5 mm2 / 12 AWG) sonlandırma, kapalı kapakla IP65 / UL50E tip 4. DİKKAT: NAC3FX-W-TOP üretimden kalkmaktadır (PHASE OUT), yerine NAC3F-TRUE1-S geçmiştir - yeni tasarımda güncel parça numarası kullanılmalıdır. Giriş (inlet) ve çıkış (outlet) versiyonları mekanik olarak farklıdır ve birbirine takılmaz."
+      "note": "2 + PE kutuplu, kilitlemeli gerçek şebeke (true mains) konektörü; ENERJİ ALTINDA takılıp çıkarılabilir (breaking capacity, IEC/EN/UL 60320-1 uyumlu). 16 A (Avrupa) / 20 A (ABD), 250 VAC, temas direnci <= 2 mOhm, >5000 eşleşme çevrimi, -30 C ... +80 C. Kablo konektörü NAC3FX-W-TOP: kablo çapı 6-12 mm, iletken 1.0-2.5 mm2 (maks. 12 AWG), SCNAC-FX kapağı ile IP65. Şase girişi NAC3MPX-TOP: 1/4 inch flat tab (2.5 mm2 / 12 AWG) sonlandırma, kapalı kapakla IP65 / UL50E tip 4. DİKKAT: NAC3FX-W-TOP üretimden kalkmaktadır (PHASE OUT), yerine NAC3F-TRUE1-S geçmiştir - yeni tasarımda güncel parça numarası kullanılmalıdır. Giriş (inlet) ve çıkış (outlet) versiyonları mekanik olarak farklıdır ve birbirine takılmaz. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "nema-l5-30-plug",
@@ -6308,14 +6710,26 @@
       "faceLayout": "row",
       "gender": "pin",
       "mountType": "plug",
-      "shell": {"present":false,"style":"twist-lock (çevirmeli kilit)","material":"termoplastik","finish":null,"keying":"NEMA L5-30 bıçak geometrisi","groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"ring-cw"},
+      "shell": {
+        "present": false,
+        "style": "twist-lock (çevirmeli kilit)",
+        "material": "termoplastik",
+        "finish": null,
+        "keying": "NEMA L5-30 bıçak geometrisi",
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "strain-relief",
-      "commonPinCounts": [3],
+      "commonPinCounts": [
+        3
+      ],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/products/detail/powertronics/NEMA-L5-30-PLUG/15977482",
-      "note": "30 A / 125 VAC, 2 kutup + toprak (2P3W), erkek bıçaklı, serbest asılı (inline) çevirmeli kilitli fiş; vida sonlandırma, UL/CSA onaylı. Karşılığı NEMA L5-30R prizdir (aynı üreticide 'NEMA L5-30 RECEPTACLE'). Aynı ailede kilitsiz NEMA 5-15P/5-15R (15 A / 125 V) bulunur; 5-15R panel prizi için Adam Tech NEMA-5-3-HW gibi snap-in panel tipleri kullanılır. Ideal sembol 'NEMA twist-lock' olurdu, uygulamada tanımlı değil; en yakın AC şebeke sembolü olarak iec-power seçildi. Askeri harness'te AC besleme arayüzü olarak kullanılır; kablo kesiti 10 AWG civarı seçilmelidir. Parça numarası üreticiye göre tamamen değişir (Hubbell, Leviton, Marinco vb.); doğrulanmış bir numaralandırma deseni bulunamadığı için partPattern boş bırakıldı."
+      "note": "30 A / 125 VAC, 2 kutup + toprak (2P3W), erkek bıçaklı, serbest asılı (inline) çevirmeli kilitli fiş; vida sonlandırma, UL/CSA onaylı. Karşılığı NEMA L5-30R prizdir (aynı üreticide 'NEMA L5-30 RECEPTACLE'). Aynı ailede kilitsiz NEMA 5-15P/5-15R (15 A / 125 V) bulunur; 5-15R panel prizi için Adam Tech NEMA-5-3-HW gibi snap-in panel tipleri kullanılır. Ideal sembol 'NEMA twist-lock' olurdu, uygulamada tanımlı değil; en yakın AC şebeke sembolü olarak iec-power seçildi. Askeri harness'te AC besleme arayüzü olarak kullanılır; kablo kesiti 10 AWG civarı seçilmelidir. Parça numarası üreticiye göre tamamen değişir (Hubbell, Leviton, Marinco vb.); doğrulanmış bir numaralandırma deseni bulunamadığı için partPattern boş bırakıldı. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "panduit-lca-ring-lug",
@@ -6510,7 +6924,7 @@
       "symbol": "iec-power",
       "faceLayout": "row",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -6550,7 +6964,7 @@
       "symbol": "iec-power",
       "faceLayout": "row",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -6590,7 +7004,7 @@
       "symbol": "iec-power",
       "faceLayout": "row",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -6630,7 +7044,7 @@
       "symbol": "iec-power",
       "faceLayout": "row",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -6670,7 +7084,7 @@
       "symbol": "barrier-strip",
       "faceLayout": "coax",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik / metal","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -6773,14 +7187,29 @@
       "faceLayout": "grid",
       "gender": "socket",
       "mountType": "plug",
-      "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": null,
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [28,32,48,53],
+      "commonPinCounts": [
+        28,
+        32,
+        48,
+        53
+      ],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/product-highlight/m/molex/cmc-cmx-sealed-hybrid-modular-connectors",
-      "note": "ECU/güç aktarma organları için IP6K7 / IP6K9K / 500 mbar daldırma sızdırmazlık (mat-seal). 21A'e kadar. CMC dişi CP terminal (kalay veya altın), CMX ise CTX terminal ve kolla hareket eden conta koruyucu kullanır — bunlar birbirinin yerine geçmez, sipariş öncesi ayırt edilmeli. Renk kodu + mekanik polarizasyon opsiyonları çok sayıda; kavite numaralandırması bölmeli (hibrit) olduğu için alphaNum varsayıldı, doğrulanmalı."
+      "note": "ECU/güç aktarma organları için IP6K7 / IP6K9K / 500 mbar daldırma sızdırmazlık (mat-seal). 21A'e kadar. CMC dişi CP terminal (kalay veya altın), CMX ise CTX terminal ve kolla hareket eden conta koruyucu kullanır — bunlar birbirinin yerine geçmez, sipariş öncesi ayırt edilmeli. Renk kodu + mekanik polarizasyon opsiyonları çok sayıda; pin numaralandırması bölmeli (hibrit) olduğu için alphaNum varsayıldı, doğrulanmalı. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "molex-ultra-fit",
@@ -6873,14 +7302,24 @@
       "faceLayout": "grid",
       "gender": "herm",
       "mountType": "plug",
-      "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": null,
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://datasheet.octopart.com/1418994-1-TE-Connectivity-datasheet-168989036.pdf",
-      "note": "MCP = Multiple Contact Point. Gövdeler size 9.5, 6.3/4.8K, 2.8 ve 1.5K kontakları kabul eder, 100A'e kadar; 1-92 kavite düzenleri, kilitli mandal veya kollu (lever) kilit. Dişi terminal gövdesi ve erkek terminal gövdesi ayrı parçalardır — bu kayıt karışık aileyi temsil ettiği için gender 'herm' işaretlendi, sipariş öncesi pin/socket netleştirilmelidir. Sızdırmaz (sealable) ve sızdırmaz olmayan varyantlar var. Yaygın pozisyon sayıları: 1,2,3,4,6,7,8,9,10,12,14,15,16,17,18,20,21,25,32,36,46,60,92; sıra sayısı 1-8. Örnek gövde 1418994-1. Çok geniş olduğu için commonPinCounts null bırakıldı."
+      "note": "MCP = Multiple Contact Point. Gövdeler size 9.5, 6.3/4.8K, 2.8 ve 1.5K kontakları kabul eder, 100A'e kadar; 1-92 pin düzenleri, kilitli mandal veya kollu (lever) kilit. Dişi terminal gövdesi ve erkek terminal gövdesi ayrı parçalardır — bu kayıt karışık aileyi temsil ettiği için gender 'herm' işaretlendi, sipariş öncesi pin/socket netleştirilmelidir. Sızdırmaz (sealable) ve sızdırmaz olmayan varyantlar var. Yaygın pozisyon sayıları: 1,2,3,4,6,7,8,9,10,12,14,15,16,17,18,20,21,25,32,36,46,60,92; sıra sayısı 1-8. Örnek gövde 1418994-1. Çok geniş olduğu için commonPinCounts null bırakıldı. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "te-dynamic-d3100",
@@ -6920,7 +7359,7 @@
       "commonPinCounts": [1,2,3,4,6,8,10],
       "ehsimStockNo": null,
       "source": "https://docs.rs-online.com/fe38/0900766b813309f6.pdf",
-      "note": "1.50 mm bıçak genişliği, 14A sürekli maks., -40/+125 °C. Üç dudaklı silikon çevresel conta ile sızdırmaz versiyon; sızdırmaz olmayan versiyon da aynı seride var — sipariş öncesi ayırt edilmeli. CPA (Connector Position Assurance) ve TPA (Terminal Position Assurance) parçaları AYRI sipariş edilir. Parça numaraları 8 haneli sayısal (ör. 12047781 3 kaviteli gövde) olduğundan desen çıkarılamadı."
+      "note": "1.50 mm bıçak genişliği, 14A sürekli maks., -40/+125 °C. Üç dudaklı silikon çevresel conta ile sızdırmaz versiyon; sızdırmaz olmayan versiyon da aynı seride var — sipariş öncesi ayırt edilmeli. CPA (Connector Position Assurance) ve TPA (Terminal Position Assurance) parçaları AYRI sipariş edilir. Parça numaraları 8 haneli sayısal (ör. 12047781 3 pinli gövde) olduğundan desen çıkarılamadı."
     },
     {
       "id": "aptiv-metripack-280-sealed",
@@ -7000,7 +7439,7 @@
       "commonPinCounts": [1,2,3,4,5,6],
       "ehsimStockNo": null,
       "source": "https://1224.pro/1224-pro_files/katalogi/Delphi%20Global%20Catalog.pdf",
-      "note": "20A sürekli maks., -40/+125 °C, pin-and-sleeve konfigürasyon, tam sızdırmaz sistem. İki yarım 'shroud' (erkek) ve 'tower' (dişi) olarak adlandırılır; bu kayıt shroud (erkek) yarısıdır — dişi yarı ayrı parça numarasıdır. Terminallerde çift kilit tırnağı, CPA ve TPA var. Her kaviteye kablo contası ve boş kavitelere tapa ŞART. Doğrulanmış örnek: 12010973 = 2 kaviteli erkek shroud. Parça numaraları 8 haneli sayısal, desen çıkarılamadı."
+      "note": "20A sürekli maks., -40/+125 °C, pin-and-sleeve konfigürasyon, tam sızdırmaz sistem. İki yarım 'shroud' (erkek) ve 'tower' (dişi) olarak adlandırılır; bu kayıt shroud (erkek) yarısıdır — dişi yarı ayrı parça numarasıdır. Terminallerde çift kilit tırnağı, CPA ve TPA var. Her pine kablo contası ve boş pinlere tapa ŞART. Doğrulanmış örnek: 12010973 = 2 pinli erkek shroud. Parça numaraları 8 haneli sayısal, desen çıkarılamadı."
     },
     {
       "id": "aptiv-gt150-sealed",
@@ -7020,7 +7459,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://1224.pro/1224-pro_files/katalogi/Delphi%20Global%20Catalog.pdf",
-      "note": "1.5 mm bıçak, 4.5 mm merkez aralığı, 0-15A, 0.35-1.0 mm² kablo, <10 mV/A gerilim düşümü, -40/+125 °C. Dilsiz (tangless) terminal + PLR (Primary Lock Reinforcement). Sızdırmaz versiyonda kablo contası kullanılır (ör. terminal 15326268 / 15326269). Aynı ailenin GT 280 üyesi 2.8 mm bıçak, 6.5 mm aralık ve 0-25A verir; karışık (mixed) gövdeler de vardır. Boş kavitelere GT 150 tapası (15305171) takılmalıdır. Devre sayıları çok çeşitli, commonPinCounts null."
+      "note": "1.5 mm bıçak, 4.5 mm merkez aralığı, 0-15A, 0.35-1.0 mm² kablo, <10 mV/A gerilim düşümü, -40/+125 °C. Dilsiz (tangless) terminal + PLR (Primary Lock Reinforcement). Sızdırmaz versiyonda kablo contası kullanılır (ör. terminal 15326268 / 15326269). Aynı ailenin GT 280 üyesi 2.8 mm bıçak, 6.5 mm aralık ve 0-25A verir; karışık (mixed) gövdeler de vardır. Boş pinlere GT 150 tapası (15305171) takılmalıdır. Devre sayıları çok çeşitli, commonPinCounts null."
     },
     {
       "id": "jae-mx23a",
@@ -7060,7 +7499,7 @@
       "commonPinCounts": [4,10,13],
       "ehsimStockNo": null,
       "source": "https://www.corsa-technic.com/category.php?category_id=185",
-      "note": "Tek tel contalı (single wire sealed) hibrit sistem: 040 (1.0 mm, 8A), 090 (2.3 mm, 22A) ve 187 (4.8 mm, 28A) kontaklar aynı gövdede karışık kullanılır. Doğrulanmış örnekler: 6189-7082 = 4 yollu (2x040 + 2x187), 6181-0381 = 10 yollu pin (8x090 + 2x187), 6189-0555 = 10 yollu socket, 6181-6464 = 13 yollu (12x040 + 1x187). partPattern yalnızca 61xx-xxxx OEM numara biçimini gösterir — tam numara mutlaka doğrulanmalı. Her kaviteye doğru boy tel contası ve boş kavitelere tapa gerekir."
+      "note": "Tek tel contalı (single wire sealed) hibrit sistem: 040 (1.0 mm, 8A), 090 (2.3 mm, 22A) ve 187 (4.8 mm, 28A) kontaklar aynı gövdede karışık kullanılır. Doğrulanmış örnekler: 6189-7082 = 4 yollu (2x040 + 2x187), 6181-0381 = 10 yollu pin (8x090 + 2x187), 6189-0555 = 10 yollu socket, 6181-6464 = 13 yollu (12x040 + 1x187). partPattern yalnızca 61xx-xxxx OEM numara biçimini gösterir — tam numara mutlaka doğrulanmalı. Her pine doğru boy tel contası ve boş pinlere tapa gerekir."
     },
     {
       "id": "sumitomo-hm-090",
@@ -7113,14 +7552,27 @@
       "faceLayout": "grid",
       "gender": "socket",
       "mountType": "plug",
-      "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"row"},
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": null,
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "row"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [6,9],
+      "commonPinCounts": [
+        6,
+        9
+      ],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/product-highlight/a/amphenol-sine-systems/ahd-series-connectors",
-      "note": "Endüstri standardı 6 ve 9 pinli teşhis (diagnostic) konektörleriyle takılabilir. 6 pozisyon size 12 kontak / 25A / 10-14 AWG; 9 pozisyon size 16 kontak / 13A / 14-20 AWG. Bayonet kilit; dişli (threaded) sızdırmazlık opsiyonu ile eşleşmiş halde IP68. -55/+125 °C, 1500 V dielektrik dayanım, MIL-STD-1344 tuz püskürtme. Kavite numaralandırması harfli olabilir (A,B,C...) — doğrulanmalı. Kontaklar ve wedgelock ayrı sipariş edilir."
+      "note": "Endüstri standardı 6 ve 9 pinli teşhis (diagnostic) konektörleriyle takılabilir. 6 pozisyon size 12 kontak / 25A / 10-14 AWG; 9 pozisyon size 16 kontak / 13A / 14-20 AWG. Bayonet kilit; dişli (threaded) sızdırmazlık opsiyonu ile eşleşmiş halde IP68. -55/+125 °C, 1500 V dielektrik dayanım, MIL-STD-1344 tuz püskürtme. Pin numaralandırması harfli olabilir (A,B,C...) — doğrulanmalı. Kontaklar ve wedgelock ayrı sipariş edilir. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "amphenol-atm-plug",
@@ -7275,7 +7727,7 @@
       "symbol": "rect-housing",
       "faceLayout": "row",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "insertFamily": null,
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
@@ -7485,7 +7937,7 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -7505,7 +7957,7 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -7565,7 +8017,7 @@
       "symbol": "rect-housing",
       "faceLayout": "row",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -7573,7 +8025,7 @@
       "commonPinCounts": [2,4,6,8,10,15],
       "ehsimStockNo": null,
       "source": "https://configurator.nicomatic.com/sites/default/files/library/2025-10/Catalogue%20CMM%20WEB_compressed.pdf",
-      "note": "Sinyal kontağı olmayan, yalnız HF (koaksiyel) veya HP (güç) kontak kavitesi taşıyan CMM 220 gövdesi. PCB tipi için '221D00-00zz-', kablo tipi için '221E00-00zz-'. zz = özel kontak sayısı, min 02 / maks 15. Coaxmatic 30 kontaklar 50 ohm, kablo üzerinde 20 GHz'e kadar; HP kontaklar 30 A'e kadar. Kontak parça no ayrı: 30-1300-CMM (erkek HF), 30-3300-CMM (erkek HP) vb. Dişi gövde 222D00/222E00."
+      "note": "Sinyal kontağı olmayan, yalnız HF (koaksiyel) veya HP (güç) kontak pinsi taşıyan CMM 220 gövdesi. PCB tipi için '221D00-00zz-', kablo tipi için '221E00-00zz-'. zz = özel kontak sayısı, min 02 / maks 15. Coaxmatic 30 kontaklar 50 ohm, kablo üzerinde 20 GHz'e kadar; HP kontaklar 30 A'e kadar. Kontak parça no ayrı: 30-1300-CMM (erkek HF), 30-3300-CMM (erkek HP) vb. Dişi gövde 222D00/222E00."
     },
     {
       "id": "nicomatic-cmm340-pcb",
@@ -7585,7 +8037,7 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -7605,7 +8057,7 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -7613,7 +8065,7 @@
       "commonPinCounts": [4,8,16,24,32,48,64],
       "ehsimStockNo": null,
       "source": "https://configurator.nicomatic.com/sites/default/files/library/2025-10/Catalogue%20CMM%20WEB_compressed.pdf",
-      "note": "Sinyal kontağı olmayan üç sıra CMM 340 gövdesi; yalnız Coaxmatic 22 HF/HP kontak kaviteleri. zz = özel kontak sayısı, min 04 / maks 64. Kablo tipi için 'E' harfi kullanılır (341E000-00zz-). Kontak parça numarası ayrı: 22-1300-CMM (erkek HF), 22-2312-ZS-xx (dişi düz krimp) gibi. Bu gövdenin yüksek güç kontakları 10 A, koaksiyel kontakları 1,5 GHz üzeri uygulamalar için üretici tarafından öneriliyor; kesin frekans/akım değerini seçilen kontak referansından doğrula."
+      "note": "Sinyal kontağı olmayan üç sıra CMM 340 gövdesi; yalnız Coaxmatic 22 HF/HP kontak pinleri. zz = özel kontak sayısı, min 04 / maks 64. Kablo tipi için 'E' harfi kullanılır (341E000-00zz-). Kontak parça numarası ayrı: 22-1300-CMM (erkek HF), 22-2312-ZS-xx (dişi düz krimp) gibi. Bu gövdenin yüksek güç kontakları 10 A, koaksiyel kontakları 1,5 GHz üzeri uygulamalar için üretici tarafından öneriliyor; kesin frekans/akım değerini seçilen kontak referansından doğrula."
     },
     {
       "id": "nicomatic-emm-series",
@@ -7625,7 +8077,7 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -7645,7 +8097,7 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -7673,7 +8125,7 @@
       "commonPinCounts": [2,3,4,6,8,12],
       "ehsimStockNo": null,
       "source": "https://www.dalroad.com/wp-content/uploads/2017/08/TE-DEUTSCH-Connector-Product-Guide.pdf",
-      "note": "DT04 = priz gövdesi, PİM kontak alır (DT06 fiş gövdesi YUVA kontak alır). #16 kontak. 8 ve 12 kaviteli sürümlerde A/B/C/D anahtarlama vardır. Wedgelock (kama) kilit gerekir. Mevcut kütüphanedeki deutsch-dt kaydı DT06 fişidir."
+      "note": "DT04 = priz gövdesi, PİM kontak alır (DT06 fiş gövdesi YUVA kontak alır). #16 kontak. 8 ve 12 pinli sürümlerde A/B/C/D anahtarlama vardır. Wedgelock (kama) kilit gerekir. Mevcut kütüphanedeki deutsch-dt kaydı DT06 fişidir."
     },
     {
       "id": "deutsch-dt-flange",
@@ -7685,7 +8137,7 @@
       "symbol": "rect-housing",
       "faceLayout": "grid",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -7713,11 +8165,11 @@
       "commonPinCounts": [2,4],
       "ehsimStockNo": null,
       "source": "https://www.dalroad.com/wp-content/uploads/2017/08/TE-DEUTSCH-Connector-Product-Guide.pdf",
-      "note": "#12 kontak, güç uygulamaları. Yalnız 2 ve 4 kavite. Priz gövdesi DTP04-__P."
+      "note": "#12 kontak, güç uygulamaları. Yalnız 2 ve 4 pin. Priz gövdesi DTP04-__P."
     },
     {
       "id": "deutsch-dthd",
-      "name": "Deutsch DTHD Tek Kaviteli Ağır Hizmet",
+      "name": "Deutsch DTHD Tek Pinli Ağır Hizmet",
       "family": "Deutsch DTHD",
       "category": "rect-crimp",
       "manufacturer": "TE Connectivity (DEUTSCH)",
@@ -7733,7 +8185,7 @@
       "commonPinCounts": [1],
       "ehsimStockNo": null,
       "source": "https://www.dalroad.com/wp-content/uploads/2017/08/TE-DEUTSCH-Connector-Product-Guide.pdf",
-      "note": "Tek kaviteli, 25-100 A. Üç kontak boyutu: #12 (DTHD06-1-12S), #8 (DTHD06-1-8S), #4 (DTHD06-1-4S). Ek (splice) yerine kullanılabilir; hat üstü veya panele monte."
+      "note": "Tek pinli, 25-100 A. Üç kontak boyutu: #12 (DTHD06-1-12S), #8 (DTHD06-1-8S), #4 (DTHD06-1-4S). Ek (splice) yerine kullanılabilir; hat üstü veya panele monte."
     },
     {
       "id": "deutsch-hd10",
@@ -7746,14 +8198,30 @@
       "faceLayout": "circular",
       "gender": "socket",
       "mountType": "plug",
-      "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"ring-cw"},
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": "Termoplastik",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [3,4,5,6,9],
+      "commonPinCounts": [
+        3,
+        4,
+        5,
+        6,
+        9
+      ],
       "ehsimStockNo": null,
       "source": "https://www.dalroad.com/wp-content/uploads/2017/08/TE-DEUTSCH-Connector-Product-Guide.pdf",
-      "note": "Silindirik termoplastik gövde. HD16 = fiş, HD14 = hat üstü priz, HD10 = flanşlı priz. 3-9 kavite; #4, #12 veya #16 kontak. Diyagnostik (J1939) uygulamalarında yaygın: HD16-9-1939S. Gövdesi silindirik olduğu için faceLayout 'circular' seçildi."
+      "note": "Silindirik termoplastik gövde. HD16 = fiş, HD14 = hat üstü priz, HD10 = flanşlı priz. 3-9 pin; #4, #12 veya #16 kontak. Diyagnostik (J1939) uygulamalarında yaygın: HD16-9-1939S. Gövdesi silindirik olduğu için faceLayout 'circular' seçildi. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "deutsch-hd30",
@@ -7766,14 +8234,34 @@
       "faceLayout": "circular",
       "gender": "socket",
       "mountType": "plug",
-      "shell": {"present":true,"style":"HD30 metal","material":"Metal","finish":null,"keying":null,"groundable":true},
-      "numbering": {"scheme":"alphaNum","order":"ring-cw"},
+      "shell": {
+        "present": true,
+        "style": "HD30 metal",
+        "material": "Metal",
+        "finish": null,
+        "keying": null,
+        "groundable": true
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [6,7,8,9,14,16,18,20,21],
+      "commonPinCounts": [
+        6,
+        7,
+        8,
+        9,
+        14,
+        16,
+        18,
+        20,
+        21
+      ],
       "ehsimStockNo": null,
       "source": "https://www.dalroad.com/wp-content/uploads/2017/08/TE-DEUTSCH-Connector-Product-Guide.pdf",
-      "note": "Metal gövdeli, bayonet kaplinli, tek delikli bulkhead montaj; #4-#20 kontak. HD36 = fiş, HD34 = priz. Sonek N = standart çaplı conta, E = küçültülmüş çaplı conta. Kabuk boyutları 18 ve 24."
+      "note": "Metal gövdeli, bayonet kaplinli, tek delikli bulkhead montaj; #4-#20 kontak. HD36 = fiş, HD34 = priz. Sonek N = standart çaplı conta, E = küçültülmüş çaplı conta. Kabuk boyutları 18 ve 24. Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "deutsch-hdp20",
@@ -7786,14 +8274,34 @@
       "faceLayout": "circular",
       "gender": "socket",
       "mountType": "plug",
-      "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":false},
-      "numbering": {"scheme":"alphaNum","order":"ring-cw"},
+      "shell": {
+        "present": false,
+        "style": null,
+        "material": "Termoplastik",
+        "finish": null,
+        "keying": null,
+        "groundable": false
+      },
+      "numbering": {
+        "scheme": "numeric",
+        "order": "ring-cw"
+      },
       "defaultBoot": "none",
       "defaultBackshell": "none",
-      "commonPinCounts": [6,7,8,9,14,16,18,20,21],
+      "commonPinCounts": [
+        6,
+        7,
+        8,
+        9,
+        14,
+        16,
+        18,
+        20,
+        21
+      ],
       "ehsimStockNo": null,
       "source": "https://www.dalroad.com/wp-content/uploads/2017/08/TE-DEUTSCH-Connector-Product-Guide.pdf",
-      "note": "HD30'un termoplastik gövdeli muadili. HDP26 = fiş, HDP24 = priz. Örnek: HDP26-18-14SN (kabuk 18, 14 kavite, yuva, standart conta)."
+      "note": "HD30'un termoplastik gövdeli muadili. HDP26 = fiş, HDP24 = priz. Örnek: HDP26-18-14SN (kabuk 18, 14 pin, yuva, standart conta). Önceki alphaNum şeması uygulamada desteklenmiyordu. Sayısal etiketler şematiktir; gerçek pin etiketlerini üretici çiziminden girin."
     },
     {
       "id": "amphenol-at-plug",
@@ -7853,7 +8361,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.dalroad.com/wp-content/uploads/2017/08/TE-DEUTSCH-Connector-Product-Guide.pdf",
-      "note": "HDSF #16 kontak sistemi kullanır; 16-20 AWG. Gövdeler tamamen monte gelir. Numaralandırma deseni ve kavite listesi katalogda tekil parça numarası tablosu hâlinde verildiği için partPattern null bırakıldı."
+      "note": "HDSF #16 kontak sistemi kullanır; 16-20 AWG. Gövdeler tamamen monte gelir. Numaralandırma deseni ve pin listesi katalogda tekil parça numarası tablosu hâlinde verildiği için partPattern null bırakıldı."
     },
     {
       "id": "te-superseal15",
@@ -7973,7 +8481,7 @@
       "commonPinCounts": [2,3,5,7,10,15,20],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/product-highlight/s/samtec/micro-mate-1-mm-pitch-discrete-wire-system",
-      "note": "1,00 mm adım, 2,7 A, 250 VAC. Tek sıra ISS1 / çift sıra ISD1 soket gövdesi, IST1/IDT1 terminal gövdesi, ISP1/IDP1 panel montaj. Kontaklar CC09R/CC09M, terminaller TC37R/TC37M. 28/30 AWG, PVC veya PTFE tel. Toplam 40 kaviteye kadar. commonPinCounts, T1M başlık kontak sayılarıdır."
+      "note": "1,00 mm adım, 2,7 A, 250 VAC. Tek sıra ISS1 / çift sıra ISD1 soket gövdesi, IST1/IDT1 terminal gövdesi, ISP1/IDP1 panel montaj. Kontaklar CC09R/CC09M, terminaller TC37R/TC37M. 28/30 AWG, PVC veya PTFE tel. Toplam 40 pine kadar. commonPinCounts, T1M başlık kontak sayılarıdır."
     },
     {
       "id": "samtec-tigereye-dw",
@@ -7993,7 +8501,7 @@
       "commonPinCounts": [10,20,30,40],
       "ehsimStockNo": null,
       "source": "https://suddendocs.samtec.com/literature/samtec-l18-discrete_wire-solutions-brochure.pdf",
-      "note": "0,80 / 1,27 / 2,00 mm adım. 3,8 A. Isıl işlemli BeCu çok parmaklı Tiger Eye kontak, 1000+ eşleşme çevrimi. 1,27 mm: SFSS/SFSST/SFSD/SFSDT, 3-100 kavite; 2,00 mm: S2SD/S2SDT, 10-60 kavite; 0,80 mm: SESDT, 10/20/30/40 kavite. Muhafazalı, kutuplu ve anahtarlı zorlu ortam sürümleri var. commonPinCounts 0,80 mm SESDT değerleridir; adım seçimine göre değişir."
+      "note": "0,80 / 1,27 / 2,00 mm adım. 3,8 A. Isıl işlemli BeCu çok parmaklı Tiger Eye kontak, 1000+ eşleşme çevrimi. 1,27 mm: SFSS/SFSST/SFSD/SFSDT, 3-100 pin; 2,00 mm: S2SD/S2SDT, 10-60 pin; 0,80 mm: SESDT, 10/20/30/40 pin. Muhafazalı, kutuplu ve anahtarlı zorlu ortam sürümleri var. commonPinCounts 0,80 mm SESDT değerleridir; adım seçimine göre değişir."
     },
     {
       "id": "samtec-minimate",
@@ -8013,7 +8521,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://suddendocs.samtec.com/literature/samtec-l18-discrete_wire-solutions-brochure.pdf",
-      "note": "2,54 mm (.100\") adım, 4,8 A. 2-50 kavite, tek veya çift sıra, 20-30 AWG. Tek tek muhafazalı kontaklar, anahtarlı kutuplama, metal veya plastik mandal. Kontaklar CC79L/CC79R. Kavite listesi aralık olarak verildiği için null bırakıldı."
+      "note": "2,54 mm (.100\") adım, 4,8 A. 2-50 pin, tek veya çift sıra, 20-30 AWG. Tek tek muhafazalı kontaklar, anahtarlı kutuplama, metal veya plastik mandal. Kontaklar CC79L/CC79R. Pin listesi aralık olarak verildiği için null bırakıldı."
     },
     {
       "id": "samtec-powermate",
@@ -8033,7 +8541,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://suddendocs.samtec.com/literature/samtec-l18-discrete_wire-solutions-brochure.pdf",
-      "note": "4,19 mm (.165\") adım, 10,4 A. 2-30 kavite, tek veya çift sıra, 16-24 AWG. Tek tek muhafazalı kontaklar, anahtarlı kutuplama."
+      "note": "4,19 mm (.165\") adım, 10,4 A. 2-30 pin, tek veya çift sıra, 16-24 AWG. Tek tek muhafazalı kontaklar, anahtarlı kutuplama."
     },
     {
       "id": "nicomatic-cmm100",
@@ -8073,7 +8581,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.nicomatic.com/en/il/connectors/cmm-connectors-n.html",
-      "note": "2 mm adım, çift sıra, 60 LF kontağa kadar veya 15 HF/HP kontağa kadar; vidalı kilit, FFC kablo uyumlu. Karma yerleşim: sinyal (5 A), koaksiyel HF (11 GHz'e kadar), güç HP (3-40 A) ve fiber. Kavite sayısı konfigürasyona bağlı olduğu için null."
+      "note": "2 mm adım, çift sıra, 60 LF kontağa kadar veya 15 HF/HP kontağa kadar; vidalı kilit, FFC kablo uyumlu. Karma yerleşim: sinyal (5 A), koaksiyel HF (11 GHz'e kadar), güç HP (3-40 A) ve fiber. Pin sayısı konfigürasyona bağlı olduğu için null."
     },
     {
       "id": "nicomatic-cmm320",
@@ -8113,7 +8621,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/product-highlight/a/amphenol-positronic/sp-max-power-and-signal-connectors",
-      "note": "Üç kabuk boyutu, dört kontak boyutu, 21 yerleşim seçeneği; kontak başına 35 A (+30 °C artış). LCP izolatör, -55…+175 °C. Kıvırmalı, lehimli veya press-fit. 2 mm'ye kadar kör eşleşme toleransı. Askeri/uzay LRU uygulamaları. 6-64 kavite aralığı; kesin liste yayımlanmadığı için null."
+      "note": "Üç kabuk boyutu, dört kontak boyutu, 21 yerleşim seçeneği; kontak başına 35 A (+30 °C artış). LCP izolatör, -55…+175 °C. Kıvırmalı, lehimli veya press-fit. 2 mm'ye kadar kör eşleşme toleransı. Askeri/uzay LRU uygulamaları. 6-64 pin aralığı; kesin liste yayımlanmadığı için null."
     },
 
     /* ===== rf-coax — 50 kayıt ===== */
@@ -8147,7 +8655,7 @@
       "symbol": "coax",
       "faceLayout": "coax",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"beryllium-copper","finish":"gold","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -8167,7 +8675,7 @@
       "symbol": "coax",
       "faceLayout": "coax",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"stainless-steel","finish":"gold","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -8187,7 +8695,7 @@
       "symbol": "coax",
       "faceLayout": "coax",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"stainless-steel","finish":"gold","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -8267,7 +8775,7 @@
       "symbol": "coax",
       "faceLayout": "coax",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"brass","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -8407,7 +8915,7 @@
       "symbol": "coax",
       "faceLayout": "coax",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":null,"finish":"nickel","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -8507,7 +9015,7 @@
       "symbol": "coax",
       "faceLayout": "coax",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"brass","finish":"nickel","keying":"color-code","groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -8527,7 +9035,7 @@
       "symbol": "coax",
       "faceLayout": "coax",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"brass","finish":"nickel","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -8579,7 +9087,7 @@
     },
     {
       "id": "d38999-size8-coax-contact",
-      "name": "Boyut #8 koaksiyel kontak (D38999 kaviteleri için)",
+      "name": "Boyut #8 koaksiyel kontak (D38999 pinleri için)",
       "family": "AS39029 coax contact",
       "category": "rf-coax",
       "manufacturer": "Glenair",
@@ -8596,7 +9104,7 @@
       "commonPinCounts": [1],
       "ehsimStockNo": null,
       "source": "https://www.glenair.com/rf-microwave-and-datalink-contacts/pdf/as39029-rf-contacts/size-8-as39029-coaxial-contacts-for-rg-180.pdf",
-      "note": "BU BİR KONEKTÖR DEĞİL, KONTAKTIR. MIL-DTL-38999 Seri I/III/IV, SuperNine ve Mighty Mouse konektörlerin #8 kavitelerine geçen snap-in / arkadan sökülür koaksiyel kontak. Doğrulanan parçalar: pin 852-007-08-367 (M39029/60-367), soket 852-006-08-366 (M39029/59-366). RG180 kablo, krimp sonlandırma, 1 A, 1300 Vac deniz seviyesi / 250 Vac 50.000 ft, maks. 700 MHz, 500 eşleşme, -65/+200 °C, altın/nikel AS39029 Tip D kaplama. Krimp takımı: M22520/2-01 + M22520/2-31 (iç kontak), M22520/5-01 + M22520/5-05 (ekran kovanı), sökme takımı M81969/14-06. Soket sürüm için gender 'socket' seçilmeli."
+      "note": "BU BİR KONEKTÖR DEĞİL, KONTAKTIR. MIL-DTL-38999 Seri I/III/IV, SuperNine ve Mighty Mouse konektörlerin #8 pinlerine geçen snap-in / arkadan sökülür koaksiyel kontak. Doğrulanan parçalar: pin 852-007-08-367 (M39029/60-367), soket 852-006-08-366 (M39029/59-366). RG180 kablo, krimp sonlandırma, 1 A, 1300 Vac deniz seviyesi / 250 Vac 50.000 ft, maks. 700 MHz, 500 eşleşme, -65/+200 °C, altın/nikel AS39029 Tip D kaplama. Krimp takımı: M22520/2-01 + M22520/2-31 (iç kontak), M22520/5-01 + M22520/5-05 (ekran kovanı), sökme takımı M81969/14-06. Soket sürüm için gender 'socket' seçilmeli."
     },
     {
       "id": "samtec-be70a-bullseye-rf",
@@ -8637,7 +9145,7 @@
       "commonPinCounts": [1],
       "ehsimStockNo": null,
       "source": "https://www.rf-microwave.com/resources/products_attachments/5da02ba8317d7.pdf",
-      "note": "50 Ω, bayonet kilit. Tire numarası kablo grubunu belirler (ör. M39012/16-0014). QPL BNC gövdeleri gümüş kaplı pirinçtir, kontaklar altın kaplıdır. Kaviteler: merkez kontak + ekran; uygulamada koaksiyel yüzler tek kavite olarak modellenir."
+      "note": "50 Ω, bayonet kilit. Tire numarası kablo grubunu belirler (ör. M39012/16-0014). QPL BNC gövdeleri gümüş kaplı pirinçtir, kontaklar altın kaplıdır. Pinler: merkez kontak + ekran; uygulamada koaksiyel yüzler tek pin olarak modellenir."
     },
     {
       "id": "m39012-20-bnc-plug-ra",
@@ -8689,7 +9197,7 @@
       "symbol": "bnc",
       "faceLayout": "coax",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"BNC bayonet","material":"Pirinç","finish":"Gümüş kaplama","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "straight",
@@ -9069,7 +9577,7 @@
       "symbol": "coax",
       "faceLayout": "coax",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"TRB bayonet","material":"Pirinç","finish":"Nikel","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9109,7 +9617,7 @@
       "symbol": "bnc",
       "faceLayout": "coax",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":"BNC bayonet","material":"Pirinç","finish":"Gümüş kaplama","keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "straight",
@@ -9171,7 +9679,7 @@
       "symbol": "terminal-block-spring",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9191,7 +9699,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9211,7 +9719,7 @@
       "symbol": "header",
       "faceLayout": "header",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9251,7 +9759,7 @@
       "symbol": "terminal-block-spring",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9271,7 +9779,7 @@
       "symbol": "fuse-holder",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9291,7 +9799,7 @@
       "symbol": "header",
       "faceLayout": "header",
       "gender": "pin",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9331,7 +9839,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":null,"finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9351,7 +9859,7 @@
       "symbol": "barrier-strip",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":true,"style":null,"material":"Paslanmaz çelik","finish":null,"keying":null,"groundable":true},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9371,7 +9879,7 @@
       "symbol": "terminal-block",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Poliamid","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9391,7 +9899,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Poliamid","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9411,7 +9919,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Poliamid","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9431,7 +9939,7 @@
       "symbol": "terminal-block-spring",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Poliamid","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9451,7 +9959,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9459,7 +9967,7 @@
       "commonPinCounts": null,
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/products/category/terminal-blocks/2030",
-      "note": "Bir besleme girişini çok sayıda çıkışa dağıtan bara bloğu. DigiKey'de ayrı alt kategori (Power Distribution, 412). Kavite sayısı ürüne göre değişir."
+      "note": "Bir besleme girişini çok sayıda çıkışa dağıtan bara bloğu. DigiKey'de ayrı alt kategori (Power Distribution, 412). Pin sayısı ürüne göre değişir."
     },
     {
       "id": "klemens-panel-montaj",
@@ -9471,7 +9979,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9491,7 +9999,7 @@
       "symbol": "terminal-block-plug",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9511,7 +10019,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "herm",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9531,7 +10039,7 @@
       "symbol": "terminal-block",
       "faceLayout": "row",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Termoplastik","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9551,7 +10059,7 @@
       "symbol": "barrier-strip",
       "faceLayout": "grid",
       "gender": "socket",
-      "mountType": "panel",
+      "mountType": "receptacle",
       "shell": {"present":false,"style":null,"material":"Fenolik veya termoplastik","finish":null,"keying":null,"groundable":false},
       "numbering": {"scheme":"numeric","order":"row"},
       "defaultBoot": "none",
@@ -9559,7 +10067,7 @@
       "commonPinCounts": [2,3,4,5,6,8,10,12,20],
       "ehsimStockNo": null,
       "source": "https://www.digikey.com/en/products/category/terminal-blocks/2030",
-      "note": "Vidalı, çift sıralı baryer şeridi; halka veya çatal pabuçla bağlanır. DigiKey alt kategorisi Barrier Blocks (368). Kavite sayıları sektörde yaygın kutup sayılarıdır; kesin liste ürün ailesine bağlıdır."
+      "note": "Vidalı, çift sıralı baryer şeridi; halka veya çatal pabuçla bağlanır. DigiKey alt kategorisi Barrier Blocks (368). Pin sayıları sektörde yaygın kutup sayılarıdır; kesin liste ürün ailesine bağlıdır."
     }
   ];
 

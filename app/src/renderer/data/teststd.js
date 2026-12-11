@@ -7,7 +7,7 @@
  *
  * Bazı testler yalnızca tasarımda karşılığı varsa çizelgeye girer:
  *   - Dış ekran direnci  -> projede ekranlı kablo veya topraklanabilir gövde varsa
- *   - Sızdırmazlık       -> sızdırmaz konektör (toz kapağı / kavite tıpası) varsa
+ *   - Sızdırmazlık       -> sızdırmaz konektör (toz kapağı / pin tıpası) varsa
  * Diğer üçü her kablo takımı için geçerlidir.
  */
 (function () {
@@ -84,9 +84,9 @@
       expectedResult: 'HTR-IST-URG-006 iş talimatındaki kabul kriterine uygun',
       appliesTo: 'harness',
       alwaysApplies: false,
-      /* Yalnızca sızdırmaz konektör (toz kapağı, kavite tıpası, sızdırmaz kavite) varsa. */
+      /* Yalnızca sızdırmaz konektör (toz kapağı, pin tıpası, sızdırmaz pin) varsa. */
       condition: function (state) { return hasSealedConnector(state); },
-      skipNote: 'Projede toz kapağı / kavite tıpası tanımlı sızdırmaz konektör yok.'
+      skipNote: 'Projede toz kapağı / pin tıpası tanımlı sızdırmaz konektör yok.'
     }
   ];
 

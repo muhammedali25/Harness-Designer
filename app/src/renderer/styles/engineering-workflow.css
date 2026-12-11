@@ -1,0 +1,260 @@
+/* Motion follows an operator action and retains the visible result at rest. */
+.engineering-details > summary,
+.engineering-wire > summary,
+.bom-uses > summary {
+  cursor: pointer;
+}
+
+.engineering-wire-list,
+.engineering-analysis {
+  display: grid;
+  gap: .45rem;
+}
+
+.engineering-analysis {
+  padding: .65rem;
+}
+
+.engineering-wire {
+  min-width: 0;
+  padding: .45rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+}
+
+.engineering-wire > summary {
+  font-weight: 650;
+}
+
+.engineering-wire .drc-hint,
+.engineering-installation {
+  margin-block: .5rem;
+}
+
+.engineering-installation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  list-style: none;
+  padding: 0;
+}
+
+.engineering-installation li {
+  padding: .35rem .55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.engineering-installation [data-installation="bundled"] {
+  border-width: 3px;
+  padding: calc(.35rem - 2px) calc(.55rem - 2px);
+  border-color: var(--accent);
+}
+
+.engineering-installation [data-installation="unknown"] {
+  border-style: dashed;
+}
+
+.engineering-scale {
+  position: relative;
+  height: .6rem;
+  margin: .45rem 0 .75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+
+.engineering-scale-fill {
+  height: 100%;
+  width: var(--portion);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+.engineering-scale-fill.is-over {
+  background: var(--danger);
+}
+
+.engineering-scale-limit {
+  position: absolute;
+  inset-block: -.15rem;
+  inset-inline-start: var(--portion);
+  width: 2px;
+  background: var(--fg);
+}
+
+.engineering-awg-axis {
+  position: relative;
+  height: .55rem;
+  margin-block: .7rem .45rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+
+.engineering-awg-range {
+  position: absolute;
+  inset-inline: var(--awg-start) calc(100% - var(--awg-end));
+  min-width: 3px;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+}
+
+.engineering-awg-mark {
+  position: absolute;
+  inset-inline-start: var(--awg-position);
+  inset-block: -.23rem;
+  width: 3px;
+  background: var(--fg);
+  animation: engineering-reveal 190ms ease-out both;
+}
+
+.engineering-awg-mark.is-over {
+  background: var(--danger);
+  outline: 1px solid var(--fg);
+}
+
+.engineering-awg-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: .75rem;
+  color: var(--fg-muted);
+  font-size: .8rem;
+}
+
+.engineering-cascade {
+  padding-inline-start: 1.3rem;
+}
+
+.engineering-stack {
+  display: flex;
+  min-height: .48rem;
+  overflow: hidden;
+  margin-block: .35rem .75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+
+.engineering-stack-section {
+  width: var(--part-width);
+  background: var(--accent);
+  border-inline-end: 1px solid var(--bg-panel);
+  transform-origin: left center;
+}
+
+.engineering-stack-section.is-alternate {
+  background: var(--border-strong);
+}
+
+.engineering-input-used {
+  border-inline-start: 2px solid var(--accent);
+  padding-inline-start: .45rem;
+}
+
+.engineering-cascade li {
+  margin-block: .25rem;
+}
+
+.engineering-dominant {
+  font-weight: 650;
+}
+
+.engineering-diameters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+
+.engineering-diameter {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  grid-template-rows: 70px auto;
+  gap: .3rem;
+  color: var(--fg-muted);
+  font-size: .8rem;
+}
+
+.engineering-diameter-disc {
+  width: var(--diameter);
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  align-self: center;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: var(--accent-soft);
+}
+
+.engineering-reveal,
+.engineering-wire[open] > .engineering-reveal,
+.bom-uses[open] ul {
+  animation: engineering-reveal var(--motion-surface, 140ms) ease-out both;
+}
+
+.engineering-wire[open] .engineering-scale-fill {
+  animation: engineering-fill 240ms ease-out both;
+}
+
+.engineering-wire[open] .engineering-stack-section {
+  animation: engineering-fill 200ms ease-out var(--part-delay) both;
+}
+
+.engineering-input-used {
+  animation: engineering-reveal 180ms ease-out var(--input-delay) both;
+}
+
+details.drc-group[open] > .drc-item {
+  animation: engineering-reveal 150ms ease-out both;
+}
+
+svg .engineering-focus {
+  animation: engineering-focus 360ms ease-out;
+}
+
+.engineering-current-overlay {
+  pointer-events: none;
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  opacity: .55;
+  animation: engineering-current-in 260ms ease-out both;
+}
+
+@keyframes engineering-current-in {
+  from { opacity: 0; }
+  to { opacity: .55; }
+}
+
+@keyframes engineering-reveal {
+  from { opacity: .55; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes engineering-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes engineering-focus {
+  from { filter: drop-shadow(0 0 3px var(--accent)); }
+  to { filter: drop-shadow(0 0 0 transparent); }
+}
+
+[data-motion="reduce"] :is(.engineering-reveal, .engineering-scale-fill, .engineering-focus,
+  .engineering-current-overlay, .bom-uses[open] ul, .engineering-stack-section, .engineering-input-used,
+  .engineering-awg-mark, details.drc-group[open] > .drc-item) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  :is(.engineering-reveal, .engineering-wire[open] .engineering-scale-fill, svg .engineering-focus,
+    .engineering-current-overlay, .bom-uses[open] ul, .engineering-stack-section, .engineering-input-used,
+    .engineering-awg-mark, details.drc-group[open] > .drc-item) {
+    animation: none;
+  }
+}
+
+@media print {
+  .engineering-current-overlay { display: none; }
+}

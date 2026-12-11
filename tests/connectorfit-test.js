@@ -88,14 +88,14 @@ function projectWithWires() {
 
 console.log('\n=== fitFor: gerçek kütüphane kayıtları ===');
 
-t('sabit kaviteli kayıt kendi sayısında exact', () => {
+t('sabit pinli kayıt kendi sayısında exact', () => {
   ok(fixed9, 'fixedPinCount=9 olan yerleşik kayıt bulunamadı');
   eq(HConnectorFit.fitFor(fixed9, 9).fit, 'exact', fixed9.id);
 });
 
-t('sabit kaviteli kayıt başka sayıda mismatch', () => {
+t('sabit pinli kayıt başka sayıda mismatch', () => {
   eq(HConnectorFit.fitFor(fixed9, 10).fit, 'mismatch', fixed9.id);
-  ok(/sabit 9/.test(HConnectorFit.fitFor(fixed9, 10).reason), 'gerekçe sabit kavite sayısını söylemiyor');
+  ok(/sabit 9/.test(HConnectorFit.fitFor(fixed9, 10).reason), 'gerekçe sabit pin sayısını söylemiyor');
 });
 
 t('tipik listede yer alan sayı common', () => {
@@ -238,7 +238,7 @@ t('rankLibrary yerleşik kayıt nesnelerini KİRLETMEZ', () => {
 
 console.log('\n=== pinCountLimits ===');
 
-t('sabit kaviteli kayıt: fixed=true ve min=max', () => {
+t('sabit pinli kayıt: fixed=true ve min=max', () => {
   const l = HConnectorFit.pinCountLimits({ pins: [] }, fixed9);
   eq(l.fixed, true);
   eq(l.min, 9);
@@ -528,7 +528,7 @@ t('detach, kullanıcının ELLE girdiği gövde stilini silmez', () => {
 /* ---- Kütle: kayıttan geldiyse bayattır, kullanıcı girdiyse onundur ----
  *
  * Kütle alanı `partNumber` ile `shell.style` arasında duruyor: kayıttan
- * geldiyse 9 kaviteli parçanın ağırlığıdır ve 10 pinli hâlde core/mass.js
+ * geldiyse 9 pinli parçanın ağırlığıdır ve 10 pinli hâlde core/mass.js
  * dökümünü sessizce yanlışlar; kullanıcı kendi tartıp girdiyse onun işidir.
  * Ayrım, shell.style ile AYNI ölçüde yapılır: değer hâlâ kaydınkine eşit mi?
  *
@@ -694,15 +694,15 @@ t('ekran sonlandırıcı, ek manşonunun YANINDA listeleniyor', () => {
 
 console.log('\n=== applyPlan: kayıt uygulanınca pin sayısı ===');
 
-t('sabit kaviteli kayıt SORMADAN hedefi verir', () => {
-  /* Kayıt "ben tam 9 kaviteliyim" diyor; başka bir sayı zaten o parça
+t('sabit pinli kayıt SORMADAN hedefi verir', () => {
+  /* Kayıt "ben tam 9 pinliyim" diyor; başka bir sayı zaten o parça
    * numarası değildir. Tek cevabı olan bir soruyu sormak, kullanıcıyı
    * anlamsız bir onay kutusuyla eğitmektir. */
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
   const p = HConnectorFit.applyPlan(c, fixed9, { state: s });
-  eq(p.fixed, true, 'sabit kavite sayısı işaretlenmemiş');
-  eq(p.ask, false, 'sabit kaviteli kayıt için soru üretilmiş');
+  eq(p.fixed, true, 'sabit pin sayısı işaretlenmemiş');
+  eq(p.ask, false, 'sabit pinli kayıt için soru üretilmiş');
   eq(p.pinCount, 9);
   eq(p.from, 4);
   eq(p.to, 9);
@@ -710,8 +710,8 @@ t('sabit kaviteli kayıt SORMADAN hedefi verir', () => {
 });
 
 t('çok elemanlı commonPinCounts KARAR VERMEZ, sorar', () => {
-  /* 3, 6, 8, 10, 13… arasından "en yakını" gibi bir tahmin, 55 kaviteli bir
-   * parça numarasını 66 kaviteli bir şemaya yapıştırabilir. */
+  /* 3, 6, 8, 10, 13… arasından "en yakını" gibi bir tahmin, 55 pinli bir
+   * parça numarasını 66 pinli bir şemaya yapıştırabilir. */
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
   ok(multi.commonPinCounts.indexOf(4) < 0, 'test kaydı 4 pini tipik sayıyor; başka kayıt gerek');
@@ -757,7 +757,7 @@ t('pin sayısı bilgisi olmayan kayıt pin sayısına DOKUNMAZ', () => {
 t('applyPlan pin AZALTIRKEN wiredLost DOLU gelir (veri kaybı kapısı çalışıyor)', () => {
   /* Kapı yeniden yazılmadı, pinCountChange ÇAĞRILDI: kural tek yerde durur. */
   const { s, a } = projectWithWires();          // J1: 6 pin, 5. ve 6. pinde kablo
-  const entry = { id: 'k4', name: '4 kaviteli kayıt', fixedPinCount: 4 };
+  const entry = { id: 'k4', name: '4 pinli kayıt', fixedPinCount: 4 };
   const p = HConnectorFit.applyPlan(a, entry, { state: s });
   eq(p.needsResize, true);
   eq(p.from, 6); eq(p.to, 4);
@@ -788,14 +788,14 @@ t('kayıt uygulanınca pin sayısı kayda göre AYARLANIR', () => {
   const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4 });
   const rep = HInspector.applyLibraryToConnector(s, c, fixed9, { confirm: () => true });
   eq(rep.applied, true, rep.message);
-  eq(HSchema.signalPins(c).length, 9, 'parça numarası 9 kaviteli, şema 4 pinli kalmış');
+  eq(HSchema.signalPins(c).length, 9, 'parça numarası 9 pinli, şema 4 pinli kalmış');
   eq(c.libraryId, fixed9.id, 'konektör kayda bağlanmamış');
 });
 
 t('kablolu pin silinecekse ONAY VERİLMEDEN hiçbir şey değişmez', () => {
   const { s, a } = projectWithWires();
   const snap = JSON.stringify(s);
-  const rep = HInspector.applyLibraryToConnector(s, a, { id: 'k4', name: '4 kaviteli', fixedPinCount: 4 },
+  const rep = HInspector.applyLibraryToConnector(s, a, { id: 'k4', name: '4 pinli', fixedPinCount: 4 },
     { confirm: () => false });
   eq(rep.cancelled, true, 'onay verilmediği hâlde uygulanmış');
   eq(rep.applied, false);
@@ -805,7 +805,7 @@ t('kablolu pin silinecekse ONAY VERİLMEDEN hiçbir şey değişmez', () => {
 t('onay verilince pin sayısı değişir ve kablolar da silinir', () => {
   const { s, a } = projectWithWires();
   eq(s.wires.length, 2);
-  const rep = HInspector.applyLibraryToConnector(s, a, { id: 'k4', name: '4 kaviteli', fixedPinCount: 4 },
+  const rep = HInspector.applyLibraryToConnector(s, a, { id: 'k4', name: '4 pinli', fixedPinCount: 4 },
     { confirm: () => true });
   eq(rep.applied, true, rep.message);
   eq(HSchema.signalPins(a).length, 4);
@@ -816,7 +816,7 @@ t('onay yolu YOKSA cevap HAYIRDIR (sessiz silme olmaz)', () => {
   /* opts.confirm verilmedi ve sahte ortamda window.confirm yok. */
   const { s, a } = projectWithWires();
   const snap = JSON.stringify(s);
-  const rep = HInspector.applyLibraryToConnector(s, a, { id: 'k4', name: '4 kaviteli', fixedPinCount: 4 });
+  const rep = HInspector.applyLibraryToConnector(s, a, { id: 'k4', name: '4 pinli', fixedPinCount: 4 });
   eq(rep.applied, false, 'onay alınamayan ortamda veri silinmiş');
   eq(JSON.stringify(s), snap);
 });
@@ -1085,10 +1085,10 @@ t('gövde (SH) pini yapıştırma hedefi DEĞİLDİR', () => {
   const { c } = pinConn(3);
   HSchema.attachShellPin(c);
   /* Gövde pininin kendi varsayılan sinyali vardır (SHIELD); yapıştırma onu
-     DEĞİŞTİRMEMELİ — gövde bir kavite değil, gövde bağlantısıdır. */
+     DEĞİŞTİRMEMELİ — gövde bir pin değil, gövde bağlantısıdır. */
   const shellBefore = HSchema.shellPin(c).signal;
   const plan = HConnectorFit.pinPastePlan(c, 'A\nB\nC\nD');
-  eq(plan.pinCount, 3, 'gövde pini kavite sayılmış');
+  eq(plan.pinCount, 3, 'gövde pini pin sayılmış');
   eq(plan.extraRows, 1, '4. satır gövde pinine hedeflenmiş');
   HInspector.applyPinPaste(c, plan);
   eq(HSchema.shellPin(c).signal, shellBefore, 'gövde pinine yazılmış');

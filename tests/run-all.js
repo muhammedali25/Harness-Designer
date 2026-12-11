@@ -2,7 +2,7 @@
 const { execFileSync } = require('child_process');
 const path = require('path');
 
-const suites = ['model-test.js', 'numbering-test.js', 'face-test.js', 'assembly-test.js', 'engineering-test.js', 'teststd-test.js', 'group-test.js', 'cables-test.js', 'wiring-test.js', 'pdf-test.js', 'meta-test.js', 'split-test.js', 'twist-test.js', 'readycable-test.js', 'stockno-test.js', 'symbols-test.js', 'viewsearch-test.js', 'layout-test.js', 'elecdrc-test.js', 'wirerules-test.js', 'cirris-test.js', 'blockasm-test.js', 'cutlength-test.js', 'cavity-mass-test.js', 'formboard-test.js', 'diffproject-test.js', 'exportgate-test.js', 'massui-test.js',
+const suites = ['model-test.js', 'numbering-test.js', 'face-test.js', 'assembly-test.js', 'engineering-test.js', 'teststd-test.js', 'group-test.js', 'cables-test.js', 'wiring-test.js', 'pdf-test.js', 'meta-test.js', 'split-test.js', 'twist-test.js', 'readycable-test.js', 'stockno-test.js', 'symbols-test.js', 'viewsearch-test.js', 'layout-test.js', 'elecdrc-test.js', 'wirerules-test.js', 'cirris-test.js', 'blockasm-test.js', 'cutlength-test.js', 'connection-trace-test.js', 'cavity-mass-test.js', 'formboard-test.js', 'diffproject-test.js', 'exportgate-test.js', 'massui-test.js',
   'pinprop-test.js', 'library-test.js', 'cirrisbeta-test.js', 'autosave-test.js',
   'diffui-test.js',
   /* v2.14.0 — kütüphane verisi ve kanvas düzenleme */
@@ -19,7 +19,8 @@ const suites = ['model-test.js', 'numbering-test.js', 'face-test.js', 'assembly-
   /* Sunucu API'si ve yetki kuralları. Aynı sebeple boştaydı; en sona konur
      çünkü tek gerçek portu (8137) tutan ve diske veritabanı yazan paket
      budur. */
-  'sunucu-test.js'];
+  'workflow-regression-test.js', 'library-xml-test.js', 'project-file-test.js', 'audit-regression-test.js', 'catalog-validation-test.js', 'bom-pn-test.js', 'connector-picker-test.js', 'drc-connectivity-test.js', 'drc-engineering-test.js', 'drc-config-test.js',
+  'assembly-impact-test.js', 'bench-test.js', 'part-detail-motion-test.js', 'alpha-integration-test.js', 'upgrade-test.js', 'sunucu-test.js'];
 let failed = 0;
 
 suites.forEach((s) => {

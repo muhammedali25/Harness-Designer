@@ -53,13 +53,43 @@
     tr: {
       /* --- Yaprak adları --- */
       'pdf.sheet.assembly': 'Harness Montaj Çizimi',
+      'pdf.assembly.overview': 'Montaj Genel Görünüşü',
+      'pdf.assembly.detail': 'Montaj Dal Detayı',
+      'pdf.assembly.data': 'Montaj Ölçüleri ve Açıklamalar',
+      'pdf.assembly.readDetails': 'Numaralı alanların parça ve güzergâh ayrıntıları dal detayı yapraklarında gösterilir. Yazılı ölçüler geçerlidir.',
+      'pdf.assembly.detailHint': 'Ölçeksizdir. Çerçeveden çıkan hatlar genel görünüşte ve komşu detay yapraklarında izlenebilir.',
+      'pdf.assembly.routeTotals': 'GÜZERGÂH TOPLAMLARI',
+      'pdf.assembly.extraLabels': 'ÇİZİM AÇIKLAMALARI',
+      'pdf.assembly.paginationFailed': 'PDF hazırlanamadı. Montaj dal detayları okunabilir boyutta sayfaya sığmadı.',
+      'pdf.antet.notToScale': 'ÖLÇEKSİZ',
       'pdf.sheet.formboard': 'Formboard — 1:1 Üretim Şablonu',
+      'pdf.formboard.unavailable': '1:1 üretim şablonu oluşturulamadı.',
+      'pdf.formboard.empty': '1:1 üretim şablonu için çizilebilir kablo ve iki uç gerekli.',
+      'pdf.formboard.geometry': '1:1 üretim şablonunun güzergâh ve boy bilgileri tamamlanmalı.',
+      'pdf.formboard.pageLimit': '1:1 üretim şablonu {required} yaprak gerektiriyor. Sınır {limit} yaprak.',
       'pdf.sheet.block': 'Kablaj Blok Şeması',
       'pdf.sheet.wiring': 'Wiring Diagram (Elektriksel Bağlantı Şeması)',
       'pdf.sheet.faces': 'Konektör Yüz Diyagramları ve Pin Tabloları',
       'pdf.sheet.notes': 'Montaj ve Entegrasyon Notları',
       'pdf.sheet.bom': 'Malzeme Listesi (BOM)',
-      'pdf.sheet.crimp': 'Kıvırma Çizelgesi ve Alet Listesi',
+      'pdf.sheet.crimp': 'Uç Sonlandırma Çizelgesi ve Alet Listesi',
+      'pdf.sheet.cut': 'Kesim Listesi',
+      'pdf.cut.wires': 'Tekil teller',
+      'pdf.cut.bodies': 'Kablo gövdeleri',
+      'pdf.cut.preparation': 'Damar hazırlığı',
+      'pdf.cut.route': 'Fiziksel güzergâh (mm)',
+      'pdf.cut.wireCut': 'Tel kesimi (mm)',
+      'pdf.cut.bodyCut': 'Gövde kesimi (mm)',
+      'pdf.cut.purchase': 'Gövde tedariki (mm)',
+      'pdf.cut.longest': 'En uzun ölçülmüş damar yolu (mm)',
+      'pdf.cut.ref': 'Ref Des',
+      'pdf.cut.ends': 'Bağlantı uçları',
+      'pdf.cut.notes': 'Eksik ölçü veya pay',
+      'pdf.cut.missingA': 'Uç A payı eksik',
+      'pdf.cut.missingB': 'Uç B payı eksik',
+      'pdf.cut.missingRoute': 'Fiziksel güzergâh ölçülmemiş',
+      'pdf.cut.a': 'Uç A soyma (mm)',
+      'pdf.cut.b': 'Uç B soyma (mm)',
       'pdf.sheet.test': 'Test Planı',
 
       /* --- Üst bant --- */
@@ -143,7 +173,7 @@
       'pdf.acc.grommet': 'Grommet',
 
       /* --- Konektör yüz yaprağı --- */
-      'pdf.face.cavity': 'Kavite',
+      'pdf.face.cavity': 'Pin',
       'pdf.face.signal': 'Sinyal',
       'pdf.face.contact': 'Kontak',
       'pdf.face.contactPn': 'Kontak P/N',
@@ -160,7 +190,7 @@
       'pdf.crimp.endCount': 'Uç Adedi',
       'pdf.crimp.acceptTitle': 'KABUL KRİTERLERİ:',
       'pdf.crimp.acceptPull':
-        'Her kıvırma, çizelgede belirtilen asgari çekme kuvvetinde kopmadan dayanmalıdır.',
+        'Tel uçlarının AWG değerleri referanstır. Ek manşonunun çekme eşiğini üretici belgesi ve proje şartnamesinden belirleyin.',
 
       /* --- Notlar yaprağı --- */
       'pdf.notes.ends': 'Uçlar',
@@ -179,6 +209,7 @@
       'pdf.bom.unit': 'Birim',
       'pdf.bom.manufacturer': 'Üretici',
       'pdf.bom.note': 'Not',
+      'pdf.bom.paginationFailed': 'PDF hazırlanamadı. Malzeme listesi satırı sayfaya sığmadı',
 
       /* --- Test planı --- */
       'pdf.test.net': 'Bağlantı / Ağ',
@@ -186,6 +217,7 @@
       'pdf.test.procedure': 'Prosedür',
       'pdf.test.equipment': 'Ekipman',
       'pdf.test.expected': 'Beklenen Sonuç',
+      'pdf.test.approval': 'Kurum şablonundan gelen test yöntemlerini ve limitleri proje şartnamesine göre doğrulayın. Teste başlamadan önce proje için onay alın.',
       'pdf.test.skipTitle': 'KAPSAM DIŞI STANDART TESTLER:',
 
       /* --- Boş / atıf metinleri --- */
@@ -197,7 +229,7 @@
       'pdf.empty.steps': 'Genel montaj adımı tanımlanmadı.',
       'pdf.empty.diagram': 'Blok şema bulunamadı.',
       'pdf.ref.connectorList': 'Parça numarası, EHSİM stok numarası, miktar ve üretici bilgisi ' +
-        '{bom} yaprağındadır; kavite / kontak ayrıntısı için {faces} yaprağına bakınız.',
+        '{bom} yaprağındadır; pin / kontak ayrıntısı için {faces} yaprağına bakınız.',
       'pdf.ref.contactOrder': 'Kontak parça numaraları, adetleri ve hangi konektöre kaç adet ' +
         'gittiği {bom} yaprağındaki "Kontak (Crimp)" satırlarındadır.',
       'pdf.ref.wireNotes': 'Yalnızca özel notu olan bağlantılar listelenir; kabloların tam ' +
@@ -209,13 +241,43 @@
     en: {
       /* --- Sheet names --- */
       'pdf.sheet.assembly': 'Harness Assembly Drawing',
+      'pdf.assembly.overview': 'Assembly Overview',
+      'pdf.assembly.detail': 'Assembly Branch Detail',
+      'pdf.assembly.data': 'Assembly Dimensions and Notes',
+      'pdf.assembly.readDetails': 'See the branch detail sheets for parts and routes in the numbered areas. Written dimensions govern.',
+      'pdf.assembly.detailHint': 'Not to scale. Follow lines beyond the frame on the overview and adjoining detail sheets.',
+      'pdf.assembly.routeTotals': 'ROUTE SEGMENT TOTALS',
+      'pdf.assembly.extraLabels': 'DRAWING ANNOTATIONS',
+      'pdf.assembly.paginationFailed': 'The PDF could not be prepared. Assembly branch details exceeded the available space at a legible size.',
+      'pdf.antet.notToScale': 'NTS',
       'pdf.sheet.formboard': 'Formboard — 1:1 Production Template',
+      'pdf.formboard.unavailable': 'The 1:1 production template could not be generated.',
+      'pdf.formboard.empty': 'A drawable wire and two endpoints are required for the 1:1 production template.',
+      'pdf.formboard.geometry': 'The 1:1 production template requires complete routing and length data.',
+      'pdf.formboard.pageLimit': 'The 1:1 production template needs {required} sheets. The limit is {limit} sheets.',
       'pdf.sheet.block': 'Harness Block Diagram',
       'pdf.sheet.wiring': 'Wiring Diagram',
       'pdf.sheet.faces': 'Connector Face Views and Pin Tables',
       'pdf.sheet.notes': 'Assembly and Integration Notes',
       'pdf.sheet.bom': 'Bill of Materials (BOM)',
-      'pdf.sheet.crimp': 'Crimp Schedule and Tool List',
+      'pdf.sheet.crimp': 'Termination Schedule and Tool List',
+      'pdf.sheet.cut': 'Cut List',
+      'pdf.cut.wires': 'Individual wires',
+      'pdf.cut.bodies': 'Cable bodies',
+      'pdf.cut.preparation': 'Core preparation',
+      'pdf.cut.route': 'Physical route (mm)',
+      'pdf.cut.wireCut': 'Wire cut (mm)',
+      'pdf.cut.bodyCut': 'Body cut (mm)',
+      'pdf.cut.purchase': 'Body procurement (mm)',
+      'pdf.cut.longest': 'Longest measured core route (mm)',
+      'pdf.cut.ref': 'Ref Des',
+      'pdf.cut.ends': 'Connection ends',
+      'pdf.cut.notes': 'Missing measure or allowance',
+      'pdf.cut.missingA': 'End A allowance missing',
+      'pdf.cut.missingB': 'End B allowance missing',
+      'pdf.cut.missingRoute': 'Physical route not measured',
+      'pdf.cut.a': 'End A strip (mm)',
+      'pdf.cut.b': 'End B strip (mm)',
       'pdf.sheet.test': 'Test Plan',
 
       /* --- Top band --- */
@@ -316,7 +378,7 @@
       'pdf.crimp.endCount': 'Terminations',
       'pdf.crimp.acceptTitle': 'ACCEPTANCE CRITERIA:',
       'pdf.crimp.acceptPull':
-        'Every crimp shall withstand the minimum pull force stated in the schedule without separation.',
+        'Wire termination values are AWG-based references. Determine the splice pull-force limit from manufacturer documentation and project specifications.',
 
       /* --- Notes sheet --- */
       'pdf.notes.ends': 'Ends',
@@ -335,6 +397,7 @@
       'pdf.bom.unit': 'Unit',
       'pdf.bom.manufacturer': 'Manufacturer',
       'pdf.bom.note': 'Note',
+      'pdf.bom.paginationFailed': 'PDF could not be prepared. A bill of materials row did not fit',
 
       /* --- Test plan --- */
       'pdf.test.net': 'Connection / Net',
@@ -342,6 +405,7 @@
       'pdf.test.procedure': 'Procedure',
       'pdf.test.equipment': 'Equipment',
       'pdf.test.expected': 'Expected Result',
+      'pdf.test.approval': 'Verify the organisation template’s test methods and limits against the project specification. Obtain project-specific approval before testing.',
       'pdf.test.skipTitle': 'STANDARD TESTS OUT OF SCOPE:',
 
       /* --- Empty / cross-reference text --- */
@@ -414,6 +478,7 @@
         notes: t('pdf.sheet.notes'),
         bom: t('pdf.sheet.bom'),
         crimp: t('pdf.sheet.crimp'),
+        cut: t('pdf.sheet.cut'),
         test: t('pdf.sheet.test')
       }
     };
@@ -451,6 +516,7 @@
       '  <div class="pdf-classif-box">' + D.t('pdf.classification') + '<span>' + esc(m.classification) + '</span></div>' +
       '  <div class="pdf-sheet-title js-sheet-title" data-sheet="' + esc(sheetName) + '">' + esc(title) + '</div>' +
       '  <div class="pdf-proj-line">' + esc(m.projectName) + '</div>' +
+      (window.HDrcConfig ? '<div class="pdf-proj-line">' + esc(HDrcConfig.assemblyScope(state, D.lang)) + '</div>' : '') +
       '</div>' +
       '<table class="pdf-dcc-table">' +
       '  <tr><th colspan="5" class="dcc-head">' + D.t('pdf.dcc.title') + '</th></tr>' +
@@ -479,7 +545,7 @@
    * her yaprakta boş duruyordu ve sayfanın alt kenarı yarım kalmış görünüyordu;
    * teknik resim pratiğinde antetin solu genel notlara ayrılır. Devam
    * yapraklarında paginateDocument bu bloğu boşaltır (not listesi tekrarlanmaz). */
-  function pageFooter(D, state, pageNum, totalPages, sideBlock) {
+  function pageFooter(D, state, pageNum, totalPages, sideBlock, scale) {
     const m = state.meta;
     const logo = (typeof window !== 'undefined' && window.EHSIM_LOGO) ? window.EHSIM_LOGO : '';
     const ver = (window.HVersion ? window.HVersion.APP_VERSION : '');
@@ -514,8 +580,10 @@
       '<tr>' +
       '  <td class="role">' + D.t('pdf.antet.quality') + '</td><td class="name">' + (esc(m.quality) || '&nbsp;') + '</td>' +
       '  <td class="box" rowspan="2"><span class="box-lab">' + D.t('pdf.antet.revNo') + '</span><span class="box-val">' + esc(m.revision) + '</span></td>' +
-      '  <td class="box" rowspan="2"><span class="box-lab">' + D.t('pdf.antet.sheetSize') + '</span><span class="box-val">' + esc(m.sheetSize) + '</span></td>' +
-      '  <td class="box" rowspan="2"><span class="box-lab">' + D.t('pdf.antet.scale') + '</span><span class="box-val">' + esc(m.scale) + '</span></td>' +
+      /* Sayfalayıcı, CSS ve masaüstü baskı motoru A4 yatay üretir.
+         Eski projedeki A3 metni fiziksel kâğıdı değiştirmez; antette yalan boyut basılmaz. */
+      '  <td class="box" rowspan="2"><span class="box-lab">' + D.t('pdf.antet.sheetSize') + '</span><span class="box-val">A4</span></td>' +
+      '  <td class="box" rowspan="2"><span class="box-lab">' + D.t('pdf.antet.scale') + '</span><span class="box-val js-sheet-scale">' + esc(scale) + '</span></td>' +
       '  <td class="box" rowspan="2"><span class="box-lab">' + D.t('pdf.antet.cage') + '</span><span class="box-val">' + esc(m.cageCode) + '</span></td>' +
       '  <td class="box"><span class="box-lab">' + D.t('pdf.antet.date') + '</span><span class="box-val">' + esc(m.date) + '</span></td>' +
       '</tr>' +
@@ -546,7 +614,7 @@
     } catch (e) { /* yoksay */ }
 
     const clone = svgEl.cloneNode(true);
-    ['#layerGrid', '#layerOverlay', '#pendingWireLine'].forEach((sel) => {
+    ['#layerGrid', '#layerOverlay', '#layerWireEffects', '#pendingWireLine'].forEach((sel) => {
       const n = clone.querySelector(sel);
       if (n) n.remove();
     });
@@ -575,6 +643,15 @@
   }
 
   /* ---- Tablolar ---- */
+  function documentEndpoint(D, state, end) {
+    const info = HSchema.endpointInfo(state, end);
+    const types = info.kind === 'terminal' ? HSchema.TERMINAL_TYPES :
+      info.kind === 'node' ? HSchema.NODE_TYPES : null;
+    const entity = types && HSchema.findEntity(state, info.kind, end.refId);
+    if (!entity) return info;
+    return Object.assign({}, info, { label: info.refDes + ' (' + HSchema.labelIn(types, entity.type, D.lang) + ')' });
+  }
+
   /* Bağlantı listesi — belgedeki TEK tam kablo listesi.
    *
    * Eskiden aynı yaprakta bir de "ETİKET DETAYLARI" yan tablosu vardı ve o da
@@ -585,8 +662,8 @@
   function buildConnectionsTable(D, state) {
     let rows = '';
     state.wires.forEach((w, i) => {
-      const a = HSchema.endpointInfo(state, w.endA);
-      const b = HSchema.endpointInfo(state, w.endB);
+      const a = documentEndpoint(D, state, w.endA);
+      const b = documentEndpoint(D, state, w.endB);
       const color = HSchema.wireColor(state, w);
       const label = HSchema.computeWireLabel(state, w);
       const marker = String(w.markerText || '').trim();
@@ -603,7 +680,7 @@
         colorCell(color) +
         '<td class="c">' + (w.shielded ? D.t('pdf.tbl.flagYes') : '—') + '</td>' +
         '<td class="c">' + (w.twisted ? D.t('pdf.tbl.flagYes') : '—') + '</td>' +
-        '<td class="c">' + esc(w.lengthMm) + '</td>' +
+        '<td class="c">' + esc(HSchema.effectiveWireLength(state, w) ?? '—') + '</td>' +
         '</tr>';
     });
     if (!rows) rows = '<tr><td colspan="12" class="empty">' + D.t('pdf.empty.connections') + '</td></tr>';
@@ -682,14 +759,14 @@
    * Her sayfa: üst bant + akış (.pdf-flow) + antet. İçerik bir A4 yatay yaprağa
    * sığmazsa baskı belgesindeki sayfalayıcı akışı bölüp yeni yaprak açar; bu
    * yüzden içerik ayrı bir kapsayıcıda tutulur. */
-  function sheet(D, state, sheetName, n, total, content, sideBlock) {
+  function sheet(D, state, sheetName, n, total, content, sideBlock, scale = '—') {
     return '<section class="pdf-page">' + pageHeader(D, state, sheetName, n) +
       '<div class="pdf-flow">' + content + '</div>' +
-      pageFooter(D, state, n, total, sideBlock) + '</section>';
+      pageFooter(D, state, n, total, sideBlock, scale) + '</section>';
   }
 
   function pageAssembly(D, state, n, total) {
-    const res = window.HAssembly ? window.HAssembly.build(state) : { svg: '', labels: [], warnings: [] };
+    const res = window.HAssembly ? window.HAssembly.build(state, { lang: D.lang }) : { svg: '', labels: [], warnings: [] };
     let labelRows = '';
     res.labels.forEach((l) => { labelRows += '<tr><td class="num">' + l.no + '</td><td>' + esc(l.text) + '</td></tr>'; });
     if (!labelRows) labelRows = '<tr><td colspan="2" class="empty">—</td></tr>';
@@ -697,7 +774,7 @@
     let warn = '';
     (res.warnings || []).forEach((w) => { warn += '<div class="pdf-warn">⚠ ' + esc(w) + '</div>'; });
 
-    const guide = window.HAssembly ? window.HAssembly.buildCoveringGuide(state) : '';
+    const guide = window.HAssembly ? window.HAssembly.buildCoveringGuide(state, { lang: D.lang }) : '';
 
     /* "ETİKET DETAYLARI" belgede YALNIZCA burada basılır: bu tablo, montaj
      * çizimindeki balon numaralarının karşılığıdır (no → parça) ve çizim
@@ -716,7 +793,7 @@
       /* Notlar akışın sonunda değil, antetin solundaki ayrılmış alanda durur:
        * akışta olduğunda çizim uzayınca alta itiliyor, taşınca da kendi
        * başına yarım boş bir yaprak açıyordu. */
-      buildMfgNotes(D, state));
+      buildMfgNotes(D, state), D.t('pdf.antet.notToScale'));
   }
 
   /* ---- Formboard yaprakları (1:1 üretim şablonu) ----
@@ -732,29 +809,44 @@
    *      sığacak boyuttadır (145 mm çizim + ~17 mm üst bant < 168 mm kullanılır
    *      alan), işaret güvenlik kilididir.
    *
-   * HFormboard yüklenmemişse (index.html'e script satırı henüz eklenmemişse)
-   * boş dizi döner ve belge eskisi gibi üretilir; hiçbir yerde çökme olmaz. */
-  function formboardSheets(state) {
+   * Şablon istenmişse geçersiz veya kısmi çıktı PDF'ye girmez. */
+  function formboardSheets(D, state) {
     /* VARSAYILAN KAPALI. Formboard 1:1 olduğu için doğası gereği çok yaprak
      * eder — W-2201 örneğinde 42 yaprak, 11 sayfalık belgeyi 53'e çıkarıyordu.
      * Bu, tezgâha inerken basılan bir üretim yardımcısıdır; tasarımı gözden
      * geçirirken her PDF dışa aktarımına eklenmesi belgeyi kullanılamaz hale
      * getirir. Antet penceresindeki anahtarla açılır. */
     if (!(state && state.meta && state.meta.includeFormboard)) return [];
-    if (!window.HFormboard || typeof HFormboard.build !== 'function') return [];
+    let res;
     try {
-      const res = HFormboard.build(state);
-      if (!res || !Array.isArray(res.sheets)) return [];
-      if (res.layout && res.layout.empty) return [];      /* çizilecek demet yok */
-      return res.sheets.map((s) => s.svg);
+      if (window.HFormboard && typeof HFormboard.build === 'function') {
+        res = HFormboard.build(state, { lang: D.lang, production: true });
+      }
     } catch (e) {
-      return [];
+      throw formboardError(D, 'unavailable');
     }
+    if (res && res.failure && ['empty', 'geometry', 'pageLimit'].includes(res.failure.reason)) {
+      throw formboardError(D, res.failure.reason, res.failure.details);
+    }
+    if (!res || !res.layout || res.layout.empty || !Array.isArray(res.sheets) || !res.sheets.length ||
+        res.sheets.length !== res.rows * res.cols ||
+        res.sheets.some((s) => !s || typeof s.svg !== 'string' || !s.svg.trim())) {
+      throw formboardError(D, 'unavailable');
+    }
+    return res.sheets.map((s) => s.svg);
+  }
+
+  function formboardError(D, reason, details) {
+    const error = new Error(D.t('pdf.formboard.' + reason, reason === 'pageLimit' ? details : undefined));
+    error.code = 'FORMBOARD_INVALID';
+    error.reason = reason;
+    error.details = details || null;
+    return error;
   }
 
   function pageFormboard(D, state, svg, n, total) {
     return sheet(D, state, D.sheet.formboard, n, total,
-      '<div class="pdf-fb-sheet pdf-noscale">' + svg + '</div>');
+      '<div class="pdf-fb-sheet pdf-noscale">' + svg + '</div>', '', '1:1');
   }
 
   /* Blok şema yaprağı: çizim + konektör listesi + bağlantı listesi.
@@ -768,16 +860,16 @@
       '<div class="pdf-section-title">' + D.t('pdf.sec.connectorList') + '</div>' +
       refLine(D.t('pdf.ref.connectorList', { bom: D.sheet.bom, faces: D.sheet.faces })) +
       buildConnectorTable(D, state) +
-      '<div class="pdf-section-title">' + D.t('pdf.sec.connectionList') + '</div>' + buildConnectionsTable(D, state));
+      '<div class="pdf-section-title">' + D.t('pdf.sec.connectionList') + '</div>' + buildConnectionsTable(D, state), '', D.t('pdf.antet.notToScale'));
   }
 
   function pageWiring(D, state, n, total) {
-    const svg = window.HWireDrawing ? window.HWireDrawing.buildSvg(state) : '';
+    const svg = window.HWireDrawing ? window.HWireDrawing.buildSvg(state, { lang: D.lang }) : '';
     return sheet(D, state, D.sheet.wiring, n, total,
       /* İmalat notları BURADA TEKRARLANMAZ: aynı liste montaj çizimi
        * yaprağında zaten basılıyor ve buradaki kopyası, wiring çizimi
        * yaprağı doldurduğu için tek başına yarım boş bir yaprak açıyordu. */
-      '<div class="pdf-wiring-wrap">' + svg + '</div>');
+      '<div class="pdf-wiring-wrap">' + svg + '</div>', '', D.t('pdf.antet.notToScale'));
   }
 
   /* Konektör yüz diyagramları + pin tabloları.
@@ -790,7 +882,7 @@
       const chunk = state.connectors.slice(i, i + PER_PAGE);
       let cards = '';
       chunk.forEach((c) => {
-        const svg = HFace.buildSvg(c, { state, view: c.faceView });
+        const svg = HFace.buildSvg(c, { state, view: c.faceView, lang: D.lang });
         let rows = '';
         c.pins.forEach((p) => {
           const used = HSchema.wiresAtPin(state, 'connector', c.id, p.id);
@@ -802,7 +894,7 @@
             '<td>' + esc(p.contactPN || '—') + '</td>' +
             '<td class="c">' + (w ? esc(HSchema.wireAwg(state, w)) : '—') + '</td>' +
             '<td class="c">' + (w ? esc(HColors.codeLabel(HSchema.wireColor(state, w)) || '—') : '—') + '</td>' +
-            '<td>' + (used.length ? esc(HSchema.endpointInfo(state,
+            '<td>' + (used.length ? esc(documentEndpoint(D, state,
               (used[0].endA.refId === c.id && used[0].endA.pinId === p.id) ? used[0].endB : used[0].endA).label)
               : D.t('pdf.face.free')) + '</td>' +
             '</tr>';
@@ -818,7 +910,7 @@
       });
       const pageNo = startNo + pages.length;
       pages.push(sheet(D, state, D.sheet.faces, pageNo, total,
-        '<div class="pdf-face-list">' + cards + '</div>'));
+        '<div class="pdf-face-list">' + cards + '</div>', '', D.t('pdf.antet.notToScale')));
     }
     return pages;
   }
@@ -838,7 +930,8 @@
         '<td>' + esc(r.signal || '—') + '</td>' +
         '<td>' + esc(r.contactType) + '</td>' +
         '<td class="c">' + esc(r.size || '—') + '</td>' +
-        '<td>' + esc(r.pn || '—') + '</td>' +
+        '<td>' + esc(r.pnOrigin?.assigned === false ? '—' : (r.pn || '—')) +
+        (r.pnOrigin && HCrimp.pnStatus ? '<br><span class="muted">' + esc(HCrimp.pnStatus(r, D.lang)) + '</span>' : '') + '</td>' +
         '<td class="c">' + esc(r.awg || '—') + '</td>' +
         '<td class="c">' + esc(r.color || '—') + '</td>' +
         '<td class="c">' + esc(r.strip) + '</td>' +
@@ -908,8 +1001,8 @@
     state.wires.forEach((w) => {
       const note = String(w.notes || '').trim();
       if (!note) return;
-      const a = HSchema.endpointInfo(state, w.endA);
-      const b = HSchema.endpointInfo(state, w.endB);
+      const a = documentEndpoint(D, state, w.endA);
+      const b = documentEndpoint(D, state, w.endB);
       notedRows += '<tr>' +
         '<td class="b">' + esc(HSchema.computeWireLabel(state, w)) + '</td>' +
         '<td>' + esc(a.label) + ' ↔ ' + esc(b.label) + '</td>' +
@@ -952,11 +1045,19 @@
   function pageBom(D, state, n, total) {
     let rows = '';
     state.bom.forEach((r, idx) => {
+      const pn = window.HBom && typeof HBom.partNumberPresentation === 'function'
+        ? HBom.partNumberPresentation(r, D.lang) : { value: r.partNumber, text: '' };
+      const coverIssue = window.HBom?.coverLengthStatus?.(r, D.lang);
+      const quantity = window.HBom?.visibleQuantity?.(r.qty, D.lang) ?? r.qty;
+      const quantityNotes = window.HBom?.quantityNotes?.(state, r, D.lang) || [];
       rows += '<tr>' +
         '<td class="c">' + (idx + 1) + '</td><td>' + esc(r.item) + '</td><td>' + esc(r.refDes) + '</td>' +
-        '<td>' + esc(r.partNumber) + '</td><td>' + esc(r.ehsimStockNo) + '</td><td>' + esc(r.description) + '</td>' +
-        '<td class="c">' + esc(r.qty) + '</td><td class="c">' + esc(r.unit) + '</td>' +
-        '<td>' + esc(r.manufacturer) + '</td><td>' + esc(r.notes) + '</td></tr>';
+        '<td>' + esc(pn.value || '—') + (pn.text ? '<small class="pdf-pn-status">' + esc(pn.text) + '</small>' : '') +
+        '</td><td>' + esc(r.ehsimStockNo) + '</td><td>' + esc(r.description) + '</td>' +
+        '<td class="c">' + esc(r.qty === '' && coverIssue ? '—' : quantity) + '</td><td class="c">' + esc(r.unit) + '</td>' +
+        '<td>' + esc(r.manufacturer) + '</td><td>' + esc(r.notes) +
+        [coverIssue, ...quantityNotes].filter(Boolean)
+          .map(note => '<small class="pdf-pn-status">' + esc(note) + '</small>').join('') + '</td></tr>';
     });
     if (!rows) rows = '<tr><td colspan="10" class="empty">' + D.t('pdf.empty.bom') + '</td></tr>';
     /* BOM SATIRLARININ KENDİSİ ÇEVRİLMEZ: kalem adı, açıklama, birim, üretici
@@ -969,6 +1070,36 @@
       '<th>' + D.t('pdf.bom.desc') + '</th><th class="w-qty">' + D.t('pdf.bom.qty') + '</th><th class="w-unit">' +
       D.t('pdf.bom.unit') + '</th><th>' + D.t('pdf.bom.manufacturer') + '</th><th>' + D.t('pdf.bom.note') + '</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>');
+  }
+
+  function pageCut(D, state, n, total, plan) {
+    const sections = [];
+    const wires = new Map((state.wires || []).map(w => [w.id, w]));
+    const ends = item => {
+      const wire = wires.get(item.wireId);
+      return documentEndpoint(D, state, wire?.endA).label + ' → ' +
+        documentEndpoint(D, state, wire?.endB).label;
+    };
+    function table(name, columns, rows) {
+      if (!rows.length) return;
+      sections.push('<h3>' + esc(D.t('pdf.cut.' + name)) + '</h3>' +
+        '<table class="pdf-table cut"><thead><tr>' +
+        columns.map(key => '<th>' + esc(D.t('pdf.cut.' + key)) + '</th>').join('') +
+        '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(value =>
+          '<td>' + esc(value ?? '—') + '</td>').join('') + '</tr>').join('') + '</tbody></table>');
+    }
+    table('wires', ['ref','ends','route','wireCut','notes'], plan.standalones.map(w => {
+      const notes = D.lang === 'tr' ? w.missing.join(' ')
+        : [w.ends[0].mm === null && D.t('pdf.cut.missingA'),
+          w.ends[1].mm === null && D.t('pdf.cut.missingB'),
+          w.routeMm === null && D.t('pdf.cut.missingRoute')].filter(Boolean).join(' · ');
+      return [w.label, ends(w), w.routeMm, w.cutMm, notes];
+    }));
+    table('bodies', ['ref','longest','bodyCut','purchase'], plan.bodies.map(c =>
+      [c.label, c.routeMm, c.cutMm, c.purchaseMm]));
+    table('preparation', ['ref','ends','a','b'], plan.bodies.flatMap(c => c.preparation.map(w =>
+      [c.label + ' · ' + w.label, ends(w), w.stripA, w.stripB])));
+    return sheet(D, state, D.sheet.cut, n, total, sections.join(''));
   }
 
   function pageTest(D, state, n, total) {
@@ -995,6 +1126,7 @@
     }
 
     return sheet(D, state, D.sheet.test, n, total,
+      '<p class="pdf-warn">' + D.t('pdf.test.approval') + '</p>' +
       '<table class="pdf-table small"><thead><tr>' +
       '<th>#</th><th>' + D.t('pdf.test.net') + '</th><th>' + D.t('pdf.test.name') + '</th><th>' +
       D.t('pdf.test.procedure') + '</th><th>' + D.t('pdf.test.equipment') + '</th><th>' +
@@ -1059,7 +1191,7 @@
       '.pdf-side-col { width: 68mm; display: flex; flex-direction: column; gap: 2.5mm; }',
       '.pdf-side-table { width: 100%; border-collapse: collapse; font-size: 6.4pt; }',
       '.pdf-side-table th { background: #14202c; color: #fff; padding: 0.8mm 1.2mm; text-align: left; border: 1px solid #14202c; }',
-      '.pdf-side-table td { border: 1px solid #d7dee4; padding: 0.7mm 1.2mm; }',
+      '.pdf-side-table td { border: 1px solid #d7dee4; padding: 0.7mm 1.2mm; overflow-wrap: anywhere; }',
       '.pdf-side-table td.num { text-align: center; font-weight: 700; width: 8mm; }',
       '.pdf-side-table .empty { color: #999; text-align: center; }',
 
@@ -1088,14 +1220,19 @@
       '.pdf-table .empty { color: #999; font-style: italic; }',
       /* Malzeme listesi: 10 sütun A4 yatay yaprağa sığsın diye punto küçültülür
        * ve sayısal sütunlara dar sabit genişlik verilir. */
-      '.pdf-table.bom { font-size: 7.4pt; table-layout: auto; }',
-      '.pdf-table.bom th, .pdf-table.bom td { padding: 0.7mm 1.1mm; word-break: break-word; }',
-      '.pdf-table.bom .w-no { width: 7mm; }',
+      '.pdf-table.cut td, .pdf-table.cut th { overflow-wrap: anywhere; }',
+      '.pdf-table.bom { font-size: 7.4pt; table-layout: fixed; }',
+      '.pdf-table.bom th, .pdf-table.bom td { padding: 0.7mm 1.1mm; overflow-wrap: anywhere; }',
+      '.pdf-table.bom td { white-space: pre-wrap; }',
+      '.pdf-table.bom .w-no { width: 13mm; }',
       '.pdf-table.bom .w-qty { width: 14mm; }',
       '.pdf-table.bom .w-unit { width: 12mm; }',
-      /* Parça ve stok numaraları satır ortasından bölünmesin diye yeterli
-       * genişlik ayrılır; kalan yeri açıklama / üretici / not paylaşır. */
-      '.pdf-table.bom .w-pn { width: 32mm; }',
+      '.pdf-table.bom .w-pn { width: 36mm; }',
+      '.pdf-table.bom th:nth-child(2) { width: 25mm; }',
+      '.pdf-table.bom th:nth-child(3) { width: 29mm; }',
+      '.pdf-table.bom th:nth-child(6) { width: 64mm; }',
+      '.pdf-table.bom th:nth-child(9) { width: 30mm; }',
+      '.pdf-pn-status { display: block; margin-top: 0.4mm; font-size: 6.4pt; line-height: 1.25; color: #5b4730; }',
       '.pdf-table.bom .w-stok { width: 26mm; }',
       '.pdf-table tr { page-break-inside: avoid; }',
       '.pdf-swatch { display: inline-block; width: 2.4mm; height: 2.4mm; border: 0.2mm solid #888; margin-right: 1mm; vertical-align: -0.3mm; }',
@@ -1171,7 +1308,16 @@
       (window.HWireDrawing ? window.HWireDrawing.CSS : ''),
 
       '.pdf-asm-row { display: flex; gap: 3mm; margin-bottom: 2.5mm; align-items: stretch; }',
-      '.pdf-asm-wrap { flex: 1; height: 108mm; border: 1px solid #ccc; overflow: hidden; }',
+      '.pdf-asm-wrap { flex: 1; min-width: 0; height: 108mm; border: 1px solid #ccc; overflow: hidden; }',
+      '.pdf-asm-detail-wrap { height: 130mm; border: 1px solid #9aabb8; }',
+      '.pdf-asm-caption { margin: 2mm 0 0; font-size: 9pt; color: #14202c; line-height: 1.3; }',
+      '.pdf-asm-index .as-wire, .pdf-asm-index .as-body-line, .pdf-asm-index .as-body, .pdf-asm-index .as-body-open { vector-effect: non-scaling-stroke; stroke-width: 0.75px; }',
+      '.pdf-asm-area-frame { fill: none; stroke: #346177; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }',
+      '.pdf-asm-area-num { stroke: #fff; stroke-width: 0.33em; paint-order: stroke fill; fill: #194458; font-weight: 700; }',
+      '.pdf-asm-data-table { font-size: 8pt; overflow-wrap: anywhere; }',
+      '.pdf-asm-data-table:first-child { margin-top: 0; }',
+      '.pdf-asm-data-guide { width: 130mm; margin-bottom: 2mm; }',
+      '.pdf-asm-data-guide svg { width: 100%; height: auto; }',
       '.pdf-guide-wrap { border: 1px solid #ccc; padding: 1mm; }',
       (window.HAssembly ? window.HAssembly.CSS : ''),
 
@@ -1212,7 +1358,10 @@
    * Parametre yoksa Türkçe varsayılır: eski çağrı biçimi kırılmasın diye
    * (bkz. tests/pdf-test.js, paginateDocument.toString üzerinden denetliyor). */
   function paginateDocument(doc, lbl) {
-    lbl = lbl || { page: 'Sayfa', cont: '(devam)' };
+    lbl = lbl || {
+      page: 'Sayfa', cont: '(devam)',
+      bomPaginationFailed: 'PDF hazırlanamadı. Malzeme listesi satırı sayfaya sığmadı'
+    };
     var MAX_PAGES = 400;
     /* Kırpma payı: alt kenara dayanan içerik, alt piksel yuvarlamaları ve
      * çöken alt boşluklar yüzünden yaprağı yarım piksel aşıp ikinci bir boş
@@ -1333,6 +1482,222 @@
       return next;
     }
 
+    function assemblyCaption(text) {
+      const caption = doc.createElement('p');
+      caption.className = 'pdf-asm-caption';
+      caption.textContent = text;
+      return caption;
+    }
+
+    function assemblyDataTable(title, values) {
+      const table = doc.createElement('table');
+      table.className = 'pdf-table pdf-asm-data-table';
+      const header = table.createTHead().insertRow();
+      const column = doc.createElement('th');
+      column.textContent = title;
+      header.appendChild(column);
+      const body = table.createTBody();
+      for (const text of values) body.insertRow().insertCell().textContent = text;
+      return table;
+    }
+
+    /* Ölçeksiz genel görünüş ve özgün vektör geometrisine açılan detay
+       pencereleri. Güzergâh ve ölçü uyuşmazlığını önlemek için demet yeniden
+       yerleştirilmez. Etiketin tamamı bir pencereye düşmelidir. */
+    function paginateAssembly() {
+      const wrap = doc.querySelector('.pdf-asm-wrap');
+      const svg = wrap && wrap.querySelector('.as-svg');
+      const diagram = svg && svg.querySelector('.as-diagram-content');
+      if (!diagram) return true;
+
+      const view = svg.viewBox.baseVal;
+      const normalScale = Math.min(svg.clientWidth / view.width, svg.clientHeight / view.height);
+      const ptPerPx = 0.75;
+      const minPrintPt = 7.2;
+      const fontSize = (node) => parseFloat(doc.defaultView.getComputedStyle(node).fontSize);
+      if (Array.from(svg.querySelectorAll('text')).every((node) => fontSize(node) * normalScale * ptPerPx >= minPrintPt)) return true;
+
+      const page = wrap.closest('.pdf-page');
+      const flow = page.querySelector('.pdf-flow');
+      const row = wrap.parentElement;
+      const side = row.querySelector('.pdf-side-col');
+      const shape = diagram.getBBox();
+      const left = shape.x - 5, top = shape.y - 5;
+      const right = shape.x + shape.width + 5, bottom = shape.y + shape.height + 5;
+      const outer = { x: left, y: top, width: right - left, height: bottom - top };
+      const texts = Array.from(diagram.querySelectorAll('text'));
+      const minDiagramFont = texts.reduce((size, node) => Math.min(size, fontSize(node)), 10.5);
+      const detailScale = minPrintPt / (ptPerPx * minDiagramFont);
+      const width = Math.min(outer.width, (flow.clientWidth - 8) / detailScale);
+      const height = Math.min(outer.height, (sheetPx * 130 / 210 - 8) / detailScale);
+      if (!(width > 0 && height > 0)) return false;
+
+      function windowStarts(from, to, size, overlap) {
+        const count = Math.max(1, Math.ceil((to - from - size) / (size - overlap)) + 1);
+        if (count > MAX_PAGES) return null;
+        const span = Math.max(0, to - from - size);
+        return Array.from({ length: count }, (_, i) => from + span * i / Math.max(1, count - 1));
+      }
+      const cols = windowStarts(left, right, width, Math.min(95, width * 0.24));
+      const rows = windowStarts(top, bottom, height, Math.min(65, height * 0.24));
+      if (!cols || !rows || cols.length * rows.length > MAX_PAGES) return false;
+
+      function asBox(node) {
+        const b = node.getBBox();
+        return { x1: b.x, y1: b.y, x2: b.x + b.width, y2: b.y + b.height };
+      }
+      function contains(tile, b) {
+        return b.x1 >= tile.x + 1 && b.x2 <= tile.x + width - 1 &&
+          b.y1 >= tile.y + 1 && b.y2 <= tile.y + height - 1;
+      }
+      function intersects(tile, b) {
+        return b.x1 < tile.x + width + 2 && b.x2 > tile.x - 2 &&
+          b.y1 < tile.y + height + 2 && b.y2 > tile.y - 2;
+      }
+      const nodes = Array.from(diagram.children).map((node) => ({
+        node, box: asBox(node),
+        labels: Array.from(node.querySelectorAll('text')).map((text) => asBox(text))
+      }));
+      const tiles = rows.flatMap((y) => cols.map((x) => ({ x, y })))
+        .filter((tile) => nodes.some(({ box }) => intersects(tile, box)));
+
+      /* Biçimsel devam pencerelerinden birine bile bütünüyle sığmayan tekil
+         etiket için bir merkezlenmiş detay aç. Çok uzun metni tablosu taşır. */
+      const extraLabels = [];
+      for (const label of texts) {
+        const b = asBox(label);
+        if (tiles.some((tile) => contains(tile, b))) continue;
+        if (b.x2 - b.x1 > width - 2 || b.y2 - b.y1 > height - 2) {
+          extraLabels.push(label.textContent);
+          continue;
+        }
+        const x = Math.max(left, Math.min(right - width, (b.x1 + b.x2 - width) / 2));
+        const y = Math.max(top, Math.min(bottom - height, (b.y1 + b.y2 - height) / 2));
+        tiles.push({ x, y });
+        if (tiles.length > MAX_PAGES) return false;
+      }
+      tiles.sort((a, b) => a.y - b.y || a.x - b.x);
+      const fitsFirstSheet = tiles.length === 1 &&
+        outer.height * detailScale < wrap.clientHeight - 4 && outer.width * detailScale < flow.clientWidth - 4;
+      if (tiles.length + doc.querySelectorAll('.pdf-page').length + 1 > MAX_PAGES) return false;
+
+      function preview(box) {
+        const image = svg.cloneNode(false);
+        image.setAttribute('viewBox', [box.x, box.y, width, height].join(' '));
+        return image;
+      }
+      function branchImage(tile) {
+        const drawing = preview(tile);
+        const branch = diagram.cloneNode(false);
+        for (const { node, box, labels } of nodes) {
+          if (!intersects(tile, box) || (node.localName === 'text' && !contains(tile, box))) continue;
+          const copy = node.cloneNode(true);
+          const copyLabels = copy.querySelectorAll('text');
+          for (let i = 0; i < labels.length; i++) {
+            if (!contains(tile, labels[i])) copyLabels[i].remove();
+          }
+          branch.appendChild(copy);
+        }
+        drawing.appendChild(branch);
+        return drawing;
+      }
+      function name(newPage, label) {
+        newPage.removeAttribute('data-cont');
+        newPage.querySelector('.js-sheet-title').setAttribute('data-sheet', label);
+      }
+      const routeTotals = Array.from(svg.querySelectorAll('.as-route-total'), (node) => node.textContent);
+      const docNotes = Array.from(svg.querySelectorAll('.as-doc-note'), (node) => node.textContent);
+      row.replaceChildren(wrap);
+      let previous = page;
+      if (fitsFirstSheet) {
+        wrap.replaceChildren(branchImage(tiles[0]));
+        const notes = assemblyCaption(docNotes.find((note) => note.startsWith('2. '))?.slice(3) || '');
+        if (notes.textContent) row.after(notes);
+      } else {
+        const overview = preview(outer);
+        overview.classList.add('pdf-asm-index');
+        /* Çok dik bir topoloji genel görünüşte ince bir çizgiye dönüşür.
+           Genel görünüşün yatay sıkışıklığını gider; detay pencerelerinde
+           özgün geometri ve ölçü ifadeleri aynen kalır. */
+        const overviewWidth = Math.max(outer.width, outer.height * 0.65);
+        const spreadX = overviewWidth / outer.width;
+        const indexX = (x) => left + (x - left) * spreadX;
+        overview.setAttribute('viewBox', [left, top, overviewWidth, outer.height].join(' '));
+        const simplified = diagram.cloneNode(true);
+        simplified.setAttribute('transform', 'translate(' + left + ' 0) scale(' + spreadX + ' 1) translate(' + -left + ' 0)');
+        simplified.querySelectorAll('text, .as-balloon, .as-leader, .as-leader-dot, .as-ref-leader, .as-dim-bg, .as-seg-leader').forEach((node) => node.remove());
+        overview.appendChild(simplified);
+        const overviewScale = Math.min((flow.clientWidth - 2) / overviewWidth, (wrap.clientHeight - 2) / outer.height);
+        const ns = svg.namespaceURI;
+        for (const [index, tile] of tiles.entries()) {
+          const frame = doc.createElementNS(ns, 'rect');
+          frame.setAttribute('class', 'pdf-asm-area-frame');
+          frame.setAttribute('x', indexX(tile.x));
+          frame.setAttribute('y', tile.y);
+          frame.setAttribute('width', width * spreadX);
+          frame.setAttribute('height', height);
+          overview.appendChild(frame);
+          const cx = indexX(tile.x + width / 2), cy = tile.y + height / 2;
+          /* Alan sayısını çizim ayarından bağımsız olarak 8 punto bas. */
+          if (tiles.slice(0, index).some((other) =>
+            Math.abs(tile.x - other.x) * spreadX * overviewScale < 22 &&
+            Math.abs(tile.y - other.y) * overviewScale < 14)) continue;
+          const marker = doc.createElementNS(ns, 'text');
+          marker.setAttribute('class', 'pdf-asm-area-num');
+          marker.setAttribute('x', cx);
+          marker.setAttribute('y', cy);
+          marker.setAttribute('text-anchor', 'middle');
+          marker.style.fontSize = (8 / (ptPerPx * overviewScale)) + 'px';
+          marker.textContent = index + 1;
+          overview.appendChild(marker);
+        }
+        name(page, lbl.assemblyOverview);
+        wrap.replaceChildren(overview);
+        row.after(assemblyCaption(lbl.assemblyReadDetails));
+
+        for (const [index, tile] of tiles.entries()) {
+          const detailPage = newSheetAfter(previous);
+          name(detailPage, lbl.assemblyDetail + ' ' + (index + 1) + ' / ' + tiles.length);
+          const detailFlow = detailPage.querySelector('.pdf-flow');
+          const detailWrap = doc.createElement('div');
+          detailWrap.className = 'pdf-asm-detail-wrap';
+          detailWrap.appendChild(branchImage(tile));
+          detailFlow.append(detailWrap, assemblyCaption(lbl.assemblyDetailHint));
+          if (detailFlow.getBoundingClientRect().height > flowLimit(detailPage, detailFlow)) return false;
+          previous = detailPage;
+        }
+      }
+      const dataPage = newSheetAfter(previous);
+      name(dataPage, lbl.assemblyData);
+      dataPage.querySelector('.js-sheet-scale').textContent = '—';
+      const dataFlow = dataPage.querySelector('.pdf-flow');
+      if (side) {
+        const legend = side.querySelector('table');
+        const guide = side.querySelector('.pdf-guide-wrap');
+        if (guide) {
+          guide.classList.add('pdf-asm-data-guide');
+          dataFlow.appendChild(guide);
+        }
+        if (legend) {
+          legend.classList.add('pdf-asm-data-table');
+          dataFlow.appendChild(legend);
+        }
+      }
+      if (routeTotals.length) dataFlow.appendChild(assemblyDataTable(lbl.assemblyRouteTotals, routeTotals));
+      if (extraLabels.length) dataFlow.appendChild(assemblyDataTable(lbl.assemblyExtraLabels, extraLabels));
+      if (docNotes.length) {
+        const notes = doc.createElement('ol');
+        notes.className = 'pdf-notes-list';
+        for (const text of docNotes) {
+          const item = doc.createElement('li');
+          item.textContent = text.replace(/^\d+\.\s*/, '');
+          notes.appendChild(item);
+        }
+        dataFlow.appendChild(notes);
+      }
+      return true;
+    }
+
     /* Akışın bu yaprakta kullanabileceği yükseklik: yaprağın alt kenarı eksi
      * antet payı. Ölçüler ekran kutularından alınır; yerleşim (flex, position)
      * ne olursa olsun geçerlidir. */
@@ -1340,6 +1705,67 @@
       var padBottom = parseFloat(doc.defaultView.getComputedStyle(page).paddingBottom) || 0;
       return sheetPx - padBottom - SAFETY -
         (flow.getBoundingClientRect().top - page.getBoundingClientRect().top);
+    }
+
+    /* Boş yaprağa sığmayan BOM satırını böler. Sabit sütun genişlikleri
+     * ölçülen metnin devam yapraklarında da aynı biçimde sarılmasını sağlar. */
+    function splitLongBomRows(table) {
+      var page = table.closest('.pdf-page');
+      var flow = table.closest('.pdf-flow');
+      var rowLimit = flowLimit(page, flow) - table.tHead.getBoundingClientRect().height - SAFETY * 2;
+      if (rowLimit <= 0) return;
+      var range = doc.createRange();
+      Array.from(table.tBodies[0].rows).forEach(function (row) {
+        if (row.getBoundingClientRect().height <= rowLimit) return;
+        var continuation = [];
+        var number = row.cells[0].textContent;
+        Array.from(row.cells).forEach(function (cell, index) {
+          var style = doc.defaultView.getComputedStyle(cell);
+          var textLimit = rowLimit - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - 4;
+          if (textLimit <= 0) return;
+          function textFits() {
+            range.selectNodeContents(cell);
+            return range.getBoundingClientRect().height <= textLimit;
+          }
+          if (textFits()) return;
+          var points = Array.from(cell.innerText);
+          function write(start, end) {
+            cell.textContent = points.slice(start, end).join('');
+          }
+          function endOfChunk(start) {
+            var low = start + 1, high = points.length;
+            while (low < high) {
+              var mid = Math.ceil((low + high) / 2);
+              write(start, mid);
+              if (textFits()) low = mid;
+              else high = mid - 1;
+            }
+            if (low === points.length || /\s/.test(points[low])) return low;
+            for (var i = low - 1; i > start + (low - start) * 0.8; i--) {
+              if (/\s/.test(points[i])) return i + 1;
+            }
+            return low;
+          }
+          var first = endOfChunk(0);
+          var start = first;
+          for (var i = 0; start < points.length; i++) {
+            var end = endOfChunk(start);
+            var next = continuation[i];
+            if (!next) {
+              next = row.cloneNode(false);
+              Array.from(row.cells).forEach(function (source) {
+                next.appendChild(source.cloneNode(false));
+              });
+              next.cells[0].textContent = number + ' ' + lbl.cont;
+              continuation.push(next);
+            }
+            next.cells[index].textContent = points.slice(start, end).join('');
+            start = end;
+          }
+          write(0, first);
+        });
+        row.after.apply(row, continuation);
+      });
     }
 
     /* Bir yaprağın akışını sığdırır; taşan kısmı yeni yaprağa aktarır.
@@ -1386,7 +1812,9 @@
          * Kuyruk çok kısaysa kesme noktası yukarı çekilir; bu da bu yaprakta
          * yeterli satır bırakmıyorsa tablo hiç bölünmez, tamamı sonraki
          * yaprağa taşınır. */
-        var MIN_KEEP = 3, MIN_MOVE = 2;
+        /* Bir BOM devam satırı tek başına bir yaprağı doldurabilir. */
+        var isBom = plan.box.classList.contains('bom');
+        var MIN_KEEP = isBom ? 1 : 3, MIN_MOVE = isBom ? 1 : 2;
         if (u > 0 && u < units.length && units.length - u < MIN_MOVE) {
           u = units.length - MIN_MOVE;
         }
@@ -1429,6 +1857,13 @@
       if (akis) akis.appendChild(kutu);
     }
 
+    if (!paginateAssembly()) {
+      const error = assemblyCaption(lbl.assemblyPaginationFailed);
+      error.className = 'pdf-warn';
+      doc.body.replaceChildren(error);
+      return;
+    }
+    doc.querySelectorAll('.pdf-table.bom').forEach(splitLongBomRows);
     var page = doc.querySelector('.pdf-page');
     var guard = 0;
     while (page && guard++ < MAX_PAGES) {
@@ -1448,6 +1883,22 @@
       var fl = all[f].querySelector('.pdf-flow');
       if (!fl) continue;
       var lim = flowLimit(all[f], fl);
+      var bom = fl.querySelector('.pdf-table.bom');
+      if (bom && (lim <= 0 || fl.getBoundingClientRect().height > lim + 1)) {
+        /* Başlık, yaprak sınırı veya başka bir yerleşim hatası yüzünden BOM
+         * tamamlanamadıysa sessizce kırpılmış bir malzeme belgesi basma. */
+        var cutoff = fl.getBoundingClientRect().top + lim + 1;
+        var rows = bom.tBodies[0].rows;
+        var overflow = Array.from(rows).find(function (row) {
+          return row.getBoundingClientRect().bottom > cutoff;
+        });
+        var error = doc.createElement('p');
+        error.className = 'pdf-warn';
+        error.textContent = lbl.bomPaginationFailed +
+          (overflow ? ' (#' + overflow.cells[0].textContent + ')' : '') + '.';
+        doc.body.replaceChildren(error);
+        return;
+      }
       if (lim <= 0 || fl.getBoundingClientRect().height <= lim) continue;
 
       /* İçerik bir kutuya alınıp ölçeklenir. transform (zoom değil) kullanılır:
@@ -1496,8 +1947,10 @@
     const hasCrimp = !!(window.HCrimp && HCrimp.buildRows(state).length);
     /* Formboard yaprak sayısı demetin gerçek ölçüsünden çıkar; toplam sayfa
      * sayısı hesaplanmadan önce bir kez üretilir (iki kez kurulmasın diye). */
-    const fbSheets = formboardSheets(state);
-    const total = 6 + faceCount + (hasCrimp ? 1 : 0) + fbSheets.length;
+    const fbSheets = formboardSheets(D, state);
+    const cutPlan = window.HCutLength?.analyze(state);
+    const hasCut = Boolean(cutPlan?.summary.jobCount);
+    const total = 6 + faceCount + (hasCrimp ? 1 : 0) + fbSheets.length + (hasCut ? 1 : 0);
 
     let n = 1;
     const pages = [];
@@ -1512,13 +1965,25 @@
     pages.push(pageNotes(D, state, n++, total));
     pages.push(pageBom(D, state, n++, total));
     pages.push(pageTest(D, state, n++, total));
+    if (hasCut) pages.push(pageCut(D, state, n++, total, cutPlan));
 
     /* Sayfalayıcı belgenin sonunda, gövde yerleştikten hemen sonra çalışır;
      * printToPDF / yazdırma bu noktadan sonra tetiklendiği için ölçümler
      * gerçek yaprak düzenini yansıtır. */
     /* Sayfalayıcının ihtiyaç duyduğu iki kelime (Sayfa / (devam)) belgeye
      * VERİ olarak gömülür; kod tarafında sözlük yoktur (bkz. paginateDocument). */
-    const pagerLbl = JSON.stringify({ page: D.t('pdf.page.word'), cont: D.t('pdf.page.cont') });
+    const pagerLbl = JSON.stringify({
+      page: D.t('pdf.page.word'), cont: D.t('pdf.page.cont'),
+      bomPaginationFailed: D.t('pdf.bom.paginationFailed'),
+      assemblyOverview: D.t('pdf.assembly.overview'),
+      assemblyDetail: D.t('pdf.assembly.detail'),
+      assemblyData: D.t('pdf.assembly.data'),
+      assemblyReadDetails: D.t('pdf.assembly.readDetails'),
+      assemblyDetailHint: D.t('pdf.assembly.detailHint'),
+      assemblyRouteTotals: D.t('pdf.assembly.routeTotals'),
+      assemblyExtraLabels: D.t('pdf.assembly.extraLabels'),
+      assemblyPaginationFailed: D.t('pdf.assembly.paginationFailed')
+    });
     const pager = '<script>(' + paginateDocument.toString() + ')(document,' + pagerLbl + ');<\/script>';
 
     /* lang özniteliği BELGE dilini bildirir (arayüz dilini değil): tarayıcı

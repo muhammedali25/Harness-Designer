@@ -1,7 +1,322 @@
 # Değişiklik Günlüğü
 
 Bu dosya `HARNESS/app` altındaki **Harness Designer** uygulamasının sürüm geçmişini tutar.
-Her sürümün tam kaynak kopyası `HARNESS/versions/vX.Y.Z/` altında saklanır.
+Sürümler Git etiketleriyle izlenir; `versions/` yalnız tarihî kaynak kopyalarını içerir.
+
+---
+
+## [3.0.0-alpha] - 2026-11-30 — Montaj etkisi ve Tezgâh Modu
+
+- Montaj Çizimi’nde ölçülü segment değişiklikleri uygulanmadan önce tel güzergâhları, kesim boyları ve ortak kaplama üzerinden incelenir. Sayfa yerleşimi ve ölçülü değişiklik ayrı tutulur.
+- Tezgâh Modu, seri numarası ve çizim revizyonuna bağlı bir montaj kaydı açar. Tel uçları, kaplamalar ve test sonuçları bu kayıt içinde takip edilir.
+- Proje şeması 2 korunur. Tezgâh kayıtları aynı `.mah` dosyasına kaydedilir. Arayüz sürümü 3.0.0a, paket sürümü `3.0.0-alpha` olarak gösterilir.
+
+## [2.31.8] - 2026-11-30 — Kural Denetimi ve Cirris
+
+- Montaj koşulu Free air, demet veya otomatik olarak seçilir. Ampacity ön kontrolünde değerlendirilen ve bilgisi eksik teller ayrı gösterilir.
+- Kural Denetimi tasarım, üretim ve test profilleriyle çalışır. Bulguların kaynağı ve kapsamı, uygulanamayan ve çalıştırılamayan kontrollerle birlikte görüntülenir.
+- Revizyonlu Beklenen Netlist, eşleşme, Crimp, gerilim, yalıtım ve fiziksel güzergâh denetimleri için çevrimdışı veri düzenleyicisi eklendi.
+- Cirris çıktısı revizyonlu tezgâh taslağıdır. Yerel adaptör noktası ve fiziksel cihaz noktası ayrı tutulur. İki veya dört telli ölçüm için girilen fikstür ve cihaz payları ayrı tahminde gösterilir.
+- Krokodil ve Banana için kesim listesi uygun terminal uç payı açıklamasını kullanır. Backshell, Boot ve Crimp terimleri ilgili alanlarda kullanılır.
+
+## [2.31.7] - 2026-11-29 — Kütüphane düzeni ve genişletme
+
+- Üretici kaynaklı 50 yeni konektör, terminal ve kablo kaydı eklendi. Katalog toplam 818 kayıt içerir.
+- Kütüphane sekmeleri gruplanır. Sonuç sayısı, parça tipine göre filtreleme ve ortak filtre temizleme kullanılır.
+- Konektör seçici sipariş P/N’si, aile deseni, stok numarası ve anahtarlamayı ayrı gösterir. Pin sayısı belirtilmeyen kayıtlar isteğe bağlı açılır.
+- Terminal menüsünde Krokodil, Banana ve Faston tipi terminal adları yer alır. MIL-S-83519 kaydı ekran sonlandırma manşonu olarak sınıflandırılır.
+
+## [2.31.6] - 2026-11-29 — Konektör yüzü düzenleme
+
+- Dairesel pinler halka sayıları, fare veya X/Y ile yerleştirilebilir. Kablo tarafı eşleşme yüzündeki düzeni aynalar. Proje ve PDF aynı yerleşimi kullanır.
+- Statik barındırmada HTML yanıtı WIREx sunucu oturumu sayılmaz. Yerel .mah açma ve kurtarma işlemleri tarayıcı kipinde yürütülür.
+
+## [2.31.5] - 2026-11-29 — Bağlantı İzi ve hareket
+
+- Montaj Çizimi’ndeki Bağlantı İzi, **İzi oynat** ile telin gerçek çizim yolu üzerinde A ucundan B ucuna ilerler. Uç işaretleri, etkin segment ve ölçüsü izlenebilir. Oynatma durdurulabilir ve yeniden başlatılabilir.
+- Sistem azaltılmış hareket istediğinde **Tüm yolu göster** komutu aynı rotayı ve uç işaretlerini sabit olarak gösterir. Tercih oynatma sırasında açılırsa hareket durur, etkin segment korunur.
+- Sayfa, menü ve pencere geçişleri 100–140 ms süreli saydamlık değişimleri kullanır. Yeni telin kısa vurgusu çizilen yolu izler. Seçim ve proje geçmişi görsel geri bildirimden bağımsızdır.
+
+## [2.31.4] - 2026-11-29 — P2 iyileştirmeleri
+
+- Güzergâh, kesim boyu ve satın alma miktarı ayrı değerlendirilir. Demetli akım denetimi ve Montaj dal görünümü güncellendi.
+- Katalog kayıt, uyum, doğrulama ve XML akışları iyileştirildi. Dosya açma, karşılaştırma ve kurtarma ortak denetimden geçer.
+- Gezinme, BOM satır düzenleme, Kesim Listesi ve arama tekil akışlara toplandı. Katalog, kanvas ve Hakkında penceresinin klavye erişimi düzeltildi.
+
+## [2.31.3] - 2026-11-29 — Üretim, veri ve arayüz düzeltmeleri
+
+- Aynı uç soyma değeri Kesim Listesi’nde ve Kıvırma Çizelgesi’nde kullanılır. Uca özel elle girilen değer, parça değeri ve proje varsayılanı sırayla değerlendirilir.
+- Revizyon karşılaştırması fiziksel güzergâhı, segment ölçülerini ve kaplamalarını, aksesuarları, soyma değerlerini, sabit kesim boyunu ve elle düzenlenen BOM satırlarını kapsar. Karşılaştırma kapsamı ayrıca gösterilir.
+- Proje açılışı iç kimlikleri ve bağlantı başvurularını denetler. Geçersiz bir dosyayı açma denemesinde açık çalışma ve kurtarma kaydı korunur.
+- Çok damarlı kablonun dış çapı demet hesabına bir kez girer. Çap verisi eksikse demet çapı ve kılıf önerisi belirsiz gösterilir.
+- Segment kaplaması fiziksel segment boyuyla bir kez kütle hesabına girer.
+- Tekil tel ve çok damarlı kablo gövdesinde katalog gerilim sınırı aynı yöntemle sınanır. Gerilim verisi eksikse değerlendirme durumu görünür.
+- Çizim anteti, ölçeği yaprak türünden alır. Üretim şablonunda 1:1, montaj görünüşlerinde ölçeksiz gösterilir.
+- Yoğun montaj PDF’leri numaralı genel görünüş ve okunabilir dal detaylarına ayrılır. Dal detayları özgün çizim geometrisini kullanır.
+- Aynı parça numarası farklı tedarik kimlikleriyle ayrı BOM satırlarında görünür.
+- Serbest uç işaretleri fiziksel malzeme sayımından ayrılır. Parça numaralı topraklama saplamaları BOM’a girer.
+- Vidalı ve lehimli sonlandırmalarda işlem türü, kontak ve kıvırma hesabını belirler.
+- Katalog stok numaraları yeni oturumda ve açık sekmeler arasında kayıt kimliği üzerinden güncellenir.
+- Ctrl+Z ve Ctrl+Y metin düzenlerken metin geçmişine, çizim alanında proje geçmişine uygulanır.
+- Blok Şema’da tel renkleri korunur. Temaya uygun kontur, beyaz ve siyah gibi tellere zeminle ayrım sağlar.
+- Dar pencerede çizim alanı tam genişliği kullanır. Denetçi, seçim yapıldığında açılabilen bir çekmeceye geçer.
+
+## [2.31.2] - 2026-11-29 — Beş kritik düzeltme
+
+- Uzun malzeme listeleri PDF sayfalarına bölünür. Sayfaya sığmayan açıklamalar parça numarasına bağlı devam satırlarıyla basılır.
+- 1:1 üretim şablonunda farklı uçlar veya güzergâhlar aynı geometriye düşerse dışa aktarma durur ve çakışan öğeler listelenir.
+- .mah açılışı önce dosyayı denetler. Hatalı bir dosya açık projeyi, geri alma geçmişini ve mevcut kurtarma kaydını korur.
+- Eksik veya geçersiz fiziksel uzunluk ölçülmemiş olarak gösterilir. Kesim listesi, BOM, güzergâh ve kural denetimi aynı hesabı kullanır. Ölçüsü eksik proje üretim PDF’si çıkaramaz.
+- Terminal ve kontak kataloğunda kayıt değiştiğinde eski katalog değerleri güncellenir. Elle girilen değerler korunur. Eski dosyada kaynağı belirlenemeyen değerler, ilgili katalog kaydı değiştirilirse bildirimde gösterilir ve Geri Al ile geri getirilebilir.
+- .mah şeması 2 ve SQLite göç numarası 3 ile uyumludur. Açıkça kaydedilmiş eski uzunluklar, bağlantı kimlikleri ve kilitli malzeme satırları korunur.
+
+## [2.31.1] - 2026-11-29 — Kütüphane seçimi ve mavi şeritli logo
+
+- Sağ panelde terminal, uyumlu kablo, arka kapak, kablo çıkış kılıfı ve toz kapağı için aramalı kütüphane seçimi. Seçim mevcut parçayı günceller ve proje bağlantılarını korur.
+- Kontak seçimi ve diğer katalog uygulamalarında boş katalog alanları, elle girilen değerleri korur.
+- Üst çubuk ve favicon için mavi şeritli simge. Hakkında penceresinde yazılı logo.
+- .mah proje şeması 2 ve SQLite göç numarası 3 ile uyumludur.
+
+## [2.31.0] - 2026-11-23 — Montaj ve Blok Şema yerleşimi
+
+- **Montaj Çizimi** başlangıç için bağlı bir konektörü seçer. Başlangıç konektörü ve klasik ya da simetrik yerleşim proje içinde kaydedilebilir.
+- Parça konumları sürüklenebilir. Her konektörün kablo çıkışı dört yönden birine döndürülebilir. Hat için üst, alt, sol ve sağ geçiş tercihleri verilebilir.
+- Bir konektörden ayrılan uygun demet, tek ortak gövde ve hareketli ayrım noktasıyla çizilir. Ortak makaron çizime ve malzeme listesine bir kez yansır. Ölçülen ortak çıkış boyu girildiğinde makaron miktarı hesaplanır.
+- Güzergâh tablosu ve Bağlantı İzi, beş serbest uç örneğinde J1 → E1…E5 bağlantılarını ayrı ayrı izler ve kayıtlı boyları kullanır.
+- **Blok Şema** otomatik yerleşimi konektör başlangıcını, bağlantı sırasını ve güzergâhtaki düğümleri dikkate alır. Dağıtım kolları düzenlenir ve birbiriyle kesişen hatlar azaltılır.
+- Mevcut .mah şeması 2 ve SQLite göç numarası 3 ile açılır. Yerel dosyalar, geçmiş revizyonlar ve kurum kütüphanesi aynı veri biçimini kullanır.
+
+## [2.30.0] - 2026-11-23 — Montaj Çizimi’nde elle yerleşim
+
+- Montaj Çizimi’nde **Elle yerleştir** ile konektör, terminal, demet noktası ve hat üstü elemanlar çizim üzerinden taşınabilir. Sürüklerken bağlantılar yeni konumda önizlenir.
+- Parçayı seçip ok tuşlarıyla ince konumlandırma yapılabilir. Shift daha büyük adım verir. Esc devam eden sürüklemeyi iptal eder.
+- **Otomatik yerleşim**, Montaj Çizimi için otomatik düzeni geri getirir. Her sürükleme ve otomatik yerleşim birer Geri Al adımıdır.
+- Elle yerleştirilen konumlar .mah ve sunucu çalışmasına kaydedilir. Montaj PDF sayfası kayıtlı yerleşimden üretilir. Blok Şema koordinatları ve 1:1 şablon ayrı kalır.
+
+## [2.29.0] - 2026-11-23 — Ortak demet kaplaması ve uç soyma
+
+- Demet veya damar grubu, üyelerin paylaştığı demet parçalarında Montaj Çizimi’nde görünür. Örgü, makaron ve diğer ortak kaplamalar grup üzerinden atanır.
+- Ortak kaplama miktarı, ortak parçaların ölçüsünden grup başına bir kez hesaplanır. Bilinmeyen boy için miktar boş ve gerekçe görünür. Telin ayrı kılıfı kendi kaydında kalır.
+- Kablo Denetçisi’ne A ve B için uç soyma boyu eklendi. Girilen değer kesim hesabında ve ilgili kıvırma satırında kullanılır. Boş alan mevcut ayara geri döner. 0 mm geçerli ölçüdür.
+- Montaj çıktısı, BOM ve kıvırma PDF/CSV aynı proje verisini kullanır. Yeni alanlar mevcut .mah şemasında isteğe bağlıdır.
+
+## [2.28.0] - 2026-11-20 — Tema, sekmeler, katalog ve Denetçi
+
+- Açık ve koyu tema yenilendi. On proje sayfası görünür sekmelerde, dar pencerede sayfa listesi ile erişilebilir. Alt+rakam kısayolları, ok tuşları, Home ve End çalışır.
+- Bağlantı İzi’nde **İzi oynat** komutu, seçili telin çizilmiş güzergâhında A’dan B’ye ilerler. İlerleme, durdurma, yeniden oynatma ve azaltılmış harekette sabit gösterim eklendi.
+- Konektör seçimine kategoriler, kesin P/N önceliği ve pin, aile, montaj, kontak ve kaynak filtreleri eklendi. Kütüphane Yöneticisi kategoriden veya doğrudan aramadan açılır.
+- Konektör Denetçisi’nde kimlik özeti ve Pinler, Kimlik, Donanım sekmeleri var. Pinler numara veya sinyal ile aranabilir. Kontak alanı tek pin ayrıntısında geniş görünür.
+- Sağ tık menüleri öğeye göre önceliklenir. Pine veya montaj izine doğrudan geçilir. Boş kanvasta tek öğe tıklanan konuma eklenir. Menü klavyeden de açılır.
+
+## [2.27.0] - 2026-11-20 — Bağlantı İzi ve üretim akışı
+
+- Konektör seçicide iki katalog kaydını yan yana karşılaştır. Pin, parça ve kaynak kapsamına seçimden önce bak.
+- Kontak P/N atamasını, katalog kökenini, eski referans ve doğrulanmamış öneriyi ayrı gör. BOM satır ayrıntısı tam P/N’yi sarar ve kopyalar. Kıvırma Çizelgesi’nin bağlı uç özeti gerçek sipariş BOM’undan ayrıdır. Açık uç ve kıvırmasız ekler işlem almaz. Kıvırmalı eklerde çekme kuvveti için proje şartnamesi istenir.
+- Yeni tel bir kez vurgulanır. Mevcut tel, yeniden çizim ve seçimde sabit kalır. Gerçek kablo rengi canlı şemada korunur. Kayıt ve kurtarma kopyası alt çubukta ayrı gösterilir.
+- Montaj Çizimi’ne Bağlantı İzi eklendi. Uçlar, adımlar, güzergâh/kesim boyu ve eksik veri yan panelde görülür. Kesim listesi, kütle ve 1:1 ayarına geçişler eklendi.
+- Antet, PDF’nin gerçek sayfa biçimi A4 yatayı gösterir. Eski sayfa bilgisi proje dosyasında korunur. Eksik boyu ya da 60 yaprak sınırını aşan 1:1 şablon yayımlanamaz.
+- Test Planı’nda düzenlenen otomatik satır kilitlenir. PDF, yöntem ve limitin proje için doğrulanmasını hatırlatır.
+- Proje şeması 2 ve SQLite göçü 3. Var olan pin bağlantıları, kilitli BOM kalemleri, XML kayıt kimlikleri ve kurum kataloğu yeni şemaya dönüştürülmeden okunur.
+
+## [2.26.0] - 2026-11-20 — Güvenilirlik ve montaj çizimi
+
+- Kullanıcı adı metin olarak gösterilir.
+- BOM ve çıktı belgelerinde aile şablonu, karşılık adayı ve girilmiş P/N ayrılır.
+- Cirris BETA en yüksek toplam dirençli uç çiftini seçer. Ek noktası denetiminde isteğe bağlı akım yönleri kullanılabilir.
+- İki ayrı komut ayrı geri alınır. Toplu işlem başarısız olursa önceki durum geri yüklenir.
+- Montajda çizimi sığdırma, tüm sayfayı sığdırma ve seçili parçaya odaklanma vardır.
+- Uzun açıklamalar çizimde özetlenir, tam metin etiket listesinde bulunur. Teknik SVG metinleri arayüz ve belge dilini izler.
+
+## [2.25.0] - 2026-11-06 — Kütüphane denetimi
+
+- 768 kayıt ve 2.993 pin seçeneğinde veri sözleşmesi/pin bütünlüğü kontrolü; 124 kayıtta alan bazlı üretici incelemesi.
+- Seri I/III parça aileleri, JST VH pin seçenekleri, Neutrik P/N ve sembolleri düzeltildi.
+- Yanlış genel kontak P/N ve alet önerileri kaldırıldı; 22D konumlandırıcı cinsiyete göre seçilir.
+- Micro-D 51/100 ve DD78 sıra düzenleri, çok kontaklı koaksiyel çizimde pin kaybı düzeltildi.
+- Kesin üretici pin haritası olmayan yüzlerde şematik uyarısı; onaysız yerleşik kayıtlar da doğrulanmamış sayılır.
+- Eski proje değerleri korunur; bilinen eski yanlış referanslar DRC uyarısıyla bildirilir.
+- Ayrıntılı çevrimdışı HTML/JSON raporu ve 53 test grubu, 2430 başarılı kontrol.
+
+## [2.24.1] - 2026-11-06 — Yatay konektörler ve kesişmeyi azaltan ek hatlar
+
+- Ara konektörler de yatay yerleştirilir; J3 sağa bakar, bağlantı arka tarafta kalır.
+- Ek hatlar için koşulsuz alt şerit yerine üst, alt ve yan koridorların geometrik maliyeti karşılaştırılır.
+- Örnek J1–SP1 hattı SP1 sağ ucuna üstten yaklaşır; ana demetin altından dönmez. Üç ek hatta kesişmesiz aday seçilir.
+- 52 test grubu, 2417 başarılı kontrol; tarayıcıda 15 görünüm/geometri kontrolü.
+
+## [2.24.0] - 2026-11-06 — Montaj çizimi geometrisi ve görünümü
+
+- Kayıtlı ara güzergâhları ve fiziksel demet parçası boylarını çizime yansıtma; eski tel boyu önbelleğinden sahte uzunluk üretmeme.
+- Eksik ve çelişen boyların görünür bildirimi; yüzler arası ölçü oku yerine adlandırılmış güzergâh parça toplamları.
+- Etiketlerde yatay/dikey boşluk arama, çakışmalı konumu kabul etmeme ve dinamik tuval sınırları.
+- Yakınlaştırma, sığdırma, klavye gezinmesi ve çizim/liste arasında parça seçimi. Azaltılmış hareket tercihi desteklenir.
+- 52 test grubu, 2413 başarılı kontrol; ayrıca gerçek tarayıcıda 15 görünüm/geometri kontrolü.
+- [Kapsam ve görsel](dokumanlar/MONTAJ-CIZIMI-2.24.0.md).
+
+## [2.23.1–2.23.2] - 2026-11-06 — Türkçe ifadelerin sadeleştirilmesi
+
+- Test fişi, yaylı test klipsi, pin yuvası, arka kapak, kablo çıkış kılıfı ve diğer parça adları sadeleştirildi.
+- Teknik kimlikler ve eski kayıt biçimi korundu.
+
+## [2.23.0] - 2026-11-06 — Aramalı konektör seçici
+
+- Uzun konektör dropdown ve sağ tık kataloğu yerine ortak arama, otomatik sinyal pin filtresi, kategori, ayrıntı ve açık Uygula adımı.
+- Ekle menüsünden doğrudan katalog konektörü ekleme; aile kayıtlarında pin varyantını açıkça seçme. Kütüphane Yöneticisi aynı akışı kullanır.
+- Türkçe karakter toleransı, tam P/N önceliği, 60'lık sonuç grupları, klavye gezinmesi ve modal kısayol yalıtımı.
+- Şema 2 / SQLite göç 3 korunur. 52 paket, 2404 başarılı kontrol, 119 JavaScript sözdizimi kontrolü.
+- [Kullanım ve test kapsamı](dokumanlar/KONEKTOR-SECICI-2.23.0.md).
+
+## [2.22.0] - 2026-11-06 — Eleştirel mühendislik denetimi ve pin kontak iş akışı
+
+- Kütüphanedeki kurum/XML kontağını konektör pinine atama, doğrudan P/N girişi, monte kontak sayımı ve otomatik BOM güncellemesi.
+- Eksik/güncel segment, kütle ara yuvarlaması, atlanan aksesuarlar, demet çapı alt sınırı, eksik/negatif uç payı ve paralel ağdaki yanlış direnç limiti düzeltmeleri.
+- Yan etkisiz eski proje normalizasyonu, v1 uzantı ve kontak P/N koruması; gelecekteki şemayı açıkça reddetme.
+- Banana/krokodil terminolojisi; Pomona 1325 ve dört Combo-D kaydının üretici kaynaklarına göre düzeltilmesi.
+- Gerçek A4 PDF anteti, test prosedürü otomatik yüksekliği, uzak montaj etiketlerine kılavuz.
+- 51 paket, 2389 başarılı kontrol, 117 JavaScript sözdizimi kontrolü; gerçek SQLite yükseltme provası. Canlı dağıtım yapılmadı.
+- Ayrıntı: [değişiklikler](dokumanlar/DEGISIKLIKLER-2.22.0.md), [eleştirel rapor](dokumanlar/DENETIM-RAPORU-2.22.0.md).
+
+## [2.21.0] - 2026-09-09 — XML kütüphanesi ve yerel .mah proje dosyaları
+
+- Kütüphane XML v1 dışa/içe aktarımı: beş parça grubu, önizleme, koruma/güncelleme, indirilebilir rapor ve hata halinde tüm aktarımı iptal etme. Yerel depoda tek yazma, sunucuda tek SQLite işlemi; yetki ve stok kuralları sunucuda da uygulanır.
+- 102 kaynaklı JST gövdesi ve 21 adet 3M 3365 konektörsüz flat kablo varyantı; XML kapsamındaki toplam katalog 768 kayıt. Üretici kaynakları parça kayıtlarında yer alır.
+- İçe alınan kablolar Ekle menüsünde hemen kullanılabilir. Kullanıcı terminal/kablo/kontak/backshell kayıtları sunucuda doğru türde paylaşılır. Doğrulanmamış konektör, terminal ve kablo verileri kütüphane/BOM/CSV üzerinde işaretlidir.
+- Dosya menüsüne **Bilgisayara Kaydet / Bilgisayardan Aç** eklendi. `.mah` adları proje adı, revizyon, kayıt tarihi, saat/milisaniye, kısa kimlik ve sayaçla oluşur. Yerel yedek mevcut sunucu kayıt hedefini değiştirmez; eski JSON dosyaları açılır ve revizyon karşılaştırmada kullanılabilir. Butonlarda uzantı yazmaz.
+- Doğrulama: 49 paket, 2361 başarılı kontrol. Tarayıcıda XML ekleme/güncelleme, 16 damar çizimi, BOM ve .mah açma/indirme komutu doğrulandı. SQLite göç 3 olarak kalır; yeni ortam ayarı yok. Canlı dağıtım yapılmadı.
+
+## [2.20.0] - 2026-09-09 — Kayıt güvenliği, bağlantı düzenleme ve şerit kablo
+
+- Proje listesindeki **Sil** işlemi root/yönetici ve sunucu admin hesaplarına açıldı; yetki sunucuda da denetlenir. Silinen proje arşivlenir, sürümleri fiziksel olarak kaldırılmaz.
+- Kablo uçlarına **Başka pine bağla / Bağlantıyı ayır** eklendi. Damar kimliği, renk ve kablo üyeliği korunur; dolu pine taşıma reddedilir. Ek noktası (splice) merkezine ikiden fazla kablo bağlanabilir.
+- Türkçe arayüzde **kavite → pin**. Boş pin tıpalarının elle/otomatik adedi, bağlı pinler değiştikçe kural denetimi, yüz çizimi, BOM ve kütle hesabıyla birlikte değerlendirilir. Tıpa P/N eksikliği ayrı uyarıdır.
+- **Farklı Kaydet** yeni sunucu projesi oluşturur. Yeni/diskten açılan projeler önceki sunucu kimliğini taşımaz; gecikmiş kayıt yanıtları sonraki düzenlemeleri kaydedilmiş saymaz.
+- Kullanıcıya ve çalışma oturumuna özel yerel + sunucu kurtarma kayıtları. Ağ kesilince yerel kayıt sürer; **Kurtar** düğmesi her hesapta görünür. Kapanış yedeği korunur; kurtarılan çalışma güvenli yeni proje olarak açılır. SQLite göç **3**, `kurtarma` tablosu.
+- **Konektörsüz Kablo Ekle**: 10/16/20/26/34/40 damarlı flat/şerit şablonları ve mevcut kablo kataloğu. Kesim boyu girilir, açık damar uçları istenen konektör pinlerine bağlanır. Şablonların bilinmeyen teknik bilgileri boş bırakılır.
+- Uygun bağımsız damarlardan şerit kablo oluşturma. Çok damarlı kablonun BOM boyu bir defa sayılır; hazır kesim boyuna konektör payı yeniden eklenmez. Kablo gövdesi fiziksel demet bütünlüğüne katılır, elektriksel damarlar kısa devre edilmez.
+- Bilinmeyen AWG'nin 0 AWG gibi işlenmesi ve gereksiz kontak önerisi düzeltildi. Geçici açık uçlar satın alınacak terminal olarak listelenmez.
+- Doğrulama: 47 test paketi, 2331 başarılı kontrol; 107 JavaScript dosyasının sözdizimi denetimi. Tarayıcıda 16 damar ekleme/bağlama, ayrı kaydetme ve tıpa doldurma kontrol edildi. Canlı sunucuya dağıtım yapılmadı.
+
+---
+
+## [2.19.2] - 2026-09-04 — LDAP altyapısı ve kütüphane stok alanı kuralı
+
+### LDAP (şirket içi Active Directory)
+
+- `--kimlik` / `.env KIMLIK=`: `yerel` (varsayılan) · `ldap` · `karma`.
+- **`yerel`**: yalnız uygulamanın giriş ekranı. `X-Remote-User` başlığı
+  **tamamen yok sayılır** — yanlış yapılandırılmış bir vekil kimlik uyduramaz.
+- **`ldap`**: giriş ekranındaki kullanıcı adı + parola LDAP'a **bind** edilir
+  (`sunucu/ldap-dogrula.py`, ldap3, `malzeme_talep/app/auth.py` deseni). Parola
+  HTTPS ile gelir, yalnız bind için, saklanmaz. Kendi kendine kayıt kapanır.
+  Yönetici = LDAP admin grubu üyeliği (`--admin-grup`, DN veya kısa ad).
+- **`karma`**: önce yerel parola, düz parola da geldiyse LDAP.
+- nginx DEĞİŞMEZ — LDAP doğrulaması uygulama içinde. `.env` + restart yeter.
+- `GET /api/giris-bilgi` (kimlik gerektirmez): giriş ekranı kipi öğrenir;
+  `/api/kayit-durumu` bu uca birleşti.
+- `kullanici.admin` sütunu artık LDAP grubundan türetilen bayrak olarak da
+  yaşıyor; `kimlik()` çerez dalı hem onu hem elle atanan rolü sayar.
+
+### EHSİM stok numarası kuralı — Kütüphane Yöneticisi ekranında da
+
+Denetçideki kural (boşsa herkes · giren 15 dk düzeltir · sonrası yönetici)
+**Kütüphane Yöneticisi** ekranındaki stok no alanına da uygulandı. Eskiden o
+alan kuralsızdı ve `localStorage`'a yazıyordu — girilen numara sunucuya
+gitmiyor, dolayısıyla **Yönetim → Stok Numaraları** ekranında görünmüyordu.
+Artık denetçiyle birebir aynı: kilitli alan + sebep + geri sayım, yazma
+sunucuya, Yönetim ekranında görünür.
+
+---
+
+## [2.19.1] - 2026-09-04 — Kayıt, Kullanıcılar ekranı, açılışta boş proje
+
+### Açılışta boş proje (sunucu kipi)
+
+Sunucu kipinde giriş sonrası artık **örnek proje değil boş proje** açılır —
+"Farklı Kaydet → yeni proje" seçmiş gibi. Örnek proje yalnız tek kullanıcı
+kipinde (Electron / dosyadan açılış) yüklenir.
+
+### Giriş ekranından kayıt
+
+- Giriş ekranında **"Hesabın yok mu? Kayıt ol"** bağlantısı. Kullanıcı adı +
+  ad soyad + parola girer, `POST /api/kayit` ile hesap açılır.
+- `--kayit` / `.env` `KAYIT=` ile üç kip:
+  `acik` (varsayılan — hemen giriş yapılır, rol `kullanici`),
+  `onay` (hesap açılır ama pasif, yönetici etkinleştirene kadar giriş yok),
+  `kapali` (bağlantı gizlenir, hesabı yalnız yönetici açar).
+- Kayıt hep `rol='kullanici'` açar; yönetici yükseltmesi ayrı bir iştir.
+
+### Yönetim → Kullanıcılar sekmesi
+
+Yönetici ekranına beşinci sekme (Doğrulama Kuyruğu'ndan sonra):
+
+- Tüm kullanıcılar: ad, kullanıcı adı, rol, durum, son giriş.
+- **Rol** açılır kutudan değiştirilir (`kullanici` ↔ `yonetici`).
+- **Pasifleştir / Aktifleştir** — pasif hesap giriş yapamaz, mevcut çerezi de
+  anında geçersizleşir.
+- **Parola sıfırla** — yönetici yeni parola atar.
+- **＋ Ekle** — yönetici doğrudan hesap açar.
+- `root` hesabı: rol değiştirilemez, pasifleştirilemez, listede rozetli.
+- Sekme rozeti bekleyen (pasif) hesap sayısını gösterir — `onay` kipinde
+  yönetici yeni kaydı burada görür.
+
+`PUT /api/kullanicilar/:uid` ve `POST /api/kullanicilar` v2.19.0'da vardı;
+bu sürüm arayüzlerini ekliyor.
+
+---
+
+## [2.19.0] - 2026-09-03 — Giriş ekranı ve doğrudan PDF
+
+v2.18.0'a kadar sunucu kipinde kimlik YALNIZCA ters vekilin `X-Remote-User`
+başlığından geliyordu; EHSİM'de LDAP henüz yok, o başlığı dolduran bir şey de
+yok. Bu sürüm uygulamaya kendi giriş ekranını ekliyor ve PDF'i doğrudan
+indirtiyor.
+
+### Kendi giriş ekranı (yerel hesaplar)
+
+- Göç 2: `kullanici` tablosuna `sifre_hash`, `rol` (`root` | `yonetici` |
+  `kullanici`), `sicil`, `aktif`. Yeni `ayar` anahtar/değer tablosu (çerez imza
+  anahtarı burada, ilk açılışta üretilir).
+- Parola hash'i **istemcide** üretilir (SubtleCrypto SHA-256); düz parola
+  sunucuya hiç gitmez. Biçim `malzeme_talep/app/auth.py` ile aynı.
+- Oturum **durum tutmayan imzalı çerez** (HMAC-SHA256) — sunucuda oturum
+  tablosu yok. `HttpOnly`, `SameSite=Lax`, HTTPS arkasında `Secure`, 7 gün
+  kayan ömür.
+- `kimlik()` artık **iki kaynak**: çerez → başlık → geliştirme kullanıcısı.
+  LDAP kurulunca başlık yolu kod değişmeden devreye girer.
+- İlk `root` hesabı `.env`'deki `BOOTSTRAP_ROOT_KULLANICI` / `_SIFRE`'den
+  oluşturulur (yalnız tablo boşken) — `malzeme_talep/run.py` deseni.
+- Komut satırı: `node sunucu/kullanici.js` (liste / ekle / parola / rol /
+  pasif / aktif) — parola gizli okunur.
+- Yeni uçlar: `POST /api/giris`, `POST /api/cikis`, `POST /api/parola`,
+  `GET|POST /api/kullanicilar`, `PUT /api/kullanicilar/:uid`. `root` hesabının
+  rolü değiştirilemez, pasifleştirilemez.
+- İstemci: `HSunucu.baslat()` artık üç sonuçlu (`acik` / `giris` / `yok`).
+  `giris` → uygulama gövdesi gizlenir, giriş formu gösterilir; başarılı
+  girişten sonra sayfa yenilenir. Üst çubukta "kullanıcı ▾ / Çıkış".
+- Başlık (LDAP) yolunda çıkış düğmesi gösterilmez — oturumu vekil yönetir.
+
+### Doğrudan PDF (sunucuda başsız Chrome)
+
+- `POST /api/pdf` { html } → sunucu Chrome/Chromium'u `--headless
+  --print-to-pdf` ile çağırır, `application/pdf` + `Content-Disposition:
+  attachment` döner. Belge Electron `printToPDF` ile aynı (aynı `@page` CSS).
+- Chrome ikilisi `--chrome` ile verilir ya da standart yollarda otomatik
+  aranır. Yoksa uç 501 döner ve istemci eski "yeni sekmede aç + Ctrl+P"
+  yoluna **sessizce** düşer.
+- `GET /api/ben` yanıtı `pdfSunucu` bayrağı taşır; istemci ona bakar.
+
+### Alt dizin düzeltmesi
+
+`core/sunucu.js` içindeki `API = '/api'` **mutlak**tı; uygulama
+`uygulama.ehsim.net/kablaj/` altında sunulunca istek `/api`'ye (kök) gidip
+404 alıyordu ve sunucu kipi **sessizce** çalışmıyordu. Artık yol
+`window.location.pathname`'den türetiliyor: `/kablaj/` → `/kablaj/api`.
+
+### Testler
+
+`tests/sunucu-test.js` — yerel hesaplar (giriş, çerez, yanlış parola, pasif
+hesap, parola değiştirme, root koruması, çıkış) ve PDF ucu için ~15 yeni
+sınama. `--env` ile test yalıtımı.
 
 ---
 

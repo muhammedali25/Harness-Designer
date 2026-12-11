@@ -31,7 +31,7 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'core/schema.js', 'core/numbering.js',
   'render/symbols.js', 'data/library.js', 'data/teststd.js', 'core/migrate.js', 'core/derive.js',
-  'core/cutlength.js', 'core/demo.js'].forEach(load);
+  'core/cutlength.js', 'core/demo.js', 'core/project-file.js', 'data/crimpspec.js', 'ui/crimp.js'].forEach(load);
 
 const { HSchema, HMigrate, HCutLength, HDemo } = sandbox;
 
@@ -267,6 +267,73 @@ t('konektör kaydındaki pay değişince kesim boyu değişir', () => {
   eq(r.cutMm, 260 + 58 + 36);
 });
 
+t('tel ucu soyma ölçüsü seçilen uca uygulanır; 0 korunur ve alan boşaltılınca varsayılan geri gelir', () => {
+  const { s, j1, j2, w } = twoConnectors(260);
+  w.stripLengthAMm = 12.5;
+  w.stripLengthBMm = 0;
+  const changed = HCutLength.forWire(s, w);
+  eq(changed.ends[0].parts[1].mm, 12.5);
+  eq(changed.ends[1].parts[1].mm, 0);
+  eq(changed.cutMm, 332.5);
+  eq(j1.stripLengthMm, 6);
+  eq(j2.stripLengthMm, 6);
+  delete w.stripLengthAMm;
+  eq(HCutLength.wireStripInfo(s, w, 'endA').inheritedMm, 6);
+  eq(HCutLength.forWire(s, w).cutMm, 326);
+});
+
+t('uçları değiştirirken ve .mah açarken soyma ölçüsü aynı fiziksel uçta kalır', () => {
+  const { s, j1, j2, w } = twoConnectors(260);
+  w.stripLengthAMm = 11;
+  w.stripLengthBMm = 0;
+  HSchema.swapWireEnds(w);
+  eq(w.endA.refId, j2.id);
+  eq(w.endB.refId, j1.id);
+  const restored = HMigrate.migrate(sandbox.HProjectFile.parse(sandbox.HProjectFile.stringify(s)));
+  const wire = restored.wires[0];
+  eq(HSchema.wireStripLengthMm(wire, 'endA'), 0);
+  eq(HSchema.wireStripLengthMm(wire, 'endB'), 11);
+  eq(HCutLength.forWire(restored, wire).cutMm, 331);
+  eq(HSchema.addWire(s, { stripLengthAMm: 0, stripLengthBMm: 2.5 }).stripLengthAMm, 0);
+});
+
+t('terminal soyma ölçüsü kesim hesabında terminal ve proje değerlerine önceliklidir', () => {
+  const { s, w } = twoConnectors(260);
+  const terminal = HSchema.addTerminal(s, { type: 'ring', stripLengthMm: 9 });
+  s.cutParams.terminalMm = 15;
+  w.endB = { kind: 'terminal', refId: terminal.id };
+  w.stripLengthBMm = 4;
+  eq(HCutLength.forWire(s, w).ends[1].mm, 4);
+  eq(sandbox.HCrimp.buildRows(s).find((row) => row.kind === 'terminal').strip, '4 mm');
+  delete w.stripLengthBMm;
+  eq(HCutLength.forWire(s, w).ends[1].mm, 9);
+  eq(sandbox.HCrimp.buildRows(s).find((row) => row.kind === 'terminal').strip, '9 mm');
+});
+
+t('kıvırma ve CSV ilgili tel uçlarını ayrı okur; ölçü silinince kontak verisine dönülür', () => {
+  const { s, j1, j2, w } = twoConnectors(260);
+  HSchema.signalPins(j1)[0].contactStripLengthMm = 8;
+  w.stripLengthAMm = 4.75;
+  w.stripLengthBMm = 0;
+  const rows = sandbox.HCrimp.buildRows(s);
+  eq(rows.find((row) => row.refDes === 'J1').strip, '4.75 mm');
+  eq(rows.find((row) => row.refDes === 'J2').strip, '0 mm');
+  ok(sandbox.HCrimp.toCsv(s).includes('4.75 mm'));
+  delete w.stripLengthAMm;
+  eq(sandbox.HCrimp.buildRows(s).find((row) => row.refDes === 'J1').strip, '8 mm');
+});
+
+t('açık uç soyma alanı kesim payına eklenmez ve bozuk değer varsayılana döner', () => {
+  const { s, w } = twoConnectors(260);
+  const terminal = HSchema.addTerminal(s, { type: 'loose' });
+  w.endB = { kind: 'terminal', refId: terminal.id };
+  w.stripLengthAMm = -2;
+  w.stripLengthBMm = 100;
+  eq(HCutLength.wireStripInfo(s, w, 'endB').applicable, false);
+  eq(HCutLength.forWire(s, w).cutMm, 296);
+  ok(!sandbox.HCrimp.buildRows(s).some((row) => row.kind === 'terminal'));
+});
+
 t('servis kıvrımı BOŞKEN hesaba katılmaz ve bildirilir', () => {
   const { s, w } = twoConnectors(260);
   const r = HCutLength.forWire(s, w, null);
@@ -353,7 +420,7 @@ t('halka uç payı GİRİLMEMİŞSE kesim boyu üretilmez', () => {
   const r = HCutLength.forWire(x.s, x.ring, null);
   eq(r.ends[1].mm, null);
   eq(r.cutMm, null);
-  ok(r.missing.join(' ').indexOf('Halka') >= 0, 'gerekçe: ' + r.missing.join(' '));
+  ok(r.missing.join(' ').includes('E1 için terminal uç payı'), 'gerekçe: ' + r.missing.join(' '));
 });
 
 t('halka uç payı girilince hesaplanır', () => {
@@ -362,6 +429,34 @@ t('halka uç payı girilince hesaplanır', () => {
   const r = HCutLength.forWire(x.s, x.ring, null);
   eq(r.ends[1].mm, 12);
   eq(r.cutMm, 200 + 36 + 12);
+});
+
+t('sentetik eski .mah: pindeki 8 mm soyma boyu kesimde, çizelgede ve denetçide aynı', () => {
+  const s = HSchema.createEmpty();
+  const conn = HSchema.addConnector(s, { refDes: 'QA-J1', pinCount: 1 });
+  const pin = HSchema.signalPins(conn)[0];
+  const term = HSchema.addTerminal(s, { type: 'ring', stripLengthMm: 3 });
+  Object.assign(conn, { breakoutMm: 0, stripLengthMm: 2 });
+  pin.contactStripLengthMm = 8;
+  const wire = HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: conn.id, pinId: pin.id },
+    endB: { kind: 'terminal', refId: term.id }, lengthMm: 100
+  });
+  const old = { ...s, appVersion: '2.31.1' };
+  const opened = sandbox.HProjectFile.prepare(sandbox.HProjectFile.parse(JSON.stringify(old)), HMigrate.migrate);
+  const openedWire = opened.wires.find(item => item.id === wire.id);
+  eq(HCutLength.forWire(opened, openedWire).cutMm, 111);
+  eq(HCutLength.wireStripInfo(opened, openedWire, 'endA').inheritedMm, 8);
+  eq(sandbox.HCrimp.buildRows(opened).find(row => row.refDes === conn.refDes).strip, '8 mm');
+  openedWire.stripLengthAMm = 0;
+  eq(HCutLength.forWire(opened, openedWire).cutMm, 103);
+  eq(sandbox.HCrimp.buildRows(opened).find(row => row.refDes === conn.refDes).strip, '0 mm');
+  delete openedWire.stripLengthAMm;
+  delete HSchema.signalPins(opened.connectors[0])[0].contactStripLengthMm;
+  delete opened.terminals[0].stripLengthMm;
+  opened.cutParams = { terminalMm: 7 };
+  eq(HCutLength.forWire(opened, openedWire).cutMm, 109);
+  eq(sandbox.HCrimp.buildRows(opened).find(row => row.kind === 'terminal').strip, '7 mm');
 });
 
 t('terminalin KENDİ soyma boyu genel payı ezer', () => {
@@ -514,6 +609,24 @@ t('demo projesi kesim listesinde çökmeden işlenir', () => {
   res.rows.forEach((r) => ok(typeof r.label === 'string' && r.label.length > 0, 'etiket boş'));
 });
 
+t('Krokodil ve Banana için eksik uç payı gerçek terminal tipleriyle tutarlıdır', () => {
+  const s = HSchema.createEmpty();
+  const krokodil = HSchema.addTerminal(s, { type: 'alligator', refDes: 'E3' });
+  const banana = HSchema.addTerminal(s, { type: 'banana', refDes: 'E4' });
+  const wire = HSchema.addWire(s, {
+    endA: { kind: 'terminal', refId: krokodil.id },
+    endB: { kind: 'terminal', refId: banana.id },
+    lengthMm: 250
+  });
+  const row = HCutLength.forWire(s, wire);
+  ok(row.missing.join(' ').includes('E3 için terminal uç payı'));
+  ok(row.missing.join(' ').includes('E4 için terminal uç payı'));
+  ok(!row.missing.join(' ').includes('Halka / çatal'));
+  wire.stripLengthAMm = 5;
+  wire.stripLengthBMm = 7;
+  eq(HCutLength.forWire(s, wire).cutMm, 262);
+});
+
 t('şema: diğer ajanların bekledigi alanlar var ve boş', () => {
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { pinCount: 2 });
@@ -526,6 +639,32 @@ t('şema: diğer ajanların bekledigi alanlar var ve boş', () => {
   eq(cp.test.forwardV, ''); eq(cp.test.expectedOhm, '');
   eq(cp.test.tolerancePct, ''); eq(cp.test.note, '');
   eq(tm.stripLengthMm, null, 'terminal soyma boyu varsayılanı boş olmalı');
+});
+
+t('1000 mm dört damarlı kablo bir gövde kesimi ve dört hazırlık üretir', () => {
+  const s=HSchema.createEmpty();
+  const body=HSchema.addCable(s,{refDes:'QA-BODY',conductorCount:4,partNumber:'QA-FLAT'});
+  body.lengthMm=1000;
+  for (const d of body.conductors) {
+    const a=HSchema.addTerminal(s,{type:'ring'});
+    const b=HSchema.addTerminal(s,{type:'ring'});
+    const w=HSchema.addWire(s,{endA:{kind:'terminal',refId:a.id},endB:{kind:'terminal',refId:b.id},
+      cableId:body.id,conductorId:d.id,lengthMm:960});
+    w.stripLengthAMm=5; w.stripLengthBMm=7;
+  }
+  const result=HCutLength.analyze(s);
+  eq(result.rows.length,4);
+  eq(result.standalones.length,0);
+  eq(result.summary.jobCount,1);
+  eq(result.summary.totalCutMm,1000);
+  eq(result.summary.bodyPurchaseMm,1000);
+  eq(result.bodies[0].routeMm,960);
+  eq(result.bodies[0].preparation.length,4);
+  ok(result.bodies[0].preparation.every(w=>w.stripA===5&&w.stripB===7));
+  delete body.lengthMm;
+  const noFixed=HCutLength.analyze(s);
+  eq(noFixed.bodies[0].purchaseMm,960);
+  eq(noFixed.bodies[0].cutMm,null);
 });
 
 console.log('\n=== 7) CSV çıktısı ===');

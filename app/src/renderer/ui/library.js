@@ -73,7 +73,7 @@
  *   projeye aittir; buradaki `ehsimStockNo` PARÇANIN numarasıdır.
  *
  * KONEKTÖR SEKMESİ NEDEN KATEGORİYE GÖRE GRUPLANIYOR
- *   Seksen küsur kayıtlık düz bir liste, "nasıl bir konektör eklemek
+ *   Yüzlerce kayıt içeren düz bir liste, "nasıl bir konektör eklemek
  *   istiyorum" sorusuna cevap vermez: kullanıcı aradığı şeyin ADINI bilmek
  *   zorunda kalır. Kayıtlar data/library.js'teki `category` alanına göre
  *   katlanabilir gruplara ayrıldı (dairesel-askeri, D-Sub, RF/koaks…), böylece
@@ -91,20 +91,9 @@
  *   REDDEDİLEN SEÇENEK: numarayı adın önüne almak — kullanıcı listede önce
  *   tanıdığı adı arıyor, numara ayırt edici ikinci bilgi.
  *
- * HIZLI SÜZGEÇLER NEDEN BU ÜÇÜ (cinsiyet · pin sayısı · kaynak)
- *   Cinsiyet: listeyi tek tıkla neredeyse yarıya indirir (fiş/priz ayrımı).
- *   Pin sayısı: kayıtta `commonPinCounts`/`fixedPinCount` içinde saklı, yani
- *     listeye BAKARAK görülemeyen tek ölçüt; mühendis çoğu zaman buradan
- *     başlar.
- *   Yerleşik / Kullanıcı: "geçen hafta kendi eklediğim parça" ancak böyle
- *     bulunur.
- *   AİLE SÜZGECİ BİLEREK EKLENMEDİ: aile ile kategori büyük ölçüde aynı şeyi
- *   söyler; grup başlıkları zaten o işi görüyor, ikinci bir liste kullanıcıyı
- *   "hangisi hangisiydi" sorusuyla baş başa bırakırdı.
- *   PİN SAYISI SÜZGECİNDE BİLİNMEYEN ELENMEZ: pin sayısı listesi boş olan
- *   kayıt "bu sayıyı desteklemiyor" demek değil, "bilinmiyor" demektir
- *   (kataloglardaki null sözleşmesinin aynısı). Elenirse kullanıcının kendi
- *   eklediği kayıtlar süzgeç açılır açılmaz topluca kaybolurdu.
+ *   Konektörlerde kategori ve pin sayısı önce gelir. Diğer süzgeçler
+ *   aramayı daraltmak için açılır. Pin sayısı bilinmeyen kayıtlar sayaca
+ *   eklenir ve ölçüt seçiliyken listede görünmeye devam eder.
  */
 (function () {
 
@@ -129,7 +118,7 @@
    * orada ekranda anahtar değil kaynak dil (Türkçe) görünmeli. */
   const TR = {
     'ui.lib.title': 'Kütüphane Yöneticisi',
-    'ui.lib.searchPh': 'Ad, üretici, parça numarası ara…',
+    'ui.lib.searchPh': 'Parça numarası, ad, aile, üretici veya stok no ara…',
     'ui.lib.newPart': '＋ Yeni Bileşen',
     'ui.lib.newPartTitle': 'Bu kategoriye kendi parçanızı ekleyin',
 
@@ -137,10 +126,10 @@
     'ui.lib.tab.terminals': 'Terminaller',
     'ui.lib.tab.cables': 'Kablolar',
     'ui.lib.tab.contacts': 'Kontaklar / Pinler',
-    'ui.lib.tab.backshells': 'Backshell / Buşon',
-    'ui.lib.tab.inserts': 'Insert Düzenleri',
+    'ui.lib.tab.backshells': 'Backshell / Boot',
+    'ui.lib.tab.inserts': 'Pin Yerleşimleri',
     'ui.lib.tab.wirespec': 'Tel Şartnamesi',
-    'ui.lib.tab.crimp': 'Kıvırma Değerleri',
+    'ui.lib.tab.crimp': 'Kontak Sıkma Değerleri',
 
     /* --- alan etiketleri (hem form hem detay dökümü) --- */
     'ui.lib.f.name': 'Ad',
@@ -157,11 +146,11 @@
     'ui.lib.f.faceLayout': 'Yüz Yerleşimi',
     'ui.lib.f.gender': 'Cinsiyet',
     'ui.lib.f.mountType': 'Montaj Tipi',
-    'ui.lib.f.shell': 'Gövde (Shell)',
-    'ui.lib.f.shellGroundable': 'Gövde Bağlanabilir',
-    'ui.lib.f.defaultBoot': 'Varsayılan Buşon',
+    'ui.lib.f.shell': 'Konektör Gövdesi',
+    'ui.lib.f.shellGroundable': 'Gövdeye Topraklama Bağlanabilir',
+    'ui.lib.f.defaultBoot': 'Varsayılan Kablo Çıkış Kılıfı',
     'ui.lib.f.defaultBackshell': 'Varsayılan Backshell',
-    'ui.lib.f.insertFamily': 'Insert Ailesi',
+    'ui.lib.f.insertFamily': 'Pin Yerleşim Ailesi',
     'ui.lib.f.commonPins': 'Tipik Pin Sayıları',
     'ui.lib.f.fixedPins': 'Sabit Pin Sayısı',
     'ui.lib.f.massG': 'Kütle (g)',
@@ -170,6 +159,12 @@
     'ui.lib.f.source': 'Kaynak',
     'ui.lib.f.standard': 'Standart',
     'ui.lib.f.verified': 'Doğrulanmış',
+    'ui.lib.f.checkedScope': 'Kaynakla Kontrol Edilen Alanlar',
+    'ui.lib.f.pitch': 'Kontak Aralığı',
+    'ui.lib.f.terminalLabels': 'Kontak Etiketleri',
+    'ui.lib.f.partialReview': 'Kontrol kapsamı listelenen alanlarla sınırlı.',
+    'ui.lib.f.noFieldReview': 'Alan bazında kontrol kaydı bulunmuyor.',
+    'ui.lib.f.checkedOn': 'Kontrol tarihi · {date}',
     'ui.lib.f.terminalType': 'Terminal Tipi',
     'ui.lib.f.bladeSize': 'Bıçak / Ölçü',
     'ui.lib.f.awgRange': 'AWG Aralığı',
@@ -179,7 +174,7 @@
     'ui.lib.f.insulation': 'Yalıtım',
     'ui.lib.f.ratedCurrent': 'Anma Akımı (A)',
     'ui.lib.f.ratedVoltage': 'Anma Gerilimi (V)',
-    'ui.lib.f.crimpTool': 'Kıvırma Aleti',
+    'ui.lib.f.crimpTool': 'Kontak Sıkma Aleti',
     'ui.lib.f.conductorCount': 'Damar Sayısı',
     'ui.lib.f.awg': 'Kesit (AWG)',
     'ui.lib.f.shielded': 'Ekranlı',
@@ -192,33 +187,33 @@
     'ui.lib.f.jacket': 'Kılıf Malzemesi',
     'ui.lib.f.conductorColors': 'Damar Renkleri',
     'ui.lib.f.contactSize': 'Kontak Boyutu',
-    'ui.lib.f.pinPN': 'Pim (Pin) P/N',
-    'ui.lib.f.socketPN': 'Soket P/N',
+    'ui.lib.f.pinPN': 'Erkek Kontak Parça No',
+    'ui.lib.f.socketPN': 'Dişi Kontak Parça No',
     'ui.lib.f.awgMin': 'AWG (en ince)',
     'ui.lib.f.awgMax': 'AWG (en kalın)',
     'ui.lib.f.currentA': 'Akım (A)',
-    'ui.lib.f.positioner': 'Pozisyoner',
-    'ui.lib.f.stripLength': 'Soyma Boyu (mm)',
+    'ui.lib.f.positioner': 'Kontak Konumlandırma Aparatı',
+    'ui.lib.f.stripLength': 'Yalıtım Soyma Uzunluğu (mm)',
     'ui.lib.f.bodyType': 'Çizim Tipi',
-    'ui.lib.f.shellSize': 'Kabuk Boyutu',
-    'ui.lib.f.shellSizes': 'Uyumlu Kabuk Boyutları',
+    'ui.lib.f.shellSize': 'Konektör Gövde Boyutu',
+    'ui.lib.f.shellSizes': 'Uyumlu Gövde Boyutları',
     'ui.lib.f.entryMm': 'Kablo Girişi (mm)',
     'ui.lib.f.role': 'İşlev',
     'ui.lib.f.angle': 'Çıkış Açısı (°)',
     'ui.lib.f.emiBand': 'EMI Bant Sonlandırma',
-    'ui.lib.f.strainRelief': 'Gerilim Azaltıcı',
+    'ui.lib.f.strainRelief': 'Kablo Tutucu Kelepçe',
     'ui.lib.f.layoutCode': 'Düzen Kodu',
-    'ui.lib.f.cavityCount': 'Kavite Sayısı',
+    'ui.lib.f.cavityCount': 'Pin Sayısı',
     'ui.lib.f.sizeDist': 'Kontak Boyutu Dağılımı',
     'ui.lib.f.rowDist': 'Sıra Dağılımı',
     'ui.lib.f.type': 'Tip',
     'ui.lib.f.spec': 'Şartname',
-    'ui.lib.f.wallMm': 'Yalıtım Duvarı (mm)',
+    'ui.lib.f.wallMm': 'Yalıtım Kalınlığı (mm)',
     'ui.lib.f.conductors': 'Damar Sayısı',
     'ui.lib.f.section': 'Kesit',
     'ui.lib.f.pullForce': 'Asgari Çekme Kuvveti',
     'ui.lib.f.pullForceSi': 'Asgari Çekme Kuvveti (SI)',
-    'ui.lib.f.crimpHeightMethod': 'Kıvırma Yüksekliği Yöntemi',
+    'ui.lib.f.crimpHeightMethod': 'Kontak Sıkma Yüksekliği Yöntemi',
 
     /* --- form yer tutucuları --- */
     'ui.lib.ph.connName': 'ör. MIL-DTL-38999 Seri III Fiş',
@@ -232,7 +227,7 @@
     'ui.lib.ph.cableStandard': 'ör. MIL-DTL-27500',
     'ui.lib.ph.contactName': 'ör. #22D pim kontak — gümüş kaplı',
     'ui.lib.ph.contactSize': 'ör. 22D',
-    'ui.lib.ph.backshellName': 'ör. Glenair 90° EMI backshell — kabuk 13',
+    'ui.lib.ph.backshellName': 'ör. Glenair 90° EMI Backshell · gövde boyutu 13',
     'ui.lib.ph.shellSize': 'ör. 13',
 
     /* --- değerler ve seçenekler --- */
@@ -241,7 +236,7 @@
     'ui.lib.opt.uncategorized': '(kategorisiz)',
     'ui.lib.opt.fromTermType': '(terminal tipinden gelsin)',
     'ui.lib.opt.backshellPrefix': 'Backshell · {name}',
-    'ui.lib.opt.bootPrefix': 'Buşon · {name}',
+    'ui.lib.opt.bootPrefix': 'Kablo Çıkış Kılıfı · {name}',
     'ui.lib.cat.uncategorized': 'Kategorisiz',
     'ui.lib.cat.uncategorizedNote': 'Kayıtta kategori alanı yok ya da tanınmayan bir kategori taşıyor.',
 
@@ -263,17 +258,25 @@
     'ui.lib.cat.terminal-block': 'Klemens ve Bağlantı Blokları',
     'ui.lib.cat.junction': 'Terminal Bağlantı Sistemleri',
     'ui.lib.cat.audio': 'Ses / Ölçüm',
-    'ui.lib.cat.header': 'Kart Üstü Header / IDC',
+    'ui.lib.cat.header': 'Devre Kartı Bağlantıları / IDC',
 
     /* --- liste / satır --- */
     'ui.lib.row.unnamed': '(adsız)',
     'ui.lib.row.noPn': 'P/N —',
     'ui.lib.row.user': 'Kullanıcı',
     'ui.lib.row.builtin': 'Yerleşik',
+    'ui.lib.row.unverified': 'DOĞRULANMAMIŞ',
     'ui.lib.row.userFull': 'Kullanıcı kaydı',
     'ui.lib.row.builtinFull': 'Yerleşik katalog',
     'ui.lib.row.delTitle': 'Kullanıcı kaydını sil',
     'ui.lib.count': '{n} kayıt',
+    'ui.lib.countMatches': '{total} kayıttan {n} eşleşme',
+    'ui.lib.countUnknownPins': ' · {n} kayıtta pin sayısı bilinmiyor',
+    'ui.lib.unknownPinGroup': 'Pin sayısı belirsiz · {n} kayıt',
+    'ui.lib.compare.baseline': 'Karşılaştırma için sabitle',
+    'ui.lib.compare.clear': 'Karşılaştırmayı kapat',
+    'ui.lib.nav.parts': 'Parçalar',
+    'ui.lib.nav.reference': 'Teknik Tablolar',
     'ui.lib.countCat': ' · {n} kategori',
     'ui.lib.countFiltered': ' (süzüldü)',
     'ui.lib.empty.search': '"{q}" için kayıt yok.',
@@ -283,16 +286,38 @@
       'parça numarası ve tüm teknik alanları burada görünür.',
 
     /* --- hızlı süzgeçler --- */
-    'ui.lib.filter.gender': 'Cinsiyet',
-    'ui.lib.filter.genderAll': 'Cinsiyet: hepsi',
+    'ui.lib.filter.gender': 'Kontak cinsiyeti',
+    'ui.lib.filter.genderAll': 'Kontak: tümü',
+    'ui.lib.filter.mount': 'Montaj tipi',
+    'ui.lib.filter.mountAll': 'Montaj: tümü',
+    'ui.lib.filter.family': 'Aile / seri',
+    'ui.lib.filter.familyAll': 'Aile / seri: tümü',
+    'ui.lib.browse': 'Bir kategori açın veya parça numarasıyla arayın.',
     'ui.lib.filter.pins': 'Pin sayısı',
     'ui.lib.filter.pinsAll': 'Pin sayısı: hepsi',
     'ui.lib.filter.pinsN': '{n} pin',
     'ui.lib.filter.source': 'Kaynak',
     'ui.lib.filter.sourceAll': 'Kaynak: hepsi',
     'ui.lib.filter.builtin': 'Yerleşik katalog',
-    'ui.lib.filter.user': 'Kendi kayıtlarım',
+    'ui.lib.filter.user': 'Eklenen kayıtlar',
     'ui.lib.filter.clear': 'Süzgeçleri temizle',
+    'ui.lib.filter.reset': 'Aramayı ve Süzgeçleri Temizle',
+    'ui.lib.filter.more': 'Diğer Süzgeçler',
+    'ui.lib.filter.moreActive': 'Diğer Süzgeçler ({n} etkin)',
+    'ui.lib.filter.all': 'Tümü',
+    'ui.lib.filter.evidence': 'Katalog kanıtı',
+    'ui.lib.filter.sourceLink': 'Kaynak bağlantısı var',
+    'ui.lib.filter.approved': 'Doğrulanmış',
+    'ui.lib.filter.pending': 'Doğrulanmamış',
+    'ui.lib.filter.accessory': 'Aksesuar türü',
+    'ui.lib.filter.backshell': 'Backshell',
+    'ui.lib.filter.boot': 'Kablo çıkış kılıfı',
+    'ui.lib.filter.cover': 'Koruyucu kapak',
+    'ui.lib.filter.categoryUnknown': 'Kategorisiz',
+    'ui.lib.cableCategory.flat': 'Şerit Kablo',
+    'ui.lib.cableCategory.data': 'Ağ / Veri',
+    'ui.lib.cableCategory.mil': 'Havacılık / Askerî',
+    'ui.lib.cableCategory.power': 'Güç / Endüstriyel',
 
     /* --- detay eylemleri --- */
     'ui.lib.addToCanvas': '＋ Bu Konektörü Kanvasa Ekle',
@@ -303,6 +328,29 @@
       'numarayı temizler.',
     'ui.lib.stock.hint': 'Kuruma özgüdür, katalogda bulunmaz. Bir kez girilince bu kaydı uygulayan ' +
       'her konektör onu taşır ve malzeme listesinde çıkar.',
+    'ui.lib.stock.window': 'Bu numarayı siz girdiniz; düzeltme süreniz {n} dakika sonra doluyor. ' +
+      'Sonrasında yalnızca yönetici değiştirebilir.',
+    'ui.lib.stock.reddedildi': 'Sunucu bu değişikliği reddetti.',
+    'ui.lib.stock.storageError': 'Stok numarası yerel depoya kaydedilemedi.',
+    'ui.lib.form.backup': 'Taslak XML İndir',
+    'ui.lib.form.storageFailed': 'Yerel depoya yazılamadı. Hazırladığınız kaydı taslak XML olarak indirebilirsiniz.',
+    'ui.lib.evidence.partNumber': 'Sipariş parça numarası',
+    'ui.lib.evidence.pinMap': 'Fiziksel pin haritası',
+    'ui.lib.evidence.dimensions': 'Ölçü bilgisi',
+    'ui.lib.evidence.compatibility': 'Uyumluluk verisi',
+    'ui.lib.evidence.source': 'Kaynak belgesi',
+    'ui.lib.evidence.checked': 'Doğrulanan alan',
+    'ui.lib.evidence.partial': 'Bazı değerler doğrulandı',
+    'ui.lib.opt.coverType': 'Toz kapağı',
+    'ui.lib.evidence.review': 'Veri mevcut · doğrulama gerekli',
+    'ui.lib.evidence.declared': 'Kaynakta doğrulandı olarak işaretli · inceleme gerekli',
+    'ui.lib.evidence.missing': 'Veri yok',
+    'ui.lib.evidence.na': 'Bu parça türünde uygulanmaz',
+    'ui.lib.evidence.pattern': 'Genel desen · kesin sipariş P/N yok',
+    'ui.lib.evidence.referencePn': 'Boyut referansı · siparişe hazır kayıt değil',
+    'ui.lib.evidence.originVerified': 'Kaynak kaydın durumu · doğrulanmış',
+    'ui.lib.evidence.originUnverified': 'Kaynak kaydın durumu · doğrulanmamış',
+    'ui.lib.evidence.overview': '{sources} kaynak bağlantılı · {fields} alan bazlı teyitli · {approved} doğrulanmış kayıt',
 
     /* --- form --- */
     'ui.lib.form.newTitle': 'Yeni {tab} Kaydı',
@@ -319,8 +367,8 @@
     'ui.lib.toast.stockCleared': '{name} stok numarası temizlendi.',
 
     /* --- salt okunur sekmelerin gerekçeleri --- */
-    'ui.lib.note.inserts': 'Insert (kavite) düzenleri MIL-STD-1560 ve muadili standart tablolarıdır; ' +
-      'kavite sayısı ve kontak boyutu denetimleri (core/drc.js) doğrudan buradan okur. Kullanıcı ' +
+    'ui.lib.note.inserts': 'Pin yerleşimleri MIL-STD-1560 ve muadili standart tablolarıdır; ' +
+      'pin sayısı ve kontak boyutu denetimleri (core/drc.js) doğrudan buradan okur. Kullanıcı ' +
       'satırı hesaba katılamayacağı için bu sekme salt okunurdur.',
     'ui.lib.note.wirespec': 'Tel şartnamesi tablosu (MIL-DTL-22759 / 27500 / 81044) direnç, akım, ' +
       'dış çap ve kütle hesaplarının girdisidir. Şartname değerlerinin arasına kullanıcı kaydı ' +
@@ -328,12 +376,12 @@
     'ui.lib.note.crimp': 'Asgari çekme kuvvetleri IPC/WHMA-A-620 ve MIL-T-7928 ailesinin kabul ' +
       'kriterleridir; kalite şartnamesi niteliğinde olduğu için uygulama içinden değiştirilemez. ' +
       'Proje kendi kriterini kullanıyorsa kıvırma çizelgesindeki notlara yazılmalıdır.',
-    'ui.lib.note.backshellsEmpty': 'Yerleşik backshell kataloğu yüklenemedi (data/backshells.js). ' +
+    'ui.lib.note.backshellsEmpty': 'Yerleşik Backshell kataloğu yüklenemedi (data/backshells.js). ' +
       'Kullandığınız gerçek parçaları buraya ekleyebilirsiniz; parça numarası, stok numarası ve ' +
       'kütle malzeme listesine taşınır.',
 
     /* --- satır alt bilgileri --- */
-    'ui.lib.sub.cavities': '{n} kavite',
+    'ui.lib.sub.cavities': '{n} pin',
     'ui.lib.sub.unverified': ' · doğrulanmalı',
     'ui.lib.sub.pullForce': 'asgari çekme kuvveti',
     'ui.lib.name.contactSize': 'Kontak Boyutu #{size}'
@@ -341,7 +389,7 @@
 
   const EN = {
     'ui.lib.title': 'Library Manager',
-    'ui.lib.searchPh': 'Search name, manufacturer, part number…',
+    'ui.lib.searchPh': 'Search part number, name, family, manufacturer or stock no…',
     'ui.lib.newPart': '＋ New Part',
     'ui.lib.newPartTitle': 'Add your own part to this category',
 
@@ -381,6 +429,12 @@
     'ui.lib.f.source': 'Source',
     'ui.lib.f.standard': 'Standard',
     'ui.lib.f.verified': 'Verified',
+    'ui.lib.f.checkedScope': 'Fields Checked Against Source',
+    'ui.lib.f.pitch': 'Contact Pitch',
+    'ui.lib.f.terminalLabels': 'Contact Labels',
+    'ui.lib.f.partialReview': 'The checks cover the fields listed below.',
+    'ui.lib.f.noFieldReview': 'No field-level check is recorded.',
+    'ui.lib.f.checkedOn': 'Checked on · {date}',
     'ui.lib.f.terminalType': 'Terminal Type',
     'ui.lib.f.bladeSize': 'Blade / Size',
     'ui.lib.f.awgRange': 'AWG Range',
@@ -471,10 +525,18 @@
     'ui.lib.row.noPn': 'P/N —',
     'ui.lib.row.user': 'User',
     'ui.lib.row.builtin': 'Built-in',
+    'ui.lib.row.unverified': 'UNVERIFIED',
     'ui.lib.row.userFull': 'User record',
     'ui.lib.row.builtinFull': 'Built-in catalog',
     'ui.lib.row.delTitle': 'Delete user record',
     'ui.lib.count': '{n} records',
+    'ui.lib.countMatches': '{n} of {total} records',
+    'ui.lib.countUnknownPins': ' · {n} without a known pin count',
+    'ui.lib.unknownPinGroup': 'Unknown pin count · {n} records',
+    'ui.lib.compare.baseline': 'Pin for comparison',
+    'ui.lib.compare.clear': 'Close comparison',
+    'ui.lib.nav.parts': 'Parts',
+    'ui.lib.nav.reference': 'Reference Tables',
     'ui.lib.countCat': ' · {n} categories',
     'ui.lib.countFiltered': ' (filtered)',
     'ui.lib.empty.search': 'No records for "{q}".',
@@ -483,16 +545,38 @@
     'ui.lib.detail.empty': 'Select a record from the list on the left to see its details. Its name, ' +
       'part number and every technical field appear here.',
 
-    'ui.lib.filter.gender': 'Gender',
-    'ui.lib.filter.genderAll': 'Gender: all',
+    'ui.lib.filter.gender': 'Contact gender',
+    'ui.lib.filter.genderAll': 'Contact: all',
+    'ui.lib.filter.mount': 'Mount type',
+    'ui.lib.filter.mountAll': 'Mount: all',
+    'ui.lib.filter.family': 'Family / series',
+    'ui.lib.filter.familyAll': 'Family / series: all',
+    'ui.lib.browse': 'Open a category or search by part number.',
     'ui.lib.filter.pins': 'Pin count',
     'ui.lib.filter.pinsAll': 'Pin count: all',
     'ui.lib.filter.pinsN': '{n} pins',
     'ui.lib.filter.source': 'Source',
     'ui.lib.filter.sourceAll': 'Source: all',
     'ui.lib.filter.builtin': 'Built-in catalog',
-    'ui.lib.filter.user': 'My own records',
+    'ui.lib.filter.user': 'Added records',
     'ui.lib.filter.clear': 'Clear filters',
+    'ui.lib.filter.reset': 'Clear Search and Filters',
+    'ui.lib.filter.more': 'More Filters',
+    'ui.lib.filter.moreActive': 'More Filters ({n} active)',
+    'ui.lib.filter.all': 'All',
+    'ui.lib.filter.evidence': 'Catalog evidence',
+    'ui.lib.filter.sourceLink': 'With a source link',
+    'ui.lib.filter.approved': 'Verified',
+    'ui.lib.filter.pending': 'Unverified',
+    'ui.lib.filter.accessory': 'Accessory type',
+    'ui.lib.filter.backshell': 'Backshell',
+    'ui.lib.filter.boot': 'Boot',
+    'ui.lib.filter.cover': 'Protective cover',
+    'ui.lib.filter.categoryUnknown': 'Uncategorized',
+    'ui.lib.cableCategory.flat': 'Ribbon Cable',
+    'ui.lib.cableCategory.data': 'Network / Data',
+    'ui.lib.cableCategory.mil': 'Aerospace / Military',
+    'ui.lib.cableCategory.power': 'Power / Industrial',
 
     'ui.lib.addToCanvas': '＋ Add This Connector to the Canvas',
     'ui.lib.addToCanvasTitle': 'Places the record on the canvas as a new connector and applies its fields',
@@ -502,6 +586,29 @@
       'it empty clears the number.',
     'ui.lib.stock.hint': 'Specific to your organisation, not found in the catalog. Once entered, ' +
       'every connector that applies this record carries it into the bill of materials.',
+    'ui.lib.stock.window': 'You entered this number; your correction window closes in {n} minutes. ' +
+      'After that only an administrator can change it.',
+    'ui.lib.stock.reddedildi': 'The server rejected this change.',
+    'ui.lib.stock.storageError': 'Could not save the stock number to local storage.',
+    'ui.lib.form.backup': 'Download Draft XML',
+    'ui.lib.form.storageFailed': 'Could not write to local storage. You can download your record as a draft XML.',
+    'ui.lib.evidence.partNumber': 'Ordering part number',
+    'ui.lib.evidence.pinMap': 'Physical pin map',
+    'ui.lib.evidence.dimensions': 'Dimensions',
+    'ui.lib.evidence.compatibility': 'Compatibility data',
+    'ui.lib.evidence.source': 'Source document',
+    'ui.lib.evidence.checked': 'Checked field',
+    'ui.lib.evidence.partial': 'Some values checked',
+    'ui.lib.opt.coverType': 'Dust cover',
+    'ui.lib.evidence.review': 'Data supplied · review required',
+    'ui.lib.evidence.declared': 'Marked as checked by source · review required',
+    'ui.lib.evidence.missing': 'No data',
+    'ui.lib.evidence.na': 'Not applicable to this part type',
+    'ui.lib.evidence.pattern': 'General pattern · no exact ordering P/N',
+    'ui.lib.evidence.referencePn': 'Size reference · not a purchase-ready record',
+    'ui.lib.evidence.originVerified': 'Source record state · verified',
+    'ui.lib.evidence.originUnverified': 'Source record state · unverified',
+    'ui.lib.evidence.overview': '{sources} with a source link · {fields} with field-level review · {approved} verified records',
 
     'ui.lib.form.newTitle': 'New {tab} Record',
     'ui.lib.form.save': '＋ Add to Library',
@@ -586,19 +693,22 @@
     return o;
   }
 
-  let overlay, tabsEl, listEl, detailEl, searchEl, countEl, formEl, addBtn, noteEl;
+  let overlay, tabsEl, listEl, detailEl, searchEl, countEl, formEl, addBtn, noteEl, previousFocus;
   /* Hızlı süzgeç çubuğu index.html'de YOK; çalışma anında kurulur (bkz. init). */
   let filterBarEl = null;
   let activeTab = 'connectors';
   let query = '';
   let selectedId = null;
+  let compareId = null;
   let formOpen = false;
   /* Konektör sekmesinin hızlı süzgeçleri. Sekme değişince sıfırlanır: başka
    * bir sekmede görünmeyen bir süzgecin sessizce kayıt gizlemesi, kullanıcıya
    * "kütüphane boşalmış" dedirtirdi. */
-  let filters = { gender: '', pins: '', source: '' };
-  /* Katlanmış grup kimlikleri. Varsayılan AÇIK: kapalı açılan bir kütüphane,
-   * içinde ne olduğu görünmeyen bir dolap gibidir. */
+  let filters = {};
+  let filtersRefined = false;
+  let resetBtn;
+  /* Kategoriler arama/süzgeç yokken bir tarama görünümü olarak kapalı başlar.
+     Kullanıcının açtığı veya kapadığı grup, yeni bir aramaya kadar korunur. */
   let collapsed = {};
 
   /* ================= Yardımcılar ================= */
@@ -676,11 +786,13 @@
 
   function connectorRows() {
     return HLibrary.all().map((e) => ({
-      id: e.id, name: e.name, sub: e.manufacturer || '', pn: e.partPattern || '',
+      id: e.id, name: e.name, sub: e.manufacturer || '', pn: e.partNumber || e.partPattern || e.basePartNumber || '',
       custom: !!e.custom, symbol: e.symbol, raw: e,
       /* Süzgeç ve gruplama alanları satır nesnesine ÇIKARILDI: süzgeç
        * fonksiyonu böylece saf kalır ve kayıt şemasını bilmek zorunda olmaz. */
       gender: e.gender || '',
+      mount: e.mountType || '',
+      family: String(e.family || '').trim(),
       pinCounts: e.fixedPinCount
         ? [Number(e.fixedPinCount)]
         : (Array.isArray(e.commonPinCounts) ? e.commonPinCounts.map(Number) : []),
@@ -691,6 +803,7 @@
   function connectorDetail(r) {
     const e = r.raw;
     const sh = e.shell || {};
+
     /* SOL sütun (alan adı) ÇEVRİLİR, SAĞ sütun (kayıt değeri) çevrilmez:
      * e.name, e.family, e.partPattern, e.symbol katalog verisidir. */
     return [
@@ -719,16 +832,17 @@
   }
 
   function terminalRows() {
-    const builtin = (HLibrary.TERMINAL_LIBRARY || []).map((e) => ({
+    const builtin = HLibrary.applyStockOverrides(HLibrary.TERMINAL_LIBRARY || []).map((e) => ({
       id: e.id, name: e.name, sub: e.manufacturer || '', pn: e.partNumber || '',
-      custom: false, symbol: e.symbol, raw: e
+      custom: false, symbol: e.symbol, terminalType: e.terminalType, raw: e
     }));
     const user = HLibrary.getCustomParts('terminal').map((e) => ({
       id: e.id, name: e.name, sub: e.manufacturer || '', pn: e.partNumber || '',
       custom: true, symbol: e.symbol || HSchema.TERMINAL_TYPES.reduce(
-        (acc, t) => (t.id === e.terminalType ? t.symbol : acc), ''), raw: e
+        (acc, t) => (t.id === e.terminalType ? t.symbol : acc), ''),
+      terminalType: e.terminalType, raw: e
     }));
-    return builtin.concat(user);
+    return Array.from(new Map(builtin.concat(user).map(r => [r.id, r])).values());
   }
 
   function terminalDetail(r) {
@@ -743,21 +857,22 @@
       [t('ui.lib.f.plating'), e.plating], [t('ui.lib.f.insulation'), e.insulation],
       [t('ui.lib.f.ratedCurrent'), e.ratedCurrentA], [t('ui.lib.f.ratedVoltage'), e.ratedVoltageV],
       [t('ui.lib.f.standard'), e.standard], [t('ui.lib.f.crimpTool'), e.crimpTool],
-      [t('ui.lib.f.massG'), e.massG], [t('ui.lib.f.source'), e.source], [t('ui.lib.f.note'), e.note]
+      [t('ui.lib.f.massG'), e.massG], [t('ui.lib.f.source'), e.source || e.sourceNote], [t('ui.lib.f.note'), e.note]
     ];
   }
 
   function cableRows() {
-    const builtin = ((window.HCables && HCables.CATALOG) || []).map((e) => ({
+    const builtin = HLibrary.applyStockOverrides((window.HCables && HCables.CATALOG) || []).map((e) => ({
       id: e.id, name: e.name,
       sub: HCables.categoryLabel(e.category) + (e.standard ? ' · ' + e.standard : ''),
-      pn: e.partPattern || '', custom: false, symbol: '', raw: e
+      pn: e.partPattern || '', custom: false, symbol: '',
+      cableCategory: e.category || UNCATEGORIZED_ID, raw: e
     }));
     const user = HLibrary.getCustomParts('cable').map((e) => ({
-      id: e.id, name: e.name, sub: e.manufacturer || '', pn: e.partNumber || '',
-      custom: true, symbol: '', raw: e
+      id: e.id, name: e.name, sub: e.manufacturer || '', pn: e.partNumber || e.partPattern || '',
+      custom: true, symbol: '', cableCategory: e.category || UNCATEGORIZED_ID, raw: e
     }));
-    return builtin.concat(user);
+    return Array.from(new Map(builtin.concat(user).map(r => [r.id, r])).values());
   }
 
   function cableDetail(r) {
@@ -765,11 +880,12 @@
     if (e.custom) {
       return [
         [t('ui.lib.f.name'), e.name], [t('ui.lib.f.manufacturer'), e.manufacturer],
-        [t('ui.lib.f.partNumber'), e.partNumber],
+        [t('ui.lib.f.partNumber'), e.partNumber || e.partPattern],
         [t('ui.lib.f.stockNo'), e.ehsimStockNo],
         [t('ui.lib.f.conductorCount'), e.conductorCount], [t('ui.lib.f.awg'), e.awg],
         [t('ui.lib.f.shielded'), e.shielded], [t('ui.lib.f.standard'), e.standard],
         [t('ui.lib.f.odMm'), e.odMm], [t('ui.lib.f.massPerM'), e.massPerMeterG],
+        [t('ui.lib.f.source'), e.source || e.sourceNote],
         [t('ui.lib.f.note'), e.note]
       ];
     }
@@ -778,6 +894,7 @@
     return [
       [t('ui.lib.f.name'), e.name], [t('ui.lib.f.category'), HCables.categoryLabel(e.category)],
       [t('ui.lib.f.standard'), e.standard], [t('ui.lib.f.partPattern'), e.partPattern],
+      [t('ui.lib.f.source'), e.source || e.sourceNote],
       [t('ui.lib.f.mfrExamples'), e.manufacturerExamples],
       [t('ui.lib.f.conductorCount'), e.conductorCount], [t('ui.lib.f.awg'), e.awg],
       [t('ui.lib.f.twisted'), e.twisted], [t('ui.lib.f.shielded'), e.shielded],
@@ -792,18 +909,25 @@
   }
 
   function contactRows() {
-    const builtin = ((window.HContacts && HContacts.CONTACTS) || []).map((e) => ({
+    const builtin = HLibrary.applyStockOverrides(((window.HContacts && HContacts.CONTACTS) || [])
+      .map(contact => ({ ...contact, id: 'size-' + contact.size }))).map((e) => ({
       /* Yerleşik kontak kaydının "adı" veri değil, boyuttan ÜRETİLEN bir
          başlıktır; bu yüzden çevrilir. Boyut kodu (#22D) çevrilmez. */
       id: 'size-' + e.size, name: t('ui.lib.name.contactSize', { size: e.size }),
       sub: HContacts.awgRangeLabel ? HContacts.awgRangeLabel(e.size) : (e.awgMax + '–' + e.awgMin + ' AWG'),
-      pn: e.pinPN || '', custom: false, symbol: '', raw: e
+      pn: e.pinPN || '', custom: false, symbol: '',
+      contactSize: contactSizeKey(e.size), extraNumbers: [e.socketPN], raw: e
     }));
     const user = HLibrary.getCustomParts('contact').map((e) => ({
       id: e.id, name: e.name, sub: e.manufacturer || '', pn: e.pinPN || e.partNumber || '',
-      custom: true, symbol: '', raw: e
+      custom: true, symbol: '', contactSize: contactSizeKey(e.size),
+      extraNumbers: [e.partNumber, e.socketPN], raw: e
     }));
-    return builtin.concat(user);
+    return Array.from(new Map(builtin.concat(user).map(r => [r.id, r])).values());
+  }
+
+  function contactSizeKey(size) {
+    return String(size || '').trim().replace(/^#\s*/, '').toUpperCase();
   }
 
   function contactDetail(r) {
@@ -822,10 +946,11 @@
     const strip = (window.HCrimpSpec && HCrimpSpec.stripLength) ? HCrimpSpec.stripLength(e.size) : null;
     return [
       [t('ui.lib.f.contactSize'), '#' + e.size],
-      [t('ui.lib.f.awgRange'), e.awgMax + ' – ' + e.awgMin],
+      [t('ui.lib.f.awgRange'), e.awgMax == null || e.awgMin == null ? null : e.awgMax + ' – ' + e.awgMin],
       [t('ui.lib.f.ratedCurrent'), e.currentA],
       [t('ui.lib.f.pinPN'), e.pinPN], [t('ui.lib.f.socketPN'), e.socketPN],
-      [t('ui.lib.f.crimpTool'), e.tool], [t('ui.lib.f.positioner'), e.positioner],
+      [t('ui.lib.f.crimpTool'), e.tool], [t('ui.lib.f.positioner'), e.positionerByType
+        ? t('ui.lib.f.pinPN').split(' ')[0] + ': ' + e.positionerByType.pin + ' / ' + t('ui.lib.f.socketPN').split(' ')[0] + ': ' + e.positionerByType.socket : e.positioner],
       [t('ui.lib.f.stripLength'), strip ? strip.min + ' – ' + strip.max : null],
       [t('ui.lib.f.note'), e.note]
     ];
@@ -835,19 +960,20 @@
    * Diğer sekmelerle aynı desen: önce yerleşikler, sonra kullanıcınınkiler;
    * rozet ayrımını `custom` alanı yapar. */
   function backshellRows() {
-    const builtin = ((window.HBackshells && HBackshells.all()) || []).map((e) => ({
+    const builtin = HLibrary.applyStockOverrides((window.HBackshells && HBackshells.all()) || []).map((e) => ({
       id: e.id, name: e.name,
       sub: e.manufacturer || e.family || '',
-      pn: e.partPattern || '', custom: false, symbol: e.symbol, symKind: 'backshell', raw: e
+      pn: e.partPattern || '', custom: false, symbol: e.symbol, symKind: 'backshell',
+      accessoryRole: e.role || '', raw: e
     }));
     const user = HLibrary.getCustomParts('backshell').map((e) => ({
       id: e.id, name: e.name, sub: e.manufacturer || '', pn: e.partNumber || '',
       /* Kullanıcı kaydında çizim tipi 'backshell:xxx' / 'boot:xxx' önekiyle
        * saklanır (bkz. form tanımı); önek atılınca sembol kimliği kalır. */
       custom: true, symbol: String(e.bodyType || '').split(':')[1] || '',
-      symKind: 'backshell', raw: e
+      symKind: 'backshell', accessoryRole: String(e.bodyType || '').split(':')[0], raw: e
     }));
-    return builtin.concat(user);
+    return Array.from(new Map(builtin.concat(user).map(r => [r.id, r])).values());
   }
 
   function backshellDetail(r) {
@@ -875,7 +1001,7 @@
       [t('ui.lib.f.entryMm'), e.cableEntryMm], [t('ui.lib.f.massG'), e.massG],
       [t('ui.lib.f.stockNo'), e.ehsimStockNo],
       [t('ui.lib.f.standard'), e.standard], [t('ui.lib.f.verified'), e.verified],
-      [t('ui.lib.f.source'), e.source], [t('ui.lib.f.note'), e.note]
+      [t('ui.lib.f.source'), e.source || e.sourceNote], [t('ui.lib.f.note'), e.note]
     ];
   }
 
@@ -890,7 +1016,8 @@
           sub: t('ui.lib.sub.cavities', { n: rec.contacts }) +
             (rec.verified ? '' : t('ui.lib.sub.unverified')),
           pn: rec.sizeGroups.map((x) => '#' + x.size + '×' + x.count).join(' + '),
-          custom: false, symbol: '', raw: Object.assign({ familyTr: f.tr }, rec)
+          custom: false, symbol: '', insertFamily: f.tr, pinCounts: [rec.contacts],
+          raw: Object.assign({ familyTr: f.tr }, rec)
         });
       });
     });
@@ -905,7 +1032,7 @@
       [t('ui.lib.f.cavityCount'), e.contacts],
       [t('ui.lib.f.sizeDist'), e.sizeGroups.map((x) => '#' + x.size + ' × ' + x.count)],
       [t('ui.lib.f.rowDist'), e.rows],
-      [t('ui.lib.f.verified'), e.verified], [t('ui.lib.f.source'), e.source],
+      [t('ui.lib.f.verified'), e.verified], [t('ui.lib.f.source'), e.source || e.sourceNote],
       [t('ui.lib.f.note'), e.note]
     ];
   }
@@ -1041,7 +1168,7 @@
   function groupRows(rows) {
     const defs = categoryDefs();
     if (!defs) return null;
-    const byId = {};
+    const byId = Object.create(null);
     const groups = defs.map((d) => {
       /* Grup adı çevrilir; `note` katalogda parça ailesi listesidir
        * ('MIL-DTL-38999, 5015, …') ve veri olduğu için çevrilmez. */
@@ -1069,10 +1196,7 @@
   const TABS = [
     labeled({
       id: 'connectors', rows: connectorRows, detail: connectorDetail,
-      /* Yalnızca bu sekme gruplanır ve hızlı süzgeç taşır: kayıt sayısı ve
-       * seçim zorluğu asıl burada. Diğer sekmeler onlarca değil birkaç kayıt
-       * gösteriyor; onlara grup başlığı koymak boş çerçeve olurdu. */
-      group: true, filters: true,
+      group: true, filters: ['category', 'pins'],
       /* Konektörler kendi eski depolama anahtarını kullanır (bkz. data/library.js) */
       addFn: (v) => HLibrary.addCustom(v),
       delFn: (id) => HLibrary.removeCustom(id),
@@ -1114,7 +1238,7 @@
       })
     }, 'ui.lib.tab.connectors'),
     labeled({
-      id: 'terminals', rows: terminalRows, detail: terminalDetail,
+      id: 'terminals', rows: terminalRows, detail: terminalDetail, filters: ['terminalType', 'source'],
       part: 'terminal',
       form: [
         fld('name', 'ui.lib.f.name', { required: true, phKey: 'ui.lib.ph.termName' }),
@@ -1138,7 +1262,7 @@
       ]
     }, 'ui.lib.tab.terminals'),
     labeled({
-      id: 'cables', rows: cableRows, detail: cableDetail,
+      id: 'cables', rows: cableRows, detail: cableDetail, filters: ['cableCategory', 'source'],
       part: 'cable',
       form: [
         fld('name', 'ui.lib.f.name', { required: true, phKey: 'ui.lib.ph.cableName' }),
@@ -1162,7 +1286,7 @@
       ]
     }, 'ui.lib.tab.cables'),
     labeled({
-      id: 'contacts', rows: contactRows, detail: contactDetail,
+      id: 'contacts', rows: contactRows, detail: contactDetail, filters: ['contactSize', 'source'],
       part: 'contact',
       form: [
         fld('name', 'ui.lib.f.name', { required: true, phKey: 'ui.lib.ph.contactName' }),
@@ -1180,7 +1304,7 @@
       ]
     }, 'ui.lib.tab.contacts'),
     trProp(labeled({
-      id: 'backshells', rows: backshellRows, detail: backshellDetail,
+      id: 'backshells', rows: backshellRows, detail: backshellDetail, filters: ['accessoryRole', 'source'],
       part: 'backshell',
       form: [
         fld('name', 'ui.lib.f.name', { required: true, phKey: 'ui.lib.ph.backshellName' }),
@@ -1201,6 +1325,7 @@
                 id: 'boot:' + b.id,
                 tr: t('ui.lib.opt.bootPrefix', { name: trOf(HSchema.BOOT_TYPES, b.id) })
               })))
+            .concat({ id:'cover', tr:t('ui.lib.opt.coverType') })
         }),
         fld('shellSize', 'ui.lib.f.shellSize', { phKey: 'ui.lib.ph.shellSize' }),
         fld('entryMm', 'ui.lib.f.entryMm', { num: true }),
@@ -1215,7 +1340,7 @@
        * Yerleşik katalog artık var; boşluk görülüyorsa sebebi eksik dosyadır. */
     }, 'ui.lib.tab.backshells'), 'emptyNote', 'ui.lib.note.backshellsEmpty'),
     trProp(labeled({
-      id: 'inserts', rows: insertRows, detail: insertDetail
+      id: 'inserts', rows: insertRows, detail: insertDetail, filters: ['insertFamily', 'pins']
     }, 'ui.lib.tab.inserts'), 'readOnlyNote', 'ui.lib.note.inserts'),
     trProp(labeled({
       id: 'wirespec', rows: wirespecRows, detail: wirespecDetail
@@ -1231,6 +1356,14 @@
 
   /* ================= Liste / detay ================= */
 
+  function hasSourceLink(row) {
+    return /^https?:\/\//i.test(String(row.raw?.source || '').trim());
+  }
+
+  function isVerifiedRow(row) {
+    return !!row.raw && !HLibrary.isUnverified(row.raw);
+  }
+
   /* Saf süzgeç: modül durumuna DOKUNMAZ, bu yüzden DOM olmadan sınanabilir
    * (bkz. tests/library-test.js). Arama ve hızlı süzgeçler aynı yerde çünkü
    * ikisi de "listede hangi satırlar kalır" sorusunu yanıtlar; ayrılırlarsa
@@ -1239,7 +1372,17 @@
     let out = rows || [];
     const s = f || {};
 
-    if (s.gender) out = out.filter((r) => r.gender === s.gender);
+    const exactFields = ['gender', 'mount', 'family', 'terminalType', 'cableCategory',
+      'contactSize', 'accessoryRole', 'insertFamily'];
+    const activeFields = exactFields.filter((field) => s[field]);
+    if (activeFields.length) out = out.filter((r) => activeFields.every((field) => r[field] === s[field]));
+
+    if (s.category === UNCATEGORIZED_ID) {
+      const known = new Set((categoryDefs() || []).map((item) => item.id));
+      out = out.filter((r) => !known.has(r.category));
+    } else if (s.category) {
+      out = out.filter((r) => r.category === s.category);
+    }
 
     if (s.pins) {
       const n = Number(s.pins);
@@ -1250,58 +1393,90 @@
     }
 
     if (s.source) out = out.filter((r) => (s.source === 'user') === !!r.custom);
+    if (s.evidence === 'sourceLink') out = out.filter(hasSourceLink);
+    if (s.evidence === 'approved') out = out.filter(isVerifiedRow);
+    if (s.evidence === 'pending') out = out.filter((row) => !isVerifiedRow(row));
 
-    const qq = norm(q || '').trim();
+    const qq = norm(q).trim();
     if (qq) {
-      const words = qq.split(/\s+/);
-      out = out.filter((r) => {
-        /* EHSİM stok numarası da ARANIR ve satır nesnesine ayrı bir alan
-         * olarak kopyalanmaz: her sekmenin satır üreticisine bir alan daha
-         * eklemek (on ayrı yer) numarayı bir sekmede unutmaya davetiyedir.
-         * `raw` zaten kaydın kendisidir; tek okuma noktası tüm sekmeleri
-         * kapsar. Depo/satın alma tarafı parçayı ADIYLA değil NUMARASIYLA
-         * arar — numarayı girip aratamamak alanı yarım bırakırdı. */
-        const stock = (r.raw && r.raw.ehsimStockNo) || '';
-        const hay = norm([r.id, r.name, r.sub, r.pn, stock].join(' '));
-        return words.every((w) => hay.indexOf(w) >= 0);
-      });
+      const compact = value => value.replace(/[^a-z0-9]/g, '');
+      const words = qq.split(/\s+/).map(word => ({word, part: compact(word)}));
+      const partQuery = compact(qq);
+      out = out.map(r => {
+        const stock = r.raw?.ehsimStockNo;
+        const number = norm(r.pn);
+        const numbers = [number, norm(stock), ...(r.extraNumbers || []).map(norm)];
+        const parts = numbers.map(compact).filter(Boolean);
+        const exact = partQuery.length >= 3 && parts.includes(partQuery);
+        const terminal = r.terminalType && HSchema.TERMINAL_TYPES.find((item) => item.id === r.terminalType);
+        const terms = terminal ? [terminal.tr, terminal.en] : [];
+        const hay = norm([r.id, r.name, r.family, r.sub, r.pn, stock, ...terms, ...numbers].join(' '));
+        if (!exact && !words.every(({word, part}) =>
+          hay.includes(word) || (part.length >= 3 && parts.some(value => value.includes(part))))) return null;
+        const rank = numbers.includes(qq) ? 0 : exact ? 1 :
+          numbers.some(value => value.startsWith(qq)) ? 2 : 3;
+        return { row: r, rank };
+      }).filter(Boolean).sort((a,b) => a.rank - b.rank).map(value => value.row);
     }
     return out;
   }
 
-  function filteredRows(def) {
-    /* Hızlı süzgeçler yalnızca onları GÖSTEREN sekmede uygulanır; görünmeyen
-     * bir süzgeç kayıt gizlerse kullanıcı sebebini göremez. */
-    return filterRows(def.rows() || [], query, def.filters ? filters : null);
+  function filteredRows(def, allRows = def.rows() || []) {
+    return filterRows(allRows, query, def.filters ? filters : null);
   }
 
   function anyFilterOn() {
-    return !!(filters.gender || filters.pins || filters.source);
+    return Object.values(filters).some(Boolean);
+  }
+
+  function resetSearch() {
+    query = '';
+    filters = {};
+    collapsed = {};
+    filtersRefined = false;
+    searchEl.value = '';
+  }
+
+  function switchLibraryTab(id) {
+    if (id === activeTab) return;
+    activeTab = id;
+    selectedId = null;
+    compareId = null;
+    formOpen = false;
+    resetSearch();
+    render();
+    const tab = tabsEl.querySelector('.lib-tab.active');
+    tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   function renderTabs() {
     tabsEl.innerHTML = '';
-    TABS.forEach((t) => {
-      const b = h('button', 'lib-tab' + (t.id === activeTab ? ' active' : ''), t.tr);
-      b.type = 'button';
-      b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', t.id === activeTab ? 'true' : 'false');
-      const n = (t.rows() || []).length;
-      b.appendChild(h('span', 'lib-tab-count', String(n)));
-      b.addEventListener('click', () => {
-        activeTab = t.id;
-        selectedId = null;
-        formOpen = false;
-        query = '';
-        /* Sekme değişince süzgeç ve katlama durumu SIFIRLANIR: bir sekmede
-         * bırakılan süzgeç, öteki sekmede görünmeden kayıt gizlerdi. */
-        filters = { gender: '', pins: '', source: '' };
-        collapsed = {};
-        searchEl.value = '';
-        render();
+    const parts = TABS.filter((tab) => tab.form);
+    const references = TABS.filter((tab) => !tab.form);
+    [[parts, 'parts'], [references, 'reference']].forEach(([tabs, section]) => {
+      const group = h('div', 'lib-tab-section');
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', t('ui.lib.nav.' + section));
+      group.appendChild(h('span', 'lib-tab-section-title', t('ui.lib.nav.' + section)));
+      tabs.forEach((tab) => {
+        const active = tab.id === activeTab;
+        const button = h('button', 'lib-tab' + (active ? ' active' : ''), tab.tr);
+        button.id = 'libTab-' + tab.id;
+        button.type = 'button';
+        button.tabIndex = active ? 0 : -1;
+        button.setAttribute('role', 'tab');
+        button.setAttribute('aria-selected', String(active));
+        button.setAttribute('aria-controls', listEl.parentNode.id);
+        const count = h('span', 'lib-tab-count', String((tab.rows() || []).length));
+        count.setAttribute('aria-hidden', 'true');
+        button.appendChild(count);
+        button.addEventListener('click', () => switchLibraryTab(tab.id));
+        group.appendChild(button);
       });
-      tabsEl.appendChild(b);
+      tabsEl.appendChild(group);
     });
+    listEl.parentNode.setAttribute('aria-labelledby', 'libTab-' + activeTab);
   }
 
   /* Tek satır. İKİ SATIRLI DÜZEN (bkz. başlık): üstte ad, altında vurgulu
@@ -1309,12 +1484,17 @@
    * ayrı sütundu ve numara en soluk olanıydı. */
   function rowEl(def, r) {
     const row = h('div', 'lib-row' + (r.id === selectedId ? ' sel' : ''));
-    row.tabIndex = 0;
+    row.dataset.catalogRow = r.id;
+    const chooser = h('button', 'lib-row-pick');
+    chooser.type = 'button';
+    chooser.setAttribute('aria-pressed', String(r.id === selectedId));
+    chooser.setAttribute('aria-controls', 'libDetail');
+    row.appendChild(chooser);
     const sym = symbolPreview(r.symbol, r.symKind);
     if (sym) {
       const s = h('span', 'lib-sym-wrap');
       s.innerHTML = sym;
-      row.appendChild(s);
+      chooser.appendChild(s);
     }
 
     const main = h('span', 'lib-main');
@@ -1327,15 +1507,17 @@
     line2.appendChild(h('span', 'lib-pn', r.pn || t('ui.lib.row.noPn')));
     if (r.sub) line2.appendChild(h('span', 'lib-mfr-inline', r.sub));
     main.appendChild(line2);
-    row.appendChild(main);
+    chooser.appendChild(main);
 
-    row.appendChild(h('span', 'lib-tag' + (r.custom ? ' user' : ''),
-      t(r.custom ? 'ui.lib.row.user' : 'ui.lib.row.builtin')));
+    chooser.appendChild(h('span', 'lib-tag' + (r.custom ? ' user' : ''),
+      t(HLibrary.isUnverified && HLibrary.isUnverified(r.raw) ? 'ui.lib.row.unverified' : r.custom ? 'ui.lib.row.user' : 'ui.lib.row.builtin')));
 
-    const pick = () => { selectedId = r.id; formOpen = false; render(); };
-    row.addEventListener('click', pick);
-    row.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+    chooser.addEventListener('click', () => {
+      const restore = document.activeElement === chooser;
+      selectedId = r.id;
+      formOpen = false;
+      render();
+      if (restore) listEl.querySelector('.lib-row.sel .lib-row-pick')?.focus();
     });
 
     /* Silme YALNIZCA kullanıcı kayıtlarında. Yerleşik kayıt dosyadan gelir;
@@ -1345,10 +1527,14 @@
       const del = h('button', 'row-del-btn', '✕');
       del.type = 'button';
       del.title = t('ui.lib.row.delTitle');
-      del.addEventListener('click', (e) => {
+      del.addEventListener('click', async (e) => {
         e.stopPropagation();
+        if(HLibrary.sunucuAcik()) {
+          try{await HSunucu.kutuphaneSil(r.id);}catch(err){toast(err.message,'warn');return;}
+        } else {
         if (def.delFn) def.delFn(r.id);
         else if (def.part) HLibrary.removeCustomPart(def.part, r.id);
+        }
         if (selectedId === r.id) selectedId = null;
         render();
         toast(t('ui.lib.toast.deleted'));
@@ -1365,32 +1551,45 @@
     const b = h('button', 'lib-group' + (open ? ' open' : ''));
     b.type = 'button';
     b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    b.dataset.group = g.id;
     if (g.note) b.title = g.note;
     b.appendChild(h('span', 'lib-group-caret', open ? '▾' : '▸'));
     b.appendChild(h('span', 'lib-group-name', g.tr));
     b.appendChild(h('span', 'lib-group-count', String(g.rows.length)));
     b.addEventListener('click', () => {
-      collapsed[g.id] = !collapsed[g.id];
+      const restore = document.activeElement === b;
+      collapsed[g.id] = open;
       renderList(tabDef(activeTab));
+      if (restore) [...listEl.querySelectorAll('.lib-group')].find(x => x.dataset.group === b.dataset.group)?.focus();
     });
     return b;
   }
 
-  function renderList(def) {
-    const rows = filteredRows(def);
-    const groups = def.group ? groupRows(rows) : null;
+  function renderList(def, allRows = def.rows() || [], rows = filteredRows(def, allRows)) {
+    const hasQuery = Boolean(query.trim());
+    const unknownRows = filters.pins ? rows.filter(row => !row.pinCounts?.length) : [];
+    const confirmed = unknownRows.length ? rows.filter(row => row.pinCounts?.length) : rows;
+    const groups = def.group && !hasQuery && !filters.category ? groupRows(confirmed) : null;
+    const previous = new Map();
+    if (window.HMotion && !HMotion.reduced() && hasQuery) {
+      Array.from(listEl.querySelectorAll('[data-catalog-row]')).slice(0, 35).forEach(row =>
+        previous.set(row.dataset.catalogRow, row.getBoundingClientRect().top));
+    }
     listEl.innerHTML = '';
 
-    const narrowed = !!query.trim() || (def.filters && anyFilterOn());
-    countEl.textContent = t('ui.lib.count', { n: rows.length }) +
-      (groups ? t('ui.lib.countCat', { n: groups.length }) : '') +
-      (narrowed ? t('ui.lib.countFiltered') : '');
+    const narrowed = hasQuery || (def.filters && anyFilterOn());
+    const unknownPins = filters.pins ? rows.filter((row) => !row.pinCounts?.length).length : 0;
+    countEl.textContent = (narrowed
+      ? t('ui.lib.countMatches', { n: confirmed.length, total: allRows.length })
+      : t('ui.lib.count', { n: rows.length })) +
+      (unknownPins ? t('ui.lib.countUnknownPins', { n: unknownPins }) : '');
+    resetBtn.hidden = !narrowed;
 
     if (!rows.length) {
       const note = h('div', 'lib-empty');
       /* Arama metni KULLANICININ yazdığıdır; şablona değişken olarak girer. */
       note.textContent = narrowed
-        ? (query.trim() ? t('ui.lib.empty.search', { q: query })
+        ? (hasQuery && !anyFilterOn() ? t('ui.lib.empty.search', { q: query })
           : t('ui.lib.empty.filter'))
         : (def.emptyNote || t('ui.lib.empty.tab'));
       listEl.appendChild(note);
@@ -1400,12 +1599,29 @@
     if (!groups) {
       /* KORUMA YOLU: HLibrary.CATEGORIES yoksa groupRows null döner ve
        * kütüphane eski düz listesiyle çalışmaya devam eder. */
-      rows.forEach((r) => listEl.appendChild(rowEl(def, r)));
+      confirmed.forEach((r) => listEl.appendChild(rowEl(def, r)));
     } else {
+      if (!narrowed && !selectedId) listEl.appendChild(h('p', 'lib-browse-hint', t('ui.lib.browse')));
       groups.forEach((g) => {
-        const open = !collapsed[g.id];
+        const showMatch = narrowed || g.rows.some(row => row.id === selectedId);
+        const open = collapsed[g.id] == null ? showMatch : !collapsed[g.id];
         listEl.appendChild(groupHeaderEl(g, open));
         if (open) g.rows.forEach((r) => listEl.appendChild(rowEl(def, r)));
+      });
+    }
+    if (unknownRows.length) {
+      const uncertain = h('details', 'lib-unknown-pins');
+      uncertain.open = unknownRows.some(r => r.id === selectedId);
+      uncertain.appendChild(h('summary', null, t('ui.lib.unknownPinGroup', { n: unknownRows.length })));
+      unknownRows.forEach(r => uncertain.appendChild(rowEl(def, r)));
+      listEl.appendChild(uncertain);
+    }
+    if (previous.size) {
+      Array.from(listEl.querySelectorAll('[data-catalog-row]')).slice(0, 35).forEach(row => {
+        const oldTop = previous.get(row.dataset.catalogRow);
+        const shift = oldTop - row.getBoundingClientRect().top;
+        if (Number.isFinite(shift) && Math.abs(shift) > 1 && Math.abs(shift) < 160)
+          HMotion.play(row, [{ translate: '0 ' + shift + 'px' }, { translate: '0 0' }]);
       });
     }
     scrollSelectedIntoView();
@@ -1424,23 +1640,20 @@
    * NEDEN AÇILIR LİSTE, ROZET (chip) DEĞİL: pin sayısı seçenekleri kataloğa
    * göre yirmiyi aşıyor; yan yana yirmi rozet, sadeleştirmesi istenen ekranı
    * daha da kalabalıklaştırırdı. */
-  function pinCountOptions(def) {
-    const seen = [];
-    (def.rows() || []).forEach((r) => {
-      (r.pinCounts || []).forEach((n) => {
-        if (isFinite(n) && n > 0 && seen.indexOf(n) < 0) seen.push(n);
-      });
-    });
-    seen.sort((a, b) => a - b);
-    return [labeled({ id: '' }, 'ui.lib.filter.pinsAll')]
-      .concat(seen.map((n) => ({ id: String(n), tr: t('ui.lib.filter.pinsN', { n: n }) })));
+  function pinCountOptions(rows) {
+    const seen = new Set(rows.flatMap((row) => row.pinCounts || [])
+      .filter((count) => Number.isInteger(count) && count > 0));
+    if (filters.pins) seen.add(Number(filters.pins));
+    return [...seen].sort((a, b) => a - b)
+      .map((count) => ({ id: String(count), tr: t('ui.lib.filter.pinsN', { n: count }) }));
   }
 
   function filterSelect(label, key, opts) {
     const wrap = h('label', 'lib-filter' + (filters[key] ? ' on' : ''));
     wrap.appendChild(h('span', 'lib-filter-lbl', label));
     const sel = document.createElement('select');
-    opts.forEach((o) => {
+    sel.dataset.libFilter = key;
+    [{ id: '', tr: t('ui.lib.filter.all') }, ...opts].forEach((o) => {
       const opt = document.createElement('option');
       opt.value = o.id; opt.textContent = o.tr;
       sel.appendChild(opt);
@@ -1452,39 +1665,100 @@
        * grubun içinde saklamak, süzgecin "hiç sonuç yok" demesiyle aynı
        * etkiyi yapardı. */
       collapsed = {};
-      render();
+      renderResults(tabDef(activeTab));
+      const next = filterBarEl.querySelector('[data-lib-filter="' + key + '"]');
+      (next || searchEl).focus();
     });
     wrap.appendChild(sel);
     return wrap;
   }
 
-  function renderFilters(def) {
+  function filterOptions(key, rows) {
+    switch (key) {
+      case 'category': {
+        const groups = groupRows(rows) || [];
+        const available = new Map((groupRows(filterRows(rows, query, { ...filters, category: '' })) || [])
+          .map((group) => [group.id, group.rows.length]));
+        if (filters.category && !groups.some((group) => group.id === filters.category)) {
+          const label = filters.category === UNCATEGORIZED_ID ? t('ui.lib.cat.uncategorized') : categoryLabel(filters.category);
+          groups.push({ id: filters.category, tr: label });
+        }
+        return groups.map((group) => ({ id: group.id, tr: group.tr + ' (' + (available.get(group.id) || 0) + ')' }));
+      }
+      case 'pins':
+        return pinCountOptions(rows);
+      case 'gender':
+        return HSchema.GENDERS.map((item) => ({ id: item.id, tr: trOf(HSchema.GENDERS, item.id) }));
+      case 'mount':
+        return HSchema.MOUNT_TYPES.map((item) => ({ id: item.id, tr: trOf(HSchema.MOUNT_TYPES, item.id) }));
+      case 'terminalType': {
+        const values = new Set(rows.map((row) => row.terminalType));
+        return HSchema.TERMINAL_TYPES.filter((item) => values.has(item.id) || filters.terminalType === item.id)
+          .map((item) => ({ id: item.id, tr: trOf(HSchema.TERMINAL_TYPES, item.id) }));
+      }
+      case 'cableCategory': {
+        const values = new Set(rows.map((row) => row.cableCategory));
+        if (filters.cableCategory) values.add(filters.cableCategory);
+        return [...values].map((id) => {
+          const key = 'ui.lib.cableCategory.' + id;
+          const label = id === UNCATEGORIZED_ID ? t('ui.lib.filter.categoryUnknown') :
+            Object.prototype.hasOwnProperty.call(TR, key) ? t(key) : id;
+          return { id, tr: label };
+        }).sort((a, b) => a.tr.localeCompare(b.tr, uiLang()));
+      }
+      case 'accessoryRole':
+        return ['backshell', 'boot', 'cover'].filter((id) =>
+          filters.accessoryRole === id || rows.some((row) => row.accessoryRole === id))
+          .map((id) => labeled({ id }, 'ui.lib.filter.' + id));
+      case 'source':
+        return [labeled({ id: 'builtin' }, 'ui.lib.filter.builtin'), labeled({ id: 'user' }, 'ui.lib.filter.user')];
+      case 'evidence':
+        return ['sourceLink', 'approved', 'pending'].map((id) => labeled({ id }, 'ui.lib.filter.' + id));
+      default: {
+        // Family is narrowed by the other connector controls. Read-only
+        // inserts and contact sizes remain available if another field conflicts.
+        const available = key === 'family' ? filterRows(rows, query, { ...filters, family: '' }) : rows;
+        const values = new Set(available.map((row) => row[key]).filter(Boolean));
+        if (filters[key]) values.add(filters[key]);
+        return [...values].sort((a, b) => a.localeCompare(b, uiLang(), { numeric: true }))
+          .map((id) => ({ id, tr: id }));
+      }
+    }
+  }
+
+  const FILTER_LABELS = {
+    category: 'ui.lib.f.category', pins: 'ui.lib.filter.pins', gender: 'ui.lib.filter.gender',
+    mount: 'ui.lib.filter.mount', family: 'ui.lib.filter.family', terminalType: 'ui.lib.f.terminalType',
+    cableCategory: 'ui.lib.f.category', contactSize: 'ui.lib.f.contactSize', accessoryRole: 'ui.lib.filter.accessory',
+    source: 'ui.lib.filter.source', evidence: 'ui.lib.filter.evidence', insertFamily: 'ui.lib.filter.family'
+  };
+
+  function renderFilters(def, rows) {
     if (!filterBarEl) return;
     filterBarEl.innerHTML = '';
     if (!def.filters) { filterBarEl.style.display = 'none'; return; }
     filterBarEl.style.display = '';
+    const addControls = (keys, target) => keys.forEach((key) => {
+      const options = filterOptions(key, rows);
+      if (options.length || filters[key]) target.appendChild(filterSelect(t(FILTER_LABELS[key]), key, options));
+    });
 
-    /* Cinsiyet SEÇENEKLERİ çekirdekten dilli okunur (HSchema.labelIn);
-     * "hepsi" satırı bu ekranın kendi metnidir. */
-    filterBarEl.appendChild(filterSelect(t('ui.lib.filter.gender'), 'gender',
-      [labeled({ id: '' }, 'ui.lib.filter.genderAll')].concat(
-        HSchema.GENDERS.map((g) => ({ id: g.id, tr: trOf(HSchema.GENDERS, g.id) })))));
-    filterBarEl.appendChild(filterSelect(t('ui.lib.filter.pins'), 'pins', pinCountOptions(def)));
-    filterBarEl.appendChild(filterSelect(t('ui.lib.filter.source'), 'source', [
-      labeled({ id: '' }, 'ui.lib.filter.sourceAll'),
-      labeled({ id: 'builtin' }, 'ui.lib.filter.builtin'),
-      labeled({ id: 'user' }, 'ui.lib.filter.user')
-    ]));
-
-    if (anyFilterOn()) {
-      const clr = h('button', 'mini-btn lib-filter-clear', t('ui.lib.filter.clear'));
-      clr.type = 'button';
-      clr.addEventListener('click', () => {
-        filters = { gender: '', pins: '', source: '' };
-        collapsed = {};
-        render();
+    const primary = h('div', 'lib-filter-primary');
+    addControls(def.filters, primary);
+    if (primary.childElementCount) filterBarEl.appendChild(primary);
+    if (def.id === 'connectors') {
+      const keys = ['gender', 'mount', 'family', 'source', 'evidence'];
+      const count = keys.filter((key) => filters[key]).length;
+      const refine = h('details', 'lib-filter-refine');
+      refine.open = filtersRefined;
+      refine.addEventListener('toggle', () => {
+        if (refine.isConnected) filtersRefined = refine.open;
       });
-      filterBarEl.appendChild(clr);
+      refine.appendChild(h('summary', null, t(count ? 'ui.lib.filter.moreActive' : 'ui.lib.filter.more', { n: count })));
+      const options = h('div', 'lib-filter-advanced');
+      addControls(keys, options);
+      refine.appendChild(options);
+      filterBarEl.appendChild(refine);
     }
   }
 
@@ -1505,6 +1779,9 @@
    * sırasında başka bir ajanda; mevcut genel API (addConnector + setSelection)
    * dışarıdan aynı sonucu veriyor. Önerilen imza rapora yazıldı. */
   function addConnectorFromEntry(entry) {
+    if(window.HDiagram&&HDiagram.addLibraryConnector){
+      close();HDiagram.addLibraryConnector(null,entry.id);return;
+    }
     if (!window.HDiagram || !HDiagram.addConnector) {
       toast(t('ui.lib.toast.noCanvas'), 'error');
       return;
@@ -1528,9 +1805,84 @@
     toast(t('ui.lib.toast.onCanvas', { name: entry.name || t('ui.lib.row.unnamed') }));
   }
 
-  function renderDetail(def) {
+  const CATALOG_TABS = ['connectors','terminals','cables','contacts','backshells'];
+
+  function fieldCoverage(entry, tab) {
+    const checked = new Set(Array.isArray(entry.checkedFields) ? entry.checkedFields : []);
+    const reference = tab === 'contacts' && !entry.custom;
+    if (reference && entry.verified) ['pinPN','socketPN'].forEach(key => checked.add(key));
+    const lookup = key => key.split('.').reduce((value, part) => value?.[part], entry);
+    const present = value => Array.isArray(value) ? value.length > 0
+      : value != null && String(value).trim() !== '';
+    const assess = fields => {
+      const filled = fields.filter(key => present(lookup(key)));
+      if (!filled.length) return 'missing';
+      const matched = filled.filter(key => checked.has(key)).length;
+      if (!matched) return 'review';
+      if (entry.custom && HLibrary.isUnverified(entry)) return 'declared';
+      return matched === filled.length ? 'checked' : 'partial';
+    };
+    const pinMap = ['pinMap','pinout','terminalLabels','numbering.customLabels'];
+    const dimensions = ['shell.size','shellSize','pitchMm','odMm','stripLengthMm','entryMm','cableEntryMm','studSize','size'];
+    const fit = ['shellSizes','compatibleSeries','matingPairs','awgRange','awgMin','awgMax','terminalType','schemaType'];
+    const exact = ['partNumber','pinPN','socketPN','partPattern'].filter(key => {
+      const value = lookup(key);
+      return present(value) && !/_{2,}/.test(value) && (key !== 'partPattern'
+        || (!entry.template && (checked.has('partPattern') || HLibrary.catalogPartNumber(entry,'cable') === value)));
+    });
+    return {
+      partNumber: reference && exact.length ? (entry.verified ? 'checked' : 'referencePn')
+        : !exact.length && present(entry.partPattern) ? 'pattern' : assess(exact),
+      pinMap: tab === 'connectors' ? assess(pinMap) : 'na',
+      dimensions: assess(dimensions),
+      compatibility: assess(fit),
+      source: assess(['source','sourceNote'])
+    };
+  }
+
+  function catalogEvidence(entry, tab) {
+    const fieldKeys = new Map([
+      ['identity', 'nameSeries'], ['partNumber', 'partNumber'], ['partPattern', 'partPattern'],
+      ['manufacturer', 'manufacturer'], ['fixedPinCount', 'fixedPins'], ['commonPinCounts', 'commonPins'],
+      ['pitchMm', 'pitch'], ['terminalLabels', 'terminalLabels'], ['mountType', 'mountType'],
+      ['gender', 'gender'], ['insertFamily', 'insertFamily'], ['faceLayout', 'faceLayout']
+    ]);
+    const fields = [...new Set(Array.isArray(entry.checkedFields) ? entry.checkedFields : [])]
+      .filter(key => typeof key === 'string' && key.trim())
+      .map(key => fieldKeys.has(key) ? t('ui.lib.f.' + fieldKeys.get(key)) : key);
+    const ev = h('section', 'catalog-evidence');
+    ev.appendChild(h('h4', null, t('ui.lib.f.checkedScope')));
+    const coverage = h('dl', 'catalog-field-coverage');
+    for (const [field,status] of Object.entries(fieldCoverage(entry,tab))) {
+      const dt = h('dt', null, t('ui.lib.evidence.' + field));
+      const dd = h('dd', null, t('ui.lib.evidence.' + status));
+      dd.dataset.evidence = field;
+      dd.dataset.evidenceStatus = status;
+      coverage.append(dt, dd);
+    }
+    ev.appendChild(coverage);
+    if (entry.catalogVerification) ev.appendChild(h('p', null, t('ui.lib.evidence.' +
+      (entry.catalogVerification === 'verified' ? 'originVerified' : 'originUnverified'))));
+    if (tab === 'contacts' && !entry.custom) ev.appendChild(h('p', null, t('ui.lib.evidence.referencePn')));
+    if (fields.length) {
+      const list = h('ul', 'catalog-checked-fields');
+      fields.forEach(field => list.appendChild(h('li', null, field)));
+      ev.append(list, h('p', null, t('ui.lib.f.partialReview')));
+    } else {
+      ev.appendChild(h('p', null, t('ui.lib.f.noFieldReview')));
+    }
+    if (entry.sourceCheckedAt) ev.appendChild(h('p', null, t('ui.lib.f.checkedOn', { date: entry.sourceCheckedAt })));
+    const source = entry.source || entry.sourceNote;
+    if (source) {
+      const item = h('p', 'catalog-source');
+      item.append(h('strong', null, t('ui.lib.f.source')), h('span', null, String(source)));
+      ev.appendChild(item);
+    }
+    return ev;
+  }
+
+  function renderDetail(def, rows = filteredRows(def)) {
     detailEl.innerHTML = '';
-    const rows = filteredRows(def);
     const r = rows.find((x) => x.id === selectedId);
     if (!r) {
       detailEl.appendChild(h('div', 'lib-detail-empty', t('ui.lib.detail.empty')));
@@ -1545,12 +1897,41 @@
     if (r.pn) head.appendChild(h('div', 'lib-detail-pn', r.pn));
     const meta = h('div', 'lib-detail-meta');
     meta.appendChild(h('span', 'lib-tag' + (r.custom ? ' user' : ''),
-      t(r.custom ? 'ui.lib.row.userFull' : 'ui.lib.row.builtinFull')));
+      t(HLibrary.isUnverified && HLibrary.isUnverified(r.raw) ? 'ui.lib.row.unverified' : r.custom ? 'ui.lib.row.userFull' : 'ui.lib.row.builtinFull')));
     const catTr = categoryLabel(r.category);
     if (catTr) meta.appendChild(h('span', 'lib-cat-chip', catTr));
     if (r.sub) meta.appendChild(h('span', 'lib-detail-sub', r.sub));
     head.appendChild(meta);
     detailEl.appendChild(head);
+    const baseline = compareId && (def.rows() || []).find(row => row.id === compareId);
+    const comparison = h('div', 'lib-detail-actions');
+    const compare = h('button', 'mini-btn', t(baseline ? 'ui.lib.compare.clear' : 'ui.lib.compare.baseline'));
+    compare.type = 'button';
+    compare.addEventListener('click', () => { compareId = baseline ? null : r.id; renderDetail(def, rows); });
+    comparison.appendChild(compare);
+    detailEl.appendChild(comparison);
+    if (baseline && baseline.id !== r.id) {
+      const table = h('table', 'lib-comparison');
+      const header = h('tr');
+      header.append(h('th', null, ''), h('th', null, baseline.name), h('th', null, r.name));
+      const head = h('thead'); head.appendChild(header); table.appendChild(head);
+      const body = h('tbody');
+      for (const [label, from, to] of [
+        ['ui.lib.f.partNumber', baseline.pn, r.pn],
+        ['ui.lib.filter.pins', baseline.pinCounts?.join(', '), r.pinCounts?.join(', ')],
+        ['ui.lib.f.mountType', trOf(HSchema.MOUNT_TYPES || [], baseline.raw.mountType), trOf(HSchema.MOUNT_TYPES || [], r.raw.mountType)],
+        ['ui.lib.f.gender', trOf(HSchema.GENDERS, baseline.raw.gender), trOf(HSchema.GENDERS, r.raw.gender)],
+        ['ui.lib.f.manufacturer', baseline.raw.manufacturer, r.raw.manufacturer]
+      ]) {
+        if (!from && !to) continue;
+        const row = h('tr', from === to ? '' : 'lib-comparison-diff');
+        row.append(h('th', null, t(label)), h('td', null, from || '—'), h('td', null, to || '—'));
+        body.appendChild(row);
+      }
+      table.appendChild(body);
+      detailEl.appendChild(table);
+      window.HMotion?.reveal(table);
+    }
 
     /* Doğrudan eylem YALNIZCA konektör sekmesinde: terminal/kablo/kontak
      * kanvasa "konektör" olarak konulamaz, düğme oralarda yalan söylerdi. */
@@ -1563,6 +1944,8 @@
       act.appendChild(add);
       detailEl.appendChild(act);
     }
+
+    if (CATALOG_TABS.includes(def.id)) detailEl.appendChild(catalogEvidence(r.raw, def.id));
 
     const sym = symbolPreview(r.symbol, r.symKind);
     if (sym) {
@@ -1586,38 +1969,62 @@
     if (r.id && window.HLibrary && HLibrary.setStockNo) {
       const box = h('div', 'lib-stock-box');
       box.appendChild(h('div', 'lib-stock-label', t('ui.lib.stock.label')));
+
+      /* SUNUCU KİPİNDE stok numarası ORTAK katmandır ve yazma kuralı sunucuda
+       * uygulanır: boşsa herkes doldurur; giren kişi 15 dakika düzeltebilir;
+       * sonrası yalnızca yönetici. Bu ekran o kuralı GÖSTERİR (kilitli alan +
+       * sebep) ve yazmayı SUNUCUYA yollar — böylece Yönetim → Stok Numaraları
+       * ekranında da görünür. Sunucu kapalıysa eski yerel yol (localStorage)
+       * sürer. Denetçideki stockNoField ile birebir aynı davranış. */
+      const sunucu = HLibrary.sunucuAcik && HLibrary.sunucuAcik();
+      const durum = (sunucu && HLibrary.stockNoWritable)
+        ? HLibrary.stockNoWritable(r.id) : { izin: true, sebep: '' };
+      const mevcut = String(r.raw?.ehsimStockNo || '');
+
       const inp = document.createElement('input');
       inp.type = 'text';
       inp.className = 'lib-stock-input';
-      inp.value = r.raw && r.raw.ehsimStockNo ? r.raw.ehsimStockNo : '';
+      inp.value = mevcut;
       inp.placeholder = t('ui.lib.stock.ph');
-      inp.title = t('ui.lib.stock.title');
 
-      /* Kaydetme "change"de (odak çıkışı / Enter): her tuş vuruşunda
-         localStorage'a yazmak, uzun numarada onlarca gereksiz yazma demek. */
-      const commit = () => {
-        const before = (r.raw && r.raw.ehsimStockNo) || '';
-        const now = inp.value.trim();
-        if (before === now) return;
-        HLibrary.setStockNo(r.id, now);
-        if (r.raw) r.raw.ehsimStockNo = now || null;
-        /* Proje durumu DEĞİŞMEZ, dolayısıyla onChange yok: stok numarası
-           kütüphane verisidir, açık projenin parçası değil. Projeye ancak
-           kayıt bir konektöre UYGULANDIĞINDA geçer (applyToConnector). */
-        /* r.name ve numara KULLANICI/KATALOG VERİSİDİR; şablona girer. */
-        toast(now
-          ? t('ui.lib.toast.stockSet', { name: r.name, no: now })
-          : t('ui.lib.toast.stockCleared', { name: r.name }));
-        render();
-      };
-      inp.addEventListener('change', commit);
-      inp.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); }
-        if (ev.key === 'Escape') { inp.value = (r.raw && r.raw.ehsimStockNo) || ''; inp.blur(); }
-      });
-      box.appendChild(inp);
-      box.appendChild(h('div', 'lib-stock-hint', t('ui.lib.stock.hint')));
-      detailEl.appendChild(box);
+      if (!durum.izin) {
+        inp.disabled = true;
+        inp.title = durum.sebep;
+        box.appendChild(inp);
+        box.appendChild(h('div', 'lib-stock-hint lib-stock-locked', durum.sebep));
+        detailEl.appendChild(box);
+      } else {
+        inp.title = t('ui.lib.stock.title');
+        const commit = () => {
+          const now = inp.value.trim();
+          if (mevcut === now) return;
+          const bitir = (numara) => {
+            toast(numara
+              ? t('ui.lib.toast.stockSet', { name: r.name, no: numara })
+              : t('ui.lib.toast.stockCleared', { name: r.name }));
+            render();
+          };
+          if (sunucu && HLibrary.setStockNoAsync) {
+            HLibrary.setStockNoAsync(r.id, now).then((s) => {
+              if (!s.ok) { toast(s.sebep || t('ui.lib.stock.reddedildi'), 'warn'); render(); return; }
+              if (s.sebep) toast(s.sebep, 'info');
+              bitir(now);
+            });
+          } else {
+            if (HLibrary.setStockNo(r.id, now)) bitir(now);
+            else { toast(t('ui.lib.stock.storageError'), 'warn'); render(); }
+          }
+        };
+        inp.addEventListener('change', commit);
+        inp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); }
+          if (ev.key === 'Escape') { inp.value = mevcut; inp.blur(); }
+        });
+        box.appendChild(inp);
+        box.appendChild(h('div', 'lib-stock-hint',
+          durum.kalanDk ? t('ui.lib.stock.window', { n: durum.kalanDk }) : t('ui.lib.stock.hint')));
+        detailEl.appendChild(box);
+      }
     }
 
     const table = document.createElement('table');
@@ -1675,7 +2082,12 @@
     const actions = h('div', 'lib-form-actions');
     const save = h('button', 'mini-btn', t('ui.lib.form.save'));
     save.type = 'button';
-    save.addEventListener('click', () => {
+    const backup = h('button','mini-btn',t('ui.lib.form.backup'));
+    backup.type = 'button';
+    backup.hidden = true;
+    let draft;
+    backup.addEventListener('click', () => { if (draft) HLibraryXMLUi.downloadDraft([draft]); });
+    save.addEventListener('click', async () => {
       const v = {};
       Object.keys(inputs).forEach((k) => { v[k] = inputs[k].value.trim(); });
 
@@ -1689,11 +2101,17 @@
       });
 
       const entry = def.build ? def.build(v) : v;
-      const added = def.addFn ? def.addFn(entry) : HLibrary.addCustomPart(def.part, entry);
-      if (!added) {
-        toast(t('ui.lib.toast.required'), 'warn');
+      save.disabled = true;
+      const result = await HLibrary.addCustomAsync(entry, def.part || 'connector');
+      save.disabled = false;
+      draft = result.draft;
+      backup.hidden = !draft;
+      if (!result.ok) {
+        toast(draft ? t('ui.lib.form.storageFailed')
+          : result.sebep === 'ad-yok' ? t('ui.lib.toast.required') : result.sebep, 'warn');
         return;
       }
+      const added = result.kayit;
       formOpen = false;
       selectedId = added.id;
       render();
@@ -1705,6 +2123,7 @@
     cancel.addEventListener('click', () => { formOpen = false; render(); });
 
     actions.appendChild(save);
+    actions.appendChild(backup);
     actions.appendChild(cancel);
     formEl.appendChild(actions);
   }
@@ -1723,42 +2142,59 @@
   /* Salt okunur sekmelerin gerekçesi. Kendi kabında durur (#libNote): DOM
    * içine sonradan sokuşturulan bir düğüm, yerleşim değişince sessizce yanlış
    * yere düşerdi. */
-  function renderNote(def) {
-    noteEl.textContent = def.readOnlyNote || '';
-    noteEl.style.display = def.readOnlyNote ? '' : 'none';
+  function renderNote(def, rows) {
+    const coverage = CATALOG_TABS.includes(def.id) && rows.length ? t('ui.lib.evidence.overview', {
+      sources: rows.filter(hasSourceLink).length,
+      fields: rows.filter((row) => row.raw.checkedFields?.length ||
+        (def.id === 'contacts' && !row.custom && row.raw.verified)).length,
+      approved: rows.filter(isVerifiedRow).length
+    }) : '';
+    noteEl.textContent = [def.readOnlyNote,coverage].filter(Boolean).join(' ');
+    noteEl.style.display = noteEl.textContent ? '' : 'none';
   }
 
   function render() {
     const def = tabDef(activeTab);
     renderTabs();
     renderAddButton(def);
-    renderNote(def);
-    renderFilters(def);
-    renderList(def);
-    renderDetail(def);
+    renderResults(def);
     renderForm(def);
+  }
+
+  function renderResults(def) {
+    const allRows = def.rows() || [];
+    const rows = filteredRows(def, allRows);
+    renderNote(def, rows);
+    renderFilters(def, allRows);
+    renderList(def, allRows, rows);
+    if (!rows.some((row) => row.id === selectedId)) listEl.scrollTop = 0;
+    renderDetail(def, rows);
   }
 
   /* ================= Açma / kapama ================= */
 
   function open(tabId, focusId) {
     if (!overlay) return;
+    if (!isOpen()) previousFocus = document.activeElement;
     if (tabId && TABS.some((t) => t.id === tabId)) activeTab = tabId;
     selectedId = focusId || null;
     formOpen = false;
-    query = '';
-    /* Pencere her açılışta TEMİZ gelir. Önceki oturumdan kalan bir süzgeç,
-     * denetçiden "Kütüphanede Göster" ile gelen kaydı bile eleyebilirdi. */
-    filters = { gender: '', pins: '', source: '' };
-    collapsed = {};
-    if (searchEl) searchEl.value = '';
+    resetSearch();
     overlay.style.display = 'flex';
     render();
     if (searchEl) searchEl.focus();
   }
 
   function close() {
-    if (overlay) overlay.style.display = 'none';
+    if (!isOpen()) return;
+    overlay.style.display = 'none';
+    const target = previousFocus;
+    previousFocus = null;
+    if (target?.isConnected && target.getClientRects().length && target !== document.body) {
+      target.focus();
+    } else {
+      document.querySelector('#ddLibrary [data-dd-toggle]')?.focus();
+    }
   }
 
   function isOpen() {
@@ -1768,6 +2204,23 @@
   function init() {
     overlay = document.getElementById('libOverlay');
     if (!overlay) return;
+    const dialog = overlay.querySelector('.modal-box');
+    const title = dialog?.querySelector('h2');
+    if (title) {
+      title.id = 'libDialogTitle';
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+      dialog.setAttribute('aria-labelledby', title.id);
+    }
+    overlay.addEventListener('keydown', event => {
+      if (event.key !== 'Tab') return;
+      const enabled = [...dialog.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]')]
+        .filter(node => !node.disabled && node.tabIndex >= 0 && node.getClientRects().length);
+      const first = enabled[0], last = enabled[enabled.length - 1];
+      if (!first || (event.shiftKey ? document.activeElement !== first : document.activeElement !== last)) return;
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    });
     tabsEl = document.getElementById('libTabs');
     listEl = document.getElementById('libList');
     detailEl = document.getElementById('libDetail');
@@ -1776,29 +2229,53 @@
     formEl = document.getElementById('libForm');
     addBtn = document.getElementById('btnLibNew');
     noteEl = document.getElementById('libNote');
+    listEl.parentNode.id = 'libTabPanel';
+    listEl.parentNode.setAttribute('role', 'tabpanel');
+    countEl.setAttribute('role', 'status');
+    searchEl.setAttribute('aria-label', t('ui.lib.searchPh'));
 
-    /* Süzgeç çubuğu index.html'de YOK ve oraya eklenmedi: bu sürümde
-     * index.html başka bir ajanın dosyası. Çubuk çalışma anında kurulup araç
-     * çubuğunun HEMEN ALTINA sokulur.
-     * NEDEN LİSTENİN İÇİNE DEĞİL: #libList kendi içinde kayar (max-height +
-     * overflow); süzgeçler oraya konsaydı liste aşağı kaydırılınca ekrandan
-     * kaybolurlardı. Ayrıca yeni bir id ÜRETİLMEDİ — düğüm kapanış
-     * değişkeninde tutuluyor, getElementById ile aranmıyor. */
+    tabsEl.addEventListener('keydown', (event) => {
+      const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+      if (!keys.includes(event.key) || !event.target.matches('[role="tab"]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const index = TABS.findIndex((tab) => tab.id === activeTab);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 :
+        (index + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
+      switchLibraryTab(TABS[next].id);
+    });
+
     const toolbar = searchEl.parentNode;
-    if (toolbar && toolbar.parentNode) {
-      filterBarEl = h('div', 'lib-filters');
-      filterBarEl.style.display = 'none';
-      toolbar.parentNode.insertBefore(filterBarEl, toolbar.nextSibling);
-    }
+    resetBtn = h('button', 'mini-btn lib-filter-clear', t('ui.lib.filter.reset'));
+    resetBtn.type = 'button';
+    resetBtn.hidden = true;
+    resetBtn.addEventListener('click', () => {
+      resetSearch();
+      renderResults(tabDef(activeTab));
+      searchEl.focus({ preventScroll: true });
+    });
+    toolbar.insertBefore(resetBtn, addBtn);
+    filterBarEl = h('div', 'lib-filters');
+    filterBarEl.style.display = 'none';
+    toolbar.after(filterBarEl);
+
+    if (window.HI18n && HI18n.onUiLangChange) HI18n.onUiLangChange(() => {
+      searchEl.setAttribute('aria-label', t('ui.lib.searchPh'));
+      resetBtn.textContent = t('ui.lib.filter.reset');
+      if (isOpen()) render();
+    });
+
+    window.addEventListener('storage', event => {
+      if (isOpen() && !HLibrary.sunucuAcik() &&
+          (event.key === HLibrary.LS_STOCK || event.key === HLibrary.XML_STORE || event.key === null)) render();
+    });
 
     searchEl.addEventListener('input', () => {
       query = searchEl.value;
       /* Arama TÜM gruplarda çalışır ve eşleşen grupları AÇAR: kapalı bir
        * grubun içindeki eşleşme, "sonuç yok" ile aynı görünürdü. */
       collapsed = {};
-      const def = tabDef(activeTab);
-      renderList(def);
-      renderDetail(def);
+      renderResults(tabDef(activeTab));
     });
 
     addBtn.addEventListener('click', () => {
@@ -1815,5 +2292,5 @@
    * hangi alan var, hangi kayıt hangi gruba düşer, hangi satır elenir.
    * tests/library-test.js bunları doğrudan sınar — kaynak metnini regex'le
    * yoklayan bir test DAVRANIŞI değil KOD YERLEŞİMİNİ ölçerdi. */
-  window.HLibraryUi = { init, open, close, isOpen, TABS, groupRows, filterRows };
+  window.HLibraryUi = { init, open, close, isOpen, TABS, groupRows, filterRows, refresh: render, catalogEvidence };
 })();

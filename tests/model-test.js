@@ -72,6 +72,67 @@ t('boş proje yapısı', () => {
   });
   eq(s.schemaVersion, 2);
 });
+t('montaj konumu blok şema koordinatlarından ayrı ve isteğe bağlıdır', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { pinCount: 3, x: 200, y: 110 });
+  const key = 'connector:' + c.id;
+  const before = JSON.stringify(s);
+  eq(Object.keys(HSchema.assemblyPositions(s)).length, 0);
+  eq(JSON.stringify(s), before);
+  ok(HSchema.setAssemblyPosition(s, key, { x: -50.04, y: 97.53 }));
+  eq(HSchema.assemblyPositions(s)[key].x, -50);
+  eq(HSchema.assemblyPositions(s)[key].y, 97.5);
+  eq(c.x, 200);
+  eq(c.y, 110);
+  eq(HSchema.setAssemblyPosition(s, key, { x: -50, y: 97.51 }), false);
+});
+t('montaj konumu .mah dosyasında saklanır ve otomatik yerleşim alanı temizler', () => {
+  const files = require('../app/src/renderer/core/project-file');
+  const s = HSchema.createEmpty();
+  const part = HSchema.addNode(s, { type: 'splice' });
+  const key = 'node:' + part.id;
+  ok(HSchema.setAssemblyPosition(s, key, { x: 250, y: 400 }));
+  const loaded = HMigrate.migrate(files.parse(files.stringify(s)));
+  eq(HSchema.assemblyPositions(loaded)[key].y, 400);
+  loaded.assemblyLayout.extra = 'keep';
+  ok(HSchema.resetAssemblyPositions(loaded));
+  eq(Object.keys(HSchema.assemblyPositions(loaded)).length, 0);
+  eq(loaded.assemblyLayout.extra, 'keep');
+  eq(HSchema.resetAssemblyPositions(loaded), false);
+});
+t('bilinmeyen varlık, sayısal olmayan veya aşırı büyük montaj koordinatı yok sayılır', () => {
+  const s = HSchema.createEmpty();
+  const part = HSchema.addComponent(s, { type: 'diode' });
+  const key = 'component:' + part.id;
+  s.assemblyLayout = { positions: { [key]: { x: 2e16, y: 12 }, 'node:missing': { x: 8, y: 8 } } };
+  eq(Object.keys(HSchema.assemblyPositions(s)).length, 0);
+  eq(HSchema.setAssemblyPosition(s, key, { x: '32', y: 84 }), false);
+  eq(HSchema.setAssemblyPosition(s, 'node:missing', { x: 30, y: 84 }), false);
+  ok(HSchema.setAssemblyPosition(s, key, { x: 33, y: 84 }));
+  HSchema.removeEntity(s, 'component', part.id);
+  eq(s.assemblyLayout, undefined);
+});
+t('montaj başlangıcı, yüz yönü ve koridor ayarı elle konumdan bağımsız kaydedilir', () => {
+  const s = HSchema.createEmpty();
+  const start = HSchema.addConnector(s, { refDes: 'J1', pinCount: 1 });
+  const terminal = HSchema.addTerminal(s, { refDes: 'E1', type: 'loose' });
+  const key = 'connector:' + start.id;
+  const edge = HSchema.segmentPairKey({ kind: 'connector', refId: start.id }, { kind: 'terminal', refId: terminal.id });
+  ok(HSchema.setAssemblyStart(s, key));
+  ok(HSchema.setAssemblyStrategy(s, 'balanced'));
+  ok(HSchema.setAssemblyDirection(s, key, 'up'));
+  ok(HSchema.setAssemblyRoute(s, edge, 'lower'));
+  ok(HSchema.setAssemblyPosition(s, key, { x: 115.9, y: 513 }));
+  ok(HSchema.resetAssemblyPositions(s));
+  eq(HSchema.assemblyOptions(s).startKey, key);
+  eq(HSchema.assemblyOptions(s).strategy, 'balanced');
+  eq(HSchema.assemblyOptions(s).directions[key], 'up');
+  eq(HSchema.assemblyOptions(s).routes[edge], 'lower');
+  eq(HSchema.setAssemblyDirection(s, key, 'invalid'), false);
+  eq(HSchema.setAssemblyRoute(s, 'connector:bad|terminal:bad', 'lower'), false);
+  const loaded = HMigrate.migrate(JSON.parse(JSON.stringify(s)));
+  eq(JSON.stringify(HSchema.assemblyOptions(s)), JSON.stringify(HSchema.assemblyOptions(loaded)));
+});
 t('konektör shell pini otomatik eklenir', () => {
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { pinCount: 4 });
@@ -663,14 +724,64 @@ t('geri al / yinele', () => {
   sandbox.HHistory.redo();
   eq(st.connectors.length, 2);
 });
-t('aynı etiketli hızlı düzenlemeler birleşir', () => {
+t('aynı metin alanındaki hızlı düzenlemeler birleşir', () => {
   let st = HSchema.createEmpty();
   sandbox.HHistory.init({ getState: () => st, applyState: (s) => { st = s; }, onUpdate: () => {} });
   const d0 = sandbox.HHistory.status().depth;
-  st.meta.projectName = 'A'; sandbox.HHistory.commit('ad');
-  st.meta.projectName = 'AB'; sandbox.HHistory.commit('ad');
-  st.meta.projectName = 'ABC'; sandbox.HHistory.commit('ad');
+  const field = { group: 'antet:projectName' };
+  st.meta.projectName = 'A'; sandbox.HHistory.commit('ad', field);
+  st.meta.projectName = 'AB'; sandbox.HHistory.commit('ad', field);
+  st.meta.projectName = 'ABC'; sandbox.HHistory.commit('ad', field);
   eq(sandbox.HHistory.status().depth, d0 + 1, 'birleştirme çalışmadı');
+});
+t('aynı etiketle iki katalog ekleme ayrı geri alınır ve yinelenir', () => {
+  let st = HSchema.createEmpty();
+  const history = sandbox.HHistory;
+  history.init({ getState: () => st, applyState: (s) => { st = s; } });
+  HSchema.addConnector(st, { pinCount: 2 }); history.commit('katalog-konektor-ekle');
+  HSchema.addConnector(st, { pinCount: 2 }); history.commit('katalog-konektor-ekle');
+  history.undo(); eq(st.connectors.length, 1);
+  history.undo(); eq(st.connectors.length, 0);
+  history.redo(); eq(st.connectors.length, 1);
+  history.redo(); eq(st.connectors.length, 2);
+});
+t('farklı alanlar ve kayıt sınırı metin gruplarını ayırır', () => {
+  let st = { name: '', number: '' };
+  const history = sandbox.HHistory;
+  history.init({ getState: () => st, applyState: (s) => { st = s; } });
+  st.name = 'A'; history.commit('antet', { group: 'name' });
+  st.number = '1'; history.commit('antet', { group: 'number' });
+  history.breakGroup();
+  st.number = '12'; history.commit('antet', { group: 'number' });
+  history.undo(); eq(st.number, '1'); eq(st.name, 'A');
+  history.undo(); eq(st.number, ''); eq(st.name, 'A');
+});
+t('iç içe toplu düzenleme tek adımda geri alınır', () => {
+  let st = { value: 0 };
+  const history = sandbox.HHistory;
+  history.init({ getState: () => st, applyState: (s) => { st = s; } });
+  history.batch('dış', () => {
+    st.value = 1;
+    history.batch('iç', () => { st.value = 2; history.commit('ara'); });
+    st.value = 3;
+  });
+  history.undo(); eq(st.value, 0); eq(history.canUndo(), false);
+  history.redo(); eq(st.value, 3);
+});
+t('yarım kalan toplu işlem önceki durumu ve yineleme sırasını korur', () => {
+  let st = { value: 0 };
+  const history = sandbox.HHistory;
+  history.init({ getState: () => st, applyState: (s) => { st = s; } });
+  st.value = 1; history.commit('işlem');
+  history.undo();
+  let observed = false;
+  try { history.batch('dış', () => {
+    st.value = 2;
+    history.batch('iç', () => { st.value = 3; throw new Error('işlem kesildi'); });
+  }); } catch (error) { observed = error.message === 'işlem kesildi'; }
+  eq(observed, true); eq(st.value, 0); eq(history.canRedo(), true);
+  history.redo(); eq(st.value, 1);
+  history.undo(); eq(st.value, 0);
 });
 t('yeni düzenleme yinele kuyruğunu temizler', () => {
   let st = HSchema.createEmpty();

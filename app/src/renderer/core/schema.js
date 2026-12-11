@@ -28,31 +28,31 @@
   const GENDERS = [
     { id: 'pin', tr: 'Erkek (Pin)', en: 'Male (Pin)' },
     { id: 'socket', tr: 'Dişi (Soket)', en: 'Female (Socket)' },
-    { id: 'herm', tr: 'Hermafrodit', en: 'Hermaphroditic' }
+    { id: 'herm', tr: 'Aynı Tip Kontakla Eşleşen', en: 'Hermaphroditic' }
   ];
 
   const MOUNT_TYPES = [
-    { id: 'plug', tr: 'Fiş (Plug)', en: 'Plug' },
-    { id: 'receptacle', tr: 'Priz / Panel (Receptacle)', en: 'Receptacle / Panel Mount' },
-    { id: 'inline', tr: 'Hat Üstü (In-line)', en: 'In-line' },
-    { id: 'header', tr: 'Kart Üstü (Header)', en: 'Board Header' }
+    { id: 'plug', tr: 'Fiş', en: 'Plug' },
+    { id: 'receptacle', tr: 'Panel Tipi Konektör', en: 'Receptacle / Panel Mount' },
+    { id: 'inline', tr: 'Kablo Üzerine Takılan', en: 'In-line' },
+    { id: 'header', tr: 'Devre Kartı Üzerine Takılan', en: 'Board Header' }
   ];
 
   const VIEW_SIDES = [
-    { id: 'mating', tr: 'Kontakt Tarafı (Mating / Front View)', en: 'Mating Side (Front View)' },
-    { id: 'rear', tr: 'Lehim Tarafı (Rear / Wire Side)', en: 'Wire Side (Rear View)' }
+    { id: 'mating', tr: 'Kontak Tarafı (Ön Görünüş)', en: 'Mating Side (Front View)' },
+    { id: 'rear', tr: 'Kablo Tarafı (Arka Görünüş)', en: 'Wire Side (Rear View)' }
   ];
 
   const CABLE_TYPES = [
     { id: 'single', tr: 'Tek Damar', en: 'Single Conductor', cond: 1, shielded: false, twisted: false },
-    { id: 'twisted-pair', tr: 'Bükümlü Çift (Twisted Pair)', en: 'Twisted Pair', en: 'Twisted Pair', cond: 2, shielded: false, twisted: true },
+    { id: 'twisted-pair', tr: 'Bükümlü Çift', en: 'Twisted Pair', en: 'Twisted Pair', cond: 2, shielded: false, twisted: true },
     { id: 'stp', tr: 'Ekranlı Bükümlü Çift (STP)', en: 'Shielded Twisted Pair (STP)', cond: 2, shielded: true, twisted: true },
-    { id: 'twisted-triple', tr: 'Bükümlü Üçlü (Twisted Triple)', en: 'Twisted Triple', en: 'Twisted Triple', cond: 3, shielded: false, twisted: true },
+    { id: 'twisted-triple', tr: 'Bükümlü Üçlü', en: 'Twisted Triple', en: 'Twisted Triple', cond: 3, shielded: false, twisted: true },
     { id: 'shielded-triple', tr: 'Ekranlı Bükümlü Üçlü', en: 'Shielded Twisted Triple', cond: 3, shielded: true, twisted: true },
     { id: 'coax', tr: 'Koaksiyel / RF (Coax)', en: 'Coaxial / RF (Coax)', cond: 1, shielded: true, twisted: false },
-    { id: 'ribbon', tr: 'Ribbon (Şerit) Kablo', en: 'Ribbon Cable', cond: 10, shielded: false, twisted: false },
+    { id: 'ribbon', tr: 'Şerit Kablo', en: 'Ribbon Cable', cond: 10, shielded: false, twisted: false },
     { id: 'shielded-single', tr: 'Ekranlı Tek Damar', en: 'Shielded Single Conductor', cond: 1, shielded: true, twisted: false },
-    { id: 'multicore', tr: 'Çok Damarlı (Multicore)', en: 'Multicore', cond: 4, shielded: false, twisted: false },
+    { id: 'multicore', tr: 'Çok Damarlı', en: 'Multicore', cond: 4, shielded: false, twisted: false },
     { id: 'shielded-multicore', tr: 'Ekranlı Çok Damarlı', en: 'Shielded Multicore', cond: 4, shielded: true, twisted: false }
   ];
 
@@ -60,17 +60,17 @@
 
   /* Serbest uç terminal tipleri */
   const TERMINAL_TYPES = [
-    { id: 'loose', tr: 'Açık Uç (Loose Wire End)', en: 'Loose Wire End', symbol: 'open-end' },
-    { id: 'ring', tr: 'Halka Uç (Ring Terminal)', en: 'Ring Terminal', symbol: 'ring-terminal', stud: true },
-    { id: 'spade', tr: 'Çatal Uç (Spade / Fork)', en: 'Spade / Fork Terminal', symbol: 'spade-terminal', stud: true },
-    { id: 'ferrule', tr: 'Yüksük (Ferrule / Bootlace)', en: 'Ferrule / Bootlace', symbol: 'ferrule' },
-    { id: 'faston-m', tr: 'Erkek Hızlı Bağlantı (Male Quick Connect)', en: 'Male Quick Connect', symbol: 'faston-male' },
-    { id: 'faston-f', tr: 'Dişi Hızlı Bağlantı (Female Quick Connect)', en: 'Female Quick Connect', symbol: 'faston-female' },
+    { id: 'loose', tr: 'Bağlantı Parçası Takılmamış Kablo Ucu', en: 'Loose Wire End', symbol: 'open-end' },
+    { id: 'ring', tr: 'Halka Kablo Pabucu', en: 'Ring Terminal', symbol: 'ring-terminal', stud: true },
+    { id: 'spade', tr: 'Çatal Kablo Pabucu', en: 'Spade / Fork Terminal', symbol: 'spade-terminal', stud: true },
+    { id: 'ferrule', tr: 'Kablo Ucu Yüksüğü', en: 'Ferrule / Bootlace', symbol: 'ferrule' },
+    { id: 'faston-m', tr: 'Faston Tipi Erkek Terminal', en: 'Male Quick Connect', symbol: 'faston-male' },
+    { id: 'faston-f', tr: 'Faston Tipi Dişi Terminal', en: 'Female Quick Connect', symbol: 'faston-female' },
     /* Katalog kaydı: HLibrary.TERMINAL_LIBRARY -> 'hatko-sf1d-63' (Hatko 04006).
      * Teknik değerler orada tutulur; doğrulanmayan alanlar null bırakılmıştır. */
     { id: 'faston-f-sf1d', tr: 'Dişi Faston 6,3 mm — SF1D (Hatko 04006)', en: 'Female Faston 6.3 mm — SF1D (Hatko 04006)', symbol: 'faston-female', catalogId: 'hatko-sf1d-63' },
-    { id: 'pin-term', tr: 'Pim Uç (Pin Terminal)', en: 'Pin Terminal', symbol: 'pin-terminal' },
-    { id: 'butt', tr: 'Ek Manşonu (Butt Splice)', en: 'Butt Splice', symbol: 'butt-splice' },
+    { id: 'pin-term', tr: 'Pim Tipi Kablo Ucu', en: 'Pin Terminal', symbol: 'pin-terminal' },
+    { id: 'butt', tr: 'Düz Ek Manşonu (Butt Splice)', en: 'Butt Splice', symbol: 'butt-splice' },
     /* NEDEN EK MANŞONUNUN YANINDA, HALKA/ÇATAL UÇLARIN ARASINDA DEĞİL
      *   Liste kullanıcıya açılır menüde BU SIRAYLA gösteriliyor; manşon
      *   tipleri bir arada durmalı ki seçim sırasında gruplama anlamlı kalsın.
@@ -86,27 +86,27 @@
      * bulamazsa SESSİZCE 'open-end'e düşer — yani kanvasa yanlış şekil çizilir
      * ve hiçbir yerde hata görünmez. 'shield-terminator' SYMBOLS içinde
      * tanımlıdır; tests/connectorfit-test.js bu bağı bekçiler. */
-    { id: 'shield-term', tr: 'Ekran Sonlandırıcı (Shield Terminator — MIL-S-83519)', en: 'Shield Terminator (MIL-S-83519)', symbol: 'shield-terminator' },
-    { id: 'banana', tr: 'Muz Fiş (Banana Plug)', en: 'Banana Plug', symbol: 'banana-plug' },
-    { id: 'alligator', tr: 'Timsah Klips (Alligator Clip)', en: 'Alligator Clip', symbol: 'alligator-clip' },
-    { id: 'cap', tr: 'Yalıtımlı Kapak (Heat Shrink Cap)', en: 'Heat Shrink Cap', symbol: 'heatshrink-cap' },
-    { id: 'blade', tr: 'Bıçak Uç (Blade Terminal)', en: 'Blade Terminal', symbol: 'faston-male' }
+    { id: 'shield-term', tr: 'Ekran Sonlandırma Manşonu (MIL-S-83519)', en: 'Shield Terminator (MIL-S-83519)', symbol: 'shield-terminator' },
+    { id: 'banana', tr: 'Banana', en: 'Banana Plug', symbol: 'banana-plug' },
+    { id: 'alligator', tr: 'Krokodil', en: 'Alligator Clip', symbol: 'alligator-clip' },
+    { id: 'cap', tr: 'Isıyla Daralan Kablo Ucu Kapağı', en: 'Heat Shrink Cap', symbol: 'heatshrink-cap' },
+    { id: 'blade', tr: 'Yassı Terminal (Blade)', en: 'Blade Terminal', symbol: 'faston-male' }
   ];
 
   /* Demet üzerindeki nokta tipleri */
   const NODE_TYPES = [
-    { id: 'breakout', tr: 'Dallanma Noktası (Breakout)', en: 'Breakout' },
-    { id: 'splice', tr: 'Ek Noktası (Splice)', en: 'Splice' },
-    { id: 'junction', tr: 'Birleşme Noktası (Junction)', en: 'Junction' },
-    { id: 'ground', tr: 'Topraklama Noktası (Ground Stud)', en: 'Ground Stud' },
-    { id: 'shieldTie', tr: 'Ekran Bağlantı Noktası (Shield Tie)', en: 'Shield Tie' }
+    { id: 'breakout', tr: 'Kablo Dallanma Noktası', en: 'Breakout' },
+    { id: 'splice', tr: 'Kablo Ekleme Noktası', en: 'Splice' },
+    { id: 'junction', tr: 'Birleşme Noktası', en: 'Junction' },
+    { id: 'ground', tr: 'Topraklama Bağlantı Noktası', en: 'Ground Stud' },
+    { id: 'shieldTie', tr: 'Ekran Bağlantı Noktası', en: 'Shield Tie' }
   ];
 
   const SPLICE_METHODS = [
-    { id: 'crimp', tr: 'Kıvırma (Crimp - Raychem/DR25)', en: 'Crimp (Raychem/DR25)' },
-    { id: 'solder', tr: 'Lehim + Isıyla Daralan', en: 'Solder + Heat Shrink' },
+    { id: 'crimp', tr: 'Sıkmalı Ek (Crimp)', en: 'Crimp' },
+    { id: 'solder', tr: 'Lehim + Isıyla Daralan Makaron', en: 'Solder + Heat Shrink' },
     { id: 'ultrasonic', tr: 'Ultrasonik Kaynak', en: 'Ultrasonic Weld' },
-    { id: 'solder-sleeve', tr: 'Lehimli Manşon (Solder Sleeve)', en: 'Solder Sleeve' }
+    { id: 'solder-sleeve', tr: 'Lehimli Ek Manşonu (Solder Sleeve)', en: 'Solder Sleeve' }
   ];
 
   /* Hat üstü elemanlar */
@@ -130,32 +130,32 @@
 
   const BOOT_TYPES = [
     { id: 'none', tr: 'Yok', en: 'None', en: 'None' },
-    { id: 'straight', tr: 'Düz Buşon (Straight Boot)', en: 'Straight Boot', angle: 0 },
-    { id: 'angle45', tr: '45° Buşon', en: '45° Boot', angle: 45 },
-    { id: 'angle90', tr: '90° Buşon', en: '90° Boot', angle: 90 },
-    { id: 'heatshrink', tr: 'Isıyla Daralan Buşon (Heat Shrink Boot)', en: 'Heat Shrink Tube', en: 'Heat Shrink Boot', angle: 0 },
-    { id: 'molded', tr: 'Kalıplı Buşon (Molded Boot)', en: 'Molded Boot', angle: 0 }
+    { id: 'straight', tr: 'Düz Kablo Çıkış Kılıfı', en: 'Straight Boot', angle: 0 },
+    { id: 'angle45', tr: '45° Kablo Çıkış Kılıfı', en: '45° Boot', angle: 45 },
+    { id: 'angle90', tr: '90° Kablo Çıkış Kılıfı', en: '90° Boot', angle: 90 },
+    { id: 'heatshrink', tr: 'Isıyla Daralan Kablo Çıkış Kılıfı', en: 'Heat Shrink Tube', en: 'Heat Shrink Boot', angle: 0 },
+    { id: 'molded', tr: 'Kalıplı Kablo Çıkış Kılıfı', en: 'Molded Boot', angle: 0 }
   ];
 
   const BACKSHELL_TYPES = [
     { id: 'none', tr: 'Yok', en: 'None', en: 'None' },
-    { id: 'straight', tr: 'Düz Backshell', en: 'Straight Backshell', angle: 0 },
-    { id: 'angle45', tr: '45° Backshell', en: '45° Backshell', angle: 45 },
-    { id: 'angle90', tr: '90° Backshell', en: '90° Backshell', angle: 90 },
-    { id: 'emi-band', tr: 'EMI Bantlı Backshell (Band-Strap)', en: 'EMI Band-Strap Backshell', angle: 0, emi: true },
+    { id: 'straight', tr: 'Düz Arka Kapak', en: 'Straight Backshell', angle: 0 },
+    { id: 'angle45', tr: '45° Arka Kapak', en: '45° Backshell', angle: 45 },
+    { id: 'angle90', tr: '90° Arka Kapak', en: '90° Backshell', angle: 90 },
+    { id: 'emi-band', tr: 'EMI Bantlı Arka Kapak', en: 'EMI Band-Strap Backshell', angle: 0, emi: true },
     { id: 'emi-shrink', tr: 'EMI Isıyla Daralan Sonlandırma', en: 'EMI Heat-Shrink Termination', angle: 0, emi: true },
-    { id: 'strain-relief', tr: 'Gerilim Azaltıcılı Backshell (Strain Relief)', en: 'Strain Relief Backshell', angle: 0 },
-    { id: 'self-locking', tr: 'Kendinden Kilitli Backshell', en: 'Self-Locking Backshell', angle: 0 }
+    { id: 'strain-relief', tr: 'Kablo Tutucu Kelepçeli Arka Kapak', en: 'Strain Relief Backshell', angle: 0 },
+    { id: 'self-locking', tr: 'Kendinden Kilitli Arka Kapak', en: 'Self-Locking Backshell', angle: 0 }
   ];
 
   const SLEEVE_TYPES = [
     { id: 'none', tr: 'Yok', en: 'None' },
-    { id: 'braid', tr: 'Örgü Kılıf (Braided Sleeving)', en: 'Braided Sleeving' },
-    { id: 'heatshrink', tr: 'Isıyla Daralan Makaron (Heat Shrink Tube)', en: 'Heat Shrink Tube' },
-    { id: 'spiral', tr: 'Spiral Sarım (Spiral Wrap)', en: 'Spiral Wrap' },
-    { id: 'convoluted', tr: 'Konvolüt Boru (Convoluted Tubing)', en: 'Convoluted Tubing' },
-    { id: 'tape', tr: 'Kablo Bandı (Harness Tape)', en: 'Harness Tape' },
-    { id: 'emi-braid', tr: 'EMI Ekran Örgüsü (Shielding Braid)', en: 'EMI Shielding Braid' }
+    { id: 'braid', tr: 'Örgü Koruma Kılıfı', en: 'Braided Sleeving' },
+    { id: 'heatshrink', tr: 'Isıyla Daralan Makaron', en: 'Heat Shrink Tube' },
+    { id: 'spiral', tr: 'Spiral Koruma Kılıfı', en: 'Spiral Wrap' },
+    { id: 'convoluted', tr: 'Körüklü Koruma Borusu', en: 'Convoluted Tubing' },
+    { id: 'tape', tr: 'Kablo Demeti Sarma Bandı', en: 'Harness Tape' },
+    { id: 'emi-braid', tr: 'Elektromanyetik Koruma Örgüsü', en: 'EMI Shielding Braid' }
   ];
 
   /* Ad çözümlemesi için yardımcı */
@@ -181,6 +181,46 @@
   }
 
   /* ================= Fabrika fonksiyonları ================= */
+
+  function isPhysicalTerminal(terminal) {
+    return Boolean(terminal && terminal.type !== 'loose' && !terminal.temporaryCableEnd);
+  }
+
+  function isPhysicalNode(node) {
+    if (!node) return false;
+    return (node.type === 'splice' && ['crimp', 'solder-sleeve'].includes(node.method)) ||
+      Boolean(String(node.partNumber || '').trim() || String(node.ehsimStockNo || '').trim()) ||
+      (node.massG != null && String(node.massG).trim() !== '' && Number.isFinite(Number(node.massG)) &&
+       Number(node.massG) >= 0);
+  }
+
+  function connectorTermination(connector, pin) {
+    if (!connector) return 'crimp';
+    const symbol = connector.symbol;
+    if (symbol === 'terminal-block-spring') return 'spring';
+    if (symbol === 'terminal-block' || symbol === 'barrier-strip') return 'screw';
+    if (symbol === 'terminal-block-plug') return 'clamp';
+    const method = pin?.terminationMethod || pin?.contactStyle ||
+      connector.terminationMethod || connector.contactStyle;
+    if (['solder', 'solder-cup'].includes(method)) return 'solder';
+    if (['press-fit', 'pc-tail', 'integral', 'idc'].includes(method)) return 'integral';
+    if (['screw', 'spring', 'clamp', 'crimp'].includes(method)) return method;
+    if (/(?:^|-)solder(?:-|$)/.test(connector.libraryId || '')) return 'solder';
+    return 'crimp';
+  }
+
+  function hasSeparateContact(connector, pin) {
+    const method = connectorTermination(connector, pin);
+    return method === 'crimp' || (method === 'solder' && Boolean(String(pin?.contactPN || '').trim()));
+  }
+
+  function terminalTermination(terminal) {
+    if (!isPhysicalTerminal(terminal)) return '';
+    if (terminal.type === 'cap') return 'seal';
+    if (terminal.type === 'shield-term' || terminal.terminationMethod === 'solder') return 'solder';
+    if (['screw', 'spring', 'clamp', 'integral'].includes(terminal.terminationMethod)) return terminal.terminationMethod;
+    return 'crimp';
+  }
 
   function makePin(opts) {
     opts = opts || {};
@@ -284,10 +324,9 @@
       /* Kütle (gram). null = BİLİNMİYOR — 0 ile karıştırılmamalıdır; kütle
          raporu bilinmeyen parçayı toplama katmaz (bkz. core/mass.js). */
       massG: opts.massG != null ? opts.massG : null,
-      /* Test adaptörü / nokta haritası. Cirris cihazı konektör adıyla değil
-         kendi adaptör-nokta numarasıyla çalışır; eşleme burada tutulur.
-         pointMap: { <pinId>: <cihaz nokta numarası> }. Bu alanı OKUYAN taraf
-         savunmacı olmalıdır: eski projelerde hiç bulunmaz. */
+      /* pointMap, adaptör grubundaki mantıksal pin numaralarını taşır.
+         İsteğe bağlı physicalPointMap, fiziksel cihaz noktalarını pin ID'leriyle
+         eşler. Eski projelerde testAdapter veya fiziksel eşleme bulunmayabilir. */
       testAdapter: opts.testAdapter || { adapterId: '', pointMap: {} },
       x: opts.x != null ? opts.x : 100 + state.connectors.length * 60,
       y: opts.y != null ? opts.y : 100 + state.connectors.length * 40,
@@ -496,16 +535,16 @@
    *
    * NEDEN HNumbering.applyToConnector ÇAĞRILMIYOR
    *   O fonksiyon TÜM pinleri yeniden etiketler. Kullanıcı pin etiketlerini
-   *   elle düzenlemiş olabilir (özel liste, atlanan kaviteler, üreticinin
+   *   elle düzenlemiş olabilir (özel liste, atlanan pinler, üreticinin
    *   kendi düzeni); tek bir pin eklemek için hepsini ezmek, alakasız bir
    *   veriyi yok etmektir. Burada eski pinlere DOKUNULMAZ.
    *
    * ÇAKIŞMA KORUMASI
    *   Üretilen etiket mevcut bir etiketle çakışıyorsa yazılmaz ve
    *   resizeConnectorPins'in koyduğu sayısal varsayılan kalır. Gerekçe:
-   *   'reverse', 'zigzag' ya da kavite grupları devredeyken üretilen dizinin
+   *   'reverse', 'zigzag' ya da pin grupları devredeyken üretilen dizinin
    *   kuyruğu eski etiketlerle örtüşebilir; çift etiketli konektör, tezgâhta
-   *   yanlış kaviteye kıvrılan kablo demektir. Çakışma olduğunda sessizce
+   *   yanlış pine kıvrılan kablo demektir. Çakışma olduğunda sessizce
    *   güvenli tarafta kalınır — kullanıcı isterse denetçiden şemayı yeniden
    *   uygulayabilir. */
   function relabelNewPins(conn, firstNewIndex) {
@@ -716,6 +755,81 @@
     return setWireWaypoints(wire, []);
   }
 
+  /* Tıpalar bağlantı olmayan pinlere numara sırasıyla atanır. Otomatik
+   * kipte adet her bağlantı değişikliğinde aynı kaynaktan yeniden hesaplanır. */
+  function sealingPlugStatus(state, conn) {
+    const pins = conn && Array.isArray(conn.pins) ? conn.pins.filter((p) => p && !p.isShell) : [];
+    const wires = state && Array.isArray(state.wires) ? state.wires.filter(Boolean) : [];
+    const free = pins.filter((p) => p.required !== true && !p.contactInstalled && !wires.some((w) => [w.endA, w.endB].some((e) => e && e.kind === 'connector' && e.refId === conn.id && e.pinId === p.id)));
+    const plug = (conn && conn.accessories || {}).sealingPlug || {};
+    const qty = plug.autoFill ? free.length : Math.max(0, Math.floor(Number(plug.qty) || 0));
+    return { qty, free, plugged: free.slice(0, qty), unfilled: free.slice(qty) };
+  }
+
+  function syncSealingPlugs(state) {
+    (state.connectors || []).forEach((c) => {
+      const plug = (c && c.accessories || {}).sealingPlug;
+      if (plug && plug.autoFill) plug.qty = sealingPlugStatus(state, c).qty;
+    });
+  }
+
+  /* Uç değişiminde damar kimliği ve imalat özellikleri korunur. Ek noktası
+   * çoklu bağlantı kabul eder; konektörün sinyal pini tek damar kabul eder. */
+  function canReconnectWire(state, wireId, side, end) {
+    const w = findWire(state, wireId);
+    if (!w || !['endA', 'endB'].includes(side)) return { ok: false, reason: 'Kablo ucu bulunamadı.' };
+    const entity = end && findEntity(state, end.kind, end.refId);
+    if (!entity) return { ok: false, reason: 'Hedef bulunamadı.' };
+    if (end.kind === 'connector' || end.kind === 'component') {
+      const pin = (entity.pins || []).find((p) => p.id === end.pinId);
+      if (!pin) return { ok: false, reason: 'Hedef pin bulunamadı.' };
+      if (!pin.isShell && wiresAtPin(state, end.kind, end.refId, end.pinId).some((x) => x.id !== w.id))
+        return { ok: false, reason: 'Hedef pin dolu. Boş bir pin veya ek noktası seçin.' };
+    }
+    const other = w[side === 'endA' ? 'endB' : 'endA'];
+    if (other && other.kind === end.kind && other.refId === end.refId && other.pinId === end.pinId)
+      return { ok: false, reason: 'Kablonun iki ucu aynı noktaya bağlanamaz.' };
+    return { ok: true };
+  }
+
+  function reconnectWire(state, wireId, side, end) {
+    const result = canReconnectWire(state, wireId, side, end);
+    if (!result.ok) return result;
+    const w = findWire(state, wireId);
+    const old = w[side];
+    // Güzergâh sıfırlanmadan önce sadece doğrulanmış toplamı elle kipe taşı.
+    if (isSegmentMode(w)) w.lengthMm = effectiveWireLength(state, w);
+    w[side] = { kind: end.kind, refId: end.refId, pinId: end.pinId };
+    w.waypoints = [];
+    w.route = [];
+    w.lengthMode = 'manual';
+    if (old && old.kind === 'terminal') {
+      const t = findTerminal(state, old.refId);
+      if (t && t.temporaryCableEnd && !wiresAtEntity(state, 'terminal', t.id).length)
+        removeEntity(state, 'terminal', t.id);
+    }
+    syncSealingPlugs(state);
+    return { ok: true };
+  }
+
+  function disconnectWire(state, wireId, side) {
+    const w = findWire(state, wireId);
+    if (!w || !['endA', 'endB'].includes(side)) return false;
+    const old = w[side], e = old && findEntity(state, old.kind, old.refId);
+    if (e && e.temporaryCableEnd) return false;
+    const t = addTerminal(state, { type: 'loose', x: (e ? e.x : 100) + 70, y: (e ? e.y : 100) + 70 });
+    t.temporaryCableEnd = true;
+    return reconnectWire(state, wireId, side, { kind: 'terminal', refId: t.id }).ok;
+  }
+
+  function wireStripLengthMm(wire, side) {
+    const field = side === 'endA' ? 'stripLengthAMm' : side === 'endB' ? 'stripLengthBMm' : '';
+    const raw = wire && wire[field];
+    if (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim())) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+
   function addWire(state, opts) {
     opts = opts || {};
     const w = {
@@ -743,7 +857,7 @@
        * Varsayılan bilerek 'manual'dır: mevcut projelerde parça tanımı yoktur
        * ve boylar elle girilmiştir; açılışta kip değiştirilmez. */
       lengthMode: opts.lengthMode || 'manual',
-      lengthMm: opts.lengthMm != null ? opts.lengthMm : 300,
+      lengthMm: opts.lengthMm ?? null,
       /* Telin geçtiği ARA noktaların varlık kimlikleri, uçtan uca sırayla
          (ör. J1 → [BP1] → J2). Uçlar burada YER ALMAZ. */
       route: opts.route || [],
@@ -802,12 +916,37 @@
       massGPerM: opts.massGPerM != null ? opts.massGPerM : null,
       sleeveType: opts.sleeveType || 'none',
       markerText: opts.markerText || '',
-      currentA: opts.currentA || '',
+      currentA: opts.currentA != null ? opts.currentA : '',
       voltageV: opts.voltageV || '',
       notes: opts.notes || ''
     };
+    const stripA = wireStripLengthMm(opts, 'endA');
+    const stripB = wireStripLengthMm(opts, 'endB');
+    if (stripA !== null) w.stripLengthAMm = stripA;
+    if (stripB !== null) w.stripLengthBMm = stripB;
+    if (opts.currentDirection === 'a-to-b' || opts.currentDirection === 'b-to-a') {
+      w.currentDirection = opts.currentDirection;
+    }
     state.wires.push(w);
     return w;
+  }
+
+  /* Yönler uçların fiziksel sırasını izler. Yalnız A/B adları değiştiğinde
+     aynı akım yönü ve güzergâhı korumak için sıralı verileri de ters çevir. */
+  function swapWireEnds(wire) {
+    const endA = wire.endA;
+    wire.endA = wire.endB;
+    wire.endB = endA;
+    const stripA = wireStripLengthMm(wire, 'endA');
+    const stripB = wireStripLengthMm(wire, 'endB');
+    if (stripB !== null) wire.stripLengthAMm = stripB;
+    else delete wire.stripLengthAMm;
+    if (stripA !== null) wire.stripLengthBMm = stripA;
+    else delete wire.stripLengthBMm;
+    if (Array.isArray(wire.route)) wire.route = wire.route.slice().reverse();
+    if (Array.isArray(wire.waypoints)) wire.waypoints = wire.waypoints.slice().reverse();
+    if (wire.currentDirection === 'a-to-b') wire.currentDirection = 'b-to-a';
+    else if (wire.currentDirection === 'b-to-a') wire.currentDirection = 'a-to-b';
   }
 
   function addSegment(state, opts) {
@@ -853,10 +992,9 @@
    *     Gerekçe CHANGELOG [2.11.0]'da: sessiz veri değişimi onaylı imalat
    *     evrakını kullanıcı fark etmeden değiştirir ve geri alma yığınının
    *     dışında kalır. Parça üretimi ve kip değişimi KULLANICI EYLEMİDİR.
-   *   • Kip 'segment' iken bile `wire.lengthMm` yazılmaya devam eder: türetilen
-   *     boyun YANSIMASI olur. Böylece boyu okuyan bütün eski tüketiciler
-   *     (BOM, montaj çizimi, DRC, Cirris, PDF) hiç değişmeden çalışır. Bu,
-   *     v2.7.0'da `wire.twisted` için kurulan desenin aynısıdır.
+   *   • Kip 'segment' iken lengthMm yalnızca geriye dönük bir yansımadır.
+   *     Üretim verisini okuyanlar her zaman wireLength kullanır. Eksik
+   *     segmentten veya çözülmeyen bir rotadan geçerli boy türetilmez.
    *   • Tutarsızlık (elle girilen boy ile parça toplamı uyuşmuyor) VERİYİ
    *     DEĞİŞTİRMEZ; denetçide bildirilir (bkz. lengthIssues).
    *
@@ -925,50 +1063,67 @@
     return out;
   }
 
-  /* Telin geçtiği parçalar. Tanımlanmamış parça `segment: null` ile döner —
-     eksiklik gizlenmez, çağıran taraf görür. */
-  function wireSegmentPath(state, wire) {
-    const refs = wirePathRefs(state, wire);
-    const out = [];
-    for (let i = 0; i < refs.length - 1; i++) {
-      const a = refs[i], b = refs[i + 1];
-      out.push({
-        fromRef: a, toRef: b,
-        key: segmentPairKey(a, b),
-        segment: findSegmentBetween(state, a, b)
-      });
-    }
-    return out;
+  function wireRouteValid(state, wire) {
+    return Boolean(wire) && (wire.route == null ||
+      (Array.isArray(wire.route) && wire.route.every(id => Boolean(refOfEntityId(state, id)))));
   }
 
-  /* Parça toplamı. Parçalardan biri eksik ya da boyu girilmemişse (0) NULL
-     döner — eksik veriden sayı üretilmez. */
-  function segmentLengthSum(state, wire) {
-    const path = wireSegmentPath(state, wire);
-    if (!path.length) return null;
-    let sum = 0;
-    for (let i = 0; i < path.length; i++) {
-      const seg = path[i].segment;
-      if (!seg) return null;
-      const v = Number(seg.lengthMm);
-      if (!isFinite(v) || v <= 0) return null;
-      sum += v;
+  /* Ölçüm yolunda çözülemeyen bir ara noktayı atlamak, farklı fiziksel
+     segmentten boy alabilir. Ölçü ve üretim çizimi o yolu kullanamaz. */
+  function wireSegmentPath(state, wire) {
+    if (!wireRouteValid(state, wire)) return [];
+    const validEnd = (end) => end && PLACED_KINDS.includes(end.kind) &&
+      findEntity(state, end.kind, end.refId);
+    if (!validEnd(wire.endA) || !validEnd(wire.endB)) return [];
+    const refs = wirePathRefs(state, wire);
+    if (refs.length < 2) return [];
+    const steps = refs.slice(1).map((toRef, i) => ({
+      fromRef: refs[i], toRef, key: segmentPairKey(refs[i], toRef), segment: null
+    }));
+    const keys = new Set(steps.map(step => step.key));
+    const matches = new Map();
+    for (const segment of Array.isArray(state?.segments) ? state.segments : []) {
+      const key = segmentKey(segment);
+      if (keys.has(key)) matches.set(key, matches.has(key) ? null : segment);
     }
-    return sum;
+    return steps.map(step => {
+      if (!matches.has(step.key)) return step;
+      const segment = matches.get(step.key);
+      return segment ? { ...step, segment } : { ...step, duplicate: true };
+    });
+  }
+
+  function resolveSegmentLength(state, wire) {
+    if (!wireRouteValid(state, wire)) return { mm: null, status: 'invalid-route' };
+    const path = wireSegmentPath(state, wire);
+    if (!path.length) return { mm: null, status: 'no-path' };
+    if (path.some(step => step.duplicate)) return { mm: null, status: 'conflicting-segment' };
+    if (path.some(step => !step.segment)) return { mm: null, status: 'missing-segment' };
+    const lengths = path.map(step => measuredCoverMm(step.segment.lengthMm));
+    if (lengths.includes(null)) return { mm: null, status: 'missing-length' };
+    const mm = measuredCoverMm(lengths.reduce((sum, value) => sum + value, 0));
+    return { mm, status: mm === null ? 'missing-length' : 'known' };
+  }
+
+  function segmentLengthSum(state, wire) {
+    return resolveSegmentLength(state, wire).mm;
   }
 
   function isSegmentMode(wire) {
     return !!wire && wire.lengthMode === 'segment';
   }
 
-  /* Telin GEÇERLİ boyu: parça kipinde türetilen toplam, yoksa girilen değer. */
+  /* Bilinmeyen ölçü her kipte null. Bir önceki segment toplamı veya
+     örnek varsayımı, yeni bir fiziksel ölçü yerine geçmez. */
+  function wireLength(state, wire) {
+    if (isSegmentMode(wire)) return resolveSegmentLength(state, wire);
+    if (!wireRouteValid(state, wire)) return { mm: null, status: 'invalid-route' };
+    const mm = measuredCoverMm(wire.lengthMm);
+    return { mm, status: mm === null ? 'missing-length' : 'known' };
+  }
+
   function effectiveWireLength(state, wire) {
-    if (isSegmentMode(wire)) {
-      const sum = segmentLengthSum(state, wire);
-      if (sum != null) return sum;
-    }
-    const v = Number(wire && wire.lengthMm);
-    return isFinite(v) ? v : 0;
+    return wireLength(state, wire).mm;
   }
 
   /* Türetilen boyu wire.lengthMm alanına YANSITIR (eski tüketiciler için).
@@ -1003,9 +1158,10 @@
       return { ok: false, mode: wire.lengthMode || 'manual', derivedMm: null, reason: 'Bilinmeyen uzunluk kipi: ' + mode };
     }
     if (mode === 'manual') {
+      /* Geçerli toplam varsa elle düzenleme bu boydan başlar. Yolu artık
+         ölçülemeyen bir telin önbelleği yeni bir elle ölçüm olamaz. */
+      if (isSegmentMode(wire)) wire.lengthMm = segmentLengthSum(state, wire);
       wire.lengthMode = 'manual';
-      /* lengthMm son türetilen değerle kalır: kullanıcı elle düzenlemeye
-         mantıklı bir başlangıç değerinden devam eder, sıfırdan başlamaz. */
       return { ok: true, mode: 'manual', derivedMm: null, reason: '' };
     }
     const sum = segmentLengthSum(state, wire);
@@ -1013,7 +1169,7 @@
     if (sum == null) {
       return {
         ok: true, mode: 'segment', derivedMm: null,
-        reason: 'Yolun demet parçaları eksik ya da boyları girilmemiş; girilen boy korunuyor.'
+        reason: 'Yolun demet parçaları veya boyları doğrulanamadı.'
       };
     }
     refreshWireLength(state, wire);
@@ -1059,7 +1215,8 @@
     segmentCandidates(state).forEach((c) => {
       const found = findSegmentBetween(state, c.fromRef, c.toRef);
       if (found) { report.existing.push(found); return; }
-      const lens = c.directWires.map((w) => Number(w.lengthMm) || 0).filter((v) => v > 0);
+      const lens = c.directWires.filter(w => !isSegmentMode(w))
+        .map(w => effectiveWireLength(state, w)).filter(v => v !== null);
       const seed = lens.length ? Math.max.apply(null, lens) : 0;
       const seg = addSegment(state, { fromRef: c.fromRef, toRef: c.toRef, lengthMm: seed });
       report.created.push(seg);
@@ -1084,15 +1241,15 @@
       wireSegmentPath(state, w).some((st) => st.key === key));
   }
 
-  /* ---- Uzunluk tutarlılığı (DENETÇİ raporu) ----
-   *
-   * DRC'ye KASITLA girmez: burada bildirilen şey elektriksel bir kural ihlali
-   * değil, VERİ TUTARSIZLIĞIDIR — çözümü de aynı ekranda (denetçide) durur.
-   *
-   * Dönen: [{ id, severity, wireId, segRefDes, tr }] */
+  /* Denetçide ölçü sorununun kaynağını göster. DRC de wireLength okur.
+     Dönen: [{ id, severity, wireId, segRefDes, tr }] */
   function lengthIssues(state, wire) {
     const out = [];
     if (!wire) return out;
+    if (!wireRouteValid(state, wire)) {
+      return [{ id: 'invalid-route', severity: 'warn', wireId: wire.id, segRefDes: '',
+        tr: 'Güzergâhta çözülemeyen ara nokta var; boy hesaplanamıyor.' }];
+    }
     const path = wireSegmentPath(state, wire);
     const label = computeWireLabel(state, wire);
 
@@ -1106,15 +1263,21 @@
       return out;
     }
 
-    const missing = path.filter((st) => !st.segment);
-    const zero = path.filter((st) => st.segment && !(Number(st.segment.lengthMm) > 0));
+    const missing = path.filter((st) => !st.segment && !st.duplicate);
+    const zero = path.filter((st) => st.segment && measuredCoverMm(st.segment.lengthMm) === null);
 
     if (isSegmentMode(wire)) {
+      if (path.some(step => step.duplicate)) {
+        out.push({
+          id: 'segment-conflict', severity: 'warn', wireId: wire.id, segRefDes: '',
+          tr: 'Güzergâhta aynı parça için birden fazla kayıt var; boy hesaplanamıyor.'
+        });
+      }
       if (missing.length) {
         out.push({
           id: 'segment-missing', severity: 'warn', wireId: wire.id, segRefDes: '',
           tr: 'Bu tel demet parçası kipinde ama yolundaki ' + missing.length +
-            ' parça tanımlı değil; boy son bilinen değerde duruyor.'
+            ' parça tanımlı değil; boy hesaplanamıyor.'
         });
       }
       zero.forEach((st) => {
@@ -1129,7 +1292,8 @@
     /* Elle girilen boy — parça yolu tamsa toplamla karşılaştırılır. */
     const sum = segmentLengthSum(state, wire);
     if (sum == null) return out;
-    const manual = Number(wire.lengthMm) || 0;
+    const manual = effectiveWireLength(state, wire);
+    if (manual === null) return out;
     const diff = Math.round((manual - sum) * 10) / 10;
     if (diff !== 0) {
       out.push({
@@ -1172,8 +1336,8 @@
    */
 
   const WIRE_GROUP_TYPES = [
-    { id: 'twisted-pair', tr: 'Bükümlü Çift (Twisted Pair)', en: 'Twisted Pair', minWires: 2, maxWires: 2, twisted: true, prefix: 'TP' },
-    { id: 'twisted-triple', tr: 'Bükümlü Üçlü (Twisted Triple)', en: 'Twisted Triple', minWires: 3, maxWires: 3, twisted: true, prefix: 'TT' },
+    { id: 'twisted-pair', tr: 'Bükümlü Çift', en: 'Twisted Pair', minWires: 2, maxWires: 2, twisted: true, prefix: 'TP' },
+    { id: 'twisted-triple', tr: 'Bükümlü Üçlü', en: 'Twisted Triple', minWires: 3, maxWires: 3, twisted: true, prefix: 'TT' },
     { id: 'twisted-quad', tr: 'Bükümlü Dörtlü (Twisted Quad)', en: 'Twisted Quad', minWires: 4, maxWires: 4, twisted: true, prefix: 'TQ' },
     /* maxWires === null -> üst sınır yok */
     { id: 'bundle', tr: 'Damar Demeti (Bundle)', en: 'Wire Bundle', minWires: 2, maxWires: null, twisted: false, prefix: 'BD' },
@@ -1206,6 +1370,121 @@
   function groupsOfWire(state, wireId) {
     if (!wireId) return [];
     return wireGroupList(state).filter((g) => Array.isArray(g.wireIds) && g.wireIds.indexOf(wireId) >= 0);
+  }
+
+  function measuredCoverMm(value) {
+    if (typeof value !== 'number' && typeof value !== 'string') return null;
+    const mm = Number(value);
+    return Number.isFinite(mm) && mm > 0 ? mm : null;
+  }
+
+  /* Bir konektörden ayrılan grubun ortak çıkışı çizimde ayrı bir demet
+     gövdesidir. Elektrik bağlantıları ve ölçülmüş kablo yolları aynen kalır. */
+  function groupFanout(state, group, wires, paths) {
+    if (group.type !== 'bundle' && (!group.sleeveType || group.sleeveType === 'none')) return null;
+    const ends = (refs) => [refs[0], refs[refs.length - 1]];
+    const sources = ends(paths[0]).filter((ref) => ref.kind === 'connector' &&
+      paths.every((refs) => ends(refs).some((end) => refKeyOf(end) === refKeyOf(ref))));
+    if (sources.length !== 1) return null;
+
+    const sourceRef = sources[0];
+    const sourceKey = refKeyOf(sourceRef);
+    const legs = paths.map((refs, i) => {
+      const toRef = refKeyOf(refs[0]) === sourceKey ? refs[1] : refs[refs.length - 2];
+      return { wireId: wires[i].id, edgeKey: segmentPairKey(sourceRef, toRef), fromRef: sourceRef, toRef };
+    });
+    const legsKeys = new Set(legs.map((leg) => leg.edgeKey));
+    if (legsKeys.size < 2) return null;
+
+    const members = new Set(wires.map((wire) => wire.id));
+    const intersectsOtherWire = state.wires.some((wire) => {
+      if (!wire || members.has(wire.id)) return false;
+      const refs = wirePathRefs(state, wire);
+      return refs.some((ref, i) => i > 0 && legsKeys.has(segmentPairKey(refs[i - 1], ref)));
+    });
+    if (intersectsOtherWire) return null;
+
+    const source = Array.isArray(state.segments) ? state : { ...state, segments: [] };
+    const wholeLengths = wires.map((wire) => {
+      const cable = wire.cableId ? findCable(state, wire.cableId) : null;
+      if (cable?.openEnded) return null;
+      return effectiveWireLength(source, wire);
+    }).filter((mm) => mm !== null);
+    const limitMm = wholeLengths.length ? Math.min(...wholeLengths) : null;
+    const entered = measuredCoverMm(group.fanoutLengthMm);
+    const lengthMm = entered !== null && (limitMm === null || entered <= limitMm) ? entered : null;
+    return { key: 'fanout:' + group.id, sourceKey, sourceRef, legs, lengthMm, limitMm };
+  }
+
+  /* Ortak kılıf, grubun her kablosunun geçtiği demet parçalarını kapsar.
+     Çizim ve malzeme listesi aynı kapsamı kullanır. */
+  function groupCovering(state, group) {
+    const empty = { spans: [], keys: [], lengthMm: null, fanout: null };
+    const ids = new Set(Array.isArray(group?.wireIds) ? group.wireIds : []);
+    if (ids.size < 2 || !Array.isArray(state?.wires)) return empty;
+
+    const validEnd = (end) => end && PLACED_KINDS.includes(end.kind) &&
+      findEntity(state, end.kind, end.refId) &&
+      (end.kind !== 'connector' && end.kind !== 'component' ||
+        findPin(state, end.kind, end.refId, end.pinId));
+    const wires = state.wires.filter((w) => w && ids.has(w.id));
+    if (wires.length !== ids.size) return empty;
+
+    let shared = null;
+    let allDirect = true;
+    const paths = [];
+    for (const wire of wires) {
+      if (!validEnd(wire.endA) || !validEnd(wire.endB)) return empty;
+      if (wire.route != null && (!Array.isArray(wire.route) ||
+          wire.route.some((id) => !refOfEntityId(state, id)))) return empty;
+      const refs = wirePathRefs(state, wire);
+      if (refs.length < 2) return empty;
+      paths.push(refs);
+      const path = new Map();
+      for (let i = 1; i < refs.length; i++) {
+        const fromRef = refs[i - 1];
+        const toRef = refs[i];
+        const key = segmentPairKey(fromRef, toRef);
+        path.set(key, { key, fromRef, toRef });
+      }
+      const cable = wire.cableId ? findCable(state, wire.cableId) : null;
+      if (refs.length !== 2 || isSegmentMode(wire) || cable?.openEnded) allDirect = false;
+      if (shared === null) shared = path;
+      else for (const key of shared.keys()) if (!path.has(key)) shared.delete(key);
+    }
+
+    if (!shared.size) {
+      const fanout = groupFanout(state, group, wires, paths);
+      return fanout ? { ...empty, lengthMm: fanout.lengthMm, fanout } : empty;
+    }
+
+    const measurements = new Map();
+    if (Array.isArray(state.segments)) {
+      for (const segment of state.segments) {
+        const key = segmentKey(segment);
+        if (shared.has(key)) {
+          measurements.set(key, measurements.has(key) ? null : measuredCoverMm(segment.lengthMm));
+        }
+      }
+    }
+    // A direct run with agreeing lengths can be measured without a separate
+    // segment record. For a routed wire, the whole-wire length is insufficient.
+    let directMm = null;
+    if (allDirect) {
+      const first = measuredCoverMm(wires[0].lengthMm);
+      if (first !== null && wires.every((wire) => measuredCoverMm(wire.lengthMm) === first)) directMm = first;
+    }
+    const spans = [...shared.values()].map((span) => ({
+      ...span,
+      lengthMm: measurements.has(span.key) ? measurements.get(span.key) : directMm
+    }));
+    return {
+      spans,
+      keys: [...shared.keys()],
+      fanout: null,
+      lengthMm: spans.every((span) => span.lengthMm !== null)
+        ? spans.reduce((sum, span) => sum + span.lengthMm, 0) : null
+    };
   }
 
   /* Bir kablonun bükümünü grup üyeliğinden yeniden türetir.
@@ -1250,6 +1529,8 @@
       shieldTermination: opts.shieldTermination || '',
       note: opts.note || ''
     };
+    if (opts.sleeveType && opts.sleeveType !== 'none' &&
+        SLEEVE_TYPES.some((type) => type.id === opts.sleeveType)) g.sleeveType = opts.sleeveType;
     wireGroupList(state).push(g);
     syncWireGroupMembers(state, g);
     return g;
@@ -1577,6 +1858,29 @@
   function findNode(state, id) { return findEntity(state, 'node', id); }
   function findComponent(state, id) { return findEntity(state, 'component', id); }
   function findCable(state, id) { return findEntity(state, 'cable', id); }
+
+  function cableWires(state, cable) {
+    if (!cable) return [];
+    const ids = new Set((cable.conductors || []).map(d => d.id));
+    return (state?.wires || []).filter(wire => wire.cableId === cable.id && ids.has(wire.conductorId));
+  }
+
+  function cableBodyMeasurement(state, cable, members = cableWires(state, cable)) {
+    const declared = Number(cable?.lengthMm);
+    const fixedMm = Number.isFinite(declared) && declared > 0 ? declared : null;
+    const lengths = members.map(wire => {
+      // Açık uçlu hazır kablo, eski projelerde gövde sipariş boyunu bütün
+      // damarlara başlangıç olarak kopyalar. Bağımsız ölçüyü ayır.
+      const copiedFromBody = cable.openEnded && fixedMm !== null && !isSegmentMode(wire) &&
+        Number(wire.lengthMm) === fixedMm;
+      return copiedFromBody ? { mm:null, status:'missing-length' } : wireLength(state, wire);
+    });
+    const missing = lengths.find(length => length.mm === null);
+    const routeMm = lengths.length && !missing ? Math.max(...lengths.map(length => length.mm)) : null;
+    const purchase = fixedMm !== null ? { mm: fixedMm, status: 'known' }
+      : missing || { mm: routeMm, status: routeMm === null ? 'missing-length' : 'known' };
+    return { fixedMm, routeMm, purchase };
+  }
   function findWire(state, id) { return state.wires.find((w) => w.id === id) || null; }
 
   function findPin(state, kind, refId, pinId) {
@@ -1634,15 +1938,152 @@
     return (a.short || a.label) + '_' + (b.short || b.label);
   }
 
+  /* Ölçeksiz Montaj Çizimi'nin konumları blok şemadaki x/y'den ayrıdır.
+     Eski projede alan yoksa çizici otomatik yerleştirir. */
+  function assemblyPositionPoint(point) {
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) ||
+        Math.abs(point.x) > 1000000 || Math.abs(point.y) > 1000000) return null;
+    return {
+      x: Math.round(point.x * 10) / 10,
+      y: Math.round(point.y * 10) / 10
+    };
+  }
+
+  function assemblyEntityKeys(state) {
+    const keys = new Set(PLACED_KINDS.flatMap((kind) => (state[COLLECTIONS[kind]] || [])
+      .filter((entry) => entry && typeof entry.id === 'string' && entry.id)
+      .map((entry) => kind + ':' + entry.id)));
+    if (Array.isArray(state.wireGroups)) {
+      state.wireGroups.forEach((group) => {
+        if (group?.id) keys.add('fanout:' + group.id);
+      });
+    }
+    return keys;
+  }
+
+  function assemblyPositions(state) {
+    const stored = state?.assemblyLayout?.positions;
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
+    const keys = assemblyEntityKeys(state);
+    const positions = {};
+    for (const [key, value] of Object.entries(stored)) {
+      if (!keys.has(key)) continue;
+      const point = assemblyPositionPoint(value);
+      if (point) positions[key] = point;
+    }
+    return positions;
+  }
+
+  function writeAssemblySetting(state, field, value) {
+    const current = state.assemblyLayout;
+    const layout = current && typeof current === 'object' && !Array.isArray(current)
+      ? { ...current } : {};
+    if (value === undefined) delete layout[field];
+    else layout[field] = value;
+    if (Object.keys(layout).length) state.assemblyLayout = layout;
+    else delete state.assemblyLayout;
+  }
+
+  function writeAssemblyPositions(state, positions) {
+    writeAssemblySetting(state, 'positions', Object.keys(positions).length ? positions : undefined);
+  }
+
+  const ASSEMBLY_FACES = ['left', 'right', 'up', 'down'];
+  const ASSEMBLY_CORRIDORS = ['upper', 'lower', 'left', 'right'];
+
+  function isAssemblyConnector(keys, key) {
+    return typeof key === 'string' && key.startsWith('connector:') && keys.has(key);
+  }
+
+  function isAssemblyEdge(keys, key) {
+    if (typeof key !== 'string') return false;
+    const refs = key.split('|');
+    return refs.length === 2 && refs[0] < refs[1] && refs.every((ref) => keys.has(ref));
+  }
+
+  function assemblyOptions(state) {
+    const layout = state.assemblyLayout || {};
+    const keys = assemblyEntityKeys(state);
+    const viewMap = (value, filter) => Object.fromEntries(
+      value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value).filter(filter) : []
+    );
+    return {
+      startKey: isAssemblyConnector(keys, layout.startKey) ? layout.startKey : '',
+      strategy: layout.strategy === 'balanced' ? 'balanced' : 'classic',
+      directions: viewMap(layout.directions, ([key, value]) =>
+        isAssemblyConnector(keys, key) && ASSEMBLY_FACES.includes(value)),
+      routes: viewMap(layout.routes, ([key, value]) =>
+        isAssemblyEdge(keys, key) && ASSEMBLY_CORRIDORS.includes(value))
+    };
+  }
+
+  function setAssemblyStart(state, key) {
+    if (key && !isAssemblyConnector(assemblyEntityKeys(state), key)) return false;
+    const value = key || undefined;
+    if (state.assemblyLayout?.startKey === value) return false;
+    writeAssemblySetting(state, 'startKey', value);
+    return true;
+  }
+
+  function setAssemblyStrategy(state, strategy) {
+    if (strategy !== 'balanced' && strategy !== 'classic') return false;
+    const value = strategy === 'balanced' ? strategy : undefined;
+    if (state.assemblyLayout?.strategy === value) return false;
+    writeAssemblySetting(state, 'strategy', value);
+    return true;
+  }
+
+  function updateAssemblyMap(state, field, key, choice, allowed) {
+    const value = choice === 'auto' || choice === '' ? undefined : choice;
+    if (value !== undefined && !allowed.includes(value)) return false;
+    const entries = assemblyOptions(state)[field];
+    if (entries[key] === value) return false;
+    if (value === undefined) delete entries[key];
+    else entries[key] = value;
+    writeAssemblySetting(state, field, Object.keys(entries).length ? entries : undefined);
+    return true;
+  }
+
+  function setAssemblyDirection(state, key, choice) {
+    if (!isAssemblyConnector(assemblyEntityKeys(state), key)) return false;
+    return updateAssemblyMap(state, 'directions', key, choice, ASSEMBLY_FACES);
+  }
+
+  function setAssemblyRoute(state, key, choice) {
+    if (!isAssemblyEdge(assemblyEntityKeys(state), key)) return false;
+    return updateAssemblyMap(state, 'routes', key, choice, ASSEMBLY_CORRIDORS);
+  }
+
+  function setAssemblyPosition(state, key, point) {
+    const position = assemblyPositionPoint(point);
+    if (!state || !position || !assemblyEntityKeys(state).has(key)) return false;
+    const positions = assemblyPositions(state);
+    if (positions[key]?.x === position.x && positions[key]?.y === position.y) return false;
+    positions[key] = position;
+    writeAssemblyPositions(state, positions);
+    return true;
+  }
+
+  function resetAssemblyPositions(state) {
+    if (!state?.assemblyLayout ||
+        !Object.prototype.hasOwnProperty.call(state.assemblyLayout, 'positions')) return false;
+    writeAssemblyPositions(state, {});
+    return true;
+  }
+
   /* Bir varlığı ve ona bağlı tüm kabloları siler */
   function removeEntity(state, kind, id) {
     const key = COLLECTIONS[kind];
     if (!key) return;
     state[key] = state[key].filter((e) => e.id !== id);
+    const positions = state.assemblyLayout?.positions;
+    if (positions && Object.prototype.hasOwnProperty.call(positions, kind + ':' + id)) {
+      writeAssemblyPositions(state, assemblyPositions(state));
+    }
     const dropped = state.wires.filter((w) =>
       (w.endA && w.endA.kind === kind && w.endA.refId === id) ||
       (w.endB && w.endB.kind === kind && w.endB.refId === id)).map((w) => w.id);
-    state.wires = state.wires.filter((w) => dropped.indexOf(w.id) < 0);
+    dropped.forEach((wireId) => removeWire(state, wireId));
     state.wires.forEach((w) => {
       if (w.route) w.route = w.route.filter((r) => r !== id);
     });
@@ -1653,8 +2094,20 @@
   }
 
   function removeWire(state, id) {
+    const w = findWire(state, id);
     state.wires = state.wires.filter((w) => w.id !== id);
     detachWiresFromGroups(state, [id]);
+    if (w) [w.endA, w.endB].forEach((e) => {
+      const t = e && e.kind === 'terminal' && findTerminal(state, e.refId);
+      if (t && t.temporaryCableEnd && !wiresAtEntity(state, 'terminal', t.id).length)
+        removeEntity(state, 'terminal', t.id);
+    });
+    if (w && w.cableId) {
+      const cable = findCable(state, w.cableId);
+      if (cable && cable.openEnded && !state.wires.some((x) => x.cableId === cable.id))
+        state.cables = state.cables.filter((c) => c.id !== cable.id);
+    }
+    syncSealingPlugs(state);
   }
 
   /* Bir pine bağlı kablolar */
@@ -1723,7 +2176,7 @@
         revision: '-',
         date: today,
         platform: '',
-        sheetSize: 'A3',
+        sheetSize: 'A4',
         scale: 'YOK',
         cageCode: '',
         classification: 'HİZMETE ÖZEL',
@@ -1790,17 +2243,18 @@
        * birimi ve toleransı bildirmek resmin işidir, imalat notunun değil. */
       manufacturingNotes: [
         'Kablo demetini IPC/WHMA-A-620 standardına uygun olarak imal edin.',
-        'Kıvırma işlemleri kalibreli el aletiyle yapılacak, her uç çekme testine tabi tutulacaktır.'
+        'Sıkmalı kontakları kalibreli el aletiyle takın ve geçerli şartnameye göre çekme testi uygulayın.'
       ],
       assemblySteps: [
         { id: nextId('step'), order: 1, text: 'Tüm konektörleri ve kabloları bu dokümandaki referans tanımlayıcılarla (Ref Des) karşılaştırarak doğrulayın.' },
         { id: nextId('step'), order: 2, text: 'Kablo demetini oluşturmadan önce tüm kabloları belirtilen uzunluklara kesin ve uç işlemesi (stripping) yapın.' },
         { id: nextId('step'), order: 3, text: 'Ekranlı kablolarda ekran (shield) bağlantısını belirtilen konektör pinine veya gövdeye (chassis ground) lehimleyin/sıkın.' },
-        { id: nextId('step'), order: 4, text: 'Tüm kıvrık (crimp) bağlantıları çekme testi (pull test) ile kontrol edin.' },
+        { id: nextId('step'), order: 4, text: 'Tüm krimp bağlantılarını çekme testi (pull test) ile kontrol edin.' },
         { id: nextId('step'), order: 5, text: 'Demet üzerinde uygun aralıklarla kablo tutucu/örgü (braided sleeving) ve etiketleme uygulayın.' }
       ],
       bom: [],
       testPlan: [],
+      benchRuns: [],
       /* Kesim uzunluğu payları — hesabı ve her payın KAYNAĞI core/cutlength.js
        * dosyasının başında yazılıdır. Buradaki null değerler "BİLİNMİYOR"
        * demektir, 0 demek değildir: kaynağı doğrulanmamış bir sayı uydurmak
@@ -1819,21 +2273,26 @@
     TERMINAL_TYPES, NODE_TYPES, SPLICE_METHODS, COMPONENT_TYPES, COMP_PREFIX,
     BOOT_TYPES, BACKSHELL_TYPES, SLEEVE_TYPES, WIRE_GROUP_TYPES, COLLECTIONS, KIND_LABELS,
     makePin, defaultNumbering, attachShellPin, detachShellPin, signalPins, shellPin,
-    addConnector, resizeConnectorPins, setPinCount, addTerminal, addNode, addComponent, addCable, addWire, addSegment,
+    isPhysicalTerminal, isPhysicalNode, connectorTermination, hasSeparateContact, terminalTermination,
+    addConnector, resizeConnectorPins, setPinCount, addTerminal, addNode, addComponent, addCable, addWire, swapWireEnds, wireStripLengthMm, addSegment,
     findEntity, findConnector, findTerminal, findNode, findComponent, findCable, findWire, findPin,
+    cableWires, cableBodyMeasurement,
+    sealingPlugStatus, syncSealingPlugs, reconnectWire, canReconnectWire, disconnectWire,
     endpointInfo, computeWireLabel, removeEntity, removeWire, wiresAtPin, wiresAtEntity,
     /* Güzergâh ara noktaları — eski projede alan yok, hepsi savunmacı okur */
     wireWaypoints, setWireWaypoints, clearWireWaypoints,
     placedEntities, wireColor, wireAwg,
+    assemblyPositions, setAssemblyPosition, resetAssemblyPositions,
+    assemblyOptions, setAssemblyStart, setAssemblyStrategy, setAssemblyDirection, setAssemblyRoute,
     allRefDes, nextRefDes, refDesKey, refDesPrefixOf, isRefDesTaken, uniqueRefDes,
     setRefDes, refDesConflicts,
     /* Demet parçası tabanlı uzunluk */
     refKeyOf, segmentPairKey, segmentKey, segmentList, findSegmentBetween, refOfEntityId,
-    wirePathRefs, wireSegmentPath, segmentLengthSum, isSegmentMode, effectiveWireLength,
+    wirePathRefs, wireRouteValid, wireSegmentPath, segmentLengthSum, isSegmentMode, wireLength, effectiveWireLength,
     refreshWireLength, syncWireLengths, setWireLengthMode, segmentCandidates, syncSegments,
     wiresOnSegment, lengthIssues, lengthAudit,
     wireGroupType, isTwistedGroupType, wireGroupList, addWireGroup, removeWireGroup,
-    findWireGroup, groupsOfWire, validateWireGroup, wireGroupLabel,
+    findWireGroup, groupsOfWire, groupCovering, validateWireGroup, wireGroupLabel,
     addWireToGroup, removeWireFromGroup, detachWiresFromGroups,
     syncWireGroupMembers, syncWireGroups, refreshWireTwist,
     createEmpty

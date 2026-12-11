@@ -23,7 +23,7 @@
  * konfigürasyon kontrolündeki bir proje dizinine imzasız dosya bırakır ve
  * dosya salt okunur bir paylaşımdaysa sessizce başarısız olur.
  *
- * ================= NEDEN localStorage DEĞİL (tarayıcı kipi) =================
+ * ================= NEDEN IndexedDB ÖNCELİKLİ (tarayıcı kipi) =================
  * Proje JSON'u yüzlerce konektör / binlerce kablo ile megabaytlara çıkar;
  * localStorage kotası köken başına tipik olarak ~5 MB'tır ve BU KOTA
  * data/library.js'in kullanıcı kütüphanesi ile PAYLAŞILIR. Kurtarma kaydını
@@ -31,7 +31,9 @@
  * getirirdi — yani koruma amaçlı bir özellik başka bir veriyi bozardı.
  * Bu yüzden tarayıcı kipinde IndexedDB kullanılır (büyük veri için tasarlanmış,
  * eşzamansız, kotası ayrı). Son açılanlar listesi ise birkaç yüz bayttır ve
- * localStorage'da durur (bkz. aşağıdaki bölüm).
+ * localStorage'da durur (bkz. aşağıdaki bölüm). Kapanışta veya IndexedDB
+ * hatasında localStorage acil kopyası da denenir; sonraki başarılı IndexedDB
+ * yazması bu kopyayı kaldırır. İki deponun kotası da sınırlıdır.
  *
  * ================= NEDEN İKİ ZAMANLAMA BİRDEN =================
  * Her düzenlemede yazmak, büyük projede her tuş vuruşunda megabaytlık bir JSON
@@ -40,8 +42,8 @@
  *   DEBOUNCE  — düzenleme durduktan DEBOUNCE_MS sonra yazılır. Kullanıcı
  *               düşünmek için durduğunda iş güvenceye alınır.
  *   ARALIK    — hiç durmadan çalışan kullanıcıda debounce hiç tetiklenmez;
- *               bu durumda son yazmadan IDLE_INTERVAL_MS geçtiyse yazılır.
- *               Yani en kötü durumda kayıp süresi bu aralıkla sınırlıdır.
+ *               ilk kaydedilmemiş düzenlemeden IDLE_INTERVAL_MS sonra yazılır.
+ *               Depolama hatası veya askıya alınmış sekme bu süreyi uzatabilir.
  * İkisi birlikte "sık ama sürekli değil" davranışını verir.
  */
 (function () {
@@ -57,15 +59,11 @@
    * yapardı — oysa taşıma zaten mümkün. */
   const RECORD_VERSION = 1;
 
-  /* Düzenleme durduktan sonraki bekleme. 5 sn: bir alan doldurup diğerine
-   * geçerken tetiklenmeyecek kadar uzun, kullanıcı "düşünme molası" verdiğinde
-   * hemen yakalayacak kadar kısa. */
-  const DEBOUNCE_MS = 5000;
+  /* Düzenleme durduktan 1 saniye sonra, bir sonraki zamanlayıcı turunda yaz. */
+  const DEBOUNCE_MS = 1000;
 
-  /* Aralıklı yazma. 2 dk: en kötü durumda kaybedilebilecek iş miktarı budur.
-   * Daha kısası sürekli çalışan kullanıcıda gereksiz disk trafiği, daha uzunu
-   * "iki dakikalık iş kaybı" sınırını kabul edilemez hale getirir. */
-  const IDLE_INTERVAL_MS = 120000;
+  /* Aralıksız düzenlemede 10 saniyede bir kurtarma yazmayı dene. */
+  const IDLE_INTERVAL_MS = 10000;
 
   /* ================= SON AÇILANLAR: neden localStorage =================
    * Bu liste KİŞİSEL BİR TERCİHTİR, proje verisi değildir: aynı projeyi açan
@@ -148,7 +146,22 @@
      * bırakılmaz. */
     if (num(rec.recordVersion, 0) > RECORD_VERSION) return { ok: false, reason: 'kayıt daha yeni bir sürümden' };
     if (!isObj(rec.state)) return { ok: false, reason: 'proje verisi yok' };
-    if (!isObj(rec.state.meta)) return { ok: false, reason: 'proje verisi eksik (meta yok)' };
+    try {
+      const state = rec.state;
+      HProjectFile.validate(state);
+      if (isObj(rec.counts)) {
+        const measured = counts(state);
+        if (Number(state.schemaVersion || 1) === 1 && Array.isArray(state.looseEnds) && !Array.isArray(state.terminals)) {
+          measured.terminals = state.looseEnds.length;
+        }
+        const mismatch = ENTITY_KEYS.find(key => rec.counts[key] != null &&
+          (!Number.isInteger(Number(rec.counts[key])) || Number(rec.counts[key]) !== measured[key]));
+        if (mismatch) return {ok:false, reason:'kurtarma sayımı proje içeriğiyle uyuşmuyor · ' + mismatch};
+      }
+      if (window.HMigrate) HProjectFile.prepare(state, HMigrate.migrate);
+    } catch (error) {
+      return { ok:false, reason:error.message };
+    }
     return { ok: true, reason: '' };
   }
 
@@ -160,7 +173,7 @@
   function parseRecord(raw) {
     let obj = raw;
     if (typeof raw === 'string') {
-      try { obj = JSON.parse(raw); } catch (e) { return null; }
+      try { obj = HProjectFile.parseJson(raw); } catch (e) { return null; }
     }
     if (!validate(obj).ok) return null;
     return obj;
@@ -258,7 +271,7 @@
      * düzenlemeden itibaren. Ölçüm son düzenlemeden yapılsaydı, aralıksız
      * yazan bir kullanıcıda sayaç sürekli sıfırlanır ve aralık hiç dolmazdı —
      * yani debounce'un yakalayamadığı tam olarak o durumda koruma çalışmazdı. */
-    const base = lastWrite == null ? lastEdit : lastWrite;
+    const base = lastWrite == null ? (c.firstEditAt == null ? lastEdit : num(c.firstEditAt, lastEdit)) : lastWrite;
     if (now - base >= interval) return { write: true, reason: 'interval' };
 
     return { write: false, reason: 'wait' };

@@ -1,13 +1,13 @@
 /* Harness Designer - Konektör Yüz (Face) Diyagramı
  *
- * Konektörün kavite yerleşimini gerçek insert geometrisiyle çizer.
+ * Konektörün pinlerini şematik yerleşimle çizer. Üretici koordinat haritası değildir.
  *
  * ÇİZİM İLKESİ (MIL-STD-1560 insert düzeni sayfalarındaki gösterim)
- *   - Kavite = numarası İÇİNE yazılan daire. Numaranın üstünü kapatan hiçbir
- *     işaret konmaz; cinsiyet, kavite çemberinin biçimiyle belirtilir:
- *       pim (erkek)  : tek, kalın çemberli kavite
+ *   - Pin = numarası İÇİNE yazılan daire. Numaranın üstünü kapatan hiçbir
+ *     işaret konmaz; cinsiyet, pin çemberinin biçimiyle belirtilir:
+ *       pim (erkek)  : tek, kalın çemberli pin
  *       soket (dişi) : içte ince ikinci çember (yuva ağzı)
- *   - Dielektrik (insert) yüzeyi kavite desenini sarar; kabuk cidarı ve
+ *   - Dielektrik (insert) yüzeyi pin desenini sarar; kabuk cidarı ve
  *     kavrama tırtılı ayrı çizilir. Böylece gövde ile insert ayırt edilir.
  *   - Anahtarlama, kabuğa açılmış kama yuvası (keyway) çentiği olarak çizilir.
  *
@@ -17,52 +17,57 @@
  *   Pin numaraları değişmez; hangi taraftan bakıldığı çizime yazılır.
  */
 (function () {
-  const CR = 13;          // kavite yarıçapı
-  const PITCH = 32;       // kavite adımı (altıgen kafes)
-  const INSERT_PAD = 10;  // dielektrik kenarı ile kavite arası
+  const CR = 13;          // pin yarıçapı
+  const PITCH = 32;       // pin adımı (altıgen kafes)
+  const INSERT_PAD = 10;  // dielektrik kenarı ile pin arası
   const WALL = 9;         // kabuk cidar kalınlığı
   const KNURL = 7;        // kavrama tırtılı bandı
+  const ROUND_LAYOUTS = new Set(['circular', 'ring', 'ring-center']);
+  const MAX_PIN_COORD = 16384;
+  const MIN_PIN_DISTANCE = 2 * CR + 1;
 
   /* D biçimli kabuk (D-Sub / Micro-D) payları.
-   * Kavite ile dielektrik iç kenarı arasında GÖRÜNÜR boşluk kalması,
+   * Pin ile dielektrik iç kenarı arasında GÖRÜNÜR boşluk kalması,
    * kontakların cidara değmemesi için bu paylar kabuk boyutuna eklenir. */
   const D_INSET_X = 9;    // kabuk dış kenarı ile dielektrik arası (yatay)
   const D_INSET_Y = 8;    // kabuk dış kenarı ile dielektrik arası (dikey)
-  const D_CLEAR = 10;     // dielektrik iç kenarı ile kavite arası boşluk
+  const D_CLEAR = 10;     // dielektrik iç kenarı ile pin arası boşluk
   const D_CHAMFER = 11;   // D profilinde DAR kenarın daralma miktarı
   const TAG_R = 10;       // gövde (SH) rozeti yarıçapı
 
   const LAYOUTS = [
     { id: 'circular', tr: 'Dairesel (MIL / Circular)' },
+    { id: 'round-single', tr: 'Dairesel — Tek Kontak', en: 'Circular — Single Contact' },
     { id: 'ring', tr: 'Dairesel — Tek Halka (XLR / M12 D / M8)' },
     { id: 'ring-center', tr: 'Dairesel — Halka + Merkez Kontak (M12 A)' },
     { id: 'dsub', tr: 'D-Sub — 2 Sıra' },
     { id: 'dsub3', tr: 'D-Sub HD — 3 Sıra' },
     { id: 'microd', tr: 'Micro-D — 2 Sıra' },
     /* Nano-D (MIL-DTL-32139): Micro-D ile aynı 2 sıralı D düzeni ama adımı
-     * yarısı kadardır. Ayrı düzen olmasının gerekçesi kavite ADIMI ve
-     * yarıçapıdır — Micro-D düzeniyle çizilirse aynı kabuğa sığan kavite
+     * yarısı kadardır. Ayrı düzen olmasının gerekçesi pin ADIMI ve
+     * yarıçapıdır — Micro-D düzeniyle çizilirse aynı kabuğa sığan pin
      * sayısı gerçekte olduğundan az görünür. Kimlik data/inserts.js'teki
      * insertFamily 'nanod' ile BİLEREK aynıdır. */
     { id: 'nanod', tr: 'Nano-D — 2 Sıra (MIL-DTL-32139)' },
     { id: 'row', tr: 'Tek Sıra (Klemens / Genel)' },
     { id: 'grid', tr: 'Dikdörtgen Izgara' },
+    { id: 'grid-2', tr: 'Dikdörtgen — İki Sıra', en: 'Rectangular — Two Rows' },
     { id: 'header', tr: 'Header / IDC (1. Pim Kare)' },
     { id: 'rj', tr: 'Modüler Jak (RJ45 / RJ11)' },
     { id: 'usb', tr: 'USB Tip A / Mini-B / Micro-B' },
     { id: 'usbb', tr: 'USB Tip B (2×2)' },
     { id: 'usbc', tr: 'USB Tip C (A / B sıraları)' },
-    { id: 'single', tr: 'Tek Kavite (Faston / Geçmeli)' },
+    { id: 'single', tr: 'Tek Pin (Faston / Geçmeli)' },
     { id: 'coax', tr: 'Koaksiyel (Merkez Kontak + Ekran)' },
     /* Raf & panel (ARINC 600 / EN 4165 / MIL-DTL-83733): dikdörtgen ızgara ama
      * kabuğun iki ucunda KILAVUZ PİMİ vardır. 'grid' ile çizilirse pimler
      * görünmez; oysa yüz diyagramının işi montaj sırasında hangi tarafın nereye
      * oturduğunu göstermektir. Üç aile tek düzeni paylaşır: yüz çiziminde
-     * ayrıldıkları nokta kavite deseni değil, parça numarasıdır. */
+     * ayrıldıkları nokta pin deseni değil, parça numarasıdır. */
     { id: 'rack-panel', tr: 'Raf & Panel Modüler (ARINC 600 / EN 4165)' },
     /* Twinax / triax kombine yuva: merkezde iki kontak, kalanlar çevrede.
      * 'coax' düzeni TEK merkez kontak çizer ve ikinci kontağı sessizce
-     * yutardı — kavite sayısı yanlış görünürdü. */
+     * yutardı — pin sayısı yanlış görünürdü. */
     { id: 'twinax', tr: 'Twinax / Triax — Merkez Çift + Halka' }
   ];
 
@@ -72,7 +77,7 @@
   }
   const n1 = (v) => Number(v).toFixed(1);
 
-  /* ================= Kavite konumları ================= */
+  /* ================= Pin konumları ================= */
 
   /* Altıgen kafes: merkeze en yakın n nokta.
    * Gerçek dairesel insert düzenlerinin yapısı budur (1, 7, 19, 37 …). */
@@ -125,11 +130,11 @@
    *   her sıra bir öncekine göre ~1/3 adım kayar (HD-15'te 2.29 mm adımda
    *   0.76 mm). Aksi hâlde sıralar sütun sütun hizalı çıkar.
    */
-  function rowPositions(n, rows, pitch, rowGap) {
+  function rowPositions(n, rows, pitch, rowGap, specifiedCounts) {
     const counts = [];
     let left = n;
     for (let r = 0; r < rows; r++) {
-      const c = Math.ceil(left / (rows - r));
+      const c = specifiedCounts ? specifiedCounts[r] : Math.ceil(left / (rows - r));
       counts.push(c);
       left -= c;
     }
@@ -378,8 +383,8 @@
   /* Raf & panel kabuğu (ARINC 600 / EN 4165): dikdörtgen gövde + İKİ KILAVUZ PİMİ.
    *
    * Kılavuz pimleri KAVİTE DEĞİLDİR: numaralanmaz, tele bağlanmaz. Bu yüzden
-   * kavite çizim döngüsünün dışında, kabuğun bir parçası olarak çizilirler.
-   * Dielektrik alanı pimlerin arasında kalır; kaviteler asla pim bosuna
+   * pin çizim döngüsünün dışında, kabuğun bir parçası olarak çizilirler.
+   * Dielektrik alanı pimlerin arasında kalır; pinler asla pim bosuna
    * girmesin diye yerleşim hesabında yanlara ayrıca pay bırakılır. */
   function rackPanelShell(w, h) {
     const hw = w / 2, hh = h / 2;
@@ -412,18 +417,178 @@
 
   /* ================= Yerleşim hesabı ================= */
 
-  function computeLayout(conn) {
+  function roundFaceLayout(conn, items) {
+    const maxDist = items.reduce((radius, point) => Math.max(radius, Math.hypot(point.x, point.y)), 0);
+    const insertR = faceReferenceRadius(conn) ?? maxDist + CR + INSERT_PAD;
+    const shell = (conn.faceLayout || 'circular') === 'circular'
+      ? circularShell(insertR, conn.shell.keying, conn.mountType)
+      : roundShell(insertR);
+    return {
+      items, cr: CR, shellSvg: shell.svg, outerR: shell.outerR, insertR,
+      w: Math.max(shell.outerR, maxDist + CR) * 2 + 24,
+      h: Math.max(shell.outerR, maxDist + CR) * 2 + 24, kind: 'circular'
+    };
+  }
+
+  function canEditPinPositions(conn) {
+    return ROUND_LAYOUTS.has(conn.faceLayout || 'circular') && HSchema.signalPins(conn).length > 1;
+  }
+
+  function facePinContext(conn) {
+    // A face pattern belongs to the selected physical part and pin count.
+    return JSON.stringify([conn.faceLayout || 'circular', conn.libraryId || '',
+      conn.partNumber || '', HSchema.signalPins(conn).length]);
+  }
+
+  function faceReferenceRadius(conn) {
+    const value = conn.faceReferenceRadius;
+    return (conn.facePinContext == null || conn.facePinContext === facePinContext(conn)) &&
+      typeof value === 'number' && Number.isFinite(value) &&
+      value >= CR + INSERT_PAD && value <= MAX_PIN_COORD ? value : null;
+  }
+
+  function indexPinPositions(conn, points) {
+    if (!canEditPinPositions(conn) || !Array.isArray(points)) return null;
+    const pins = HSchema.signalPins(conn);
+    if (points.length !== pins.length) return null;
+    const byId = new Map();
+    for (const point of points) {
+      if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) ||
+        Math.abs(point.x) > MAX_PIN_COORD || Math.abs(point.y) > MAX_PIN_COORD ||
+        byId.has(point.pinId)) return null;
+      byId.set(point.pinId, point);
+    }
+    return pins.every((pin) => byId.has(pin.id)) ? byId : null;
+  }
+
+  function overlappingPinIds(points) {
+    for (let i = 0; i < points.length; i++) {
+      for (let j = 0; j < i; j++) {
+        if (Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y) < MIN_PIN_DISTANCE)
+          return [points[j].pinId, points[i].pinId];
+      }
+    }
+    return [];
+  }
+
+  function pinPositionsProblem(conn, points, referenceRadius = faceReferenceRadius(conn)) {
+    if (!indexPinPositions(conn, points)) return 'invalid';
+    if (overlappingPinIds(points).length) return 'overlap';
+    if (referenceRadius != null && (!Number.isFinite(referenceRadius) || referenceRadius < CR + INSERT_PAD ||
+        referenceRadius > MAX_PIN_COORD || points.some(({ x, y }) => Math.hypot(x, y) + CR + INSERT_PAD > referenceRadius + 0.000001)))
+      return 'boundary';
+    return null;
+  }
+
+  function pinPositionsStatus(conn) {
+    const pins = HSchema.signalPins(conn);
+    if (!canEditPinPositions(conn) || (conn.facePinContext == null && !pins.some(pin => pin.facePosition != null)))
+      return { status: 'automatic' };
+    const points = pins.map(pin => ({ ...pin.facePosition, pinId: pin.id }));
+    const contextMatches = conn.facePinContext === facePinContext(conn);
+    const issue = pinPositionsProblem(conn, points);
+    if (contextMatches && !issue) return { status: 'saved', points };
+    return { status: contextMatches ? issue : 'context', points, recoverable: !issue };
+  }
+
+  function storedPinPositions(conn) {
+    const { status, points } = pinPositionsStatus(conn);
+    return status === 'saved' ? points : null;
+  }
+
+  function hasPinPositions(conn) {
+    return !!storedPinPositions(conn);
+  }
+
+  function editablePinPositions(conn, opts) {
+    if (!canEditPinPositions(conn)) return [];
+    const draft = opts && opts.automatic ? null : undefined;
+    return computeLayout(conn, draft).items.map(({ pin, x, y }) => ({ pinId: pin.id, x, y }));
+  }
+
+  function ringPinPositions(conn, counts, settings = [], referenceRadius = faceReferenceRadius(conn)) {
+    if (!canEditPinPositions(conn) || !Array.isArray(counts)) return null;
+    const pins = HSchema.signalPins(conn);
+    if (counts.length < 2 || counts.length > pins.length + 1 || (counts[0] !== 0 && counts[0] !== 1) ||
+      counts.slice(1).some((count) => !Number.isInteger(count) || count < 1) ||
+      counts.reduce((sum, count) => sum + count, 0) !== pins.length) return null;
+
+    const direction = conn.numbering?.order === 'ring-ccw' ? -1 : 1;
+    const points = [];
+    if (counts[0]) points.push({ pinId: pins[0].id, x: 0, y: 0 });
+    let radius = counts[0] ? 0 : -PITCH / 2;
+    for (const [index, count] of counts.slice(1).entries()) {
+      const setting = settings[index] || {};
+      const slotCount = setting.slotCount ?? count;
+      const skipped = new Set(setting.skipped || []);
+      const startDeg = setting.startDeg ?? 0;
+      if (!Number.isInteger(slotCount) || slotCount < count || slotCount > Math.max(512, count) ||
+          skipped.size !== slotCount - count ||
+          [...skipped].some(slot => !Number.isInteger(slot) || slot < 1 || slot > slotCount) ||
+          !Number.isFinite(startDeg)) return null;
+      const minRadius = slotCount > 1 ? PITCH / (2 * Math.sin(Math.PI / slotCount)) : 0;
+      radius = setting.radius ?? Math.max(radius + PITCH, minRadius);
+      if (!Number.isFinite(radius) || radius <= 0 || radius > MAX_PIN_COORD) return null;
+      for (let slot = 1; slot <= slotCount; slot++) {
+        if (skipped.has(slot)) continue;
+        const angle = (startDeg % 360) * Math.PI / 180 + direction * (slot - 1) * 2 * Math.PI / slotCount;
+        points.push({ pinId: pins[points.length].id, x: radius * Math.sin(angle), y: -radius * Math.cos(angle) });
+      }
+    }
+    return pinPositionsProblem(conn, points, referenceRadius) ? null : points;
+  }
+
+  function applyPinPositions(conn, points, options = {}) {
+    if (!canEditPinPositions(conn)) return false;
+    const pins = HSchema.signalPins(conn);
+    if (points === null) {
+      if (conn.facePinContext == null && conn.faceReferenceRadius == null &&
+          !pins.some((pin) => pin.facePosition != null)) return false;
+      delete conn.facePinContext;
+      delete conn.faceReferenceRadius;
+      pins.forEach((pin) => { delete pin.facePosition; });
+      return true;
+    }
+    const referenceRadius = options.referenceRadius === undefined ? faceReferenceRadius(conn) : options.referenceRadius;
+    if (pinPositionsProblem(conn, points, referenceRadius)) return false;
+    const byId = indexPinPositions(conn, points);
+    const unchanged = editablePinPositions(conn).every(({ pinId, x, y }) => {
+      const point = byId.get(pinId);
+      return Math.abs(point.x - x) < 1e-6 && Math.abs(point.y - y) < 1e-6;
+    });
+    if (unchanged && referenceRadius === faceReferenceRadius(conn) &&
+        ['saved', 'automatic'].includes(pinPositionsStatus(conn).status)) return false;
+    pins.forEach((pin) => {
+      const { x, y } = byId.get(pin.id);
+      pin.facePosition = { x, y };
+    });
+    conn.facePinContext = facePinContext(conn);
+    if (referenceRadius == null) delete conn.faceReferenceRadius;
+    else conn.faceReferenceRadius = referenceRadius;
+    return true;
+  }
+
+  function computeLayout(conn, draftPositions) {
     const pins = HSchema.signalPins(conn);
     const n = pins.length;
     const layout = conn.faceLayout || 'circular';
     const order = (conn.numbering && conn.numbering.order) || 'row';
-    const mount = conn.mountType;
+    const positions = indexPinPositions(conn,
+      draftPositions === undefined ? storedPinPositions(conn) : draftPositions);
+    if (positions) {
+      return roundFaceLayout(conn, pins.map((pin) => {
+        const { x, y } = positions.get(pin.id);
+        return { pin, x, y };
+      }));
+    }
+    if (layout === 'round-single' && n <= 1) {
+      return roundFaceLayout(conn, pins.map((pin) => ({ pin, x: 0, y: 0 })));
+    }
 
     /* Koaksiyel gövde: açıkça istendiğinde ya da YUVARLAK bir ailede tek
      * kontak kaldığında. Dikdörtgen aileler (usb, rj, header, ızgara…) tek
      * kontakta da kendi kabuğunu korur. */
-    const ROUND = ['circular', 'ring', 'ring-center'];
-    if (layout === 'coax' || (n === 1 && ROUND.indexOf(layout) >= 0)) {
+    if ((layout === 'coax' && n <= 1) || (n === 1 && ROUND_LAYOUTS.has(layout))) {
       const cr = CR * 1.15;
       const insertR = cr + INSERT_PAD + 4;
       const shell = coaxShell(insertR);
@@ -437,15 +602,15 @@
 
     /* Tek halka düzeni (XLR · M12 · M8)
      *
-     * Kaviteler tek bir çember üzerinde eşit aralıkla dizilir; 1 numara saat
+     * Pinler tek bir çember üzerinde eşit aralıkla dizilir; 1 numara saat
      * 12 yönündedir, sıra numbering.order ile saat yönü / ters yöndedir.
      * M12 A-kodlu 5 kontaklı düzende 5. kontak MERKEZDEDİR; 'ring-center'
      * bunu YALNIZCA n === 5 için uygular (3, 4 ve 8 kontakta hepsi halkada). */
     if (layout === 'ring' || layout === 'ring-center') {
       const center = layout === 'ring-center' && n === 5;
       const ringN = center ? n - 1 : n;
-      /* Halka yarıçapı: komşu kaviteler çakışmayacak kadar büyük olmalı.
-       * Merkezde kontak varsa yarıçap ayrıca merkez kaviteyi de temizler. */
+      /* Halka yarıçapı: komşu pinler çakışmayacak kadar büyük olmalı.
+       * Merkezde kontak varsa yarıçap ayrıca merkez pini de temizler. */
       let R = Math.max(PITCH * 0.65, (CR * 2.9 * ringN) / (Math.PI * 2));
       if (center) R = Math.max(R, CR * 2.35);
       const dir = order === 'ring-ccw' ? -1 : 1;
@@ -535,7 +700,7 @@
     }
 
     /* Raf & panel: ızgara + kılavuz pimli dikdörtgen kabuk.
-     * Yanlardaki 56 birimlik pay kılavuz pimlerinindir; kaviteler bu payın
+     * Yanlardaki 56 birimlik pay kılavuz pimlerinindir; pinler bu payın
      * içine taşarsa pim bosunun üstüne biner ve numara okunmaz olur. */
     if (layout === 'rack-panel') {
       const rows = n > 4 ? 2 : 1;
@@ -552,11 +717,11 @@
 
     /* Twinax / triax kombine yuva
      *
-     * Merkezde İKİ kontak yan yana durur (dengeli çift); fazladan kavite varsa
-     * çevrelerinde tek halkaya dizilir. Halka yarıçapı hem komşu kaviteler hem
+     * Merkezde İKİ kontak yan yana durur (dengeli çift); fazladan pin varsa
+     * çevrelerinde tek halkaya dizilir. Halka yarıçapı hem komşu pinler hem
      * de MERKEZ ÇİFT için temizlik bırakacak kadar büyütülür — aksi hâlde
      * kalabalık düzenlerde daireler üst üste biner ve numaralar okunmaz.
-     * Tek kaviteli durumda kontak merkeze oturur (o zaman düzen koaksiyele
+     * Tek pinli durumda kontak merkeze oturur (o zaman düzen koaksiyele
      * dönüşmüş demektir, ama kabuk YUVARLAK kalır: parça hâlâ twinax gövdesi). */
     if (layout === 'twinax') {
       const dx = CR * 1.25;
@@ -600,7 +765,7 @@
       };
     }
 
-    /* Tek kavite (faston / geçmeli terminal gövdesi) */
+    /* Tek pin (faston / geçmeli terminal gövdesi) */
     if (layout === 'single' && n <= 1) {
       const cr = CR * 1.1;
       const w = cr * 2 + 34, h = cr * 2 + 26;
@@ -615,21 +780,27 @@
     /* D biçimli aileler.
      *
      * NANO-D NEDEN AYRI: MIL-DTL-32139 adımı (0,635 mm) Micro-D'nin (1,27 mm)
-     * yarısıdır. Çizimde bunu gösteren şey mutlak ölçü değil, kavite yarıçapı
-     * ile adım arasındaki ORANDIR: daha küçük kavite + daha sık adım, aynı
-     * kabuk genişliğine daha çok kavite sığdığını görünür kılar. Micro-D
-     * düzeniyle çizilseydi 51 kaviteli bir Nano-D, 51 kaviteli bir Micro-D
+     * yarısıdır. Çizimde bunu gösteren şey mutlak ölçü değil, pin yarıçapı
+     * ile adım arasındaki ORANDIR: daha küçük pin + daha sık adım, aynı
+     * kabuk genişliğine daha çok pin sığdığını görünür kılar. Micro-D
+     * düzeniyle çizilseydi 51 pinli bir Nano-D, 51 pinli bir Micro-D
      * kadar geniş görünürdü — yerleşim kararı buna göre yanlış verilirdi.
      * Vida kulakları: Micro-D ve Nano-D'de kilitleme jackscrew donanımıyla
      * yapılır, kabuğun kendi kulağı yoktur (dShell'e screws=false gider). */
     if (layout === 'dsub' || layout === 'dsub3' || layout === 'microd' || layout === 'nanod') {
-      const rows = layout === 'dsub3' ? 3 : 2;
+      const arrangement = window.HInserts && HInserts.forConnector(conn);
+      let counts = arrangement && arrangement.rows;
+      if (!counts && layout === 'microd') counts = ({51:[18,17,16],100:[26,25,24,25]})[n];
+      if (!counts && layout === 'dsub' && n === 50) counts = [17,16,17];
+      if (!counts && layout === 'dsub3' && n === 78) counts = [20,19,20,19];
+      if (counts && counts.reduce((a,b)=>a+b,0) !== n) counts = null;
+      const rows = counts ? counts.length : (layout === 'dsub3' ? 3 : 2);
       const pitch = layout === 'nanod' ? 19 : (layout === 'microd' ? 25 : 32);
       const rowGap = layout === 'nanod' ? 18 : (layout === 'microd' ? 24 : 30);
       const cr = layout === 'nanod' ? 7.5
         : (layout === 'microd' ? 9.5 : (layout === 'dsub3' ? 11.5 : CR));
-      const res = rowPositions(n, rows, pitch, rowGap);
-      /* Kabuk, kavitelerin GERÇEK yayılımından türetilir (kaydırma dâhil).
+      const res = rowPositions(n, rows, pitch, rowGap, counts);
+      /* Kabuk, pinlerin GERÇEK yayılımından türetilir (kaydırma dâhil).
        * Payların toplamı, en dış kontağın kenarı ile dielektrik iç kenarı
        * arasında D_CLEAR kadar görünür boşluk bırakır; D profilinin dar
        * kenarı için ayrıca pah (D_CHAMFER) payı eklenir. Böylece DB-25 gibi
@@ -648,7 +819,7 @@
     }
 
     if (layout === 'row' || layout === 'single') {
-      /* Tek sıra: tüm kaviteler yan yana (klemens, güç dağıtımı, genel) */
+      /* Tek sıra: tüm pinler yan yana (klemens, güç dağıtımı, genel) */
       const res = gridPositions(n, n, PITCH);
       const w = (n - 1) * PITCH + CR * 2 + 24;
       const hh = CR * 2 + 24;
@@ -660,14 +831,15 @@
       };
     }
 
-    if (layout === 'grid') {
-      const cols = Math.ceil(n / (n > 6 ? 2 : 1));
-      const res = gridPositions(n, cols, PITCH);
-      const w = (res.cols - 1) * PITCH + CR * 2 + 24;
-      const h = (res.rows - 1) * PITCH + CR * 2 + 24;
+    if (layout === 'grid' || layout === 'grid-2') {
+      const rows = (layout === 'grid-2' && n > 1) || n > 6 ? 2 : 1;
+      const cols = Math.max(1, Math.ceil(n / rows));
+      const positions = layout === 'grid-2' ? rowPositions(n, rows, PITCH, PITCH) : gridPositions(n, cols, PITCH);
+      const w = (cols - 1) * PITCH + CR * 2 + 24;
+      const h = (rows - 1) * PITCH + CR * 2 + 24;
       const shell = rectShell(w, h);
-      let items = res.pts.map((p, i) => ({ pin: pins[i], x: p.x, y: p.y }));
-      if (order === 'zigzag') items = applyZigzagGrid(items, res.cols);
+      let items = positions.pts.map((p, i) => ({ pin: pins[i], x: p.x, y: p.y }));
+      if (order === 'zigzag') items = applyZigzagGrid(items, cols);
       return {
         items, cr: CR, shellSvg: shell.svg, outerR: shell.outerR,
         shellW: w, shellH: h,
@@ -680,17 +852,10 @@
     const dir = order === 'ring-ccw' ? -1 : 1;
     const seq = ringOrder(pts, dir);
     const items = seq.map((ptIdx, i) => ({ pin: pins[i], x: pts[ptIdx].x, y: pts[ptIdx].y }));
-    /* Dielektrik yüzeyi kavite desenini sarar — büyük boş halka bırakmaz. */
-    const maxDist = Math.max.apply(null, pts.map((p) => Math.hypot(p.x, p.y)));
-    const insertR = maxDist + CR + INSERT_PAD;
-    const shell = circularShell(insertR, conn.shell.keying, mount);
-    return {
-      items, cr: CR, shellSvg: shell.svg, outerR: shell.outerR, insertR,
-      w: shell.outerR * 2 + 24, h: shell.outerR * 2 + 24, kind: 'circular'
-    };
+    return roundFaceLayout(conn, items);
   }
 
-  /* IDC / pin header (zikzak) yerleşimi — kavite KONUMLARINI pin sırasına eşler.
+  /* IDC / pin header (zikzak) yerleşimi — pin KONUMLARINI pin sırasına eşler.
    *
    * Gerçek 2 sıralı IDC header'da tek numaralar ÜST sırada soldan sağa
    * (1, 3, 5, 7, 9), çift numaralar ALT sırada soldan sağa (2, 4, 6, 8, 10)
@@ -707,7 +872,7 @@
   function applyZigzagGrid(items, cols) {
     const rows = Math.ceil(items.length / cols);
     if (rows !== 2) return items.slice();
-    /* Kavite konumlarını sıraya göre düzenle: önce üst sıra (küçük y),
+    /* Pin konumlarını sıraya göre düzenle: önce üst sıra (küçük y),
      * her sıra kendi içinde soldan sağa. Konum dizisinin geliş sırasına
      * güvenilmez, sıralama açıkça yapılır. */
     const slots = items.map((it) => ({ x: it.x, y: it.y }))
@@ -715,14 +880,17 @@
     return items.map((it, i) => ({ pin: it.pin, x: slots[i].x, y: slots[i].y }));
   }
 
-  /* ================= Kavite çizimi ================= */
+  /* ================= Pin çizimi ================= */
 
-  function contactState(state, conn, pin) {
-    if (!state) return 'unknown';
-    return HSchema.wiresAtPin(state, 'connector', conn.id, pin.id).length ? 'used' : 'free';
+  function contactState(pin, connected, plugged) {
+    if (!connected) return 'unknown';
+    if (connected.has(pin.id)) return 'used';
+    if (plugged.has(pin.id)) return 'plugged';
+    if (pin.contactInstalled) return 'installed';
+    return pin.required ? 'required' : 'free';
   }
 
-  /* Kavite: numarası içine yazılan daire.
+  /* Pin: numarası içine yazılan daire.
    * Numaranın üstünü kapatacak hiçbir işaret çizilmez.
    * square=true ise KARE pad çizilir; header / IDC düzenlerinde 1 numaralı
    * pimi göstermenin yerleşik yoludur. */
@@ -752,29 +920,57 @@
 
   /* ================= SVG üretimi ================= */
 
+  const FACE_TEXT = {
+    tr: {
+      rear: 'LEHİM TARAFINDAN GÖRÜNÜŞ (REAR) — AYNA', mating: 'KONTAKT TARAFINDAN GÖRÜNÜŞ (MATING)',
+      schematic: 'ŞEMATİK — ÜRETİCİ PİN HARİTASI DEĞİLDİR',
+      shell: 'Gövde / ekran bağlantısı', size: 'gövde ', keying: 'kama ',
+      contact: 'kontak ', used: 'bağlı', plugged: 'tıpalı', installed: 'kontak takılı', required: 'bağlantı bekliyor', empty: 'boş'
+    },
+    en: {
+      rear: 'REAR VIEW — MIRRORED', mating: 'MATING FACE VIEW',
+      schematic: 'SCHEMATIC ONLY — NOT A MANUFACTURER PIN MAP',
+      shell: 'Shell / shield connection', size: 'shell ', keying: 'keying ',
+      contact: 'contact ', used: 'connected', plugged: 'plugged', installed: 'contact installed', required: 'awaits connection', empty: 'unused'
+    }
+  };
+
   function buildSvg(conn, opts) {
     opts = opts || {};
+    const lang = opts.lang === 'en' ? 'en' : 'tr';
+    const t = FACE_TEXT[lang];
     const view = opts.view || conn.faceView || 'mating';
-    const L = computeLayout(conn);
+    const L = computeLayout(conn, opts.draftPositions);
     const cr = L.cr || CR;
     const mirror = view === 'rear' ? -1 : 1;
+    const connected = opts.state ? new Set() : null;
+    for (const wire of opts.state?.wires || []) {
+      for (const end of [wire?.endA, wire?.endB]) {
+        if (end?.kind === 'connector' && end.refId === conn.id) connected.add(end.pinId);
+      }
+    }
+    const plugged = opts.state ? new Set(HSchema.sealingPlugStatus(opts.state, conn).plugged.map(pin => pin.id)) : null;
 
     const titleH = opts.title === false ? 8 : 32;
-    const noteH = 40;
+    const noteH = 58;
     const halfH = L.h / 2;
 
     let s = '';
 
+    const title = conn.refDes + (conn.name ? ' — ' + conn.name : '');
+    const titleChars = Array.from(title);
+    const titleShown = titleChars.length > 44 ? titleChars.slice(0, 43).join('') + '…' : title;
     if (opts.title !== false) {
+      if (titleShown !== title) s += '<title>' + esc(title) + '</title>';
       s += '<text x="0" y="' + n1(-halfH - 11) + '" text-anchor="middle" class="fc-title">' +
-        esc(conn.refDes + (conn.name ? ' — ' + conn.name : '')) + '</text>';
+        esc(titleShown) + '</text>';
     }
 
     /* Kabuk — aynalamadan etkilenir (kama yuvası konumu yön bilgisidir) */
     s += '<g transform="scale(' + mirror + ',1)">' + L.shellSvg + '</g>';
 
     /* Koaksiyelde gövde / ekran (SH) kabuğun KENDİSİDİR: rozet yerine
-     * cidar halkası kavite gibi işaretlenir. Halka kavitelerden ÖNCE çizilir,
+     * cidar halkası pin gibi işaretlenir. Halka pinlerden ÖNCE çizilir,
      * yoksa dielektrik dairesi merkez kontağın üstünü kapatır. */
     let coaxShield = false;
     if (L.kind === 'coax' && conn.shell.present) {
@@ -786,22 +982,23 @@
       s += '<circle cx="0" cy="0" r="' + n1(L.wallR) + '" class="fc-shield-ring' + (shUsed ? ' used' : '') + '" />';
       s += '<circle cx="0" cy="0" r="' + n1(L.insertR) + '" class="fc-insert" />';
       s += '<text x="0" y="' + n1((L.insertR + L.wallR) / 2 + 3.4) + '" text-anchor="middle" class="fc-shell-tag-text">SH</text>';
-      s += '<title>' + esc('Gövde / ekran bağlantısı' + (shUsed ? ' (bağlı)' : ' (boş)')) + '</title>';
+      s += '<title>' + esc(t.shell + ' (' + (shUsed ? t.used : t.empty) + ')') + '</title>';
       s += '</g>';
     }
 
-    /* Kaviteler */
-    L.items.forEach((it) => {
+    /* Pinler */
+    L.items.forEach((it, index) => {
       if (!it.pin) return;
       const x = it.x * mirror;
-      const st = contactState(opts.state, conn, it.pin);
+      const st = contactState(it.pin, connected, plugged);
       const isSocket = it.pin.contactType === 'socket' || conn.gender === 'socket';
       const square = !!L.pin1Square && String(it.pin.num) === '1';
-      s += '<g class="fc-cav" data-pin="' + esc(it.pin.id) + '">';
+      const draftIndex = opts.draftPositions === undefined ? '' : ' data-face-pin-index="' + index + '"';
+      s += '<g class="fc-cav" data-pin="' + esc(it.pin.id) + '"' + draftIndex + '>';
       s += drawCavity(x, it.y, cr, it.pin.num, st, isSocket, square);
-      s += '<title>' + esc('Kavite ' + it.pin.num + (it.pin.signal ? ' — ' + it.pin.signal : '') +
-        (it.pin.contactSize ? '  ·  kontak ' + it.pin.contactSize : '') +
-        (st === 'used' ? '  ·  bağlı' : '  ·  boş')) + '</title>';
+      s += '<title>' + esc('Pin ' + it.pin.num + (it.pin.signal ? ' — ' + it.pin.signal : '') +
+        (it.pin.contactSize ? '  ·  ' + t.contact + it.pin.contactSize : '') +
+        '  ·  ' + (t[st] || t.empty)) + '</title>';
       s += '</g>';
     });
 
@@ -843,28 +1040,30 @@
       s += '<circle cx="' + n1(mirror * bx) + '" cy="' + n1(by) + '" r="' + n1(TAG_R) +
         '" class="fc-shell-tag' + (used ? ' used' : '') + '" />';
       s += '<text x="' + n1(mirror * bx) + '" y="' + n1(by + 3.4) + '" text-anchor="middle" class="fc-shell-tag-text">SH</text>';
-      s += '<title>' + esc('Gövde / ekran bağlantısı' + (used ? ' (bağlı)' : ' (boş)')) + '</title>';
+      s += '<title>' + esc(t.shell + ' (' + (used ? t.used : t.empty) + ')') + '</title>';
       s += '</g>';
     }
 
     /* Görünüş yönü — çizimin anlamı buna bağlı */
-    const noteText = view === 'rear'
-      ? 'LEHİM TARAFINDAN GÖRÜNÜŞ (REAR) — AYNA'
-      : 'KONTAKT TARAFINDAN GÖRÜNÜŞ (MATING)';
-    s += '<text x="0" y="' + n1(halfH + 18) + '" text-anchor="middle" class="fc-view-note">' + noteText + '</text>';
+    const noteText = view === 'rear' ? t.rear : t.mating;
+    s += '<text x="0" y="' + n1(halfH + 18) + '" text-anchor="middle" class="fc-view-note">' + esc(noteText) + '</text>';
 
     const sub = [];
-    sub.push(HSchema.signalPins(conn).length + ' kavite');
-    if (conn.shell.size) sub.push('gövde ' + conn.shell.size);
-    if (conn.shell.present && conn.shell.keying) sub.push('kama ' + conn.shell.keying);
-    sub.push(HSchema.labelOf(HSchema.GENDERS, conn.gender));
+    sub.push(HSchema.signalPins(conn).length + ' pin');
+    if (conn.shell.size) sub.push(t.size + conn.shell.size);
+    if (conn.shell.present && conn.shell.keying) sub.push(t.keying + conn.shell.keying);
+    sub.push(HSchema.labelIn(HSchema.GENDERS, conn.gender, lang));
     s += '<text x="0" y="' + n1(halfH + 32) + '" text-anchor="middle" class="fc-sub-note">' + esc(sub.join('  ·  ')) + '</text>';
+    const schematicNote = t.schematic;
+    s += '<text x="0" y="' + n1(halfH + 48) + '" text-anchor="middle" class="fc-sub-note">' + esc(schematicNote) + '</text>';
 
     /* Görünüş notu uzun; tuval genişliği metni kırpmayacak kadar geniş tutulur.
      * Gövde rozeti kabuğun dışına taştığı için tuval ona da yer açar. */
-    const textW = Math.max(noteText.length * 6.6, sub.join('  ·  ').length * 5.4) + 24;
+    const textW = Math.max(noteText.length * 6.6, sub.join('  ·  ').length * 5.4, schematicNote.length * 5.4) + 24;
     const tagW = hasTag ? (Math.abs(tagX) + TAG_R + 6) * 2 : 0;
-    const w = Math.max(L.w, textW, tagW);
+    const titleW = opts.title === false ? 0 : Array.from(titleShown).reduce((width, ch) =>
+      width + ('MWmw@%&…'.includes(ch) || ch.codePointAt(0) > 0x2ff ? 16 : 12), 24);
+    const w = Math.max(L.w, textW, tagW, titleW);
     const h = L.h + titleH + noteH;
     const vbX = -w / 2, vbY = -halfH - titleH;
 
@@ -892,9 +1091,12 @@
     '.fc-flange { fill: none; stroke: #14202c; stroke-width: 1.6; }',
     '.fc-flange-hole { fill: #ffffff; stroke: #14202c; stroke-width: 1.2; }',
     '.fc-latch { fill: #dfe5ea; stroke: #14202c; stroke-width: 1.4; }',
-    /* Kaviteler */
+    /* Pinler */
     '.fc-contact { fill: #ffffff; stroke: #14202c; stroke-width: 1.7; }',
+    '.fc-contact.fc-plugged { fill: #f2c66d; stroke: #875600; stroke-width: 2; }',
     '.fc-contact.fc-used { fill: #d5ead9; stroke: #1e7a3a; stroke-width: 2; }',
+    '.fc-contact.fc-installed { fill: #dce9f6; stroke: #24547a; stroke-width: 2; }',
+    '.fc-contact.fc-required { fill: #fff; stroke: #a44224; stroke-dasharray: 2 2; }',
     '.fc-bore { fill: none; stroke: #6c7a88; stroke-width: 0.9; }',
     '.fc-used + .fc-bore, .fc-contact.fc-used ~ .fc-bore { stroke: #1e7a3a; }',
     '.fc-label { fill: #14202c; font-weight: 700; letter-spacing: -0.2px; }',
@@ -915,7 +1117,9 @@
   ].join('\n');
 
   window.HFace = {
-    LAYOUTS, CR, PITCH, computeLayout, buildSvg, buildAll, CSS,
-    hexPositions, ringOrder, rowPositions, gridPositions
+    LAYOUTS, CR, PITCH, MAX_PIN_COORD, computeLayout, buildSvg, buildAll, CSS,
+    hexPositions, ringOrder, rowPositions, gridPositions,
+    canEditPinPositions, editablePinPositions, ringPinPositions, pinPositionsProblem,
+    hasPinPositions, applyPinPositions, pinPositionsStatus, overlappingPinIds, faceReferenceRadius
   };
 })();

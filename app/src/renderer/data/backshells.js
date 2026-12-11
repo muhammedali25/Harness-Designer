@@ -64,7 +64,7 @@
  *                 Uydurma tam parça numarası YAZILMAZ.
  *   role          parçanın işlevi: 'backshell' | 'cover'  (bkz. ROLES)
  *   type          ÇİZİM tipi — HSchema.BACKSHELL_TYPES kimliklerinden biri.
- *                 Backshell olmayan kayıtlarda 'none'dır: o parça konektörün
+ *                 Arka Kapak olmayan kayıtlarda 'none'dır: o parça konektörün
  *                 arkasına takılan bir gövde değildir, çizim tipi de yoktur.
  *   symbol        katalog satırında çizilecek sembol; HSymbols.BACKSHELL_SYMBOLS
  *                 (ya da BOOT_SYMBOLS) kimliği. type ile AYNI OLMAK ZORUNDA
@@ -97,15 +97,15 @@
  */
 (function () {
   const DISCLAIMER =
-    'Backshell / buşon kataloğu tasarım kolaylığı için referanstır; parça ' +
-    'numarası, kabuk boyutu uyumu ve kütle üretici veri sayfasından ' +
+    'Arka Kapak / kablo çıkış kılıfı kataloğu tasarım kolaylığı için referanstır; parça ' +
+    'numarası, gövde boyutu uyumu ve kütle üretici veri sayfasından ' +
     'doğrulanmalıdır.';
 
   /* Parçanın işlevi. Konektörün arkasına takılan her aksesuar "backshell"
    * değildir: toz kapağı kabloyu değil KONEKTÖR YÜZÜNÜ kapatır, malzeme
    * listesinde de ayrı kalemdir (bkz. core/derive.js — 'Toz Kapağı'). */
   const ROLES = [
-    { id: 'backshell', tr: 'Backshell / Buşon' },
+    { id: 'backshell', tr: 'Arka Kapak / Kablo Çıkış Kılıfı' },
     { id: 'cover', tr: 'Koruyucu Kapak' }
   ];
 
@@ -127,10 +127,11 @@
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 / SAE AS85049 — slash sayfası /38',
       verified: false,
-      source: 'Slash sayfası numarası ve işlevi PROJE GİRDİSİ olarak verildi; ' +
+      source: null,
+      sourceNote: 'Slash sayfası numarası ve işlevi PROJE GİRDİSİ olarak verildi; ' +
         'MIL-DTL-85049/38 sayfasından doğrulanmadan imalat verisi sayılmamalıdır.',
-      note: 'Tire (dash) numarası kabuk boyutunu, kablo giriş çapını ve kaplamayı ' +
-        'birlikte kodlar; hangi tire numarasının hangi kabuk boyutuna oturduğu slash ' +
+      note: 'Tire (dash) numarası gövde boyutunu, kablo giriş çapını ve kaplamayı ' +
+        'birlikte kodlar; hangi tire numarasının hangi gövde boyutuna oturduğu slash ' +
         'sayfasından okunmalıdır. Bant sonlandırma AYRICA bant ve bant sıkma aleti ' +
         'gerektirir — bunlar ayrı kalemdir, bu kayda dâhil değildir.'
     },
@@ -140,18 +141,19 @@
       family: 'M85049 (MIL-DTL-85049)',
       manufacturer: null,
       partPattern: 'M85049/95-__',
-      /* Backshell DEĞİLDİR: kabloya değil konektör yüzüne takılır, bu yüzden
+      /* Arka Kapak DEĞİLDİR: kabloya değil konektör yüzüne takılır, bu yüzden
        * çizim tipi 'none' — konektörün arka çizimini değiştirmez. */
       role: 'cover', type: 'none', symbol: 'dust-cover',
       shellSizes: null, angle: null, emiBand: false, strainRelief: false,
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 / SAE AS85049 — slash sayfası /95',
       verified: false,
-      source: 'Slash sayfası numarası ve işlevi PROJE GİRDİSİ olarak verildi; ' +
+      source: null,
+      sourceNote: 'Slash sayfası numarası ve işlevi PROJE GİRDİSİ olarak verildi; ' +
         'MIL-DTL-85049/95 sayfasından doğrulanmalıdır.',
       note: 'Zincirli (lanyard) ve zincirsiz türleri vardır; hangisinin sipariş ' +
         'edileceği tire numarasıyla belirlenir. Denetçide konektörün "Toz Kapağı" ' +
-        'aksesuar alanına işlenir, backshell alanına DEĞİL.'
+        'aksesuar alanına işlenir, arka kapak alanına DEĞİL.'
     },
 
     /* ---------------- Yapılandırma bazlı ticari kayıtlar ----------------
@@ -162,92 +164,99 @@
      * (uydurma desen yazmak, kullanıcıyı var olmayan bir numaraya inandırır). */
     {
       id: 'bs-band-straight',
-      name: 'EMI Bantlı Backshell — Düz',
+      name: 'EMI Bantlı Arka Kapak — Düz',
       family: 'EMI Bant Sonlandırma', manufacturer: MFR_LIST, partPattern: null,
       role: 'backshell', type: 'emi-band', symbol: 'emi-band',
       shellSizes: null, angle: 0, emiBand: true, strainRelief: false,
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi (açı + sonlandırma yöntemi); ' +
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi (açı + sonlandırma yöntemi); ' +
         'parça numarası ve ölçüler üretici kataloğundan alınmalıdır.',
       note: 'Ekran örgüsü adaptör boynuna bant ile sıkılır. Bant ve sıkma aleti ' +
         'ayrı kalemdir.'
     },
     {
       id: 'bs-band-45',
-      name: 'EMI Bantlı Backshell — 45°',
+      name: 'EMI Bantlı Arka Kapak — 45°',
       family: 'EMI Bant Sonlandırma', manufacturer: MFR_LIST, partPattern: null,
       role: 'backshell', type: 'angle45', symbol: 'emi-band-45',
       shellSizes: null, angle: 45, emiBand: true, strainRelief: false,
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
       note: 'Çizim tipi 45° açıdır; EMI bandı yalnızca katalog sembolünde ' +
         'görünür (konektöre uygulanınca şema yalnızca açıyı taşır).'
     },
     {
       id: 'bs-band-90',
-      name: 'EMI Bantlı Backshell — 90°',
+      name: 'EMI Bantlı Arka Kapak — 90°',
       family: 'EMI Bant Sonlandırma', manufacturer: MFR_LIST, partPattern: null,
       role: 'backshell', type: 'angle90', symbol: 'emi-band-90',
       shellSizes: null, angle: 90, emiBand: true, strainRelief: false,
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
       note: '90° çıkış, konektörün arkasında kalan boşluğu azaltır; demet ' +
         'yönlendirmesi formboard üzerinde buna göre planlanmalıdır.'
     },
     {
       id: 'bs-shrink-straight',
-      name: 'Isıyla Daralan Geçiş Adaptörü (Shrink Boot Adapter) — Düz',
+      name: 'Isıyla Daralan Geçiş Adaptörü — Düz',
       family: 'Isı Büzüşmeli Geçiş', manufacturer: MFR_LIST, partPattern: null,
       role: 'backshell', type: 'emi-shrink', symbol: 'emi-shrink',
       shellSizes: null, angle: 0, emiBand: false, strainRelief: false,
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
-      note: 'Adaptörün boynuna ısıyla daralan buşon geçirilir; BUŞONUN KENDİSİ ' +
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
+      note: 'Adaptörün boynuna ısıyla daralan kablo çıkış kılıfı geçirilir; KILIFIN KENDİSİ ' +
         'ayrı bir kalemdir ve kablo dış çapına göre seçilir.'
     },
     {
       id: 'bs-strain-straight',
-      name: 'Gerilim Azaltıcılı (Kelepçeli) Backshell — Düz',
-      family: 'Gerilim Azaltıcı (Kelepçe)', manufacturer: MFR_LIST, partPattern: null,
+      name: 'Kablo Tutucu Kelepçeli Arka Kapak — Düz',
+      family: 'Kablo Tutucu Kelepçe', manufacturer: MFR_LIST, partPattern: null,
       role: 'backshell', type: 'strain-relief', symbol: 'strain-relief',
       shellSizes: null, angle: 0, emiBand: false, strainRelief: true,
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
       note: 'Kablo kelepçesi demetin çekme yükünü kontaklardan alır. Kelepçe ' +
         'aralığı kablo dış çapına uymalıdır — aralık kayıtta YOKTUR (bilinmiyor).'
     },
     {
       id: 'bs-strain-45',
-      name: 'Gerilim Azaltıcılı (Kelepçeli) Backshell — 45°',
-      family: 'Gerilim Azaltıcı (Kelepçe)', manufacturer: MFR_LIST, partPattern: null,
+      name: 'Kablo Tutucu Kelepçeli Arka Kapak — 45°',
+      family: 'Kablo Tutucu Kelepçe', manufacturer: MFR_LIST, partPattern: null,
       role: 'backshell', type: 'angle45', symbol: 'strain-relief-45',
       shellSizes: null, angle: 45, emiBand: false, strainRelief: true,
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
       note: 'Çizim tipi 45° açıdır; kelepçe yalnızca katalog sembolünde görünür.'
     },
     {
       id: 'bs-strain-90',
-      name: 'Gerilim Azaltıcılı (Kelepçeli) Backshell — 90°',
-      family: 'Gerilim Azaltıcı (Kelepçe)', manufacturer: MFR_LIST, partPattern: null,
+      name: 'Kablo Tutucu Kelepçeli Arka Kapak — 90°',
+      family: 'Kablo Tutucu Kelepçe', manufacturer: MFR_LIST, partPattern: null,
       role: 'backshell', type: 'angle90', symbol: 'strain-relief-90',
       shellSizes: null, angle: 90, emiBand: false, strainRelief: true,
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
       note: 'Çizim tipi 90° açıdır; kelepçe yalnızca katalog sembolünde görünür.'
     },
     {
@@ -259,7 +268,8 @@
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
       note: 'Yalnızca mekanik geçiş sağlar. Ekranlı kablolarda ekran bu adaptörle ' +
         'SONLANDIRILAMAZ; ekran yolu ayrıca çözülmelidir.'
     },
@@ -272,7 +282,8 @@
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
       note: 'Yalnızca mekanik geçiş ve yön değiştirme sağlar.'
     },
     {
@@ -284,19 +295,21 @@
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
       note: 'Yalnızca mekanik geçiş ve yön değiştirme sağlar.'
     },
     {
       id: 'bs-self-locking',
-      name: 'Kendinden Kilitli Backshell — Düz',
+      name: 'Kendinden Kilitli Arka Kapak — Düz',
       family: 'Kendinden Kilitli', manufacturer: MFR_LIST, partPattern: null,
       role: 'backshell', type: 'self-locking', symbol: 'self-locking',
       shellSizes: null, angle: 0, emiBand: false, strainRelief: false,
       cableEntryMm: null, massG: null, ehsimStockNo: null,
       standard: 'MIL-DTL-85049 muadili (üretici kataloğundan doğrulanmalı)',
       verified: false,
-      source: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
+      source: null,
+      sourceNote: 'Sektörde ortak yapılandırma tarifi; ölçüler üretici kataloğundan.',
       note: 'Yaylı kilit bileziği titreşim altında gevşemeyi önler; emniyet teli ' +
         'gereksinimini kaldırıp kaldırmadığı proje şartnamesinden doğrulanmalıdır.'
     }
@@ -339,7 +352,7 @@
 
   /* Kabuk boyutuna göre uygun kayıtlar.
    *
-   * NEDEN DİZİ DEĞİL NESNE DÖNER: bu katalogda hiçbir kaydın kabuk boyutu
+   * NEDEN DİZİ DEĞİL NESNE DÖNER: bu katalogda hiçbir kaydın gövde boyutu
    * uyumu doğrulanmamıştır (hepsinde shellSizes = null). Düz bir dizi dönseydi
    * sonuç DAİMA boş dizi olurdu ve çağıran taraf bunu "hiçbir parça uymuyor"
    * diye okurdu — oysa doğru cevap "bilinmiyor"dur. İkisi karıştırılırsa
@@ -361,7 +374,7 @@
     return CATALOG.filter((e) => !Array.isArray(e.shellSizes));
   }
 
-  /* Arama — Türkçe sadeleştirmesiyle (kullanıcı "buson" yazıp "buşon"u
+  /* Arama — Türkçe sadeleştirmesiyle (kullanıcı "buson" yazıp "kablo çıkış kılıfı"u
    * bulamazsa arama bozuk sayılır; aynı sadeleştirme ui/library.js'te de var). */
   function norm(s) {
     return String(s == null ? '' : s).toLocaleLowerCase('tr')

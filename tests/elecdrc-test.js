@@ -97,8 +97,11 @@ console.log('\n=== net-power-ground-short (besleme ↔ toprak kısa devresi) ===
 t('GND ile +28V aynı kabloya bağlanınca hata verir', () => {
   ok(hit(pair('+28V', 'GND').s, 'net-power-ground-short'), 'kısa devre yakalanmadı');
 });
-t('bulgu HATA seviyesindedir ve ipucu taşır', () => {
-  const f = ids(pair('+28V', 'GND').s, 'net-power-ground-short')[0];
+t('açık besleme ve dönüş niyeti kesin hatadır ve ipucu taşır', () => {
+  const r = pair('+28V', 'GND');
+  r.a.pins[0].netClass = 'power';
+  r.b.pins[0].netClass = 'ground';
+  const f = ids(r.s, 'net-power-ground-short')[0];
   eq(f.severity, 'error');
   eq(f.category, 'electrical');
   ok(f.hint && f.hint.length > 10, 'ipucu yok');
@@ -204,14 +207,30 @@ console.log('\n=== net-voltage-conflict (farklı gerilim seviyeleri) ===');
 t('+28V ile +5V aynı nette hata verir', () => {
   ok(hit(pair('+28V', '+5V').s, 'net-voltage-conflict'));
 });
-t('bulgu HATA seviyesinde ve akım/gerilim kategorisindedir', () => {
+t('etiketten okunan gerilim uyuşmazlığı inceleme gerektirir', () => {
   const f = ids(pair('+28V', '+5V').s, 'net-voltage-conflict')[0];
-  eq(f.severity, 'error');
+  eq(f.severity, 'warning');
+  eq(f.evidence.source, 'name');
   eq(f.category, 'current');
 });
-t('kabloya elle girilen gerilimler de karşılaştırılır', () => {
+t('çalışma gerilimi alanı kaynak nominal gerilimi sayılmaz', () => {
   const r = viaSplice('A', 'B', { voltageV: 28 }, { voltageV: 5 });
-  ok(hit(r.s, 'net-voltage-conflict'), 'kablo gerilimleri karşılaştırılmadı');
+  eq(ids(r.s, 'net-voltage-conflict').length, 0);
+});
+t('eksi gerilim korunur ve açık gerilim niyeti kesin hata verir', () => {
+  const r = pair('-12V', '+12V');
+  eq(ids(r.s, 'net-voltage-conflict')[0].severity, 'warning');
+  r.a.pins[0].nominalVoltageV = -12;
+  r.b.pins[0].nominalVoltageV = 12;
+  r.a.pins[0].referencePotential = r.b.pins[0].referencePotential = 'DC-RTN';
+  const result = ids(r.s, 'net-voltage-conflict')[0];
+  eq(result.severity, 'error');
+  ok(result.message.includes('-12 V'));
+  r.b.pins[0].referencePotential = 'isolated';
+  eq(ids(r.s, 'net-voltage-conflict').length, 0);
+});
+t('12V_ENABLE bir besleme hattı olarak sınıflandırılmaz', () => {
+  eq(ids(pair('12V_ENABLE', 'DGND').s, 'net-power-ground-short').length, 0);
 });
 t('aynı gerilimin farklı yazımı (3V3 / 3.3V) çakışma sayılmaz', () => {
   eq(ids(pair('3V3', '3.3V').s, 'net-voltage-conflict').length, 0);
@@ -325,14 +344,58 @@ t('olmayan kablo kimliği çökmeye yol açmaz', () => {
   eq(ids(r.s, 'wire-voltage-over-cable').length, 0);
 });
 
+t('500 V tekil tel kataloğu, bağlı gövdeyle aynı yalıtım denetimini kullanır', () => {
+  const fixture = sandbox.HLibrary.addCustomPart('cable', {
+    id: 'qa-single-voltage', name: 'Sentetik tek damar 500 V', partNumber: 'QA-500V',
+    voltageV: 500, awg: '22', conductorCount: 1, schemaType: 'single', shielded: false
+  });
+  const catalog = HCables.findById(fixture.id);
+  const r = pair('SIG', 'SIG', { voltageV: 800, cableType: 'single' });
+  const compare = () => ids(r.s, 'wire-voltage-over-cable');
+  const unknown = () => ids(r.s, 'wire-voltage-unrated');
+  eq(compare().length, 0);
+  eq(unknown()[0].severity, 'info');
+  ok(HCables.applyCatalogReplacement(r.s, r.w, 'wire', catalog));
+  eq(unknown().length, 0);
+  ok(compare()[0].message.includes('500 V'), 'tekil telin katalog yalıtım sınırı yok');
+  r.w.voltageV = 500;
+  eq(compare().length, 0);
+  const body = HCables.createCable(r.s, catalog.id);
+  r.w.cableId = body.id;
+  r.w.conductorId = body.conductors[0].id;
+  r.w.voltageV = 600;
+  eq(compare().length, 1);
+  eq(unknown().length, 0);
+  r.w.voltageV = '';
+  eq(compare().length, 0);
+  eq(unknown().length, 0);
+});
+
+t('vidalı klemens krimp varsayımlarından muaf, kayıtlı akım sınırı denetlenir', () => {
+  const r = pair('SIG', 'SIG', { awg: '12', currentA: 40 });
+  sandbox.HLibrary.applyToConnector(r.a, sandbox.HLibrary.findById('klemens-vidali'));
+  const pin = HSchema.signalPins(r.a)[0];
+  const findingsAtA = id => ids(r.s, id).filter(finding => finding.entity.refId === r.a.id);
+  eq(HSchema.connectorTermination(r.a, pin), 'screw');
+  eq(findingsAtA('contact-size-missing').length, 0);
+  pin.contactSize = '22';
+  eq(findingsAtA('contact-awg-mismatch').length, 0);
+  eq(findingsAtA('contact-pn-missing').length, 0);
+  eq(findingsAtA('current-over-contact').length, 0);
+  pin.contactSpec = { currentA: 30 };
+  const over = findingsAtA('current-over-contact');
+  eq(over.length, 1);
+  ok(over[0].message.includes('30 A'), 'kayıtlı sonlandırma limiti kayboldu');
+});
+
 /* ================= 5) Kesit farkı ================= */
 
 console.log('\n=== net-awg-mismatch (aynı nette çok farklı kesitler) ===');
 
-t('AWG16 ile AWG24 aynı nette uyarı verir', () => {
+t('AWG16 ile AWG24 aynı nette bilgi verir', () => {
   const r = viaSplice('A', 'B', { awg: '16' }, { awg: '24' });
   ok(hit(r.s, 'net-awg-mismatch'), 'kesit farkı yakalanmadı');
-  eq(ids(r.s, 'net-awg-mismatch')[0].severity, 'warning');
+  eq(ids(r.s, 'net-awg-mismatch')[0].severity, 'info');
 });
 t('bulgu ince kabloya işaret eder', () => {
   const r = viaSplice('A', 'B', { awg: '16' }, { awg: '24' });
@@ -357,14 +420,14 @@ t('ekran / gövde bağı kabloları karşılaştırmaya girmez', () => {
   w(s, nodeEnd(sp), shellEnd(b), { awg: '24' });        // gövde bağı — sayılmaz
   eq(ids(s, 'net-awg-mismatch').length, 0, 'gövde bağı kesit karşılaştırmasına girdi');
 });
-t('ekranlı kablo karşılaştırmaya girmez', () => {
+t('ekranlı kablonun sinyal damarı kesit karşılaştırmasına girer', () => {
   const s = HSchema.createEmpty();
   const a = conn(s, 'J1', ['A']);
   const b = conn(s, 'J2', ['B']);
   const sp = HSchema.addNode(s, { type: 'splice', refDes: 'SP1' });
   w(s, pinEnd(a, 0), nodeEnd(sp), { awg: '16' });
   w(s, nodeEnd(sp), pinEnd(b, 0), { awg: '24', shielded: true });
-  eq(ids(s, 'net-awg-mismatch').length, 0);
+  eq(ids(s, 'net-awg-mismatch').length, 1);
 });
 
 /* ================= 6) Ek noktasında akım dengesi ================= */
@@ -386,9 +449,10 @@ function splice3(cur) {
 t('10 A giren, 3+3 A çıkan ek noktası uyarı verir', () => {
   ok(hit(splice3([10, 3, 3]), 'splice-current-imbalance'), 'dengesizlik yakalanmadı');
 });
-t('bulgu ek noktasına işaret eder ve UYARI seviyesindedir', () => {
+t('varsayılan tek besleme tahmini ek noktasına bilgi olarak işaret eder', () => {
   const f = ids(splice3([10, 3, 3]), 'splice-current-imbalance')[0];
-  eq(f.severity, 'warning');
+  eq(f.severity, 'info');
+  eq(f.evidence.source, 'single-feed-estimate');
   eq(f.entity.kind, 'node');
   eq(f.refDes, 'SP1');
 });
@@ -404,6 +468,86 @@ t('akımı girilmemiş tek kol bile varsa karar verilmez', () => {
 t('hiç akım girilmemişse bulgu üretilmez', () => {
   eq(ids(viaSplice('A', 'B').s, 'splice-current-imbalance').length, 0);
 });
+function twoFeedSplice() {
+  const s = HSchema.createEmpty();
+  const sp = HSchema.addNode(s, { type: 'splice', refDes: 'SP1' });
+  // Ucun A veya B olması elektriksel yönü belirlemez.
+  const pins = [1, 2, 3, 4].map((i) => pinEnd(conn(s, 'J' + i, ['A']), 0));
+  w(s, pins[0], nodeEnd(sp), { currentA: 2, currentDirection: 'a-to-b' });
+  w(s, nodeEnd(sp), pins[1], { currentA: 3, currentDirection: 'b-to-a' });
+  w(s, nodeEnd(sp), pins[2], { currentA: 1, currentDirection: 'a-to-b' });
+  w(s, pins[3], nodeEnd(sp), { currentA: 4, currentDirection: 'b-to-a' });
+  return s;
+}
+
+t('Yönlü 2+3 A giriş ve 1+4 A çıkış dengelidir', () => {
+  eq(ids(twoFeedSplice(), 'splice-current-imbalance').length, 0);
+});
+
+t('Yönlü dengesizlik gerçek giriş ve çıkış toplamlarıyla bildirilir', () => {
+  const s = twoFeedSplice();
+  s.wires[3].currentA = 3;
+  const f = ids(s, 'splice-current-imbalance')[0];
+  ok(f && /giren akım 5 A, çıkan akım 4 A/.test(f.message), f && f.message);
+  ok(!f.message.includes('tek besleme'));
+});
+
+t('Yönsüz kollar için uyarı tek besleme varsayımını yazar', () => {
+  const s = twoFeedSplice();
+  s.wires.forEach((wire) => { delete wire.currentDirection; });
+  const f = ids(s, 'splice-current-imbalance')[0];
+  ok(f && f.message.includes('tek besleme varsayımı'), f && f.message);
+});
+
+t('Kısmi yön veya boş akım ile dengesizlik iddiası üretilmez', () => {
+  const s = twoFeedSplice();
+  s.wires[0].currentA = 7;
+  delete s.wires[1].currentDirection;
+  eq(ids(s, 'splice-current-imbalance').length, 0);
+  s.wires[1].currentDirection = 'b-to-a';
+  s.wires[1].currentA = '  ';
+  eq(ids(s, 'splice-current-imbalance').length, 0);
+});
+
+t('Sıfır akımlı bir kol için yön gerekmez ve ölçülen sıfır bilinmeyen sayılmaz', () => {
+  const s = twoFeedSplice();
+  const node = s.nodes[0];
+  const c = conn(s, 'J5', ['A']);
+  const branch = w(s, nodeEnd(node), pinEnd(c, 0), { currentA: 0 });
+  eq(branch.currentA, 0);
+  s.wires[3].currentA = 3;
+  const f = ids(s, 'splice-current-imbalance')[0];
+  ok(f && /giren akım 5 A, çıkan akım 4 A/.test(f.message));
+});
+
+t('A/B uçları değiştiğinde fiziksel akım yönü ve sıralı güzergâh korunur', () => {
+  const s = twoFeedSplice();
+  const wire = s.wires[0], start = wire.endA, finish = wire.endB;
+  const route = ['BP1', 'BP2'];
+  wire.route = route;
+  wire.waypoints = [{ x: 1, y: 2 }, { x: 3, y: 4 }];
+  HSchema.swapWireEnds(wire);
+  eq(wire.endA, finish);
+  eq(wire.endB, start);
+  eq(wire.currentDirection, 'b-to-a');
+  eq(wire.route.join(','), 'BP2,BP1');
+  eq(route.join(','), 'BP1,BP2');
+  eq(wire.waypoints[0].x, 3);
+  eq(ids(s, 'splice-current-imbalance').length, 0);
+  HSchema.swapWireEnds(wire);
+  eq(wire.currentDirection, 'a-to-b');
+  eq(wire.route.join(','), 'BP1,BP2');
+});
+
+t('Akım yönü dosya turundan geçer, eski kablolarda alan eklenmez', () => {
+  const s = twoFeedSplice();
+  delete s.wires[1].currentDirection;
+  const imported = sandbox.HMigrate.migrate(JSON.parse(JSON.stringify(s)));
+  eq(imported.schemaVersion, s.schemaVersion);
+  eq(imported.wires[0].currentDirection, 'a-to-b');
+  ok(!Object.prototype.hasOwnProperty.call(imported.wires[1], 'currentDirection'));
+});
+
 t('dallanma noktası (breakout) akım dengesi aranmaz', () => {
   const s = HSchema.createEmpty();
   const a = conn(s, 'J1', ['A']);
@@ -418,7 +562,7 @@ t('dallanma noktası (breakout) akım dengesi aranmaz', () => {
 
 console.log('\n=== net-multiple-ground-points (toprak döngüsü) ===');
 
-t('aynı ağ iki topraklama noktasına bağlıysa uyarı verir', () => {
+t('iki toprak noktası bağlam bilinmiyorsa bilgi verir', () => {
   const s = HSchema.createEmpty();
   const a = conn(s, 'J1', ['GND']);
   const g1 = HSchema.addNode(s, { type: 'ground', refDes: 'GND1' });
@@ -426,8 +570,12 @@ t('aynı ağ iki topraklama noktasına bağlıysa uyarı verir', () => {
   w(s, pinEnd(a, 0), nodeEnd(g1));
   w(s, nodeEnd(g1), nodeEnd(g2));
   const f = ids(s, 'net-multiple-ground-points');
-  eq(f.length, 1, 'toprak döngüsü yakalanmadı');
-  eq(f[0].severity, 'warning');
+  eq(f.length, 1, 'çoklu toprak noktası yakalanmadı');
+  eq(f[0].severity, 'info');
+  s.electricalSettings = { groundingPolicy: 'single' };
+  eq(ids(s, 'net-multiple-ground-points')[0].severity, 'warning');
+  s.electricalSettings.groundingPolicy = 'multiple';
+  eq(ids(s, 'net-multiple-ground-points').length, 0);
 });
 t('tek topraklama noktası uyarı üretmez', () => {
   const s = HSchema.createEmpty();
@@ -518,7 +666,7 @@ t('tüm yeni bulgular gerçek varlıklara işaret eder', () => {
   w(s, nodeEnd(sp), pinEnd(b, 0), { awg: '24', currentA: 1, voltageV: 5 });
   w(s, nodeEnd(sp), nodeEnd(g), { awg: '16' });
   const found = HDrc.check(s).findings.filter((f) => NEW_RULES.indexOf(f.ruleId) >= 0);
-  ok(found.length >= 4, 'beklenen kurallar tetiklenmedi: ' + found.map((f) => f.ruleId).join(','));
+  eq(found.map(f => f.ruleId).sort().join(','), 'net-awg-mismatch,net-power-ground-short');
   found.forEach((f) => {
     ok(f.entity && f.entity.kind && f.entity.refId, f.ruleId + ': varlık referansı eksik');
     ok(f.hint, f.ruleId + ': ipucu yok');
@@ -547,6 +695,175 @@ t('200 konektör / 2000 kablo tek geçişte biter', () => {
   HDrc.check(s);
   const dt = Date.now() - t0;
   ok(dt < 5000, 'DRC çok yavaş: ' + dt + ' ms');
+});
+
+t('DRC iki farklı fiziksel güzergâhı eşitlemez, ters yöndeki aynı segmenti karşılaştırır', () => {
+  const state = HSchema.createEmpty();
+  const a = conn(state, 'J10', ['A1','A2','A3']);
+  const b = conn(state, 'J11', ['B1','B2','B3']);
+  const n = HSchema.addNode(state, {type:'breakout'});
+  const fromRef = {kind:'connector',refId:a.id};
+  const toRef = {kind:'connector',refId:b.id};
+  const via = nodeEnd(n);
+  HSchema.addSegment(state, {fromRef,toRef,lengthMm:100});
+  HSchema.addSegment(state, {fromRef,toRef:via,lengthMm:100});
+  HSchema.addSegment(state, {fromRef:via,toRef,lengthMm:150});
+  w(state,pinEnd(a,0),pinEnd(b,0),{lengthMm:100});
+  w(state,pinEnd(a,1),pinEnd(b,1),{lengthMm:250,route:[n.id]});
+  eq(ids(state,'length-inconsistent').length,0);
+  w(state,pinEnd(b,2),pinEnd(a,2),{lengthMm:110});
+  eq(ids(state,'length-inconsistent').length,1);
+  ok(/100 \/ 110/.test(ids(state,'length-inconsistent')[0].message));
+});
+
+t('normal DRC kayıtlı demeti kullanır, ortam eksikse değerlendirilmemiş gösterir', () => {
+  const state = HSchema.createEmpty();
+  const a = conn(state,'QA-A',['A','B']), b = conn(state,'QA-B',['A','B']);
+  const wires = [0,1].map(i => w(state,pinEnd(a,i),pinEnd(b,i),{awg:'22',currentA:7}));
+  let result=HDrc.check(state,{only:['current-over-awg']});
+  eq(result.findings.length,0);
+  eq(result.ampacityCoverage.unevaluated.length,2);
+  eq(result.ampacityCoverage.unevaluated[0].reason,'installation');
+  wires[0].currentA = 10;
+  result = HDrc.check(state, { only: ['current-over-awg'] });
+  eq(result.findings.length, 1, 'serbest hava üst sınırı aşımı bildirilir');
+  eq(result.ampacityCoverage.unevaluated.length, 2, 'montajı belirsiz kayıt eksik kalır');
+  wires[0].currentA = 7;
+  state.electricalSettings = { ampacityInstallation: 'bundled' };
+  result = HDrc.check(state, { only: ['current-over-awg'] });
+  eq(result.ampacityCoverage.bundled, 2, 'zorlanan demet sınırı bağımsız iletkenlere uygulanır');
+  delete state.electricalSettings;
+  HSchema.addWireGroup(state,{type:'bundle',wireIds:wires.map(w=>w.id)});
+  result=HDrc.check(state,{only:['current-over-awg']});
+  eq(result.findings.length,2);
+  eq(result.ampacityCoverage.bundled,2);
+  state.electricalSettings={ampacityInstallation:'freeAir'};
+  result = HDrc.check(state, { only: ['current-over-awg'] });
+  eq(result.findings.length, 0);
+  eq(result.ampacityCoverage.freeAir, 2, 'zorlanan serbest hava sınırı demetteki iletkenlere uygulanır');
+});
+
+
+t('paralel pin çiftinin birincil hatası bir kez raporlanır', () => {
+  const r = pair('A','A');
+  w(r.s, pinEnd(r.a, 0), pinEnd(r.b, 0));
+  const wanted = ['pin-multi-wire','cavity-overflow','wire-duplicate'];
+  const f = HDrc.check(r.s).findings.filter(f => wanted.includes(f.ruleId));
+  eq(f.length, 1);
+  eq(f[0].ruleId, 'pin-multi-wire');
+  eq(f[0].evidence.value, 2);
+  eq(f[0].affected.length, 2);
+  ok(f[0].affected.every(item => item.kind === 'wire' &&
+    r.s.wires.some(wire => wire.id === item.refId)), 'Birincil bulgudaki iki tel de çizimde çözülmeli');
+  r.a.pins[0].contactSpec = r.b.pins[0].contactSpec = { maxConductors: 2, source:'TEST-DATASHEET' };
+  r.s.wires.forEach(wire => { wire.parallelId = 'power-pair'; });
+  eq(HDrc.check(r.s).findings.filter(f => wanted.includes(f.ruleId)).length, 0);
+});
+
+t('doğrulanmış akım sınırı ile tablo ön incelemesi ayrılır', () => {
+  const r = pair('A','A',{ awg: '22', currentA: 12 });
+  r.s.electricalSettings = { ampacityInstallation: 'freeAir' };
+  const rule = 'current-over-awg';
+  let result = HDrc.check(r.s, { only: [rule] });
+  eq(result.findings[0].severity, 'warning');
+  eq(result.checks[0].unevaluated, 1);
+  Object.assign(r.w,{ ampacityA: 10, ampacitySource: 'TEST-DATASHEET', ampacityInstallation: 'freeAir' });
+  result = HDrc.check(r.s, { only: [rule] });
+  eq(result.findings[0].severity, 'error');
+  eq(result.findings[0].evidence.limit, 10);
+  eq(result.checks[0].unevaluated, 0);
+});
+
+t('iki kol farklı çalışma durumunda tek bir akım dengesi oluşturmaz', () => {
+  const s = splice3([10, 3, 3]);
+  s.wires.forEach(wire => { wire.currentDirection = 'a-to-b'; wire.currentScenario = 'on'; });
+  eq(ids(s,'splice-current-imbalance')[0].severity, 'warning');
+  s.wires[1].currentScenario = 'off';
+  const report = HDrc.check(s, { only: ['splice-current-imbalance'] });
+  eq(report.findings.length, 0);
+  eq(report.checks[0].status, 'unevaluated');
+});
+
+t('ortak ekran ayrı kimlikle denetlenir ve yüzer politika uygulanır', () => {
+  const r = pair('A','A');
+  const c = conn(r.s, 'J3',['B']), d = conn(r.s, 'J4',['B']);
+  const wire = w(r.s,pinEnd(c,0),pinEnd(d,0));
+  const group = HSchema.addWireGroup(r.s, {type:'shielded-group', wireIds:[r.w.id, wire.id]});
+  const first = ids(r.s,'shield-not-terminated');
+  eq(first.length,1);
+  eq(first[0].entity.kind,'wireGroup');
+  eq(first[0].key,'group:'+group.id);
+  group.shieldPolicy='floating';
+  eq(ids(r.s,'shield-not-terminated').length,0);
+  const grounding = HSchema.addNode(r.s,{type:'ground'});
+  group.shieldTerminations=[nodeEnd(grounding)];
+  eq(ids(r.s,'shield-not-terminated').length,1);
+});
+
+t('aynı konektörde tek EMI bandı iki ekranı birden doğrulamaz', () => {
+  const r = pair('A','A',{shielded:true});
+  const c = conn(r.s,'J3',['B']);
+  const p = HSchema.makePin({num:'2'});
+  r.a.pins.push(p);
+  w(r.s,{kind:'connector',refId:r.a.id,pinId:p.id},pinEnd(c,0),{shielded:true});
+  r.a.accessories.backshell.emiBand = true;
+  eq(ids(r.s,'shield-not-terminated').length,2);
+});
+
+t('çok damarlı kablonun gerçek ekran damarı ayrı izlenir', () => {
+  const r = pair('A','A');
+  const cable = HSchema.addCable(r.s,{type:'stp'});
+  const signal = cable.conductors.find(d => !d.isShield);
+  const shield = cable.conductors.find(d => d.isShield);
+  r.w.cableId = cable.id; r.w.conductorId = signal.id;
+  const g = HSchema.addNode(r.s,{type:'ground'});
+  const h = HSchema.addNode(r.s,{type:'shieldTie'});
+  const ordinaryGroundedSignal = w(r.s,nodeEnd(g),nodeEnd(h),{cableId:cable.id,conductorId:signal.id});
+  eq(ids(r.s,'shield-not-terminated')[0].key,'cable:'+cable.id);
+  ordinaryGroundedSignal.conductorId = shield.id;
+  eq(ids(r.s,'shield-not-terminated').length,0);
+});
+
+t('sıkma kontağı takılı olsa da bağlantısı gerekli pin açık sayılır', () => {
+  const r = pair('A','A');
+  const spare = HSchema.makePin({num:'2'});
+  spare.required = true; spare.contactInstalled = true;
+  r.a.pins.push(spare); r.a.sealingRequired = true;
+  const findings = HDrc.check(r.s).findings.filter(f => ['pin-unused','sealing-plug-missing'].includes(f.ruleId));
+  eq(findings.length,1);
+  eq(findings[0].ruleId,'pin-unused');
+  spare.contactInstalled = false;
+  r.a.accessories.sealingPlug.autoFill = true;
+  eq(HSchema.sealingPlugStatus(r.s,r.a).free.length,0);
+  spare.noConnect = true;
+  eq(ids(r.s,'pin-unused')[0].severity,'error');
+  spare.required = false;
+  eq(ids(r.s,'pin-unused').length,0);
+  w(r.s,{kind:'connector',refId:r.a.id,pinId:spare.id},pinEnd(r.b,0));
+  eq(ids(r.s,'pin-unused')[0].severity,'error');
+});
+
+t('kural sağlayıcısı profil, kapsam, bulgu ve hata durumunu taşır', () => {
+  const r = pair('A','A');
+  const saved = sandbox.HDrcEngineering;
+  try {
+    sandbox.HDrcEngineering = {
+      rules: [{id:'local-plan',tr:'Deneme',en:'Trial',category:'testability',severity:'warning',
+        profiles:['test'], requiredFor:['test']}],
+      check(id, state, opts) { return {findings:[], evaluated:0, unevaluated:1, reason:opts.lang}; }
+    };
+    let result = HDrc.check(r.s, {only:['local-plan'], profile:'design'});
+    eq(result.checks[0].status,'notApplicable');
+    result = HDrc.check(r.s, {only:['local-plan'], profile:'test', lang:'en'});
+    eq(result.checks[0].status,'unevaluated');
+    eq(result.checks[0].required,true);
+    eq(result.checks[0].reason,'en');
+    eq(HDrc.ruleLabel('local-plan','en'),'Trial');
+    sandbox.HDrcEngineering.check = () => { throw Error('test fixture failure'); };
+    result = HDrc.check(r.s, {only:['local-plan'], profile:'test'});
+    eq(result.checks[0].status,'failed');
+    eq(result.coverage.failed,1);
+  } finally { sandbox.HDrcEngineering = saved; }
 });
 
 console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + ' geçti, ' + fail + ' başarısız');

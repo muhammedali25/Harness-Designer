@@ -133,7 +133,7 @@ t('sinyal adı ve kontak boyutu pin düzeyinde yakalanıyor', () => {
   const d = HDiffProject.diff(base, b);
   const c = connOf(d, 'J1');
   ok(c && c.pins, 'J1 değişikliği yok');
-  eq(c.pins.changed.length, 2, 'değişen kavite:');
+  eq(c.pins.changed.length, 2, 'değişen pin:');
   const etiket = c.pins.changed.reduce((a, p) => a.concat(p.fields.map((f) => f.label)), []);
   ok(etiket.indexOf('Sinyal adı') >= 0, 'sinyal adı yok');
   ok(etiket.indexOf('Kontak boyutu') >= 0, 'kontak boyutu yok');
@@ -148,13 +148,13 @@ t('parça numarası değişikliği konektör ve düğümde yakalanıyor', () => 
   ok(d.byKind.node.changed.some((x) => x.fields.some((f) => f.label === 'Parça no')), 'düğüm parça no yok');
 });
 
-t('kavite eklenmesi / silinmesi yakalanıyor', () => {
+t('pin eklenmesi / silinmesi yakalanıyor', () => {
   const b = clone(base);
   b.connectors[0].pins.push({ id: 'yenipin1', num: '99', signal: 'EK', contactType: 'pin' });
   b.connectors[1].pins.splice(0, 1);
   const d = HDiffProject.diff(base, b);
-  eq(connOf(d, 'J1').pins.added.length, 1, 'eklenen kavite:');
-  eq(connOf(d, 'J2').pins.removed.length, 1, 'silinen kavite:');
+  eq(connOf(d, 'J1').pins.added.length, 1, 'eklenen pin:');
+  eq(connOf(d, 'J2').pins.removed.length, 1, 'silinen pin:');
 });
 
 t('değişmeyen alan rapora girmiyor (gereksiz satır yok)', () => {
@@ -204,6 +204,63 @@ t('türetilen listeler (bom, testPlan) karşılaştırmaya girmiyor', () => {
   b.testPlan = [];
   b.segments = [];
   eq(HDiffProject.diff(base, b).identical, true, 'türetilen liste farkı rapora girmiş');
+});
+
+t('toplam 400 mm aynı kalsa da segment, makaron ve fiziksel güzergâh farkları görünür', () => {
+  const a = HSchema.createEmpty();
+  const start = HSchema.addConnector(a, { pinCount: 1 });
+  const via = HSchema.addNode(a, { type: 'breakout' });
+  const end = HSchema.addTerminal(a, { type: 'ring' });
+  const fromRef = { kind: 'connector', refId: start.id };
+  const midRef = { kind: 'node', refId: via.id };
+  const toRef = { kind: 'terminal', refId: end.id };
+  HSchema.addSegment(a, { fromRef, toRef: midRef, lengthMm: 100, sleeveType: 'heat-shrink' });
+  HSchema.addSegment(a, { fromRef: midRef, toRef, lengthMm: 300 });
+  const w = HSchema.addWire(a, { endA: { ...fromRef, pinId: start.pins[0].id }, endB: toRef,
+    route: [via.id], lengthMode: 'segment', lengthMm: 400 });
+  const b = clone(a);
+  b.segments[0].lengthMm = 160;
+  b.segments[1].lengthMm = 240;
+  const d = HDiffProject.diff(a, b);
+  eq(HDiffProject.diff(a, clone(a)).identical, true);
+  eq(d.identical, false);
+  eq(d.byKind.segment.changed.length, 2);
+  eq(d.byKind.segment.changed[0].fields[0].from, '100');
+  eq(d.byKind.segment.changed[0].fields[0].to, '160');
+  eq(d.byKind.wire.changed.length, 0);
+  const other = HSchema.addNode(b, { type: 'breakout' });
+  b.wires.find(candidate => candidate.id === w.id).route = [other.id];
+  ok(HDiffProject.diff(a, b).byKind.wire.changed[0].fields.some(f => f.field === 'route'));
+});
+
+t('aksesuar, kontak/terminal soyma, sabit kablo boyu ve elle BOM değişiklikleri görünür', () => {
+  const a = clone(base);
+  a.bom.push({ id: 'qa-bom', auto: false, partNumber: 'QA-WASHER', qty: 4 });
+  const cable = HSchema.addCable(a, { lengthMm: 600 });
+  cable.lengthMm = 600;
+  const b = clone(a);
+  b.connectors[0].accessories.dustCover.present = true;
+  b.connectors[0].accessories.dustCover.partNumber = 'QA-DUST';
+  b.connectors[0].pins[0].contactStripLengthMm = 8;
+  b.terminals[0].stripLengthMm = 6;
+  b.cables.find(x => x.id === cable.id).lengthMm = 850;
+  b.bom.find(x => x.id === 'qa-bom').qty = 9;
+  const d = HDiffProject.diff(a, b);
+  ok(d.byKind.connector.changed.some(x => x.fields.some(f => f.field === 'accessories.dustCover.partNumber')));
+  ok(d.byKind.connector.changed[0].pins.changed[0].fields.some(f => f.field === 'contactStripLengthMm'));
+  ok(d.byKind.terminal.changed[0].fields.some(f => f.field === 'stripLengthMm'));
+  ok(d.byKind.cable.changed[0].fields.some(f => f.field === 'lengthMm' && f.to === '850'));
+  ok(d.byKind.bom.changed[0].fields.some(f => f.field === 'qty' && f.to === '9'));
+});
+
+t('değişen kapsam dışı özel alan için aynı sonucu verilmez, alan yolu bildirilir', () => {
+  const b = clone(base);
+  b.extensionData = { custom: '(new)' };
+  b.connectors[0].shell.customTorque = 1.2;
+  const d = HDiffProject.diff(base, b);
+  eq(d.identical, false);
+  ok(d.uncomparedFields.includes('extensionData'));
+  ok(d.uncomparedFields.includes('connectors.shell.customTorque'));
 });
 
 console.log('\n=== Kimlik eşleştirmesi ===');
@@ -297,13 +354,13 @@ t('AWG değişikliği kontağı yeniden kıvırtıyor, gerekçesi yazılı', () 
   ok(r, 'AWG gerekçeli kontak yok: ' + JSON.stringify(d.production.recrimp));
 });
 
-t('kontak parça no değişikliği kaviteyle birlikte raporlanıyor', () => {
+t('kontak parça no değişikliği pinyle birlikte raporlanıyor', () => {
   const b = clone(base);
   b.connectors[1].pins[0].contactPN = 'M39029/58-360';
   const d = HDiffProject.diff(base, b);
   const r = d.production.recrimp.find((x) => x.refDes === 'J2');
   ok(r, 'J2 kontağı listelenmemiş');
-  ok(r.cavity, 'kavite yok');
+  ok(r.cavity, 'pin yok');
   ok(r.reason.indexOf('Kontak parça no') >= 0, 'gerekçe: ' + r.reason);
 });
 

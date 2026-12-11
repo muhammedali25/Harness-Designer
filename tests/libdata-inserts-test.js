@@ -1,14 +1,14 @@
-/* Insert (kavite düzeni) tablosu — data/inserts.js veri bütünlüğü testleri
+/* Insert (pin düzeni) tablosu — data/inserts.js veri bütünlüğü testleri
  *
  * NEDEN BU PAKET VAR
  *   Bu tablo üretim belgesine basılan konektör yüz diyagramını ve
  *   `cavity-contact-size-mismatch` denetimini besler. Buradaki bir hata
- *   ekranda görünmez: yanlış kaviteye kıvrılmış bir kontak tezgâhta fark
+ *   ekranda görünmez: yanlış pine kıvrılmış bir kontak tezgâhta fark
  *   edilmez, kablo demeti sökülene kadar da edilmez.
  *
  *   Bu yüzden paket, mantığı değil VERİYİ bekçiler ve iki soruyu sorar:
  *
- *     1. Kayıt kendi içinde tutarlı mı? Boyut dağılımının toplamı kavite
+ *     1. Kayıt kendi içinde tutarlı mı? Boyut dağılımının toplamı pin
  *        sayısını tutmuyorsa kayıt zaten yanlıştır — hangi rakamın doğru
  *        olduğunu bilemeyiz, ama ikisinin birden doğru OLAMAYACAĞINI biliriz.
  *
@@ -66,7 +66,7 @@ const sumOf = (obj) => Object.keys(obj).reduce((a, k) => a + obj[k], 0);
  * ==================================================================== */
 console.log('\n=== Kayıt bütünlüğü (tüm aileler) ===');
 
-t('kavite sayısı pozitif tam sayıdır', () => {
+t('pin sayısı pozitif tam sayıdır', () => {
   eachRecord((fam, code, rec) => {
     const n = rec.contacts;
     ok(typeof n === 'number', fam + '/' + code + ': contacts sayı değil');
@@ -75,10 +75,10 @@ t('kavite sayısı pozitif tam sayıdır', () => {
   });
 });
 
-t('boyut dağılımının TOPLAMI kavite sayısına eşittir', () => {
+t('boyut dağılımının TOPLAMI pin sayısına eşittir', () => {
   /* Paketteki en değerli sınama. sizes toplamı contacts'ı tutmuyorsa kayıt
-   * kendi kendisiyle çelişiyordur: ya sayılmamış kaviteler vardır ya da
-   * olmayan kaviteler sayılmıştır. İkisi de yanlış kapasite denetimi demektir.
+   * kendi kendisiyle çelişiyordur: ya sayılmamış pinler vardır ya da
+   * olmayan pinler sayılmıştır. İkisi de yanlış kapasite denetimi demektir.
    * Ayrıca uniformSizeOf() tam bu eşitliğe bakarak "tek boyutlu" kararı verir;
    * eşitlik bozulursa tek boyutlu düzenler sessizce "bilinmiyor"a düşer. */
   eachRecord((fam, code, rec) => {
@@ -89,27 +89,27 @@ t('boyut dağılımının TOPLAMI kavite sayısına eşittir', () => {
       const v = rec.sizes[k];
       ok(Number.isInteger(v) && v > 0, fam + '/' + code + ': #' + k + ' adedi geçersiz (' + v + ')');
     });
-    eq(sumOf(rec.sizes), rec.contacts, fam + '/' + code + ' boyut toplamı ≠ kavite sayısı;');
+    eq(sumOf(rec.sizes), rec.contacts, fam + '/' + code + ' boyut toplamı ≠ pin sayısı;');
   });
 });
 
-t('kavite haritasının ANAHTAR SAYISI kavite sayısına eşittir', () => {
-  /* Eksik haritalı bir düzende "haritada olmayan kavite" bilinmiyor sayılır;
+t('pin haritasının ANAHTAR SAYISI pin sayısına eşittir', () => {
+  /* Eksik haritalı bir düzende "haritada olmayan pin" bilinmiyor sayılır;
    * bu güvenlidir ama harita eksik olduğunu SÖYLEMEZ. Harita yazıldıysa
    * eksiksiz olmalı, yoksa hiç olmamalı. */
   eachRecord((fam, code, rec) => {
     if (!rec.cavities) return;
     const keys = Object.keys(rec.cavities);
-    eq(keys.length, rec.contacts, fam + '/' + code + ' kavite haritası eksik/fazla;');
+    eq(keys.length, rec.contacts, fam + '/' + code + ' pin haritası eksik/fazla;');
     const uniq = new Set(keys.map((k) => String(k).trim().toUpperCase()));
-    eq(uniq.size, keys.length, fam + '/' + code + ': aynı kavite etiketi iki kez');
+    eq(uniq.size, keys.length, fam + '/' + code + ': aynı pin etiketi iki kez');
   });
 });
 
-t('kavite haritasındaki boyutlar sizes dağılımıyla birebir tutuyor', () => {
+t('pin haritasındaki boyutlar sizes dağılımıyla birebir tutuyor', () => {
   /* İki alan aynı gerçeği iki kez anlatıyor; ayrışırlarsa hangisinin doğru
-   * olduğu bilinemez. Denetim `sizes` ile kapasite, `cavities` ile kavite
-   * kararı verir — ayrışma "kapasite dolu değil ama kavite yok" gibi
+   * olduğu bilinemez. Denetim `sizes` ile kapasite, `cavities` ile pin
+   * kararı verir — ayrışma "kapasite dolu değil ama pin yok" gibi
    * açıklanamaz bulgular üretir. */
   eachRecord((fam, code, rec) => {
     if (!rec.cavities || !rec.sizes) return;
@@ -126,7 +126,7 @@ t('kavite haritasındaki boyutlar sizes dağılımıyla birebir tutuyor', () => 
   });
 });
 
-t('sıra dağılımının TOPLAMI kavite sayısına eşittir', () => {
+t('sıra dağılımının TOPLAMI pin sayısına eşittir', () => {
   eachRecord((fam, code, rec) => {
     if (!rec.rows) return;
     ok(Array.isArray(rec.rows), fam + '/' + code + ': rows dizi değil');
@@ -134,7 +134,7 @@ t('sıra dağılımının TOPLAMI kavite sayısına eşittir', () => {
     rec.rows.forEach((n) => ok(Number.isInteger(n) && n > 0,
       fam + '/' + code + ': sıra adedi geçersiz (' + n + ')'));
     eq(rec.rows.reduce((a, b) => a + b, 0), rec.contacts,
-      fam + '/' + code + ' sıra toplamı ≠ kavite sayısı;');
+      fam + '/' + code + ' sıra toplamı ≠ pin sayısı;');
   });
 });
 
@@ -190,7 +190,7 @@ t('kayıt yalnızca tanınan alanları taşır', () => {
  * ==================================================================== */
 console.log('\n=== Karar kuralları: ne zaman biliniyor, ne zaman bilinmiyor ===');
 
-t('KOŞUL 1: tek boyutlu düzende kavite boyutu ÇIKARILABİLİR', () => {
+t('KOŞUL 1: tek boyutlu düzende pin boyutu ÇIKARILABİLİR', () => {
   /* Bu bir çıkarımdır, uydurma değil: düzende başka boyut yoktur. */
   [['38999', '15-35', '22D'], ['microd', '25', '23'], ['dsub', 'DE-9', '20'],
     ['dsub', 'DD-78HD', '22']].forEach(([f, c, want]) => {
@@ -198,16 +198,16 @@ t('KOŞUL 1: tek boyutlu düzende kavite boyutu ÇIKARILABİLİR', () => {
     ok(r.known, f + '/' + c + ' karar verilemedi: ' + r.reason);
     eq(r.size, want, f + '/' + c + ' boyutu;');
     eq(r.source, 'tek boyutlu düzen', f + '/' + c + ' gerekçesi;');
-    /* Etiketten bağımsız olmalı — düzende her kavite aynı boyuttadır. */
+    /* Etiketten bağımsız olmalı — düzende her pin aynı boyuttadır. */
     eq(HInserts.cavitySize(f, c, '99').size, want, f + '/' + c + ' etikete bağımlı çıktı');
   });
 });
 
-t('KOŞUL 2: kavite haritası varsa boyut haritadan okunur', () => {
+t('KOŞUL 2: pin haritası varsa boyut haritadan okunur', () => {
   const r = HInserts.cavitySize('dsub', 'DB-13W3', '4');
   ok(r.known, r.reason);
   eq(r.size, '20');
-  eq(r.source, 'kavite haritası');
+  eq(r.source, 'pin haritası');
 });
 
 t('karışık boyutlu ama HARİTASIZ düzende boyut BİLİNMİYOR sayılır', () => {
@@ -229,13 +229,13 @@ t('karışık boyutlu ama HARİTASIZ düzende boyut BİLİNMİYOR sayılır', ()
   eq(HInserts.sizeCapacityIn(rec, '22D'), 12);
 });
 
-t('tek boyutlu SAYILMA koşulu sıkıdır: adet kavite sayısını tutmalı', () => {
-  /* Tek anahtar yetmez. { '20': 9 } ama 13 kavite -> tabloda sayılmamış 4
-   * kavite var demektir; onların boyutu bilinmiyordur. */
+t('tek boyutlu SAYILMA koşulu sıkıdır: adet pin sayısını tutmalı', () => {
+  /* Tek anahtar yetmez. { '20': 9 } ama 13 pin -> tabloda sayılmamış 4
+   * pin var demektir; onların boyutu bilinmiyordur. */
   eq(HInserts.uniformSizeOf({ contacts: 13, sizes: { '20': 13 } }), '20');
   eq(HInserts.uniformSizeOf({ contacts: 13, sizes: { '20': 9 } }), null);
   eq(HInserts.uniformSizeOf({ contacts: 13, sizes: null }), null);
-  /* 'özel' kavite bir MIL kontak boyutu değildir; tek boyutlu olsa bile karar yok. */
+  /* 'özel' pin bir MIL kontak boyutu değildir; tek boyutlu olsa bile karar yok. */
   eq(HInserts.uniformSizeOf({ contacts: 3, sizes: { 'özel': 3 } }), null);
 });
 
@@ -271,14 +271,14 @@ t('boyut dağılımı tanımsız (sizes:null) kayıtta karar verilmez', () => {
   ok(seen > 0, 'sizes:null kayıt kalmamış — Nano-D ailesi kaybolmuş olabilir');
 });
 
-t('özel (koaksiyel / güç) kavitede boyut kararı verilmez', () => {
+t('özel (koaksiyel / güç) pinde boyut kararı verilmez', () => {
   const r = HInserts.cavitySize('dsub', 'DB-13W3', 'A2');
   eq(r.known, false);
   eq(r.size, null);
-  ok(/özel kavite/.test(r.reason), r.reason);
+  ok(/özel pin/.test(r.reason), r.reason);
 });
 
-t('haritası olan düzende haritada OLMAYAN kavite bilinmiyor kalır', () => {
+t('haritası olan düzende haritada OLMAYAN pin bilinmiyor kalır', () => {
   const r = HInserts.cavitySize('dsub', 'DB-13W3', '12');
   eq(r.known, false);
   eq(r.size, null);
@@ -295,19 +295,19 @@ t('lookup / label / sizeGroups her kayıtta çalışır', () => {
     ok(r, fam + '/' + code + ': lookup null döndü');
     eq(r.code, code, fam + '/' + code + ': kod değişti;');
     eq(r.family, fam, fam + '/' + code + ': aile değişti;');
-    eq(r.contacts, rec.contacts, fam + '/' + code + ': kavite sayısı değişti;');
+    eq(r.contacts, rec.contacts, fam + '/' + code + ': pin sayısı değişti;');
     ok(Array.isArray(r.sizeGroups), fam + '/' + code + ': sizeGroups dizi değil');
     const lbl = HInserts.label(fam, code);
     ok(typeof lbl === 'string' && lbl.indexOf(code) >= 0,
       fam + '/' + code + ': etiket kodu içermiyor ("' + lbl + '")');
-    ok(lbl.indexOf(rec.contacts + ' kavite') >= 0, fam + '/' + code + ': etikette kavite sayısı yok');
+    ok(lbl.indexOf(rec.contacts + ' pin') >= 0, fam + '/' + code + ': etikette pin sayısı yok');
     /* Doğrulanmamış kayıt etikette AÇIKÇA işaretlenmeli — kullanıcı listeden
      * seçerken bunu görmeden geçmemeli. */
     eq(lbl.indexOf('doğrulanmalı') >= 0, !rec.verified, fam + '/' + code + ': uyarı işareti;');
   });
 });
 
-t('kavite boyutu sorguları her kayıtta çökmeden sonuç döndürür', () => {
+t('pin boyutu sorguları her kayıtta çökmeden sonuç döndürür', () => {
   eachRecord((fam, code) => {
     ['1', 'A', 'A1', '', null, undefined, '999'].forEach((lbl) => {
       const r = HInserts.cavitySize(fam, code, lbl);
@@ -325,10 +325,10 @@ t('kavite boyutu sorguları her kayıtta çökmeden sonuç döndürür', () => {
   });
 });
 
-t('byContactCount her kaydı kendi kavite sayısında buluyor', () => {
+t('byContactCount her kaydı kendi pin sayısında buluyor', () => {
   eachRecord((fam, code, rec) => {
     const hits = HInserts.byContactCount(fam, rec.contacts);
-    ok(hits.indexOf(code) >= 0, fam + '/' + code + ': kendi kavite sayısıyla bulunamadı');
+    ok(hits.indexOf(code) >= 0, fam + '/' + code + ': kendi pin sayısıyla bulunamadı');
   });
 });
 
@@ -444,7 +444,7 @@ t('bozuk / eksik girdi çökertmiyor', () => {
 console.log('\n=== Regresyon: mevcut kayıtlar korundu ===');
 
 /* Tablo genişletilmeden ÖNCEKİ hâlin anlık görüntüsü.
- * kod -> [kavite sayısı, boyut toplamı (sizes null ise -1), verified]
+ * kod -> [pin sayısı, boyut toplamı (sizes null ise -1), verified]
  * Buradaki bir sayının değişmesi, üretim belgesine basılan bir düzenin
  * sessizce başka bir şeye dönüşmesi demektir; değişiklik bilinçliyse bu
  * anlık görüntü de aynı işlemde güncellenmelidir. */
@@ -478,7 +478,7 @@ t('anlık görüntüdeki her kayıt hâlâ var ve aynı sayıları veriyor', () 
       const [contacts, sizeSum, verified] = BASELINE[fam][code];
       const rec = HInserts.ARRANGEMENTS[fam][code];
       ok(rec, fam + '/' + code + ': KAYIT KAYBOLMUŞ');
-      eq(rec.contacts, contacts, fam + '/' + code + ' kavite sayısı;');
+      eq(rec.contacts, contacts, fam + '/' + code + ' pin sayısı;');
       eq(rec.verified, verified, fam + '/' + code + ' doğrulama bayrağı;');
       eq(rec.sizes ? sumOf(rec.sizes) : -1, sizeSum, fam + '/' + code + ' boyut toplamı;');
     });
@@ -494,7 +494,7 @@ t('anlık görüntüdeki aile kayıt sayıları AZALMAMIŞ', () => {
 });
 
 t('yeni kayıtlar ESKİ eşleşmeleri belirsizleştirmedi', () => {
-  /* forConnector, bir kavite sayısına birden çok DOĞRULANMIŞ aday düşerse
+  /* forConnector, bir pin sayısına birden çok DOĞRULANMIŞ aday düşerse
    * null döner. Yeni bir doğrulanmış kayıt eski bir sayıyla çakışırsa,
    * daha önce çözülen konektörler sessizce "düzen bulunamadı"ya düşer —
    * bulgu üretmeyi kesen, gürültüsüz ve bu yüzden fark edilmeyen bir kayıp. */
@@ -509,14 +509,14 @@ t('yeni kayıtlar ESKİ eşleşmeleri belirsizleştirmedi', () => {
       const nowVerified = HInserts.byContactCount(fam, Number(n))
         .filter((c) => HInserts.ARRANGEMENTS[fam][c].verified);
       eq(nowVerified.length, counts[n],
-        fam + ': ' + n + ' kaviteli doğrulanmış aday sayısı değişti (' +
+        fam + ': ' + n + ' pinli doğrulanmış aday sayısı değişti (' +
         nowVerified.join(', ') + ');');
     });
   });
 });
 
 t('kabuk boyutu elemesi hâlâ yürürlükte (yanlış düzene düşmüyor)', () => {
-  /* Kabuk 13, 6 kavite: 6 kaviteli tek kayıt 9-35 (kabuk 9). Eşleşmemeli. */
+  /* Kabuk 13, 6 pin: 6 pinli tek kayıt 9-35 (kabuk 9). Eşleşmemeli. */
   const conn = {
     pins: [1, 2, 3, 4, 5, 6].map((i) => ({ id: 'p' + i, num: String(i) })),
     insertFamily: '38999', shell: { size: '13' }
@@ -551,7 +551,7 @@ console.log('\n=== Bilinçli boşluklar yazılı ===');
 
 t('doğrulanmamış D38999 düzeni ekleme gerekçesi dosyada duruyor', () => {
   /* Bu yorum bir açıklama değil, bir KARARDIR: düzen kodunun ikinci parçasını
-   * kavite sayısı sanıp tablo doldurmak yasaktır. Yorum silinirse bir sonraki
+   * pin sayısı sanıp tablo doldurmak yasaktır. Yorum silinirse bir sonraki
    * geliştirici aynı cazip hataya yeniden düşer. */
   const src = fs.readFileSync(path.join(R, 'data', 'inserts.js'), 'utf8');
   ok(/MIL-STD-1560 düzen\s*\n?\s*\*?\s*numaraları bir SIRA NUMARASIDIR/.test(src.replace(/\r/g, '')) ||

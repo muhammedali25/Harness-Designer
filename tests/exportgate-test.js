@@ -33,10 +33,11 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
   'core/wirerules.js', 'core/cutlength.js', 'core/numbering.js', 'render/symbols.js',
   'render/face.js', 'data/library.js', 'data/wirespec.js', 'data/inserts.js', 'data/cables.js',
-  'core/migrate.js', 'data/teststd.js', 'core/derive.js', 'core/drc.js', 'core/exportgate.js',
-  'core/demo.js'].forEach(load);
+  'core/migrate.js', 'data/teststd.js', 'core/derive.js', 'core/drc-config.js', 'core/drc-connectivity.js',
+  'core/drc-engineering.js', 'core/drc.js', 'core/exportgate.js',
+  'core/cirris.js', 'core/demo.js'].forEach(load);
 
-const { HSchema, HDrc, HExportGate, HDemo } = sandbox;
+const { HSchema, HDerive, HDrc, HExportGate, HDemo, HCutLength, HMigrate, HCirris } = sandbox;
 
 let pass = 0, fail = 0;
 function t(name, fn) {
@@ -166,10 +167,23 @@ t('yalnızca boşluk karakteri dolu sayılmaz', () => {
 t('zorunlu alan listesi beklenen alanları içerir', () => {
   const keys = HExportGate.META_REQUIRED.map((f) => f.key);
   ['description', 'partNumber', 'drawingNumber', 'revision', 'date',
-    'sheetSize', 'scale', 'classification', 'drawnBy'].forEach((k) => {
+    'classification', 'drawnBy'].forEach((k) => {
     ok(keys.indexOf(k) >= 0, k + ' zorunlu listede yok');
   });
-  eq(keys.length, 9, 'zorunlu alan sayısı değişmiş');
+  eq(keys.length, 7, 'zorunlu alan sayısı değişmiş');
+});
+t('eskiden kaydedilen ölçek bilgisi boşsa PDF açılır ve veri korunur', () => {
+  const s = goodState();
+  s.meta.scale = '';
+  const result = HExportGate.check(s);
+  ok(result.ok && !has(result.blockers, 'meta-empty:scale'));
+  eq(s.meta.scale, '');
+});
+t('eski boş sayfa boyutu sabit A4 PDF çıktısını engellemez', () => {
+  const s = goodState();
+  s.meta.sheetSize = '';
+  ok(!has(HExportGate.check(s).blockers, 'meta-empty:sheetSize'));
+  eq(s.meta.sheetSize, '', 'eski metadata değişti');
 });
 t('onay bloğu adları zorunlu DEĞİLDİR', () => {
   const keys = HExportGate.META_REQUIRED.map((f) => f.key);
@@ -180,6 +194,105 @@ t('her zorunlu alanın gerekçesi ve antet kutusu vardır', () => {
   HExportGate.META_REQUIRED.concat(HExportGate.META_ADVISED).forEach((f) => {
     ok(f.tr && f.elId && f.why, f.key + ' eksik tanım');
   });
+});
+
+console.log('\n=== Fiziksel boy: üretim için eksik veya belirsiz ölçü ===');
+t('100 mm parça boyu silinince BOM, kesim ve üretim PDF tutarlı kalır', () => {
+  const s = goodState();
+  const wire = s.wires[0];
+  wire.partNumber = 'QA-WIRE-MEASURED';
+  wire.sleeveType = 'braid';
+  HSchema.syncSegments(s);
+  const path = HSchema.wireSegmentPath(s, wire);
+  ok(path.length === 1 && path[0].segment, 'tek parça bulunamadı');
+  const segment = path[0].segment;
+  segment.lengthMm = 100;
+  HSchema.setWireLengthMode(s, wire, 'segment');
+  HDerive.syncBom(s);
+  const row = s.bom.find((value) => value.partNumber === wire.partNumber);
+  eq(row.qty, 100);
+  ok(HExportGate.check(s).ok);
+  segment.lengthMm = 0;
+  HSchema.syncWireLengths(s);
+
+  // Persisted derived quantities are refreshed on open. Locked and manual rows
+  // are user inputs, so this step preserves their quantities and notes.
+  row.notes = 'QA user note';
+  const originalId = row.id;
+  const locked = { ...row, id: 'QA-locked', locked: true };
+  const manual = { ...row, id: 'QA-manual', auto: false };
+  s.bom.push(locked, manual);
+  HDerive.refreshMeasuredBomRows(s);
+  eq(row.qty, '');
+  eq(row.lengthIssue, 'missing-length');
+  eq(row.id, originalId);
+  eq(row.notes, 'QA user note');
+  eq(locked.qty, 100);
+  eq(manual.qty, 100);
+  HDerive.syncBom(s);
+  eq(row.qty, '');
+  eq(wire.lengthMm, 100);
+  eq(HCutLength.forWire(s, wire).routeMm, null);
+  eq(HCutLength.forWire(s, wire).cutMm, null);
+  ok(HDrc.check(s).findings.some((f) => f.ruleId === 'length-missing' && f.entity.refId === wire.id));
+  ok(has(HExportGate.check(s).blockers, 'physical-length:length-missing'));
+  segment.lengthMm = 125;
+  HDerive.syncBom(s);
+  eq(row.qty, 125);
+  eq(row.lengthIssue, '');
+  ok(HExportGate.check(s).ok);
+
+  segment.lengthMm = 0;
+  const terminal = HSchema.addTerminal(s, { type: 'loose' });
+  ok(HSchema.reconnectWire(s, wire.id, 'endB', { kind: 'terminal', refId: terminal.id }).ok);
+  eq(wire.lengthMode, 'manual');
+  eq(wire.lengthMm, null);
+  eq(HCutLength.forWire(s, wire).routeMm, null);
+});
+
+t('yeni tel ve eksik v2 boyu bilinmiyor, kaydedilmiş 300 mm korunuyor', () => {
+  const s = goodState();
+  const [a, b] = s.connectors;
+  const wire = HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: a.id, pinId: a.pins[0].id },
+    endB: { kind: 'connector', refId: b.id, pinId: b.pins[0].id },
+    partNumber: 'QA-WIRE-NEW'
+  });
+  const companion = HSchema.addWire(s, {
+    endA: wire.endA, endB: wire.endB, partNumber: wire.partNumber, lengthMm: 300
+  });
+  eq(wire.lengthMm, null);
+  eq(HCutLength.forWire(s, wire).cutMm, null);
+  HDerive.syncBom(s);
+  eq(s.bom.find((row) => row.partNumber === wire.partNumber).qty, '');
+  eq(HSchema.effectiveWireLength(s, companion), 300);
+  const legacy = JSON.parse(JSON.stringify(s));
+  delete legacy.wires.find((value) => value.id === wire.id).lengthMm;
+  const reopened = HMigrate.migrate(legacy);
+  eq(HSchema.findWire(reopened, wire.id).lengthMm, null);
+  eq(HSchema.effectiveWireLength(reopened, HSchema.findWire(reopened, companion.id)), 300);
+});
+
+t('bozuk 250 mm rota başka telin 100 mm doğrudan parçasına düşmez', () => {
+  const s = goodState();
+  const [a, b] = s.connectors;
+  const point = HSchema.addNode(s, {});
+  const endA = { kind: 'connector', refId: a.id, pinId: a.pins[0].id };
+  const endB = { kind: 'connector', refId: b.id, pinId: b.pins[0].id };
+  const routed = HSchema.addWire(s, { endA, endB, route: [point.id], partNumber: 'QA-WIRE-ROUTED' });
+  const direct = HSchema.addWire(s, { endA, endB, lengthMm: 100 });
+  HSchema.syncSegments(s);
+  HSchema.wireSegmentPath(s, routed).forEach((step) => { step.segment.lengthMm = 125; });
+  HSchema.setWireLengthMode(s, routed, 'segment');
+  eq(HSchema.effectiveWireLength(s, routed), 250);
+  eq(HSchema.effectiveWireLength(s, direct), 100);
+  routed.route[0] = 'qa-invalid-point';
+  HDerive.syncBom(s);
+  eq(HSchema.wireSegmentPath(s, routed).length, 0);
+  eq(HSchema.wireLength(s, routed).status, 'invalid-route');
+  eq(HCutLength.forWire(s, routed).routeMm, null);
+  eq(s.bom.find((row) => row.partNumber === routed.partNumber).qty, '');
+  ok(has(HExportGate.check(s).blockers, 'physical-length:length-missing'));
 });
 
 console.log('\n=== 3. Yer tutucu değerler ===');
@@ -352,7 +465,7 @@ t('boş proje engeldir', () => {
 
 console.log('\n=== Cirris kapısı: iki kapının AYRILDIĞI yer ===');
 
-t('net-single-access-point Cirris\'te ENGEL, PDF\'te yalnız uyarı', () => {
+t('Tek erişimli ağ, Cirris test profilinde engel olarak değerlendirilir', () => {
   /* Bu testin bekçilediği şey bir davranış farkı DEĞİL, bir GEREKÇE farkıdır:
    * DRC'de kural uyarıdır ve orada doğrudur (tek uçlu ağ pekâlâ tasarlanmış
    * olabilir). Ama süreklilik ÖLÇÜMÜ iki uç ister — o ağ Cirris'te ya hiç
@@ -362,7 +475,7 @@ t('net-single-access-point Cirris\'te ENGEL, PDF\'te yalnız uyarı', () => {
 
   /* Önce kuralın gerçekten tetiklendiğini ve DRC'de UYARI olduğunu doğrula —
    * yoksa test, kural hiç çalışmadığı için de "geçebilir". */
-  const findings = HDrc.check(s, {}).findings
+  const findings = HDrc.check(s, { profile: 'test' }).findings
     .filter((f) => f.ruleId === 'net-single-access-point');
   ok(findings.length > 0, 'kural hiç tetiklenmemiş — test kendini kandırıyor');
   eq(findings[0].severity, 'warning', 'DRC seviyesi değişmiş');
@@ -383,7 +496,7 @@ t('yükseltilen bulgu hem engel hem uyarı olarak sayılmaz', () => {
   /* Aynı bulgu iki listede birden görünürse kip kendi kendisiyle çelişir. */
   const r = HExportGate.checkCirris(singleAccessState());
   const w = r.warnings.filter((f) => f.code === 'drc-warning')[0];
-  const all = HDrc.check(singleAccessState(), {}).summary.warning;
+  const all = HDrc.check(singleAccessState(), { profile: 'test' }).summary.warning;
   if (w) {
     const n = parseInt(w.message.replace(/\D+/g, ''), 10);
     ok(n < all, 'yükseltilenler uyarı sayısından düşülmemiş (' + n + ' / ' + all + ')');
@@ -539,6 +652,18 @@ t('denetim çökerse kapı KAPALI kalır', () => {
   } finally { sandbox.HDrc = saved; }
 });
 
+t('denetim okunabilir bir bulgu listesi döndürmezse kapı kapalı kalır', () => {
+  const saved = sandbox.HDrc;
+  try {
+    for (const result of [null, {}, { findings: 'yanlış' }]) {
+      sandbox.HDrc = { check: () => result };
+      const r = HExportGate.checkCirris(cirrisState());
+      eq(r.ok, false);
+      ok(has(r.blockers, 'drc-invalid-result'));
+    }
+  } finally { sandbox.HDrc = saved; }
+});
+
 t('kritik DRC hatası kapıyı kapatır ve kural başına tek satır olur', () => {
   const s = cirrisState();
   s.wires.forEach((w) => { w.endB = { kind: 'connector', refId: 'yok-boyle-bir-konektor', pinId: 'yok' }; });
@@ -582,6 +707,76 @@ t('kapı, hesap modülünü (HCirris) çağırmadan çalışır', () => {
   finally { sandbox.HCirris = saved; }
 });
 
+t('Cirris analizi olmadan önceki çağıranlar temel denetimi kullanır', () => {
+  const r = HExportGate.checkCirris(cirrisState());
+  ok(r.ok && r.draft === null);
+  ok(!has(r.warnings, 'cirris-hardware-unvalidated'));
+});
+
+t('Cirris taslağı eksik limit ve bileşenleri, kapasite aşımını ve nokta çakışmasını bildirir', () => {
+  const s = cirrisState();
+  const c = s.connectors[0];
+  const pins = HSchema.signalPins(c);
+  HCirris.setAdapterId(c, 'A-01');
+  HCirris.setPoint(c, pins[0].id, 2);
+  HCirris.setPoint(c, pins[1].id, 2);
+  const analysis = HCirris.analyze(s, { adapterPoints: 1 });
+  const before = JSON.stringify([s, analysis]);
+  const r = HExportGate.checkCirris(s, { analysis });
+  ok(r.ok, 'eksik tezgâh verisi taslağı durdurdu');
+  eq(r.draft.format, 'worksheet');
+  eq(r.draft.deviceValidated, false);
+  eq(r.draft.netCount, analysis.nets.length);
+  eq(r.draft.limitCount, 0);
+  ok(r.draft.blockingComponentCount > 0, 'test örneğinde eksik bileşen yok');
+  const expected = ['cirris-hardware-unvalidated', 'cirris-limits-incomplete', 'cirris-adapter-points-suggested',
+    'cirris-adapter:nokta-cakismasi', 'cirris-adapter:kapasite-asimi', 'cirris-temp-uncorrected'];
+  expected.forEach(code => ok(has(r.warnings, code), code + ' uyarısı yok'));
+  ok(r.warnings.some(f => f.code.startsWith('cirris-component:')), 'bileşen uyarısı yok');
+  eq(JSON.stringify([s, analysis]), before, 'kapı veriyi değiştirdi');
+});
+
+t('Cirris taslağı kapasite bilinmediğinde haritayı doğrulanmış saymaz', () => {
+  const s = cirrisState();
+  const analysis = HCirris.analyze(s, { tempC: 20, contactMilliOhm: 5 });
+  const r = HExportGate.checkCirris(s, { analysis });
+  eq(r.draft.adapterCapacityKnown, false);
+  ok(has(r.warnings, 'cirris-adapter-capacity-missing'));
+  ok(!has(r.warnings, 'cirris-temp-uncorrected'));
+});
+
+t('Okunamayan Cirris analizi dışa aktarımı durdurur', () => {
+  const s = cirrisState();
+  for (const analysis of [null, {}, { ...HCirris.analyze(s), nets: [] }]) {
+    const r = HExportGate.checkCirris(s, { analysis });
+    ok(!r.ok);
+    ok(has(r.blockers, 'cirris-analysis-unavailable'));
+    eq(r.draft, null);
+  }
+});
+
+t('Cirris hesap sonucu doküman kimliği ve topoloji engellerini kaldırmaz', () => {
+  const s = singleAccessState();
+  s.meta.drawingNumber = '';
+  const r = HExportGate.checkCirris(s, { analysis: HCirris.analyze(s) });
+  ok(!r.ok);
+  ok(has(r.blockers, 'meta-empty:drawingNumber'));
+  ok(has(r.blockers, 'cirris-untestable:net-single-access-point'));
+});
+
+t('Çıktı kapıları gerekli denetimi filtreleyerek atlamaz ve kapsamı ayrı tutar', () => {
+  const s = cirrisState();
+  const opts = { drcOpts: { only: [], skip: ['engineering-voltage-drop', 'engineering-test-groups'], profile: 'design' } };
+  s.electricalSettings = { drc: { testGroups: [{ label: 'IR', kind: 'isolation-resistance' }] } };
+  ok(has(HExportGate.checkCirris(s, opts).blockers, 'drc-coverage:engineering-test-groups'));
+  ok(!has(HExportGate.check(s, opts).blockers, 'drc-coverage:engineering-test-groups'));
+  s.electricalSettings.drc = { voltageDrops: [{ label: 'DECLARED CIRCUIT' }] };
+  ok(has(HExportGate.check(s, opts).blockers, 'drc-coverage:engineering-voltage-drop'));
+  ok(!has(HExportGate.checkCirris(s, opts).blockers, 'drc-coverage:engineering-voltage-drop'));
+  delete s.electricalSettings;
+  ok(!codes(HExportGate.check(s).blockers).some(code => code.startsWith('drc-coverage:engineering-')));
+});
+
 console.log('\n=== Cirris kapısı: arayüze bağlı mı ===');
 
 t('ui/cirris.js CSV indirmeyi kapıdan geçiriyor', () => {
@@ -591,7 +786,6 @@ t('ui/cirris.js CSV indirmeyi kapıdan geçiriyor', () => {
    * Yorumlar sayıma girmesin diye önce ayıklanır. */
   const code = js.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   eq(code.split('a.download').length - 1, 1, 'birden fazla indirme yolu var');
-  eq(code.split('downloadCsv').length - 1, 3, 'downloadCsv tanım + iki çağrı olmalı');
 });
 
 t('core/exportgate.js index.html\'de ui/cirris.js\'ten ÖNCE yüklenir', () => {

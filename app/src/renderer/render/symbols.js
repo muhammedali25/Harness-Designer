@@ -579,7 +579,7 @@
    *   twinax : tek ekran içinde İKİ merkez kontak (dengeli veri yolu —
    *            ör. MIL-STD-1553 sonlandırmaları)
    *   triax  : merkez kontak + İÇ EKRAN KOVANI + dış gövde (üç iletken)
-   * Tek merkez kontaklı koaksiyel çizimi bu iki ailede kavite sayısını
+   * Tek merkez kontaklı koaksiyel çizimi bu iki ailede pin sayısını
    * yanlış gösterir; yüz diyagramıyla montaj çizimi çelişir. */
   function twinaxConnector() {
     const H = 24, L = 54;
@@ -713,12 +713,12 @@
     'ring-terminal': { label: 'Halka Uç (Ring)', group: 'Terminal', draw: ringTerminal },
     'spade-terminal': { label: 'Çatal Uç (Spade)', group: 'Terminal', draw: spadeTerminal },
     'ferrule': { label: 'Yüksük (Ferrule)', group: 'Terminal', draw: ferrule },
-    'faston-male': { label: 'Erkek Hızlı Bağlantı (Faston)', group: 'Terminal', draw: fastonMale },
-    'faston-female': { label: 'Dişi Hızlı Bağlantı (Faston)', group: 'Terminal', draw: fastonFemale },
+    'faston-male': { label: 'Faston Tipi Erkek Terminal', group: 'Terminal', draw: fastonMale },
+    'faston-female': { label: 'Faston Tipi Dişi Terminal', group: 'Terminal', draw: fastonFemale },
     'pin-terminal': { label: 'Pim Uç (Pin Terminal)', group: 'Terminal', draw: pinTerminal },
-    'butt-splice': { label: 'Ek Manşonu (Butt Splice)', group: 'Terminal', draw: buttSplice },
-    'banana-plug': { label: 'Muz Fiş (Banana)', group: 'Terminal', draw: bananaPlug },
-    'alligator-clip': { label: 'Timsah Klips', group: 'Terminal', draw: alligatorClip },
+    'butt-splice': { label: 'Düz Ek Manşonu (Butt Splice)', group: 'Terminal', draw: buttSplice },
+    'banana-plug': { label: 'Banana Fiş', group: 'Terminal', draw: bananaPlug },
+    'alligator-clip': { label: 'Krokodil Klips', group: 'Terminal', draw: alligatorClip },
     'open-end': { label: 'Açık Uç', group: 'Terminal', draw: openEnd },
     'heatshrink-cap': { label: 'Yalıtımlı Kapak', group: 'Terminal', draw: heatShrinkCap },
     'flag-terminal': { label: 'Bayrak Tipi Hızlı Bağlantı (Flag Faston)', group: 'Terminal', draw: flagTerminal },
@@ -728,7 +728,7 @@
     /* NOT: bu sembolün karşılığı olan terminal TİPİ henüz HSchema.TERMINAL_TYPES
      * içinde yoktur (o dosya bu çalışmada başka bir ajandaydı). Tip eklenene
      * kadar sembol yalnızca kütüphane kaydı üzerinden seçilebilir. */
-    'shield-terminator': { label: 'Ekran Sonlandırıcı (MIL-S-83519 Manşon)', group: 'Terminal', draw: shieldTerminator }
+    'shield-terminator': { label: 'Ekran Sonlandırma Manşonu (MIL-S-83519)', group: 'Terminal', draw: shieldTerminator }
   };
 
   /* ================= Buşon / Backshell ================= */

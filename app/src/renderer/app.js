@@ -34,21 +34,36 @@
     'ui.shell.menu.help': 'Yardım',
 
     /* --- sayfalar --- */
+    'ui.shell.nav.projectPages': 'Proje sayfaları',
+    'ui.shell.nav.group.diagram': 'Şema',
+    'ui.shell.nav.group.assembly': 'Montaj',
+    'ui.shell.nav.group.production': 'Üretim',
+    'ui.shell.nav.group.control': 'Kontrol',
+    'ui.shell.inspector.title': 'Denetçi',
+    'ui.shell.inspector.close': 'Denetçiyi kapat',
     'ui.shell.page.diagram': 'Blok Şema',
     'ui.shell.page.assembly': 'Montaj Çizimi',
-    'ui.shell.page.wiring': 'Wiring Diagram',
+    'ui.shell.asm.scope': 'Çizim kapsamı',
+    'ui.shell.asm.overview': 'Genel görünüş',
+    'ui.shell.asm.fullDrawing': 'Tam teknik çizim',
+    'ui.shell.asm.branch': 'Dal detayı',
+    'ui.shell.asm.branchHint': 'Ortak kaplamaları ve yerleşim ayarlarını genel görünüşte açabilirsiniz.',
+    'ui.shell.page.wiring': 'Bağlantı Şeması',
     'ui.shell.page.faces': 'Konektör Yüzleri',
-    'ui.shell.page.crimp': 'Kıvırma Çizelgesi',
+    'ui.shell.page.crimp': 'Uç Sonlandırma Çizelgesi',
     'ui.shell.page.drc': 'Kural Denetimi',
     'ui.shell.page.notes': 'Montaj Notları',
     'ui.shell.page.bom': 'Malzeme Listesi',
     'ui.shell.page.testplan': 'Test Planı',
     'ui.shell.page.cirris': 'Cirris Test',
+    'ui.shell.page.bench': 'Tezgâh Modu',
     'ui.shell.page.btnTitle': 'Sayfa: {name} — değiştirmek için tıklayın (Alt+1…0)',
 
     /* --- menü satırları --- */
     'ui.shell.mn.new': 'Yeni Proje',
     'ui.shell.mn.open': 'Aç…',
+    'ui.shell.mn.openLocal': 'Bilgisayardan Aç…',
+    'ui.shell.mn.downloadProject': 'Bilgisayara Kaydet…',
     'ui.shell.mn.diffProject': 'Revizyon Karşılaştır…',
     'ui.shell.mn.save': 'Kaydet',
     'ui.shell.mn.saveAs': 'Farklı Kaydet…',
@@ -60,7 +75,7 @@
     'ui.shell.mn.redo': 'Yinele',
     'ui.shell.mn.selectAll': 'Tümünü Seç',
     'ui.shell.mn.delete': 'Seçili Öğeyi Sil',
-    'ui.shell.mn.find': 'Ara…',
+    'ui.shell.mn.find': 'Projede Ara…',
     'ui.shell.mn.autoLayout': 'Otomatik Yerleşim',
     'ui.shell.mn.fit': 'Ekrana Sığdır',
     'ui.shell.mn.zoomIn': 'Yakınlaştır',
@@ -99,15 +114,22 @@
       'otomatik üretilir ve PDF\'in 1. sayfası olarak basılır.',
     'ui.shell.hint.wiring': 'Elektriksel bağlantı şeması; hatlar gerçek kablo renginde çizilir ve ' +
       'bağlantılardan otomatik üretilir.',
-    'ui.shell.hint.faces': 'Her konektörün kavite yerleşimi, pin numaraları ve doluluk durumu. ' +
-      'Bir kaviteye tıklayarak o konektörü düzenleyebilirsiniz.',
+    'ui.shell.hint.faces': 'Her konektörün pin yerleşimi, pin numaraları ve doluluk durumu. ' +
+      'Bir pine tıklayarak o konektörü düzenleyebilirsiniz.',
     'ui.shell.hint.crimp': 'Her kıvrılacak uç için kontak, alet, pozisyoner, soyma boyu ve kabul ' +
       'kriteri. Üretim sahasına verilecek çizelge.',
     'ui.shell.hint.drc': 'Tasarımı elektriksel, kontak, akım, ekran ve topoloji kurallarına göre ' +
       'denetler. Bulgular kaynağına tıklanarak düzeltilebilir.',
 
     /* --- arama --- */
-    'ui.shell.search.keyTitle': 'Aramayı Ctrl+F ile açarsınız',
+    'ui.shell.search.keyTitle': 'Blok şemada Ctrl+F ile, diğer sayfalardan Ctrl+Shift+F ile proje araması',
+    'ui.shell.tableFind.label': 'Bu sayfada ara',
+    'ui.shell.tableFind.empty': 'Bu sayfada aranabilir tablo yok.',
+    'ui.shell.tableFind.count': '{n} eşleşme',
+    'ui.shell.tableFind.next': 'Sonraki eşleşme',
+    'ui.shell.tableFind.project': 'Projede ara',
+    'ui.shell.file.localOpen': 'Proje Aç…',
+    'ui.shell.file.localSave': 'Proje Dosyası İndir',
     'ui.shell.search.ph': 'Ref Des, sinyal, net, parça no, kablo tipi…',
     'ui.shell.search.close': 'Aramayı kapat (Esc)',
     'ui.shell.search.count': '{n} sonuç',
@@ -128,16 +150,29 @@
     /* --- alt bar --- */
     'ui.shell.status.ready': 'Hazır.',
     'ui.shell.status.demoLoaded': 'Hazır — örnek proje yüklendi. Yeni bir proje için Ctrl+N.',
+    'ui.shell.status.bosProje': 'Hazır — boş proje. Kaydettiğinizde sunucuya yeni proje olarak yazılır; var olanı açmak için Dosya → Aç.',
     'ui.shell.status.langChanged': 'Arayüz dili: {lang}. Belge dili değişmedi — o antette tutulur.',
     'ui.shell.dirty.saved': 'Kaydedildi',
+    'ui.shell.dirty.saving': 'Kaydediliyor…',
+    'ui.shell.mn.reduceMotion': 'Azaltılmış hareket',
+    'ui.shell.mn.miniMap': 'Mini harita',
+    'ui.shell.mn.miniMapArea': 'Çizim ve görüş alanı',
     'ui.shell.dirty.dirty': 'Kaydedilmemiş değişiklik',
     'ui.shell.dirty.never': 'Kaydedilmedi',
+    'ui.shell.dirty.readOnly': 'Sunucu projesi · salt okunur',
     'ui.shell.stats': '{conn} konektör · {wire} kablo · {term} terminal · {node} nokta · ' +
-      '{comp} eleman · toplam {mm} mm',
+      '{comp} eleman · {mm} mm{missing}',
+    'ui.shell.stats.partial': ' · boyu eksik {n} kablo',
+    'ui.shell.asm.production': 'Üretim için',
+    'ui.shell.asm.cutList': 'Kesim listesi',
+    'ui.shell.asm.mass': 'Kütle hesabı',
+    'ui.shell.asm.formboard': '1:1 şablon ayarı',
     'ui.shell.autosave.title': 'Otomatik kurtarma kaydı — kendi proje dosyanızın üzerine yazılmaz.',
-    'ui.shell.autosave.none': 'Oto. kayıt: —',
-    'ui.shell.autosave.at': 'Oto. kayıt: {time}',
-    'ui.shell.autosave.failed': 'Oto. kayıt: yazılamadı',
+    'ui.shell.autosave.none': 'Kurtarma kopyası yok',
+    'ui.shell.autosave.pending': 'Kurtarma kopyası bekleniyor',
+    'ui.shell.autosave.pendingTitle': 'Son değişiklikler kurtarma kopyasına yazılmayı bekliyor.',
+    'ui.shell.autosave.at': 'Kurtarma kopyası · {time}',
+    'ui.shell.autosave.failed': 'Kurtarma kopyası yazılamadı',
     'ui.shell.autosave.failedTitle': 'Kurtarma kaydı yazılamadı (disk/kota). İşinizi Ctrl+S ile kaydedin.',
     'ui.shell.autosave.savedTitle': 'Son otomatik kurtarma kaydı. Kendi proje dosyanızın üzerine ' +
       'YAZILMAZ; yalnızca çökme durumunda işi geri getirmek içindir.',
@@ -148,7 +183,7 @@
     'ui.shell.antet.secDoc': 'Belge Bilgileri',
     'ui.shell.antet.secApproval': 'Onay Blokları (Ad Soyad)',
     'ui.shell.antet.secRev': 'Revizyon Geçmişi',
-    'ui.shell.antet.secNotes': 'İmalat Notları (Çizim Üzerinde Görünür)',
+    'ui.shell.antet.secNotes': 'Çizim üstü imalat notları',
     'ui.shell.antet.description': 'Tanım',
     'ui.shell.antet.partNo': 'Parça No',
     'ui.shell.antet.ehsimPartNo': 'EHSİM Parça No',
@@ -156,10 +191,8 @@
     'ui.shell.antet.revNo': 'Rev. No',
     'ui.shell.antet.date': 'Tarih',
     'ui.shell.antet.platform': 'Platform',
-    'ui.shell.antet.sheetSize': 'Syf. Boyutu',
-    'ui.shell.antet.sheetSizePh': 'ör. A3',
-    'ui.shell.antet.scale': 'Ölçek',
-    'ui.shell.antet.scalePh': 'ör. YOK',
+    'ui.shell.antet.sheetFormat': 'PDF sayfa biçimi · A4 yatay',
+    'ui.shell.antet.sheetScale': 'PDF ölçeği · Yaprak türüne göre',
     'ui.shell.antet.cageCode': 'CAGE Kodu',
     'ui.shell.antet.classification': 'Gizlilik Derecesi',
     'ui.shell.antet.lengthTolerance': 'Uzunluk Toleransı',
@@ -185,6 +218,22 @@
     'ui.shell.sunucu.acildi': '{ad} açıldı.',
     'ui.shell.sunucu.saltOkunur': 'SALT OKUNUR — projeyi şu anda {kim} düzenliyor.',
     'ui.shell.sunucu.kilitDustu': 'Düzenleme kilidiniz düştü; değişiklikleriniz sunucuya yazılamıyor. Farklı Kaydet ile diske alabilirsiniz.',
+    'ui.shell.giris.baslik': 'Giriş',
+    'ui.shell.giris.kullanici': 'Kullanıcı adı',
+    'ui.shell.giris.parola': 'Parola',
+    'ui.shell.giris.gonder': 'Giriş yap',
+    'ui.shell.giris.hata': 'Kullanıcı adı veya parola hatalı.',
+    'ui.shell.giris.cikis': 'Çıkış',
+    'ui.shell.giris.kayitBaslik': 'Hesap oluştur',
+    'ui.shell.giris.adSoyad': 'Ad soyad',
+    'ui.shell.giris.kayitGonder': 'Hesap oluştur',
+    'ui.shell.giris.kayitOl': 'Hesabın yok mu? Kayıt ol',
+    'ui.shell.giris.geriGiris': '← Girişe dön',
+    'ui.shell.giris.kayitHata': 'Hesap oluşturulamadı.',
+    'ui.shell.giris.onayBekliyor': 'Hesabınız oluşturuldu. Yönetici onayından sonra giriş yapabilirsiniz.',
+    'ui.shell.pdf.sunucuUretiliyor': 'PDF sunucuda üretiliyor…',
+    'ui.shell.pdf.indi': 'PDF indirildi.',
+    'ui.shell.pdf.sunucuHata': 'Sunucu PDF üretemedi; yeni sekmede açıldı — Ctrl+P ile kaydedin.',
     'ui.shell.hedef.baslik': 'Nereye kaydedilsin?',
     'ui.shell.hedef.aciklama': 'Sunucuya kaydedilen projeye herkes erişebilir ve otomatik kayıt devam eder. Diske kaydedilen kopya yalnızca sizde kalır.',
     'ui.shell.hedef.sunucu': 'Sunucuya yeni proje',
@@ -211,26 +260,38 @@
 
     /* --- "Ekle" menüsü --- */
     'ui.shell.add.connectorHead': 'Konektör',
-    'ui.shell.add.connector': 'Konektör Ekle',
+    'ui.shell.add.connector': 'Boş Konektör Ekle (manuel)',
     'ui.shell.add.terminalHead': 'Terminal Tipleri',
     'ui.shell.add.nodeHead': 'Demet Üzerindeki Noktalar',
     'ui.shell.add.componentHead': 'Hat Üstü Elemanlar',
-    'ui.shell.add.cableHead': 'Hazır Kablo · {cat}',
+    'ui.shell.cable.length': 'Kablo kesim boyu (mm)',
+    'ui.shell.cable.invalidLength': 'Kesim boyu sıfırdan büyük bir sayı olmalıdır.',
+    'ui.shell.add.cableHead': 'Konektörsüz Kablo · {cat}',
     'ui.shell.add.cableItem': '{name}  ·  {n} damar',
     'ui.shell.toast.connectorAdded': 'Konektör eklendi.',
     'ui.shell.toast.terminalAdded': 'Terminal eklendi.',
     'ui.shell.toast.nodeAdded': 'Demet noktası eklendi.',
     'ui.shell.toast.componentAdded': 'Eleman eklendi.',
-    'ui.shell.toast.cableAdded': '{ref} eklendi: {name} ({n} damar). Damarları bir kabloya atamak ' +
-      'için kabloyu seçin.',
+    'ui.shell.toast.cableAdded': '{ref} eklendi: {name} ({n} damar). Açık uçları istediğiniz pinlere bağlayabilirsiniz.',
 
     /* --- proje işlemleri --- */
     'ui.shell.confirm.newProject': 'Kaydedilmemiş değişiklikler kaybolacak. Yeni proje oluşturulsun mu?',
     'ui.shell.confirm.discard': 'Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?',
     'ui.shell.toast.newProject': 'Yeni proje oluşturuldu.',
-    'ui.shell.toast.downloaded': 'Proje indirildi (tarayıcı önizleme modu).',
+    'ui.shell.toast.downloaded': '.mah indirmesi başlatıldı. Dosyayı Masaüstü veya istediğiniz klasöre kaydedebilirsiniz.',
     'ui.shell.toast.saved': 'Kaydedildi: {file}',
     'ui.shell.toast.migrated': 'Proje şema v{from} → v{to} sürümüne taşındı.',
+    'ui.shell.file.newer': 'Dosya {version} ile yazılmış. Ayrı bir kopyada açıldı.',
+    'ui.shell.file.benchIssues': '{n} tezgâh kaydı inceleme bekliyor. Ham kayıtlar proje dosyasında korunuyor.',
+    'ui.shell.file.migrationCounts': '{connectors} konektör · {terminals} terminal · {wires} tel · {groups} demet · {positions} elle yerleştirme',
+    'ui.shell.file.migrationFields': 'Dönüştürülmeyen alanlar · {fields}',
+    'ui.shell.file.conflict': 'Açtığınız sürüm {base}, sunucudaki sürüm {latest}. Sunucu revizyonu {rev}, tarih {date}. Açık çalışmayı yerel .mah kopyası olarak kaydetmek ister misiniz?',
+    'ui.shell.rec.base': 'Temel kopya',
+    'ui.shell.rec.recovered': 'Kurtarma kopyası',
+    'ui.shell.rec.differences': 'Kayıt sayısı farkları',
+    'ui.shell.rec.compareLatest': 'Son kayıtla karşılaştır',
+    'ui.shell.rec.latest': 'Dosyada veya sunucuda son kayıt',
+    'ui.shell.rec.noLatest': 'Karşılaştırılacak son kayıt bulunamadı.',
     'ui.shell.toast.opened': 'Proje açıldı.',
     'ui.shell.toast.readFail': 'Dosya okunamadı: {msg}',
     'ui.shell.toast.libMissing': 'Kütüphane modülü yüklenemedi.',
@@ -244,6 +305,13 @@
     'ui.shell.status.formboardOff': 'Formboard yaprakları PDF\'e eklenmeyecek.',
 
     /* --- kurtarma kipi --- */
+    "ui.shell.save.copyName": "Yeni proje kopyasının adı",
+    "ui.shell.projeler.sil": "Sil",
+    "ui.shell.projeler.silOnay": "“{ad}” projesi listeden kaldırılacak. Açık çalışması olan kullanıcılar bu projeye kaydedemeyecek. Devam edilsin mi?",
+    "ui.shell.projeler.silindi": "Proje silindi.",
+    "ui.shell.rec.empty": "Kurtarılacak başka çalışma bulunamadı.",
+    "ui.shell.rec.later": "Daha sonra",
+    'ui.shell.value.apply': 'Uygula',
     'ui.shell.rec.title': 'Kurtarılacak çalışma var',
     'ui.shell.rec.lead': 'Uygulama en son düzgün kapatılmamış görünüyor. Aşağıdaki otomatik ' +
       'kurtarma kaydı bulundu. Bu kayıt sizin proje dosyanıza YAZILMADI — dosyanız en son ' +
@@ -271,6 +339,11 @@
     'ui.shell.gate.section': '{title} ({n})',
     'ui.shell.gate.fixAntet': 'Antette düzelt',
     'ui.shell.gate.goDrc': 'Denetime git',
+    'ui.shell.gate.goAssembly': 'Montaj Çizimi’ne git',
+    'ui.shell.gate.formboard.unavailable': '1:1 üretim şablonu hazırlanamadı.',
+    'ui.shell.gate.formboard.empty': '1:1 şablon için çizilecek bir demet bulunamadı.',
+    'ui.shell.gate.formboard.geometry': 'Demet geometrisi 1:1 üretim şablonuna hazır değil.',
+    'ui.shell.gate.formboard.pageLimit': '1:1 şablon {required} yaprak gerektiriyor. PDF sınırı {limit} yaprak.',
     'ui.shell.gate.proceed': 'Yine de Oluştur',
     'ui.shell.pdf.noGate': 'Dışa aktarma denetimi yüklenemedi; PDF üretilmedi.',
     'ui.shell.pdf.noGateStatus': 'PDF üretilmedi — denetim modülü yok.',
@@ -305,20 +378,35 @@
     'ui.shell.menu.library': 'Library',
     'ui.shell.menu.help': 'Help',
 
+    'ui.shell.nav.projectPages': 'Project pages',
+    'ui.shell.nav.group.diagram': 'Schematic',
+    'ui.shell.nav.group.assembly': 'Assembly',
+    'ui.shell.nav.group.production': 'Production',
+    'ui.shell.nav.group.control': 'Checks',
+    'ui.shell.inspector.title': 'Inspector',
+    'ui.shell.inspector.close': 'Close inspector',
     'ui.shell.page.diagram': 'Block Diagram',
     'ui.shell.page.assembly': 'Assembly Drawing',
+    'ui.shell.asm.scope': 'Drawing scope',
+    'ui.shell.asm.overview': 'Overview',
+    'ui.shell.asm.fullDrawing': 'Full technical drawing',
+    'ui.shell.asm.branch': 'Branch detail',
+    'ui.shell.asm.branchHint': 'Shared coverings and layout controls are available in the overview.',
     'ui.shell.page.wiring': 'Wiring Diagram',
     'ui.shell.page.faces': 'Connector Faces',
-    'ui.shell.page.crimp': 'Crimp Chart',
+    'ui.shell.page.crimp': 'Termination Schedule',
     'ui.shell.page.drc': 'Design Rule Check',
     'ui.shell.page.notes': 'Assembly Notes',
     'ui.shell.page.bom': 'Bill of Materials',
     'ui.shell.page.testplan': 'Test Plan',
     'ui.shell.page.cirris': 'Cirris Test',
+    'ui.shell.page.bench': 'Workbench',
     'ui.shell.page.btnTitle': 'Page: {name} — click to switch (Alt+1…0)',
 
     'ui.shell.mn.new': 'New Project',
     'ui.shell.mn.open': 'Open…',
+    'ui.shell.mn.openLocal': 'Open from Computer…',
+    'ui.shell.mn.downloadProject': 'Save to Computer…',
     'ui.shell.mn.diffProject': 'Compare Revisions…',
     'ui.shell.mn.save': 'Save',
     'ui.shell.mn.saveAs': 'Save As…',
@@ -330,7 +418,7 @@
     'ui.shell.mn.redo': 'Redo',
     'ui.shell.mn.selectAll': 'Select All',
     'ui.shell.mn.delete': 'Delete Selection',
-    'ui.shell.mn.find': 'Find…',
+    'ui.shell.mn.find': 'Search Project…',
     'ui.shell.mn.autoLayout': 'Auto Layout',
     'ui.shell.mn.fit': 'Fit to Screen',
     'ui.shell.mn.zoomIn': 'Zoom In',
@@ -373,7 +461,14 @@
     'ui.shell.hint.drc': 'Checks the design against electrical, contact, current, shield and ' +
       'topology rules. Click a finding to jump to its source and fix it.',
 
-    'ui.shell.search.keyTitle': 'Open search with Ctrl+F',
+    'ui.shell.search.keyTitle': 'Ctrl+F from the diagram, Ctrl+Shift+F from other pages to search the project',
+    'ui.shell.tableFind.label': 'Find on this page',
+    'ui.shell.tableFind.empty': 'There is no searchable table on this page.',
+    'ui.shell.tableFind.count': '{n} matches',
+    'ui.shell.tableFind.next': 'Next match',
+    'ui.shell.tableFind.project': 'Search project',
+    'ui.shell.file.localOpen': 'Open Project…',
+    'ui.shell.file.localSave': 'Download Project File',
     'ui.shell.search.ph': 'Ref Des, signal, net, part no, cable type…',
     'ui.shell.search.close': 'Close search (Esc)',
     'ui.shell.search.count': '{n} results',
@@ -392,17 +487,30 @@
 
     'ui.shell.status.ready': 'Ready.',
     'ui.shell.status.demoLoaded': 'Ready — sample project loaded. Press Ctrl+N for a new project.',
+    'ui.shell.status.bosProje': 'Ready — empty project. Saving writes a new project to the server; use File → Open for an existing one.',
     'ui.shell.status.langChanged': 'Interface language: {lang}. The document language is unchanged — ' +
       'it lives in the title block.',
     'ui.shell.dirty.saved': 'Saved',
+    'ui.shell.dirty.saving': 'Saving…',
+    'ui.shell.mn.reduceMotion': 'Reduced motion',
+    'ui.shell.mn.miniMap': 'Minimap',
+    'ui.shell.mn.miniMapArea': 'Drawing and viewport',
     'ui.shell.dirty.dirty': 'Unsaved changes',
     'ui.shell.dirty.never': 'Not saved',
+    'ui.shell.dirty.readOnly': 'Server project · read-only',
     'ui.shell.stats': '{conn} connectors · {wire} wires · {term} terminals · {node} nodes · ' +
-      '{comp} components · {mm} mm total',
+      '{comp} components · {mm} mm{missing}',
+    'ui.shell.stats.partial': ' · {n} wires without length',
+    'ui.shell.asm.production': 'Production',
+    'ui.shell.asm.cutList': 'Cut list',
+    'ui.shell.asm.mass': 'Mass calculation',
+    'ui.shell.asm.formboard': '1:1 template setting',
     'ui.shell.autosave.title': 'Automatic recovery record — your own project file is never overwritten.',
-    'ui.shell.autosave.none': 'Auto-save: —',
-    'ui.shell.autosave.at': 'Auto-save: {time}',
-    'ui.shell.autosave.failed': 'Auto-save: write failed',
+    'ui.shell.autosave.none': 'No recovery copy',
+    'ui.shell.autosave.pending': 'Recovery copy pending',
+    'ui.shell.autosave.pendingTitle': 'The latest changes are waiting for a recovery copy.',
+    'ui.shell.autosave.at': 'Recovery copy · {time}',
+    'ui.shell.autosave.failed': 'Recovery copy failed',
     'ui.shell.autosave.failedTitle': 'The recovery record could not be written (disk/quota). Save ' +
       'your work with Ctrl+S.',
     'ui.shell.autosave.savedTitle': 'Last automatic recovery record. Your own project file is NEVER ' +
@@ -413,7 +521,7 @@
     'ui.shell.antet.secDoc': 'Document Information',
     'ui.shell.antet.secApproval': 'Approval Blocks (Full Name)',
     'ui.shell.antet.secRev': 'Revision History',
-    'ui.shell.antet.secNotes': 'Manufacturing Notes (Shown on the Drawing)',
+    'ui.shell.antet.secNotes': 'Manufacturing notes printed on the drawing',
     'ui.shell.antet.description': 'Description',
     'ui.shell.antet.partNo': 'Part No',
     'ui.shell.antet.ehsimPartNo': 'EHSİM Part No',
@@ -421,10 +529,8 @@
     'ui.shell.antet.revNo': 'Rev. No',
     'ui.shell.antet.date': 'Date',
     'ui.shell.antet.platform': 'Platform',
-    'ui.shell.antet.sheetSize': 'Sheet Size',
-    'ui.shell.antet.sheetSizePh': 'e.g. A3',
-    'ui.shell.antet.scale': 'Scale',
-    'ui.shell.antet.scalePh': 'e.g. NONE',
+    'ui.shell.antet.sheetFormat': 'PDF page format · A4 landscape',
+    'ui.shell.antet.sheetScale': 'PDF scale · By sheet type',
     'ui.shell.antet.cageCode': 'CAGE Code',
     'ui.shell.antet.classification': 'Classification',
     'ui.shell.antet.lengthTolerance': 'Length Tolerance',
@@ -448,6 +554,22 @@
     'ui.shell.sunucu.acildi': '{ad} opened.',
     'ui.shell.sunucu.saltOkunur': 'READ ONLY — {kim} is editing this project.',
     'ui.shell.sunucu.kilitDustu': 'Your editing lock expired; changes cannot be written to the server. Use Save As to keep a copy on disk.',
+    'ui.shell.giris.baslik': 'Sign in',
+    'ui.shell.giris.kullanici': 'Username',
+    'ui.shell.giris.parola': 'Password',
+    'ui.shell.giris.gonder': 'Sign in',
+    'ui.shell.giris.hata': 'Wrong username or password.',
+    'ui.shell.giris.cikis': 'Sign out',
+    'ui.shell.giris.kayitBaslik': 'Create account',
+    'ui.shell.giris.adSoyad': 'Full name',
+    'ui.shell.giris.kayitGonder': 'Create account',
+    'ui.shell.giris.kayitOl': "Don't have an account? Sign up",
+    'ui.shell.giris.geriGiris': '← Back to sign in',
+    'ui.shell.giris.kayitHata': 'Could not create the account.',
+    'ui.shell.giris.onayBekliyor': 'Your account was created. You can sign in after an administrator approves it.',
+    'ui.shell.pdf.sunucuUretiliyor': 'Generating PDF on the server…',
+    'ui.shell.pdf.indi': 'PDF downloaded.',
+    'ui.shell.pdf.sunucuHata': 'The server could not generate the PDF; opened in a new tab — save with Ctrl+P.',
     'ui.shell.hedef.baslik': 'Where should it be saved?',
     'ui.shell.hedef.aciklama': 'A project saved to the server is available to everyone and keeps autosaving. A copy saved to disk stays only with you.',
     'ui.shell.hedef.sunucu': 'New project on server',
@@ -472,25 +594,37 @@
     'ui.shell.asm.labelDesc': 'LABEL DESCRIPTION',
 
     'ui.shell.add.connectorHead': 'Connector',
-    'ui.shell.add.connector': 'Add Connector',
+    'ui.shell.add.connector': 'Add Blank Connector (manual)',
     'ui.shell.add.terminalHead': 'Terminal Types',
     'ui.shell.add.nodeHead': 'Points on the Harness',
     'ui.shell.add.componentHead': 'Inline Components',
-    'ui.shell.add.cableHead': 'Ready-made Cable · {cat}',
+    'ui.shell.cable.length': 'Cable cut length (mm)',
+    'ui.shell.cable.invalidLength': 'Cut length must be a positive number.',
+    'ui.shell.add.cableHead': 'Connectorless Cable · {cat}',
     'ui.shell.add.cableItem': '{name}  ·  {n} conductors',
     'ui.shell.toast.connectorAdded': 'Connector added.',
     'ui.shell.toast.terminalAdded': 'Terminal added.',
     'ui.shell.toast.nodeAdded': 'Harness node added.',
     'ui.shell.toast.componentAdded': 'Component added.',
-    'ui.shell.toast.cableAdded': '{ref} added: {name} ({n} conductors). Select the cable to assign ' +
-      'its conductors to a wire.',
+    'ui.shell.toast.cableAdded': '{ref} added: {name} ({n} conductors). Connect the open ends to the desired pins.',
 
     'ui.shell.confirm.newProject': 'Unsaved changes will be lost. Create a new project?',
     'ui.shell.confirm.discard': 'Unsaved changes will be lost. Continue?',
     'ui.shell.toast.newProject': 'New project created.',
-    'ui.shell.toast.downloaded': 'Project downloaded (browser preview mode).',
+    'ui.shell.toast.downloaded': '.mah download started. Save the file to Desktop or a folder of your choice.',
     'ui.shell.toast.saved': 'Saved: {file}',
     'ui.shell.toast.migrated': 'Project migrated from schema v{from} to v{to}.',
+    'ui.shell.file.newer': 'This file was written by {version}. It opened as a separate copy.',
+    'ui.shell.file.benchIssues': '{n} workbench records need review. Original records are retained in the file.',
+    'ui.shell.file.migrationCounts': '{connectors} connectors · {terminals} terminals · {wires} wires · {groups} bundles · {positions} manual positions',
+    'ui.shell.file.migrationFields': 'Fields without a conversion · {fields}',
+    'ui.shell.file.conflict': 'You opened version {base}. The server has version {latest}, revision {rev}, dated {date}. Save this work as a separate local .mah copy?',
+    'ui.shell.rec.base': 'Base copy',
+    'ui.shell.rec.recovered': 'Recovery copy',
+    'ui.shell.rec.differences': 'Changes in item counts',
+    'ui.shell.rec.compareLatest': 'Compare with latest save',
+    'ui.shell.rec.latest': 'Latest file or server record',
+    'ui.shell.rec.noLatest': 'The latest saved record was unavailable.',
     'ui.shell.toast.opened': 'Project opened.',
     'ui.shell.toast.readFail': 'File could not be read: {msg}',
     'ui.shell.toast.libMissing': 'The library module could not be loaded.',
@@ -503,6 +637,13 @@
       'will grow because they are full scale.',
     'ui.shell.status.formboardOff': 'Formboard sheets will not be appended to the PDF.',
 
+    "ui.shell.save.copyName": "Name of the new project copy",
+    "ui.shell.projeler.sil": "Delete",
+    "ui.shell.projeler.silOnay": "Remove “{ad}” from the project list? Users with this project open will no longer be able to save to it.",
+    "ui.shell.projeler.silindi": "Project deleted.",
+    "ui.shell.rec.empty": "No other recoverable work was found.",
+    "ui.shell.rec.later": "Later",
+    'ui.shell.value.apply': 'Apply',
     'ui.shell.rec.title': 'Recoverable work found',
     'ui.shell.rec.lead': 'The application does not appear to have been closed properly. The ' +
       'automatic recovery record below was found. It was NOT written to your project file — your ' +
@@ -530,6 +671,11 @@
     'ui.shell.gate.section': '{title} ({n})',
     'ui.shell.gate.fixAntet': 'Fix in title block',
     'ui.shell.gate.goDrc': 'Go to rule check',
+    'ui.shell.gate.goAssembly': 'Open assembly drawing',
+    'ui.shell.gate.formboard.unavailable': 'The 1:1 production template could not be generated.',
+    'ui.shell.gate.formboard.empty': 'There is no harness to draw on a 1:1 template.',
+    'ui.shell.gate.formboard.geometry': 'The harness geometry is incomplete for a 1:1 production template.',
+    'ui.shell.gate.formboard.pageLimit': 'The 1:1 template requires {required} sheets. The PDF limit is {limit}.',
     'ui.shell.gate.proceed': 'Generate Anyway',
     'ui.shell.pdf.noGate': 'The export check could not be loaded; no PDF was generated.',
     'ui.shell.pdf.noGateStatus': 'No PDF generated — the check module is missing.',
@@ -577,7 +723,14 @@
   let currentState = HSchema.createEmpty();
   let currentFilePath = null;
   let dirty = false;
+  let editRevision = 0;
+  let stateEpoch = 0;
+  let saveBusy = false;
+  let savedBase = null;
+  let localSaveTarget = false;
   let activeTab = 'diagram';
+  let traceWireId = '';
+  let animateTraceOnOpen = false;
 
   const isElectron = !!(window.harnessAPI);
 
@@ -591,6 +744,7 @@
    * olmasaydı, uygulama daha kullanıcıya sormadan kurtarılacak işi silerdi. */
   let autosaveArmed = false;
   let autosaveLastEditAt = null;
+  let autosaveFirstEditAt = null;
   let autosaveLastWriteAt = null;
   let autosaveBusy = false;
   let autosaveFailed = false;
@@ -609,7 +763,13 @@
     host.appendChild(el);
     setTimeout(() => {
       el.classList.add('out');
-      setTimeout(() => el.remove(), 240);
+      const exit = el.getAnimations?.().find(animation => animation.animationName === 'toastOut');
+      if (exit) {
+        const remove = () => el.remove();
+        exit.finished.then(remove, remove);
+      } else {
+        el.remove();
+      }
     }, ms || 2800);
   }
 
@@ -624,19 +784,33 @@
     const s = currentState;
     const el = document.getElementById('statsText');
     if (!el) return;
-    const totalMm = s.wires.reduce((a, w) => a + (Number(w.lengthMm) || 0), 0);
+    let totalMm = 0;
+    let missing = 0;
+    s.wires.forEach((wire) => {
+      const mm = HCutLength.routeLengthMm(s, wire);
+      if (Number.isFinite(mm) && mm > 0) totalMm += mm;
+      else missing++;
+    });
     el.textContent = t('ui.shell.stats', {
       conn: s.connectors.length, wire: s.wires.length, term: s.terminals.length,
-      node: s.nodes.length, comp: s.components.length, mm: totalMm
+      node: s.nodes.length, comp: s.components.length,
+      mm: (Math.round(totalMm * 10) / 10).toLocaleString(uiLang()),
+      missing: missing ? t('ui.shell.stats.partial', { n: missing }) : ''
     });
   }
 
   function refreshDirtyIndicator() {
     const dot = document.getElementById('dirtyDot');
     const txt = document.getElementById('dirtyText');
-    if (dot) dot.classList.toggle('dirty', dirty);
-    if (txt) txt.textContent = t(dirty ? 'ui.shell.dirty.dirty'
-      : (currentFilePath ? 'ui.shell.dirty.saved' : 'ui.shell.dirty.never'));
+    const hasTarget = !!(currentFilePath || sunucuProjeId);
+    const readOnly = !!sunucuProjeId && !sunucuYazilabilir;
+    if (dot) {
+      dot.classList.toggle('dirty', dirty);
+      dot.classList.toggle('unsaved', !dirty && (!hasTarget || readOnly));
+    }
+    const status = saveBusy ? 'saving' : dirty ? 'dirty' : readOnly ? 'readOnly' : hasTarget ? 'saved' : 'never';
+    const label = t('ui.shell.dirty.' + status);
+    if (txt && txt.textContent !== label) txt.textContent = label;
   }
 
   /* Kanvas uyarı rozetleri DRC sonucunu önbelleğe alır. Önbellek kendi ucuz
@@ -647,15 +821,22 @@
     if (window.HDiagram && HDiagram.invalidateWarnings) HDiagram.invalidateWarnings();
   }
 
-  function markDirty() {
-    invalidateDrcBadges();
+  function markDirty({ layoutOnly = false } = {}) {
+    editRevision++;
+    if (!layoutOnly) {
+      HSchema.syncSealingPlugs(currentState);
+      invalidateDrcBadges();
+    }
+    if (!dirty) autosaveFirstEditAt = Date.now();
     dirty = true;
+    touchRecoveryLease();
     /* Otomatik kaydın zamanlaması buradan beslenir. Damga her düzenlemede
      * yenilenir ama YAZMA yapılmaz — yazma kararı zamanlayıcıda verilir
      * (gerekçe: core/autosave.js "NEDEN İKİ ZAMANLAMA BİRDEN"). */
-    autosaveLastEditAt = Date.now();
+    autosaveLastEditAt = Math.max(Date.now(), (autosaveLastWriteAt || 0) + 1);
     if (isElectron) window.harnessAPI.setDirty(true);
     refreshDirtyIndicator();
+    updateAutosavePill();
   }
 
   function clearDirty() {
@@ -670,10 +851,13 @@
      * değil veri kaybı kaynağıdır.
      * autosaveArmed denetimi açılış sırası içindir (yukarıdaki gerekçe). */
     autosaveLastEditAt = null;
+    autosaveFirstEditAt = null;
     autosaveLastWriteAt = null;
     autosaveFailed = false;
     if (autosaveArmed) {
       recoveryClear();
+      recoverySourceIds.forEach((id) => recoveryClear(id));
+      recoverySourceIds = [];
       updateAutosavePill();
     }
   }
@@ -682,16 +866,30 @@
 
   /* Yapısal değişiklik: geçmişe kaydet + aktif sekmeyi yeniden çiz. */
   function onChange(label) {
+    if (activeTab === 'diagram') HDiagram.cancelLayoutPreview?.();
     markDirty();
+    /* Konektörde seçilmiş kontak BOM'a elle ikinci kez eklenmez.
+       Kilitli/manüel satırları mergeAutoRows korur; aynı işlem tek geri aldır. */
+    if (!String(label || '').startsWith('bom-')) HDerive.syncBom(currentState);
     HHistory.commit(label || 'duzenle');
     renderActiveTab();
+    if (label === 'num-uygula' && activeTab === 'diagram' && HDiagram.getSelection()?.type === 'connector')
+      HDiagram.animateConnectedPins?.(HDiagram.getSelection().id);
     refreshStats();
   }
 
   /* Alan düzenlemesi: geçmişe kaydet ama tam yeniden çizim yapma. */
-  function onEdit(label) {
+  function onEdit(label, group) {
+    if (activeTab === 'diagram') HDiagram.cancelLayoutPreview?.();
     markDirty();
-    HHistory.commit(label || 'alan');
+    if (!String(label || '').startsWith('bom-')) HDerive.syncBom(currentState);
+    HHistory.commit(label || 'alan', { group });
+    refreshStats();
+  }
+
+  function commitBenchRecord(label) {
+    markDirty({ layoutOnly: true });
+    HHistory.commit(label || 'tezgah-kaydi');
     refreshStats();
   }
 
@@ -734,7 +932,7 @@
    * tutmak, sayfa adı değiştiğinde düğmeyi bayat bırakırdı. */
   function updatePageButton() {
     const btn = document.getElementById('btnPageMenu');
-    const item = document.querySelector('#ddPageMenu .dropdown-item[data-tab="' + activeTab + '"]');
+    const item = currentPageEntry();
     if (!btn || !item) return;
     const nameEl = item.querySelector('.pg-name');
     const name = nameEl ? nameEl.textContent : activeTab;
@@ -744,6 +942,120 @@
     btn.innerHTML = icon + '<span class="pg-name">' + escHtml(name) + '</span>' + beta +
       '<span class="pg-caret" aria-hidden="true">▾</span>';
     btn.title = t('ui.shell.page.btnTitle', { name: name });
+  }
+
+  const NAV_GROUPS = ['diagram', 'assembly', 'production', 'control'];
+  const lastGroupPage = new Map();
+  let navigationAction = '';
+
+  function pageEntries() {
+    return Array.from(document.querySelectorAll('#ddPageMenu .dropdown-item:is([data-tab], [data-page-action])'));
+  }
+
+  function openNavigationEntry(item) {
+    if (item.dataset.pageAction === 'cut') {
+      HApp.openCutList();
+    } else {
+      switchTab(item.dataset.tab);
+    }
+  }
+
+  function markCutNavigation() {
+    if (activeTab !== 'bom') return;
+    navigationAction = 'cut';
+    updatePageButton();
+    updatePageStrip();
+  }
+
+  function currentPageEntry() {
+    const items = pageEntries();
+    return (navigationAction && items.find((item) => item.dataset.pageAction === navigationAction)) ||
+      items.find((item) => item.dataset.tab === activeTab);
+  }
+
+  function updatePageStrip() {
+    const strip = document.querySelector('.project-page-strip');
+    const groups = document.querySelector('.project-page-groups');
+    const current = currentPageEntry();
+    if (!strip || !groups || !current) return;
+    const activeGroup = current.dataset.pageGroup;
+    for (const button of groups.children) {
+      if (!button.dataset.pageGroup) continue;
+      const group = button.dataset.pageGroup;
+      const active = group === activeGroup;
+      button.textContent = t('ui.shell.nav.group.' + group);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    const entries = pageEntries();
+    for (const item of entries) {
+      const selected = item === current;
+      item.classList.toggle('page-active', selected);
+      if (selected) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    }
+    for (const button of strip.children) {
+      const entry = button.dataset.pageAction
+        ? entries.find((item) => item.dataset.pageAction === button.dataset.pageAction)
+        : entries.find((item) => item.dataset.tab === button.dataset.page);
+      if (!entry) continue;
+      button.hidden = entry.dataset.pageGroup !== activeGroup;
+      button.querySelector('.pg-name').textContent = entry.querySelector('.pg-name').textContent;
+      if (entry === current) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    window.HMotion?.activate(groups, groups.querySelector('button[aria-pressed="true"]'));
+    window.HMotion?.activate(strip, strip.querySelector('button[aria-current="page"]'));
+  }
+
+  function initPageStrip() {
+    const strip = document.querySelector('.project-page-strip');
+    const groups = document.querySelector('.project-page-groups');
+    if (!strip || !groups) return;
+    const items = pageEntries();
+    const defaults = { diagram: 'diagram', assembly: 'assembly', production: 'bom', control: 'drc' };
+    for (const group of NAV_GROUPS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'project-page-group';
+      button.dataset.pageGroup = group;
+      button.addEventListener('click', () => {
+        const active = currentPageEntry();
+        if (active?.dataset.pageGroup === group) return;
+        const tab = lastGroupPage.get(group) || defaults[group];
+        switchTab(tab);
+      });
+      groups.appendChild(button);
+    }
+    items.forEach((item) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'project-page';
+      if (item.dataset.pageAction) button.dataset.pageAction = item.dataset.pageAction;
+      else {
+        const i = pageItems().indexOf(item);
+        button.dataset.page = item.dataset.tab;
+        button.setAttribute('aria-controls', 'tab-' + item.dataset.tab);
+        if (PAGE_DIGITS[i]) button.setAttribute('aria-keyshortcuts', 'Alt+' + PAGE_DIGITS[i]);
+      }
+      if (window.HIcons) HIcons.prepend(button, item.dataset.icon);
+      button.appendChild(item.querySelector('.pg-name').cloneNode(true));
+      const beta = item.querySelector('.beta-badge');
+      if (beta) button.appendChild(beta.cloneNode(true));
+      button.addEventListener('click', () => openNavigationEntry(item));
+      strip.appendChild(button);
+    });
+    [groups, strip].forEach((row) => row.addEventListener('keydown', (event) => {
+      const buttons = [...row.children].filter((button) => button.tagName === 'BUTTON' && !button.hidden);
+      const index = buttons.indexOf(event.target);
+      if (index === -1 || event.altKey || event.ctrlKey || event.metaKey) return;
+      const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      const next = direction ? buttons[(index + direction + buttons.length) % buttons.length] :
+        event.key === 'Home' ? buttons[0] : event.key === 'End' ? buttons.at(-1) : null;
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+    }));
+    updatePageStrip();
   }
 
   function initPageMenu() {
@@ -763,6 +1075,9 @@
     /* Açılış durumu: switchTab henüz çağrılmadı, ama menü daha ilk saniyede
        doğru sayfayı göstermeli. */
     pageItems().forEach((b) => b.classList.toggle('page-active', b.dataset.tab === activeTab));
+    pageEntries().filter((item) => item.dataset.pageAction)
+      .forEach((item) => item.addEventListener('click', () => openNavigationEntry(item)));
+    initPageStrip();
     updatePageButton();
   }
 
@@ -771,7 +1086,17 @@
    * kapısının odak hedefleri); bu yüzden menüye özgü hiçbir şey burada
    * varsayılmaz, menü de yalnızca bu işlevi çağırır. */
   function switchTab(tabName) {
+    if (!document.getElementById('tab-' + tabName)) return;
+    if (tabName !== activeTab && activeTab === 'diagram') HDiagram.cancelLayoutPreview?.();
+    if (tabName !== activeTab && activeTab === 'assembly') {
+      window.HAssemblyView?.cancel?.(document.getElementById('assemblyPanel'));
+      window.HConnectionTraceView?.stop();
+    }
+    const previousTab = activeTab;
     activeTab = tabName;
+    navigationAction = '';
+    const group = pageItems().find((item) => item.dataset.tab === activeTab)?.dataset.pageGroup;
+    if (group) lastGroupPage.set(group, activeTab);
     pageItems().forEach((b) => {
       const on = b.dataset.tab === tabName;
       b.classList.toggle('page-active', on);
@@ -780,38 +1105,308 @@
     });
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + tabName));
     updatePageButton();
+    updatePageStrip();
     renderActiveTab();
+    if (previousTab !== tabName && tabName === 'assembly') {
+      const picked = HDiagram.getSelection();
+      const ref = picked && picked.type !== 'wire' ? HSchema.findEntity(currentState, picked.type, picked.id)?.refDes : null;
+      if (ref) {
+        const marks = document.querySelectorAll('#assemblyPanel svg [data-ref], #assemblyPanel svg [data-assembly-ref]');
+        [...marks].filter(node => (node.dataset.ref || node.dataset.assemblyRef) === ref).slice(0, 4)
+          .forEach(node => window.HMotion?.focus(node));
+      }
+    }
+    if (previousTab !== tabName && tabName === 'diagram' && previousTab === 'assembly' && assemblyFocusRef) {
+      const selected = HSchema.placedEntities(currentState).find(({obj}) => obj.refDes === assemblyFocusRef);
+      if (selected) HDiagram.focusEntity({ type: selected.kind, id: selected.obj.id }, { attention: true });
+    }
+  }
+
+  function openConnectionTrace(wireId, animate = true) {
+    if (!HSchema.findWire(currentState, wireId)) return;
+    const branches = assemblyBranches(uiLang());
+    if (branches.length && assemblyScreen.large) assemblyScreen.scope = branches.find((branch) => branch.wireIds.includes(wireId))?.key || '';
+    traceWireId = wireId;
+    animateTraceOnOpen = animate;
+    if (!animate) renderedAssembly = null;
+    switchTab('assembly');
+    document.querySelector('#assemblyPanel .connection-trace__select')?.focus();
+  }
+
+  function openWireJourney(wireId) {
+    window.HWireJourney?.open({
+      getState,
+      showStage(stage, wire, item) {
+        if (stage === 'diagram') {
+          switchTab('diagram');
+          HDiagram.focusEntity({ type: 'wire', id: wire.id }, { attention: true });
+        } else if (stage === 'route') openConnectionTrace(wire.id, false);
+        else if (stage === 'face') {
+          switchTab('faces');
+          const end = [wire.endA, wire.endB].find(value => value?.kind === 'connector');
+          const selector = document.getElementById('facesPanel');
+          const card = end && [...(selector?.querySelectorAll('[data-face-layout-edit]') || [])]
+            .find(node => node.dataset.faceLayoutEdit === String(end.refId))?.closest('.face-card');
+          card?.scrollIntoView({ block: 'nearest' });
+          window.HMotion?.focus(card);
+        } else {
+          switchTab('bench');
+          if (item) window.HBenchUi?.openTask?.(item.run.id, item.task.id);
+        }
+      }
+    }, currentState, wireId);
+  }
+
+  function openBomSection(id) {
+    switchTab('bom');
+    if (id === 'bomCutList') markCutNavigation();
+    const section = document.getElementById(id);
+    if (section) {
+      section.focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'start' });
+    }
+  }
+
+  function doAutoLayout() {
+    if (activeTab === 'assembly') {
+      document.querySelector('#assemblyPanel [data-assembly-action="auto-layout"]')?.click();
+    } else if (HDiagram.previewAutoArrange) HDiagram.previewAutoArrange();
+    else HDiagram.autoArrange();
+  }
+
+  function commitAssemblyLayout(label) {
+    markDirty({ layoutOnly: true });
+    HHistory.commit(label);
+    renderAssembly();
+    return true;
+  }
+
+  function commitAssemblyMeasurement(label) {
+    markDirty({ layoutOnly: true });
+    invalidateDrcBadges();
+    HHistory.commit(label);
+    renderAssembly();
+    refreshStats();
+    return true;
+  }
+
+  let assemblyScreen = { epoch: -1, scope: '', index: [], revision: -1 };
+  let assemblyFocusRef = null;
+  let renderedAssembly;
+
+  function assemblyBranches(lang) {
+    if (assemblyScreen.epoch !== stateEpoch || assemblyScreen.state !== currentState) {
+      const scope = assemblyScreen.epoch === stateEpoch ? assemblyScreen.scope : '';
+      assemblyScreen = { epoch: stateEpoch, state: currentState, scope, index: [], revision: -1 };
+    }
+    if (assemblyScreen.revision === editRevision && assemblyScreen.lang === lang) return assemblyScreen.index;
+    const large = currentState.wires.length >= 64 || currentState.segments.length >= 64;
+    const index = HAssembly.branchDetails(currentState, lang);
+    Object.assign(assemblyScreen, { index, revision: editRevision, lang, large });
+    if (assemblyScreen.scope !== '*' && !index.some((branch) => branch.key === assemblyScreen.scope)) {
+      assemblyScreen.scope = '';
+    }
+    return index;
   }
 
   function renderAssembly() {
     const boxEl = document.getElementById('assemblyPanel');
     if (!boxEl) return;
-    const res = HAssembly.build(currentState);
+    const lang = uiLang();
+    const branches = assemblyBranches(lang);
+    const scope = branches.length ? assemblyScreen.scope : '';
+    const stamp = [currentState, stateEpoch, editRevision, lang, scope];
+    if (!animateTraceOnOpen && renderedAssembly?.every((value, i) => value === stamp[i])) return;
+    const branch = branches.find((entry) => entry.key === scope);
+    const wireIds = branch && new Set(branch.wireIds);
+    const drawingState = wireIds ? {
+      ...currentState,
+      wires: currentState.wires.filter((wire) => wireIds.has(wire.id)),
+      wireGroups: (currentState.wireGroups || []).filter((group) =>
+        group?.wireIds?.length && group.wireIds.every((id) => wireIds.has(id)))
+    } : currentState;
+    const compact = !!assemblyScreen.large && !!branches.length && !scope;
+    const res = HAssembly.build(drawingState, { lang, trace: true, editable: !branch, compact });
+    const drawing = HSchema.assemblyOptions(currentState);
 
     let warn = '';
     (res.warnings || []).forEach((w) => {
       warn += '<div class="warn-banner"><span>⚠</span><span>' + escHtml(w) + '</span></div>';
     });
 
-    let labelRows = res.labels.map((l) =>
-      '<tr><td style="text-align:center;font-weight:700;width:38px">' + l.no + '</td><td>' + escHtml(l.text) + '</td></tr>').join('');
+    const attr = (value) => escHtml(value).replace(/"/g, '&quot;');
+    let labelRows = compact ? '' : res.labels.map((l) =>
+      '<tr data-assembly-ref="' + attr(l.refDes || '') + '"><td class="assembly-part-number">' +
+      '<button type="button" class="assembly-part-btn" aria-label="' + attr(l.text) + '">' + l.no + '</button></td><td>' + escHtml(l.text) + '</td></tr>').join('');
     if (!labelRows) labelRows = '<tr><td colspan="2" class="empty-note">—</td></tr>';
 
-    boxEl.innerHTML = '<style>' + HAssembly.CSS + '</style>' + warn +
-      '<div class="print-surface drawing-wrap">' + res.svg + '</div>' +
-      '<div class="drawing-side">' +
+    boxEl.innerHTML = '<style>' + HAssembly.CSS + '</style>' +
+      '<div class="assembly-toolbar" role="group"></div>' +
+      '<div class="assembly-viewport"><div class="print-surface assembly-sheet">' + res.svg + '</div></div>' +
+      '<div class="assembly-hint"></div>' + warn +
+      '<div class="assembly-production-links" role="group" aria-label="' + attr(t('ui.shell.asm.production')) + '">' +
+      '  <button type="button" class="tbtn" data-production="cut">' + escHtml(t('ui.shell.asm.cutList')) + '</button>' +
+      '  <button type="button" class="tbtn" data-production="mass">' + escHtml(t('ui.shell.asm.mass')) + '</button>' +
+      '  <button type="button" class="tbtn" data-production="formboard">' + escHtml(t('ui.shell.asm.formboard')) + '</button>' +
+      '</div>' +
+      (compact ? '' : '<div class="drawing-side">' +
       '  <div class="drawing-col"><table class="data-table"><thead><tr><th style="width:38px">' +
       escHtml(t('ui.shell.asm.no')) + '</th><th>' + escHtml(t('ui.shell.asm.labelDesc')) +
       '</th></tr></thead><tbody>' + labelRows + '</tbody></table></div>' +
-      '  <div class="drawing-col narrow print-surface drawing-wrap">' + HAssembly.buildCoveringGuide(currentState) + '</div>' +
-      '</div>';
+      '  <div class="drawing-col narrow print-surface drawing-wrap">' + HAssembly.buildCoveringGuide(drawingState, { lang }) + '</div>' +
+      '</div>');
+    if (window.HAssemblyView) {
+      HAssemblyView.init(boxEl, {
+        projectKey: stateEpoch + ':' + scope,
+        diagramBounds: res.diagramBounds,
+        overview: compact,
+        rootKey: res.startKey,
+        focusRef: assemblyFocusRef,
+        onFocusRef(ref) { assemblyFocusRef = ref; },
+        formboardPreview: () => window.HFormboard?.build(drawingState, { lang, maxSheets: 12 }),
+        sections: () => HAssembly.sectionRoutes?.(drawingState, lang),
+        layout: branch ? null : {
+          manual: Object.keys(HSchema.assemblyPositions(currentState)).length > 0,
+          locked: HAssembly.layoutLocks?.(currentState),
+          setLock(key, point, locked) {
+            return HAssembly.setLayoutLock?.(currentState, key, point, locked) &&
+              commitAssemblyLayout('montaj-konum-kilidi');
+          },
+          plan(keys, strategy) {
+            return HAssembly.layoutPlan?.(currentState, keys, strategy, { lang, editable: true, compact });
+          },
+          commitPlan(plan) {
+            return HAssembly.commitLayoutPlan?.(currentState, plan) &&
+              commitAssemblyLayout('montaj-otomatik-yerlesim');
+          },
+          advanced: {
+            rootKey: drawing.startKey,
+            effectiveRootKey: res.startKey,
+            strategy: drawing.strategy,
+            directions: drawing.directions,
+            routes: drawing.routes,
+            routeOptions: res.routeOptions,
+            previewRoot(key) {
+              const staged = { ...currentState };
+              return HSchema.setAssemblyStart(staged, key)
+                ? HAssembly.build(staged, { lang, editable: true, compact }).svg : '';
+            },
+            previewDirection(key, direction) {
+              const staged = { ...currentState };
+              return HSchema.setAssemblyDirection(staged, key, direction)
+                ? HAssembly.build(staged, { lang, editable: true, compact }).svg : '';
+            },
+            setRoot(key) {
+              return HSchema.setAssemblyStart(currentState, key) &&
+                commitAssemblyLayout('montaj-baslangic');
+            },
+            setStrategy(strategy) {
+              return HSchema.setAssemblyStrategy(currentState, strategy) &&
+                commitAssemblyLayout('montaj-duzen-tipi');
+            },
+            setDirection(key, direction) {
+              return HSchema.setAssemblyDirection(currentState, key, direction) &&
+                commitAssemblyLayout('montaj-konektor-yonu');
+            },
+            setRoute(key, corridor) {
+              return HSchema.setAssemblyRoute(currentState, key, corridor) &&
+                commitAssemblyLayout('montaj-kablo-koridoru');
+            }
+          },
+          preview(key, point) {
+            const previewState = { ...currentState };
+            if (!HSchema.setAssemblyPosition(previewState, key, point)) return '';
+            return HAssembly.build(previewState, { lang, editable: true, compact }).svg;
+          },
+          move(key, point) {
+            return HSchema.setAssemblyPosition(currentState, key, point) &&
+              commitAssemblyLayout('montaj-konum');
+          },
+          reset() {
+            return HSchema.resetAssemblyPositions(currentState) &&
+              commitAssemblyLayout('montaj-otomatik-yerlesim');
+          }
+        }
+      });
+    }
+    appendPartDetails(boxEl.querySelector('.assembly-toolbar'), 'assembly');
+    if (branches.length && (assemblyScreen.large || res.multipleRoutes || scope)) {
+      const toolbar = boxEl.querySelector('.assembly-toolbar');
+      const field = document.createElement('label');
+      field.className = 'assembly-scope';
+      const select = document.createElement('select');
+      select.dataset.assemblyScope = '';
+      const add = (value, title) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = title;
+        select.appendChild(option);
+      };
+      add('', assemblyScreen.large ? t('ui.shell.asm.overview') : t('ui.shell.asm.fullDrawing'));
+      add('*', t('ui.shell.asm.fullDrawing'));
+      for (const detail of branches) add(detail.key, t('ui.shell.asm.branch') + ' · ' + detail.label +
+        (detail.wireIds.length > 1 ? ' (' + detail.wireIds.length + ')' : ''));
+      select.value = scope;
+      select.addEventListener('change', () => {
+        assemblyScreen.scope = select.value;
+        if (traceWireId && !branches.find((entry) => entry.key === select.value)?.wireIds.includes(traceWireId) &&
+            select.value && select.value !== '*') traceWireId = '';
+        renderAssembly();
+        boxEl.querySelector('[data-assembly-scope]')?.focus({ preventScroll: true });
+      });
+      field.append(t('ui.shell.asm.scope'), select);
+      toolbar.prepend(field);
+      if (branch) boxEl.querySelector('.assembly-hint').textContent = t('ui.shell.asm.branchHint');
+    }
+    boxEl.querySelector('[data-production="cut"]').onclick = () => HApp.openCutList();
+    boxEl.querySelector('[data-production="mass"]').onclick = () => openBomSection('bomMass');
+    boxEl.querySelector('[data-production="formboard"]').onclick = () => {
+      openAntet();
+      document.getElementById('metaIncludeFormboard')?.focus();
+    };
+    if (traceWireId && !HSchema.findWire(currentState, traceWireId)) traceWireId = '';
+    if (window.HConnectionTraceView) {
+      HConnectionTraceView.mount(boxEl, {
+        state: drawingState, wireId: traceWireId, lang, animateOnOpen: animateTraceOnOpen,
+        onWireChange: (id) => { traceWireId = id; }
+      });
+    }
+    if (window.HAssemblyImpactView && window.HAssemblyImpact) {
+      const measuredState = currentState;
+      HAssemblyImpactView.mount(boxEl, {
+        state: measuredState, lang, projectKey: stateEpoch + ':' + scope,
+        onApply(preview) {
+          const result = HAssemblyImpact.apply(currentState, preview);
+          if (result.ok && result.changed) {
+            HDerive.refreshMeasuredBomRows?.(currentState);
+            commitAssemblyMeasurement('montaj-fiziksel-degisiklik');
+          }
+          return result;
+        },
+        onPrepare(keys) {
+          if (measuredState !== currentState || !Array.isArray(keys)) return 0;
+          const requested = new Set(keys);
+          const valid = { ...measuredState, wires: measuredState.wires.filter(wire => HSchema.wireRouteValid(measuredState, wire)) };
+          const missing = HSchema.segmentCandidates(valid).filter(candidate =>
+            requested.has(candidate.key) && !candidate.segment &&
+            !HSchema.findSegmentBetween(measuredState, candidate.fromRef, candidate.toRef));
+          for (const candidate of missing) {
+            HSchema.addSegment(measuredState, { fromRef: candidate.fromRef, toRef: candidate.toRef });
+          }
+          if (missing.length) commitAssemblyMeasurement('montaj-segmentleri-olustur');
+          return missing.length;
+        }
+      });
+    }
+    animateTraceOnOpen = false;
+    renderedAssembly = stamp;
   }
 
   function renderWiring() {
     const boxEl = document.getElementById('wiringPanel');
     if (!boxEl) return;
     boxEl.innerHTML = '<style>' + HWireDrawing.CSS + '</style>' +
-      '<div class="print-surface drawing-wrap">' + HWireDrawing.buildSvg(currentState) + '</div>';
+      '<div class="print-surface drawing-wrap">' + HWireDrawing.buildSvg(currentState, { lang: uiLang() }) + '</div>';
   }
 
   /* Blok şema üstündeki kopuk demet şeridi.
@@ -824,7 +1419,7 @@
     const box = document.getElementById('diagramAlert');
     if (!box) return;
     const sum = (window.HDrcUi && HDrcUi.splitSummary) ? HDrcUi.splitSummary(currentState) : null;
-    if (!sum || !sum.split) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    if (!sum || !sum.split || sum.intentional) { box.style.display = 'none'; box.innerHTML = ''; return; }
 
     box.innerHTML = '';
     const banner = document.createElement('div');
@@ -852,19 +1447,35 @@
     if (activeTab === 'diagram') { HDiagram.render(); HDiagram.onShown(); }
     else if (activeTab === 'assembly') renderAssembly();
     else if (activeTab === 'wiring') renderWiring();
-    else if (activeTab === 'faces') HFaces.render();
+    else if (activeTab === 'faces') {
+      HFaces.render();
+      appendPartDetails(document.querySelector('#tab-faces .toolbar'), 'faces');
+    }
     else if (activeTab === 'crimp') HCrimp.render();
     else if (activeTab === 'drc') HDrcUi.render();
     else if (activeTab === 'notes') HNotes.render();
     else if (activeTab === 'bom') HBom.render();
     else if (activeTab === 'testplan') HTestPlan.render();
     else if (activeTab === 'cirris') HCirrisUi.render();
+    else if (activeTab === 'bench') window.HBenchUi?.render();
+  }
+
+  function appendPartDetails(toolbar, category) {
+    if (!toolbar || !window.HPartDetailMotion) return;
+    const lang = uiLang();
+    const current = toolbar.querySelector('[data-part-details]');
+    if (current?.dataset.partDetails === lang) return;
+    const button = HPartDetailMotion.button({ windowState: getState, commit: onChange, category, lang });
+    if (!button) return;
+    button.dataset.partDetails = lang;
+    if (current) current.replaceWith(button);
+    else toolbar.appendChild(button);
   }
 
   function renderAll() {
     refreshSplitAlert();
     HDiagram.render();
-    renderAssembly();
+    if (activeTab === 'assembly') renderAssembly();
     renderWiring();
     HFaces.render();
     HCrimp.render();
@@ -873,6 +1484,7 @@
     HBom.render();
     HTestPlan.render();
     HCirrisUi.render();
+    if (activeTab === 'bench') window.HBenchUi?.render();
     refreshStats();
   }
 
@@ -891,8 +1503,6 @@
     partNumber: ['metaPartNumber'],
     ehsimPartNumber: ['metaEhsimPartNumber'],
     platform: ['metaPlatform'],
-    sheetSize: ['metaSheetSize'],
-    scale: ['metaScale'],
     cageCode: ['metaCageCode'],
     classification: ['metaClassification'],
     lengthTolerance: ['metaLengthTolerance'],
@@ -930,8 +1540,9 @@
               if (other) other.value = input.value;
             }
           });
-          onEdit('antet');
+          onEdit('antet', 'antet:' + elId);
         });
+        input.addEventListener('blur', () => HHistory.breakGroup());
       });
     });
   }
@@ -971,7 +1582,8 @@
         const td = document.createElement('td');
         const inp = document.createElement('input');
         inp.type = type; inp.value = r[key] || '';
-        inp.addEventListener('input', () => { r[key] = inp.value; onEdit('revizyon'); });
+        inp.addEventListener('input', () => { r[key] = inp.value; onEdit('revizyon', 'revizyon:' + r.id + ':' + key); });
+        inp.addEventListener('blur', () => HHistory.breakGroup());
         td.appendChild(inp); tr.appendChild(td);
       });
       const tdDel = document.createElement('td');
@@ -1010,7 +1622,8 @@
       num.className = 'note-num'; num.textContent = idx + 1;
       const inp = document.createElement('input');
       inp.type = 'text'; inp.value = note;
-      inp.addEventListener('input', () => { currentState.manufacturingNotes[idx] = inp.value; onEdit('imalat-not'); });
+      inp.addEventListener('input', () => { currentState.manufacturingNotes[idx] = inp.value; onEdit('imalat-not', 'imalat-not:' + idx); });
+      inp.addEventListener('blur', () => HHistory.breakGroup());
       const del = document.createElement('button');
       del.className = 'row-del-btn'; del.textContent = '✕';
       del.addEventListener('click', () => {
@@ -1083,6 +1696,7 @@
         e.stopPropagation();
         const dd = btn.parentElement;
         const wasOpen = dd.classList.contains('open');
+        if (dd.id === 'ddAdd' && !wasOpen) buildAddMenu();
         closeAllDropdowns();
         dd.classList.toggle('open', !wasOpen);
       });
@@ -1151,7 +1765,7 @@
    * (masaüstü menü çubuğu davranışı); menü kapalıyken yalnızca odak kayar —
    * çubukta ok tuşuyla dolaşmak menü açmamalı. */
   function moveToMenu(dd, dir) {
-    const menus = menubarMenus();
+    const menus = menubarMenus().filter((menu) => menu.getClientRects().length);
     const i = menus.indexOf(dd);
     if (i < 0) return;
     const wasOpen = dd.classList.contains('open');
@@ -1218,10 +1832,15 @@
    * kimlikler çakışabilir. */
   function buildAddMenu() {
     const items = [{ head: t('ui.shell.add.connectorHead') },
+      { id: 'catalogconn', tr: HConnectorPicker.t('add') },
       { id: 'conn', tr: t('ui.shell.add.connector') }];
 
     items.push({ head: t('ui.shell.add.terminalHead') });
-    HSchema.TERMINAL_TYPES.forEach((x) => items.push({ id: 'term:' + x.id, tr: x.tr, symbol: x.symbol }));
+    const terminalTypes = HSchema.TERMINAL_TYPES;
+    const language = uiLang();
+    terminalTypes.forEach((x) => items.push({
+      id: 'term:' + x.id, tr: HSchema.labelIn(terminalTypes, x.id, language), symbol: x.symbol
+    }));
 
     items.push({ head: t('ui.shell.add.nodeHead') });
     HSchema.NODE_TYPES.forEach((x) => items.push({ id: 'node:' + x.id, tr: x.tr }));
@@ -1251,11 +1870,12 @@
       });
     }
 
-    buildDropdown('ddAddMenu', items, (id) => {
+    buildDropdown('ddAddMenu', items, async (id) => {
       const sep = id.indexOf(':');
       const kind = sep < 0 ? id : id.slice(0, sep);
       const rest = sep < 0 ? '' : id.slice(sep + 1);
 
+      if (kind === 'catalogconn') { HDiagram.addLibraryConnector(); return; }
       if (kind === 'conn') { HDiagram.addConnector(); toast(t('ui.shell.toast.connectorAdded')); return; }
       if (kind === 'term') { HDiagram.addTerminal(rest); toast(t('ui.shell.toast.terminalAdded')); return; }
       if (kind === 'node') { HDiagram.addNode(rest); toast(t('ui.shell.toast.nodeAdded')); return; }
@@ -1263,8 +1883,12 @@
       if (kind === 'cable' && window.HCables) {
         const entry = HCables.findById(rest);
         if (!entry) return;
-        const cab = HCables.createCable(currentState, rest, {});
-        onChange('kablo-katalog');
+        const rawLength = await askValue(t('ui.shell.cable.length'), '1000', true);
+        if (rawLength === null) return;
+        const length = Number(rawLength);
+        if (!Number.isFinite(length) || length <= 0) { toast(t('ui.shell.cable.invalidLength'), 'warn'); return; }
+        const cab = HDiagram.addOpenCable(rest, length);
+        if (!cab) return;
         /* refDes ve entry.name KULLANICI / KATALOG verisidir: yer tutucudan
          * geçer, çeviriye girmez. */
         toast(t('ui.shell.toast.cableAdded',
@@ -1283,13 +1907,46 @@
     markDirty();
   }
 
-  function loadState(newState, filePath) {
+  function loadState(newState, filePath, serverId) {
+    HDerive.syncBom(newState);
+    const previous = currentState;
+    const previousTrace = traceWireId;
+    const previousSelection = HDiagram.getSelections();
     currentState = newState;
+    traceWireId = '';
+    /* Bütün görünümler yeni modeli okuyabilmeden önceki çalışma ve
+       kurtarma kaydı hâlâ geçerlidir. Bir görünüm bozuk girdi görürse
+       eski modeli yeniden göster ve kaydı temizlemeden hatayı bildir. */
+    try {
+      invalidateDrcBadges();
+      HDiagram.setSelection(null);
+      refreshMetaFields();
+      renderAll();
+    } catch (error) {
+      currentState = previous;
+      traceWireId = previousTrace;
+      invalidateDrcBadges();
+      try {
+        HDiagram.setSelections(previousSelection);
+        refreshMetaFields();
+        renderAll();
+      } catch (restoreError) {
+        console.error(restoreError);
+      }
+      throw error;
+    }
+
+    detachServerProject(serverId);
+    window.HWireJourney?.close();
+    stateEpoch++;
+    savedBase = null;
+    assemblyFocusRef = null;
     currentFilePath = filePath || null;
     clearDirty();
-    HDiagram.setSelection(null);
-    refreshMetaFields();
-    renderAll();
+    recoveryId = newRecoveryId();
+    recoverySourceIds = [];
+    localSaveTarget = false;
+    HDiagram.cancelPending && HDiagram.cancelPending();
     HHistory.reset();
     HDiagram.fitToView();
     setStatus(currentState.meta.projectName + (currentFilePath ? '  —  ' + currentFilePath : ''));
@@ -1299,6 +1956,27 @@
     if (dirty && !window.confirm(t('ui.shell.confirm.newProject'))) return;
     loadState(HSchema.createEmpty(), null);
     toast(t('ui.shell.toast.newProject'));
+  }
+
+  function askValue(title, value, numeric) {
+    return new Promise((resolve) => {
+      const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+      const form = document.createElement('form'); form.className = 'modal-box'; form.style.width = '460px';
+      const label = document.createElement('label'); label.textContent = title;
+      const input = document.createElement('input'); input.value = value || ''; input.required = true;
+      input.style.width = '100%'; input.type = numeric ? 'number' : 'text';
+      if (numeric) { input.min = '0.01'; input.step = 'any'; }
+      label.appendChild(input); form.appendChild(label);
+      const actions = document.createElement('div'); actions.className = 'modal-actions';
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = t('ui.shell.hedef.iptal');
+      const save = document.createElement('button'); save.type = 'submit'; save.className = 'primary'; save.textContent = t('ui.shell.value.apply');
+      const finish = (v) => { overlay.remove(); resolve(v); };
+      cancel.addEventListener('click', () => finish(null));
+      form.addEventListener('submit', (e) => { e.preventDefault(); if (input.value.trim()) finish(input.value.trim()); });
+      form.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); finish(null); } });
+      actions.appendChild(cancel); actions.appendChild(save); form.appendChild(actions);
+      overlay.appendChild(form); document.body.appendChild(overlay); input.focus(); input.select();
+    });
   }
 
   function suggestedName(ext) {
@@ -1314,36 +1992,69 @@
    * sunucuProjeId, açık projenin sunucudaki kimliğidir. null ise proje henüz
    * sunucuya konmamıştır (yeni proje ya da diskten açılmış). */
   let sunucuProjeId = null;
+  let sunucuSurumNo = null;
   let sunucuYazilabilir = true;
   let canlilikSayaci = null;
+
+  function detachServerProject(nextId) {
+    const old = sunucuProjeId;
+    sunucuProjeId = null;
+    sunucuSurumNo = null;
+    sunucuYazilabilir = true;
+    canlilikDurdur();
+    if (old && old !== nextId && sunucuKipi()) HSunucu.kilitBirak(old).catch(() => {});
+  }
 
   function sunucuKipi() {
     return !!(window.HSunucu && HSunucu.acik());
   }
 
   async function sunucuyaKaydet(farkliKaydet) {
-    currentState.appVersion = HVersion.APP_VERSION;
-
-    if (farkliKaydet || !sunucuProjeId) {
-      const y = await HSunucu.projeOlustur(currentState);
-      sunucuProjeId = y.id;
-      sunucuYazilabilir = true;
-      canlilikBaslat();
-      clearDirty();
-      toast(t('ui.shell.sunucu.kaydedildi', { ad: y.kunye.ad || t('ui.shell.sunucu.adsiz') }));
-      return true;
+    let copyName = null;
+    if (farkliKaydet) {
+      copyName = await askValue(t('ui.shell.save.copyName'), (currentState.meta.projectName || '') + ' (kopya)');
+      if (copyName === null || !copyName.trim()) return false;
     }
-
+    const epoch = stateEpoch, revision = editRevision, oldId = sunucuProjeId;
+    const snapshot = HSchema.clone(currentState);
+    snapshot.appVersion = HVersion.APP_VERSION;
+    if (copyName) snapshot.meta.projectName = copyName.trim();
     try {
-      await HSunucu.projeKaydet(sunucuProjeId, currentState, 'kayit');
-      clearDirty();
-      toast(t('ui.shell.sunucu.kaydedildi', { ad: currentState.meta.projectName || t('ui.shell.sunucu.adsiz') }));
+      if (farkliKaydet || !oldId) {
+        const y = await HSunucu.projeOlustur(snapshot);
+        if (epoch !== stateEpoch) { HSunucu.kilitBirak(y.id).catch(() => {}); return true; }
+        detachServerProject();
+        sunucuProjeId = y.id;
+        sunucuSurumNo = y.surumNo;
+        savedBase = HProjectFile.summary(snapshot, y.zaman);
+        localSaveTarget = false;
+        if (copyName) { currentState.meta.projectName = snapshot.meta.projectName; refreshMetaFields(); }
+        sunucuYazilabilir = true;
+        canlilikBaslat();
+      } else {
+        const result = await HSunucu.projeKaydet(oldId, snapshot, 'kayit', sunucuSurumNo);
+        if (epoch === stateEpoch && oldId === sunucuProjeId) {
+          sunucuSurumNo = result.surumNo;
+          savedBase = HProjectFile.summary(snapshot, result.zaman);
+        }
+      }
+      if (epoch === stateEpoch && revision === editRevision) clearDirty();
+      toast(t('ui.shell.sunucu.kaydedildi', { ad: snapshot.meta.projectName || t('ui.shell.sunucu.adsiz') }));
       return true;
     } catch (e) {
-      /* En sık sebep: kilit başkasına geçmiş. Sessiz kalmak, kullanıcının
-         kaydettiğini sanıp çalışmasını kaybetmesi demektir. */
+      if (e.govde?.kod === 'surum-cakismasi' && epoch === stateEpoch && oldId === sunucuProjeId) {
+        const latest = e.govde;
+        const date = latest.zaman ? new Date(latest.zaman).toLocaleString(uiLang()) : '—';
+        if (window.confirm(t('ui.shell.file.conflict', {
+          base: latest.beklenenSurum, latest: latest.surumNo, rev: latest.revizyon || '—', date
+        }))) {
+          const json = HProjectFile.stringify(currentState, HVersion.APP_VERSION);
+          downloadMah(json, HProjectFile.fileName(currentState));
+        }
+        if (dirty && autosaveArmed) runAutosave();
+        return false;
+      }
       toast(e.message, 'warn');
-      sunucuYazilabilir = false;
       return false;
     }
   }
@@ -1354,9 +2065,12 @@
     canlilikDurdur();
     if (!sunucuKipi() || !sunucuProjeId) return;
     canlilikSayaci = setInterval(() => {
-      HSunucu.canlilik(sunucuProjeId).then((y) => {
+      const id = sunucuProjeId;
+      HSunucu.canlilik(id).then((y) => {
+        if (id !== sunucuProjeId) return;
         if (y && y.kilit === false && sunucuYazilabilir) {
           sunucuYazilabilir = false;
+          refreshDirtyIndicator();
           toast(y.sebep || t('ui.shell.sunucu.kilitDustu'), 'warn');
         }
       }, () => { /* geçici ağ hatası: bir sonraki sinyalde toparlanır */ });
@@ -1462,6 +2176,21 @@
           await sunucuProjeAc(p.id);
         });
         son.appendChild(ac);
+        if (p.silinebilir) {
+          const sil = document.createElement('button');
+          sil.textContent = t('ui.shell.projeler.sil');
+          sil.addEventListener('click', async () => {
+            if (!window.confirm(t('ui.shell.projeler.silOnay', { ad: p.ad || t('ui.shell.sunucu.adsiz') }))) return;
+            sil.disabled = true;
+            try {
+              await HSunucu.projeSil(p.id);
+              if (sunucuProjeId === p.id) { detachServerProject(); markDirty(); }
+              tr.remove();
+              toast(t('ui.shell.projeler.silindi'));
+            } catch (e) { sil.disabled = false; toast(e.message, 'warn'); }
+          });
+          son.appendChild(sil);
+        }
         tr.appendChild(son);
         tbl.appendChild(tr);
       });
@@ -1481,13 +2210,33 @@
   }
 
   async function sunucuProjeAc(id) {
+    if (dirty && !window.confirm(t('ui.shell.confirm.discard'))) return;
     let y;
-    try { y = await HSunucu.projeAc(id); }
-    catch (e) { toast(e.message, 'warn'); return; }
+    try {
+      y = await HSunucu.projeAc(id);
+      const opened = HProjectFile.read(y.icerik, HMigrate.migrate);
+      if (HProjectFile.newerVersion(opened.report.originalVersion, HVersion.APP_VERSION)) {
+        loadState(opened.state, null, id);
+        if (y.yazilabilir) HSunucu.kilitBirak(id).catch(() => {});
+        localSaveTarget = true;
+        savedBase = HProjectFile.summary(opened.state, y.zaman);
+        showOpenReport(opened);
+        toast(t('ui.shell.file.newer', { version: opened.report.originalVersion }), 'warn', 7000);
+        return;
+      }
+      loadState(opened.state, null, id);
+      savedBase = HProjectFile.summary(opened.state, y.zaman);
+      showOpenReport(opened);
+    } catch (e) {
+      if (y?.yazilabilir && sunucuProjeId !== id) HSunucu.kilitBirak(id).catch(() => {});
+      toast(t('ui.shell.toast.readFail', { msg: e.message }), 'error', 5000);
+      return;
+    }
 
-    loadState(y.icerik, null);
     sunucuProjeId = id;
+    sunucuSurumNo = y.surumNo;
     sunucuYazilabilir = y.yazilabilir;
+    refreshDirtyIndicator();
     canlilikBaslat();
 
     if (!y.yazilabilir) {
@@ -1497,32 +2246,64 @@
       toast(y.sebep, 'warn');
       setStatus(t('ui.shell.sunucu.saltOkunur', { kim: y.kilitleyen || '?' }));
     } else {
-      setStatus(t('ui.shell.sunucu.acildi', { ad: y.icerik.meta.projectName || t('ui.shell.sunucu.adsiz') }));
+      setStatus(t('ui.shell.sunucu.acildi', { ad: currentState.meta.projectName || t('ui.shell.sunucu.adsiz') }));
     }
   }
 
+  function downloadMah(json,name) {
+    const url=URL.createObjectURL(new Blob([json],{type:'application/octet-stream'}));
+    const a=document.createElement('a');a.href=url;a.download=name;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+
+  // Yerel yedek almak açık sunucu projesini veya sonraki Kaydet hedefini değiştirmez.
+  async function downloadProject() {
+    if(saveBusy)return;
+    saveBusy=true;
+    try{
+      const json=HProjectFile.stringify(currentState,HVersion.APP_VERSION),name=HProjectFile.fileName(currentState);
+      if(isElectron){
+        const res=await window.harnessAPI.saveProjectAs({json,suggestedName:name});
+        if(res.canceled)return;
+        pushRecent(res.filePath);toast(t('ui.shell.toast.saved',{file:res.filePath.split(/[\\/]/).pop()}));
+      }else{downloadMah(json,name);toast(t('ui.shell.toast.downloaded'));}
+      if(dirty&&autosaveArmed)runAutosave();
+    }catch(e){toast(e.message,'error');}finally{saveBusy=false;}
+  }
+
   async function saveProject(saveAs) {
+    if (saveBusy) return;
+    saveBusy = true;
+    refreshDirtyIndicator();
+    try { return await performSaveProject(saveAs); }
+    catch (e) { toast(e.message, 'error'); }
+    finally { saveBusy = false; refreshDirtyIndicator(); }
+  }
+
+  async function performSaveProject(saveAs) {
+    HHistory.breakGroup();
+    const epoch = stateEpoch, revision = editRevision;
     currentState.appVersion = HVersion.APP_VERSION;
-    const json = JSON.stringify(currentState, null, 2);
-    const name = suggestedName('.hwproj.json');
+    const base = HProjectFile.summary(currentState);
+    const json = HProjectFile.stringify(currentState,HVersion.APP_VERSION);
+    const name = HProjectFile.fileName(currentState);
 
     /* Sunucu kipinde varsayılan hedef SUNUCUDUR. "Farklı Kaydet" diske
        inmek isteyene sorar — yerel kayıt yolu kapanmadı. */
-    if (sunucuKipi()) {
+    if (sunucuKipi() && (saveAs || !localSaveTarget)) {
       if (!saveAs) return void await sunucuyaKaydet(false);
       const hedef = await sunucuHedefSor();
       if (hedef === 'iptal') return;
       if (hedef === 'sunucu') return void await sunucuyaKaydet(true);
-      /* 'disk' seçildi: aşağıdaki yerel yola düşülür */
+      /* Disk kopyasından sonraki Ctrl+S eski sunucu projesine yazamaz. */
+      detachServerProject();
+      localSaveTarget = true;
     }
 
     if (!isElectron) {
-      const blob = new Blob([json], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = name;
-      a.click();
-      clearDirty();
+      downloadMah(json,name);
+      // Tarayıcı indirmenin diske tamamlandığını bildirmez; kurtarma korunur.
+      if (dirty && autosaveArmed) runAutosave();
       toast(t('ui.shell.toast.downloaded'));
       return;
     }
@@ -1532,21 +2313,55 @@
       : await window.harnessAPI.saveProject({ json, suggestedName: name, existingPath: currentFilePath });
 
     if (res.canceled) return;
+    if (epoch !== stateEpoch) return;
     currentFilePath = res.filePath;
-    clearDirty();
+    savedBase = { ...base, date: res.savedAt };
+    if (revision === editRevision) clearDirty();
     pushRecent(currentFilePath);
     setStatus(currentState.meta.projectName + '  —  ' + currentFilePath);
     toast(t('ui.shell.toast.saved', { file: currentFilePath.split(/[\\/]/).pop() }));
   }
 
-  function openParsed(raw, filePath) {
-    const before = Number(raw.schemaVersion || 1);
-    const migrated = HMigrate.migrate(raw);
-    loadState(migrated, filePath);
-    if (before < HSchema.SCHEMA_VERSION) {
-      toast(t('ui.shell.toast.migrated', { from: before, to: HSchema.SCHEMA_VERSION }), null, 4200);
-    } else {
-      toast(t('ui.shell.toast.opened'));
+  function showOpenReport(opened) {
+    const { report, schemaFrom } = opened;
+    if (schemaFrom < HSchema.SCHEMA_VERSION) {
+      const details = t('ui.shell.file.migrationCounts', report.after);
+      toast(t('ui.shell.toast.migrated', { from: schemaFrom, to: HSchema.SCHEMA_VERSION }) + ' ' + details, null, 6500);
+    }
+    if (report.removedFields.length)
+      toast(t('ui.shell.file.migrationFields', { fields: report.removedFields.join(', ') }), 'warn', 7500);
+    if (report.benchIssues.length)
+      toast(t('ui.shell.file.benchIssues', { n: report.benchIssues.length }), 'warn', 9000);
+  }
+
+  function openParsed(source, filePath, savedAt) {
+    const opened = HProjectFile.read(source, HMigrate.migrate);
+    const newer = HProjectFile.newerVersion(opened.report.originalVersion, HVersion.APP_VERSION);
+    loadState(opened.state, newer ? null : filePath);
+    savedBase = HProjectFile.summary(opened.state, savedAt);
+    localSaveTarget = true;
+    if (newer) toast(t('ui.shell.file.newer', { version: opened.report.originalVersion }), 'warn', 7000);
+    else if (opened.schemaFrom === HSchema.SCHEMA_VERSION) toast(t('ui.shell.toast.opened'));
+    showOpenReport(opened);
+  }
+
+  function openProjectDefault() {
+    return sunucuKipi() ? sunucuProjeListesiAc() : openProject();
+  }
+
+  function updateProjectFileMenu() {
+    const localDownload = !isElectron && !sunucuKipi();
+    ['btnOpenLocal', 'btnSaveAs', 'btnDownloadProject'].forEach(id => {
+      const option = document.getElementById(id);
+      if (option) option.style.display = localDownload ? 'none' : '';
+    });
+    for (const [id, local, normal] of [['btnOpen','localOpen','open'],['btnSave','localSave','save']]) {
+      const option = document.getElementById(id);
+      if (!option) continue;
+      const key = localDownload ? 'ui.shell.file.' + local : 'ui.shell.mn.' + normal;
+      option.setAttribute('data-i18n', key);
+      const label = firstTextNode(option);
+      if (label) label.nodeValue = t(key);
     }
   }
 
@@ -1556,13 +2371,15 @@
     if (!isElectron) {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.json';
+      input.accept = '.mah,.json';
       input.addEventListener('change', () => {
         const file = input.files[0];
         if (!file) return;
+        if(file.size>64*1024*1024){toast(t('ui.shell.toast.readFail',{msg:'64 MB sınırı aşıldı.'}),'error');return;}
         const reader = new FileReader();
+        reader.onerror=()=>toast(t('ui.shell.toast.readFail',{msg:'Dosya okunamadı.'}),'error');
         reader.onload = () => {
-          try { openParsed(JSON.parse(reader.result), null); }
+          try { openParsed(reader.result, null, file.lastModified ? new Date(file.lastModified).toISOString() : null); }
           catch (e) { toast(t('ui.shell.toast.readFail', { msg: e.message }), 'error', 5000); }
         };
         reader.readAsText(file);
@@ -1571,23 +2388,26 @@
       return;
     }
 
-    const res = await window.harnessAPI.openProject();
-    if (res.canceled) return;
-    try { openParsed(JSON.parse(res.json), res.filePath); pushRecent(res.filePath); }
+    try {
+      const res = await window.harnessAPI.openProject();
+      if (res.canceled) return;
+      openParsed(res.json, res.filePath, res.savedAt);
+      pushRecent(res.filePath);
+    }
     catch (e) { toast(t('ui.shell.toast.readFail', { msg: e.message }), 'error', 5000); }
   }
 
   /* ================= Otomatik kayıt ve kurtarma =================
    *
    * KARARLARIN GEREKÇESİ core/autosave.js BAŞLIĞINDADIR (neden kullanıcının
-   * dosyasına yazılmaz, neden localStorage değil, neden iki zamanlama birden).
+   * dosyasına yazılmaz, neden IndexedDB öncelikli, neden iki zamanlama birden).
    * Burada yalnızca o kararların arayüz ve depolama tarafı durur.
    *
    * İKİ DEPO, TEK ARAYÜZ
    *   Electron : main.js, userData/recovery/autosave.json (geçici dosya+taşıma).
-   *   Tarayıcı : IndexedDB. localStorage DEĞİL — proje JSON'u megabaytlara
-   *              çıkar ve localStorage kotası kullanıcı kütüphanesiyle
-   *              paylaşılır; doldurursak kütüphane yazılamaz olur.
+   *   Tarayıcı : oturum başına IndexedDB kaydı; kapanış veya yazma hatasında
+   *              localStorage acil kopyası. Sunuculu kipte ayrıca kullanıcıya
+   *              özel kurtarma kaydı; asıl proje sürümleri değişmez.
    *   Aşağıdaki üç işlev (recoveryWrite/Read/Clear) bu farkı gizler ve HİÇBİR
    *   KOŞULDA reddedilen bir söz (rejected promise) döndürmez: otomatik kayıt
    *   arka plan güvencesidir, başarısızlığı kullanıcının işini durduramaz.
@@ -1597,19 +2417,48 @@
    *   okuyup diske yazar. Bu yüzden kullanıcının Ctrl+Z'si otomatik kaydı geri
    *   almaz, otomatik kayıt da geri alma yığınına adım eklemez.
    *
-   * TEMİZ KAPANIŞTA SİLME
-   *   Electron'da main.js'teki 'close' işleyicisi siler (orada gerekçesi var).
-   *   Tarayıcı kipinde beforeunload üzerinden SİLİNMEZ: orada yapılacak
-   *   IndexedDB işlemi eşzamansızdır ve sayfa kapanırken tamamlanacağının
-   *   garantisi yoktur — yarım kalan bir silme, kaydı bozuk bırakabilirdi.
-   *   Zaten temiz belgede kayıt clearDirty() ile çoktan silinmiştir; geriye
-   *   yalnızca "kaydedilmemiş işle sekmeyi kapatma" durumu kalır ki orada
-   *   kaydın DURMASI zaten doğru davranıştır.
+   * KAYDIN ÖMRÜ
+   *   Başarılı kayıtta clearDirty(), açıkça vazgeçildiğinde kullanıcı kararı
+   *   kurtarma kaydını siler. Sekme/pencere kapanması tek başına silmez.
+   *   Tarayıcı indirmesinin diske tamamlandığı doğrulanamaz; kopyası korunur.
    */
 
   const IDB_NAME = 'harness-designer';
   const IDB_STORE = 'recovery';
-  const IDB_KEY = 'autosave';
+  const IDB_KEY = 'autosave'; // Eski tek kayıt biçimi okunmaya devam eder.
+  function newRecoveryId() { return 'rec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2); }
+  let recoveryId = newRecoveryId();
+  let recoverySourceIds = [];
+  let recoveryQueue = Promise.resolve();
+  let recoveryRemoteQueue = Promise.resolve();
+  let recoveryPromptBusy = false;
+  function recoveryOwner() { return sunucuKipi() ? HSunucu.ben().uid : 'local'; }
+  function recoveryLocalKey(id) { return 'harness.recovery.' + recoveryOwner() + '.' + id; }
+  function leaseKey(id) { return 'harness.recoveryLease.' + recoveryOwner() + '.' + id; }
+  function touchRecoveryLease() {
+    try { localStorage.setItem(leaseKey(recoveryId), String(Date.now())); } catch (e) {}
+  }
+  function releaseRecoveryLease() {
+    try { localStorage.removeItem(leaseKey(recoveryId)); } catch (e) {}
+  }
+  function recoveryIsLive(id) {
+    try { const time = Number(localStorage.getItem(leaseKey(id))); return time > 0 && Date.now() - time < 30000; }
+    catch (e) { return false; }
+  }
+  function queueRemote(fn) {
+    recoveryRemoteQueue = recoveryRemoteQueue.catch(() => {}).then(fn);
+    recoveryRemoteQueue.catch(() => {});
+  }
+  function emergencyRecovery() {
+    if (!dirty || !autosaveArmed) return;
+    try { localStorage.setItem(recoveryLocalKey(recoveryId), JSON.stringify(makeRecoveryRecord())); }
+    catch (e) { /* IndexedDB kopyası korunur; kapanışta asenkron iş garanti edilemez. */ }
+  }
+  function makeRecoveryRecord() {
+    return Object.assign(HAutosave.makeRecord(currentState, {
+      filePath: currentFilePath, appVersion: HVersion.APP_VERSION
+    }), { recoveryId, sourceIds: recoverySourceIds.slice(), owner: recoveryOwner(), serverProjectId: sunucuProjeId, localSaveTarget, base: savedBase });
+  }
 
   /* Zamanlayıcı sıklığı. Kararın kendisi ucuz (birkaç sayı karşılaştırması),
    * asıl maliyet yazmada; bu yüzden sık bakıp nadiren yazmak doğru dengedir. */
@@ -1650,102 +2499,118 @@
   }
 
   /* json: metin. Dönüş: true = yazıldı. */
-  async function recoveryWrite(json) {
-    /* SUNUCU KİPİNDE OTOMATİK KAYIT DA SUNUCUYA GİDER — kullanıcının istediği
-     * davranış. Tarayıcının IndexedDB'sine yazmak, kurtarma kaydını o
-     * bilgisayara hapsederdi: başka makineden giren kullanıcı kendi
-     * çalışmasını bulamazdı.
-     *
-     * Proje henüz sunucuda değilse (yeni proje, hiç kaydedilmemiş) yerel
-     * yola düşülür — sunucuda karşılığı olmayan bir şeye sürüm yazılamaz. */
-    if (sunucuKipi() && sunucuProjeId && sunucuYazilabilir) {
-      try {
-        await HSunucu.projeKaydet(sunucuProjeId, currentState, 'otomatik');
-        return true;
-      } catch (e) {
-        /* Kilit düşmüş olabilir. Yerel kurtarmaya düşülür ki çalışma
-           büsbütün kaybolmasın. */
-        sunucuYazilabilir = false;
+  function recoveryWrite(json) {
+    const rec = HAutosave.parseRecord(json);
+    if (!rec) return Promise.resolve(false);
+    const id = rec.recoveryId, ownerKey = recoveryLocalKey(id);
+    const job = async () => {
+      let ok = false;
+      if (isElectron) {
+        try { ok = !!(await window.harnessAPI.autosaveWrite(json)).ok; } catch (e) {}
+      } else {
+        ok = await idbRun('readwrite', (store) => store.put(json, id)) !== null;
       }
-    }
-    if (isElectron) {
       try {
-        const res = await window.harnessAPI.autosaveWrite(json);
-        return !!(res && res.ok);
-      } catch (e) { return false; }
-    }
-    const ok = await idbRun('readwrite', (store) => store.put(json, IDB_KEY));
-    /* put() sonucu anahtardır; işlem iptal olduysa null döner. */
-    return ok !== null;
+        if (ok) localStorage.removeItem(ownerKey);
+        else { localStorage.setItem(ownerKey, json); ok = true; }
+      } catch (e) {}
+      if (sunucuKipi()) queueRemote(() => HSunucu.kurtarmaYaz(id, rec));
+      return ok;
+    };
+    recoveryQueue = recoveryQueue.catch(() => {}).then(job);
+    return recoveryQueue;
   }
 
-  /* Dönüş: geçerli kurtarma kaydı ya da null. Bozuk / eksik / yabancı biçimli
-   * her şey null'dır (HAutosave.parseRecord asla çökmez). */
-  async function recoveryRead() {
-    let raw = null;
+  async function recoveryRecords() {
+    const records = new Map();
+    function add(raw, fallbackId) {
+      const rec = HAutosave.parseRecord(raw);
+      if (!rec || (rec.owner && rec.owner !== recoveryOwner())) return;
+      const id = rec.recoveryId || fallbackId || IDB_KEY;
+      rec.recoveryId = id;
+      const old = records.get(id);
+      if (!old || String(rec.savedAt) > String(old.savedAt)) records.set(id, rec);
+    }
     if (isElectron) {
-      try {
-        const res = await window.harnessAPI.autosaveRead();
-        raw = (res && res.exists) ? res.json : null;
-      } catch (e) { raw = null; }
+      try { const r = await window.harnessAPI.autosaveRead(); if (r && r.exists) add(r.json); } catch (e) {}
     } else {
-      raw = await idbRun('readonly', (store) => store.get(IDB_KEY));
+      const list = await idbRun('readonly', (store) => store.getAll());
+      (list || []).forEach((r) => add(r));
     }
-    if (!raw) return null;
-    return HAutosave.parseRecord(raw);
+    try {
+      const prefix = 'harness.recovery.' + recoveryOwner() + '.';
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k.startsWith(prefix)) add(localStorage.getItem(k), k.slice(prefix.length));
+      }
+    } catch (e) {}
+    if (sunucuKipi()) {
+      try { const r = await HSunucu.kurtarmaListe(); (r.kayitlar || []).forEach((x) => add(x.kayit, x.id)); }
+      catch (e) { /* Ağ olmadan yerel kayıtlarla kurtarılabilir. */ }
+    }
+    return Array.from(records.values()).filter((r) => !recoveryIsLive(r.recoveryId) && !(dirty && r.recoveryId === recoveryId))
+      .sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
   }
 
-  async function recoveryClear() {
-    if (isElectron) {
-      try { await window.harnessAPI.autosaveClear(); } catch (e) { /* yoksay */ }
-      return;
-    }
-    await idbRun('readwrite', (store) => store.delete(IDB_KEY));
+  function recoveryClear(id) {
+    id = id || recoveryId;
+    const key = recoveryLocalKey(id);
+    try { localStorage.removeItem(leaseKey(id)); } catch (e) {}
+    recoveryQueue = recoveryQueue.catch(() => {}).then(async () => {
+      try { localStorage.removeItem(key); } catch (e) {}
+      if (isElectron) { try { await window.harnessAPI.autosaveClear(); } catch (e) {} }
+      else await idbRun('readwrite', (store) => store.delete(id));
+      if (sunucuKipi()) queueRemote(() => HSunucu.kurtarmaSil(id));
+    });
+    return recoveryQueue;
   }
 
-  /* Alt bardaki gösterge. Üç durum: yazılmadı / yazıldı (saatiyle) /
-   * yazılamadı. Üçüncüsü bilerek görünür: koruma çalışmıyorsa kullanıcı bunu
-   * bilmeli, yoksa var sandığı bir güvenceye dayanarak kaydetmeyi erteler. */
+  /* Kurtarma durumu proje kaydından bağımsızdır. */
   function updateAutosavePill() {
     const dot = document.getElementById('autosaveDot');
     const txt = document.getElementById('autosaveText');
     const pill = document.getElementById('autosavePill');
     if (!txt || !dot) return;
 
+    const pending = dirty && (!autosaveLastWriteAt || autosaveLastWriteAt < autosaveLastEditAt);
+    const saved = dirty && !autosaveFailed && !pending && !!autosaveLastWriteAt;
+    dot.classList.toggle('fail', autosaveFailed);
+    dot.classList.toggle('pending', !autosaveFailed && pending);
+    dot.classList.toggle('ok', saved);
+    let label;
+    let title;
     if (autosaveFailed) {
-      dot.classList.remove('saved');
-      dot.classList.add('failed');
-      txt.textContent = t('ui.shell.autosave.failed');
-      if (pill) pill.title = t('ui.shell.autosave.failedTitle');
-      return;
-    }
-    dot.classList.remove('failed');
-    if (autosaveLastWriteAt) {
-      dot.classList.add('saved');
-      txt.textContent = t('ui.shell.autosave.at',
+      label = t('ui.shell.autosave.failed');
+      title = t('ui.shell.autosave.failedTitle');
+    } else if (pending) {
+      label = t('ui.shell.autosave.pending');
+      title = t('ui.shell.autosave.pendingTitle');
+    } else if (saved) {
+      label = t('ui.shell.autosave.at',
         { time: HAutosave.formatTime(new Date(autosaveLastWriteAt).toISOString()).slice(11) });
-      if (pill) pill.title = t('ui.shell.autosave.savedTitle');
-      return;
+      title = t('ui.shell.autosave.savedTitle');
+    } else {
+      label = t('ui.shell.autosave.none');
+      title = t('ui.shell.autosave.cleanTitle');
     }
-    dot.classList.remove('saved');
-    txt.textContent = t('ui.shell.autosave.none');
-    if (pill) pill.title = t('ui.shell.autosave.cleanTitle');
+    if (txt.textContent !== label) txt.textContent = label;
+    if (pill) pill.title = title;
   }
 
   async function runAutosave() {
+    if (autosaveBusy) return;
     autosaveBusy = true;
+    const revision = editRevision, epoch = stateEpoch, editAt = autosaveLastEditAt;
     try {
-      const rec = HAutosave.makeRecord(currentState, {
-        filePath: currentFilePath,
-        appVersion: HVersion.APP_VERSION
-      });
+      const rec = makeRecoveryRecord();
       let json;
       /* Döngüsel referans ya da beklenmedik veri: yazma başarısız sayılır,
        * uygulama çalışmaya devam eder. */
       try { json = JSON.stringify(rec); } catch (e) { json = null; }
       const ok = json ? await recoveryWrite(json) : false;
+      if (epoch !== stateEpoch || !dirty) return;
       if (ok) {
-        autosaveLastWriteAt = Date.now();
+        autosaveLastWriteAt = revision === editRevision ? Math.max(Date.now(), editAt) : Math.min(editAt, autosaveLastEditAt) - 1;
         autosaveFailed = false;
       } else {
         autosaveFailed = true;
@@ -1757,12 +2622,14 @@
   }
 
   function autosaveTick() {
+    if (dirty) touchRecoveryLease();
     if (!autosaveArmed || autosaveBusy || !window.HAutosave) return;
     const plan = HAutosave.planWrite({
       dirty,
       now: Date.now(),
       lastEditAt: autosaveLastEditAt,
-      lastWriteAt: autosaveLastWriteAt
+      lastWriteAt: autosaveLastWriteAt,
+      firstEditAt: autosaveFirstEditAt
     });
     if (plan.write) runAutosave();
   }
@@ -1803,6 +2670,23 @@
         [t('ui.shell.rec.content'), d.itemsText],
         [t('ui.shell.rec.file'), d.filePath || t('ui.shell.rec.noFile')]
       ];
+      const recovered = HProjectFile.summary(rec.state, rec.savedAt);
+      const describeCopy = entry => [
+        entry.revision || '—',
+        entry.date && !Number.isNaN(Date.parse(entry.date)) ? new Date(entry.date).toLocaleString(uiLang()) : '—',
+        t('ui.shell.file.migrationCounts', entry)
+      ].join(' · ');
+      if (rec.base && typeof rec.base === 'object') {
+        rows.push([t('ui.shell.rec.base'), describeCopy(rec.base)]);
+        const additions = Object.fromEntries(
+          ['connectors', 'terminals', 'wires', 'groups', 'positions'].map(key => {
+            const difference = recovered[key] - (Number(rec.base[key]) || 0);
+            return [key, (difference > 0 ? '+' : '') + difference];
+          })
+        );
+        rows.push([t('ui.shell.rec.differences'), t('ui.shell.file.migrationCounts', additions)]);
+      }
+      rows.push([t('ui.shell.rec.recovered'), describeCopy(recovered)]);
       rows.forEach(([k, v]) => {
         const dt = document.createElement('dt');
         dt.textContent = k;
@@ -1812,6 +2696,40 @@
         facts.appendChild(dd);
       });
       box.appendChild(facts);
+      if ((rec.serverProjectId && sunucuKipi()) || (rec.filePath && isElectron)) {
+        const compare = document.createElement('button');
+        compare.type = 'button';
+        compare.className = 'tbtn';
+        compare.textContent = t('ui.shell.rec.compareLatest');
+        compare.addEventListener('click', async () => {
+          compare.disabled = true;
+          let latest;
+          try {
+            if (rec.serverProjectId && sunucuKipi()) {
+              const head = (await HSunucu.surumListe(rec.serverProjectId))?.surumler?.[0];
+              const version = head && await HSunucu.surumAl(rec.serverProjectId, head.surum_no);
+              if (version) latest = HProjectFile.summary(HProjectFile.parse(JSON.stringify(version.icerik)), version.zaman);
+            } else {
+              const file = await window.harnessAPI.openProjectPath(rec.filePath);
+              if (!file.missing) latest = HProjectFile.summary(HProjectFile.parse(file.json), file.savedAt);
+            }
+          } catch (_) {}
+          if (!compare.isConnected) return;
+          const dt = document.createElement('dt'), dd = document.createElement('dd');
+          dt.textContent = t('ui.shell.rec.latest');
+          dd.textContent = latest ? describeCopy(latest) : t('ui.shell.rec.noLatest');
+          facts.append(dt, dd);
+          if (latest) {
+            const totals = ['connectors', 'terminals', 'wires', 'groups', 'positions'];
+            const diff = Object.fromEntries(totals.map(key => [key, recovered[key] - latest[key]]));
+            const caption = document.createElement('dt'), result = document.createElement('dd');
+            caption.textContent = t('ui.shell.rec.differences');
+            result.textContent = t('ui.shell.file.migrationCounts', diff);
+            facts.append(caption, result);
+          }
+        });
+        box.appendChild(compare);
+      }
 
       const actions = document.createElement('div');
       actions.className = 'modal-actions';
@@ -1831,6 +2749,10 @@
       discard.textContent = t('ui.shell.rec.discard');
       discard.addEventListener('click', () => finish('discard'));
       actions.appendChild(discard);
+      const later = document.createElement('button');
+      later.textContent = t('ui.shell.rec.later');
+      later.addEventListener('click', () => finish('later'));
+      actions.appendChild(later);
 
       box.appendChild(actions);
       document.body.appendChild(overlay);
@@ -1841,46 +2763,59 @@
     });
   }
 
-  async function initAutosave() {
-    /* Modül yüklenmediyse otomatik kayıt sessizce devre dışı kalır: kurtarma
-     * yokluğu uygulamayı açılmaz yapmamalı (index.html yükleme sırası notu). */
-    if (!window.HAutosave) return;
-
-    /* SIRA ÖNEMLİ: önce OKU (henüz hiçbir şey silinmedi), sonra sor, en sonda
-     * yazma/silme serbest bırakılır. Bkz. autosaveArmed. */
-    let rec = null;
-    try { rec = await recoveryRead(); } catch (e) { rec = null; }
-
-    if (rec) {
-      const choice = await showRecoveryPrompt(rec);
-      let loaded = false;
-      if (choice === 'recover') {
+  async function offerRecovery(manual) {
+    if (recoveryPromptBusy) return;
+    recoveryPromptBusy = true;
+    try {
+      const records = await recoveryRecords();
+      if (!manual && dirty) return; // Açılış sorgusu sürerken başlanan çalışmayı bölme.
+      if (!records.length && manual) toast(t('ui.shell.rec.empty'));
+      for (const rec of records) {
+        const choice = await showRecoveryPrompt(rec);
+        if (choice === 'later') continue;
+        if (choice === 'discard') { await recoveryClear(rec.recoveryId); continue; }
+        if (dirty) await runAutosave();
+        // Açık çalışmanın kurtarma kaydı yeni çalışma yüklenirken silinmez.
+        const armed = autosaveArmed;
+        autosaveArmed = false;
         try {
-          const migrated = HMigrate.migrate(rec.state);
-          loadState(migrated, rec.filePath || null);
-          /* Kurtarılan içerik diskteki dosyadan FARKLIDIR; kirli işaretlenir
-           * ki kullanıcı Ctrl+S'e basana kadar "kaydedildi" yazmasın. */
+          const opened = HProjectFile.read(rec.state, HMigrate.migrate);
+          loadState(opened.state, null);
+          savedBase = rec.base || null;
+          showOpenReport(opened);
+          recoveryId = newRecoveryId();
+          recoverySourceIds = Array.from(new Set([rec.recoveryId].concat(rec.sourceIds || [])));
+          // Kurtarılan taslak Ctrl+S ile yeni sunucu projesi olur; eski sürüm ezilmez.
+          localSaveTarget = !!rec.localSaveTarget || !!rec.filePath;
           markDirty();
-          loaded = true;
           toast(t('ui.shell.rec.done'), null, 5200);
-          setStatus(t('ui.shell.rec.doneStatus'));
-        } catch (e) {
-          /* Kayıt geçerli görünüp taşıma sırasında patlarsa: örnek proje
-           * ekranda kalır, kullanıcı boş ekranla baş başa bırakılmaz. */
-          toast(t('ui.shell.rec.failed', { msg: e.message }), 'error', 5000);
-        }
+        } catch (e) { toast(t('ui.shell.rec.failed', { msg: e.message }), 'error'); }
+        finally { autosaveArmed = armed; }
+        break;
       }
-      /* Kayıt SİLİNİR: kurtarıldıysa artık ekranda, yoksayıldıysa kullanıcı
-       * öyle istedi. Tek istisna, kurtarmanın PATLADIĞI durumdur — orada dosya
-       * yerinde bırakılır: elimizdeki tek kopyayı, onu okuyamadığımız için yok
-       * etmek en kötü sonuçtur (kullanıcı en azından dosyayı inceleyebilir). */
-      if (choice === 'discard' || loaded) await recoveryClear();
-    }
+    } finally { recoveryPromptBusy = false; }
+  }
 
+  async function initAutosave() {
+    if (!window.HAutosave) return;
     autosaveArmed = true;
     updateAutosavePill();
+    if (dirty) runAutosave();
     if (autosaveTimer) clearInterval(autosaveTimer);
     autosaveTimer = setInterval(autosaveTick, AUTOSAVE_TICK_MS);
+    window.addEventListener('pagehide', () => { emergencyRecovery(); releaseRecoveryLease(); });
+    window.addEventListener('beforeunload', (e) => {
+      emergencyRecovery();
+      if (dirty) { e.preventDefault(); e.returnValue = ''; }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && dirty) { emergencyRecovery(); runAutosave(); }
+    });
+    window.addEventListener('offline', emergencyRecovery);
+    window.addEventListener('online', () => { if (dirty) runAutosave(); });
+    const recover = document.getElementById('btnRecover');
+    if (recover) recover.addEventListener('click', () => offerRecovery(true));
+    await offerRecovery(false);
   }
 
   /* ================= Son açılan projeler =================
@@ -1936,7 +2871,7 @@
       toast(t('ui.shell.toast.recentGone', { file: HAutosave.fileLabel(filePath) }), 'error', 5000);
       return;
     }
-    try { openParsed(JSON.parse(res.json), filePath); pushRecent(filePath); }
+    try { openParsed(res.json, filePath, res.savedAt); pushRecent(filePath); }
     catch (e2) {
       /* Dosya YERİNDE ama içeriği bozuk: listeden DÜŞÜRÜLMEZ. Yol hâlâ
        * geçerlidir; kullanıcı dosyayı düzeltip yeniden deneyebilir. */
@@ -2069,7 +3004,8 @@
         if (f.focus) {
           const go = document.createElement('button');
           go.className = 'mini-btn';
-          go.textContent = t(f.focus.type === 'antet' ? 'ui.shell.gate.fixAntet' : 'ui.shell.gate.goDrc');
+          go.textContent = t(f.focus.type === 'antet' ? 'ui.shell.gate.fixAntet'
+            : f.focus.tab === 'assembly' ? 'ui.shell.gate.goAssembly' : 'ui.shell.gate.goDrc');
           go.addEventListener('click', () => { overlay.remove(); focusGateTarget(f.focus); });
           row.appendChild(go);
         }
@@ -2132,11 +3068,48 @@
     buildAndSendPdf();
   }
 
-  /* Kapıdan geçtikten SONRA çağrılır; kendisi denetim yapmaz. */
+  /* Yayımlama denetiminden sonra kesin 1:1 geometriyi üretir. */
   async function buildAndSendPdf() {
     const svgEl = document.getElementById('canvasSvg');
-    const html = HPdf.buildPdfHtml(currentState, svgEl);
+    let html;
+    try {
+      html = HPdf.buildPdfHtml(currentState, svgEl);
+    } catch (error) {
+      if (error.code !== 'FORMBOARD_INVALID') throw error;
+      const geometry = error.reason === 'geometry';
+      const blocker = {
+        message: t('ui.shell.gate.formboard.' + error.reason, error.details),
+        hint: geometry && Array.isArray(error.details) ? error.details.join(' ') : '',
+        focus: geometry ? { type: 'tab', tab: 'assembly' } : { type: 'antet', elId: 'metaIncludeFormboard' }
+      };
+      setStatus(t('ui.shell.pdf.blockedStatus', { n: 1 }));
+      showExportGate({ blockers: [blocker], warnings: [] }, null);
+      return;
+    }
     const name = suggestedName('.pdf');
+
+    /* Sunucu kipi + sunucuda Chrome varsa: gerçek PDF üretilip indirilir —
+     * "yeni sekmede aç + Ctrl+P" yok. Sunucu üretemezse eski yola düşülür. */
+    if (!isElectron && sunucuKipi() && HSunucu.pdfSunucuVar()) {
+      setStatus(t('ui.shell.pdf.sunucuUretiliyor'));
+      try {
+        const blob = await HSunucu.pdfUret(html, name.replace(/\.pdf$/i, ''));
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+        setStatus(t('ui.shell.pdf.doneStatus', { path: name }));
+        toast(t('ui.shell.pdf.indi'));
+        return;
+      } catch (e) {
+        toast(t('ui.shell.pdf.sunucuHata'), 'warn', 6000);
+        /* devam: aşağıdaki yeni-sekme yoluna düş */
+      }
+    }
 
     if (!isElectron) {
       const w = window.open('', '_blank');
@@ -2347,7 +3320,99 @@
     return !!(l && l.style.display !== 'none');
   }
 
+  let tableSearchClose = null;
+
+  function openTableSearch() {
+    const panel = document.getElementById('tab-' + activeTab);
+    if (!panel) return;
+    const existing = panel.querySelector('#panelFind');
+    if (existing) {
+      const input = existing.querySelector('input');
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+      input.select();
+      return;
+    }
+    tableSearchClose?.();
+    const opener = document.activeElement;
+    const bar = document.createElement('div');
+    bar.className = 'panel-find';
+    bar.id = 'panelFind';
+    bar.setAttribute('role', 'search');
+    bar.setAttribute('aria-label', t('ui.shell.tableFind.label'));
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.placeholder = t('ui.shell.tableFind.label');
+    input.setAttribute('aria-label', input.placeholder);
+    const summary = document.createElement('span');
+    summary.setAttribute('role', 'status');
+    const button = key => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'tbtn';
+      el.textContent = t(key);
+      return el;
+    };
+    const next = button('ui.shell.tableFind.next');
+    const project = button('ui.shell.tableFind.project');
+    const done = button('ui.shell.btn.close');
+    let marked = [], cursor = -1;
+
+    function clear() {
+      marked.forEach(row => row.classList.remove('panel-find-match', 'panel-find-current'));
+      marked = [];
+      cursor = -1;
+    }
+    function scan() {
+      clear();
+      const query = input.value.trim().toLocaleLowerCase(uiLang());
+      const rows = Array.from(panel.querySelectorAll('table tr'))
+        .filter(row => row.cells?.length && row.cells[0].tagName !== 'TH' &&
+          !row.closest('[hidden]') && !row.closest('details:not([open])'));
+      if (query) {
+        marked = rows.filter(row => {
+          const text = [...row.cells].map(cell =>
+            cell.querySelector('input, textarea, select')?.value || cell.textContent).join(' ');
+          return text.toLocaleLowerCase(uiLang()).includes(query);
+        });
+        marked.forEach(row => row.classList.add('panel-find-match'));
+      }
+      next.disabled = !marked.length;
+      summary.textContent = !rows.length ? t('ui.shell.tableFind.empty')
+        : query ? t('ui.shell.tableFind.count', {n:marked.length}) : '';
+    }
+    function advance(dir) {
+      if (!marked.length) return;
+      marked[cursor]?.classList.remove('panel-find-current');
+      cursor = cursor < 0 && dir < 0 ? marked.length - 1 : (cursor + dir + marked.length) % marked.length;
+      marked[cursor].classList.add('panel-find-current');
+      marked[cursor].scrollIntoView({block:'nearest'});
+    }
+    function close(restore) {
+      clear();
+      bar.remove();
+      tableSearchClose = null;
+      if (restore) opener?.focus?.({preventScroll:true});
+    }
+    input.addEventListener('input', scan);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); advance(e.shiftKey ? -1 : 1); }
+    });
+    bar.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+    });
+    next.addEventListener('click', () => advance(1));
+    project.addEventListener('click', () => { close(false); openSearch(); });
+    done.addEventListener('click', () => close(true));
+    tableSearchClose = close;
+    bar.append(input, summary, next, project, done);
+    panel.prepend(bar);
+    scan();
+    input.focus();
+  }
+
   function openSearch() {
+    tableSearchClose?.(false);
     const e = searchEls();
     if (!e.layer) return;
     if (activeTab !== 'diagram') switchTab('diagram');
@@ -2428,7 +3493,7 @@
     /* it.label PROJE VERİSİDİR (Ref Des, sinyal adı): yer tutucudan geçer. */
     if (!it.sel) { toast(t('ui.shell.search.noPlace', { label: it.label }), 'warn'); return; }
     if (activeTab !== 'diagram') switchTab('diagram');
-    if (HDiagram.focusEntity(it.sel)) setStatus(t('ui.shell.search.at', { label: it.label }));
+    if (HDiagram.focusEntity(it.sel, { attention: true })) setStatus(t('ui.shell.search.at', { label: it.label }));
     else toast(t('ui.shell.search.gone'), 'warn');
   }
 
@@ -2489,12 +3554,12 @@
     document.addEventListener('keydown', (e) => {
       const ctrl = e.ctrlKey || e.metaKey;
 
-      /* Ctrl+F: aramayı açar. Uygulama menüsüne accelerator OLARAK EKLENMEZ —
-       * accelerator metin kutusundayken de tetiklenir ve odak denetimi
-       * yapılamaz. Burada renderer'da yakalandığı için odak bizde. */
-      if (ctrl && !e.shiftKey && (e.key === 'f' || e.key === 'F')) {
+      if (ctrl && !e.altKey && e.key.toLowerCase() === 'f') {
+        if (e.defaultPrevented || document.querySelector('dialog[open]') ||
+            Array.from(document.querySelectorAll('.modal-overlay')).some(el => el.style.display !== 'none')) return;
         e.preventDefault();
-        openSearch();
+        if (e.shiftKey || activeTab === 'diagram') openSearch();
+        else openTableSearch();
         return;
       }
 
@@ -2535,12 +3600,20 @@
         const k = e.key.toLowerCase();
         if (e.shiftKey && k === 'd') { e.preventDefault(); toggleTheme(); return; }
         if (k === 's') { e.preventDefault(); saveProject(e.shiftKey); return; }
-        if (k === 'o') { e.preventDefault(); openProject(); return; }
+        if (k === 'o') { e.preventDefault(); openProjectDefault(); return; }
         if (k === 'n') { e.preventDefault(); newProject(); return; }
         if (k === 'e') { e.preventDefault(); exportPdf(); return; }
+        if (k === 'l' && !e.shiftKey && !e.altKey && activeTab === 'assembly' && !isTyping(e)) {
+          e.preventDefault(); doAutoLayout(); return;
+        }
         if (e.key === '0') { e.preventDefault(); HDiagram.fitToView(); return; }
-        if (!e.shiftKey && k === 'z') { e.preventDefault(); doUndo(); return; }
-        if (k === 'y' || (e.shiftKey && k === 'z')) { e.preventDefault(); doRedo(); return; }
+        if (k === 'z' || k === 'y') {
+          if (e.defaultPrevented || e.altKey || isTyping(e)) return;
+          e.preventDefault();
+          if (k === 'y' || e.shiftKey) doRedo();
+          else doUndo();
+          return;
+        }
         /* Ctrl+A — yalnızca METİN dalı burada. Kanvas dalı ui/diagram.js'in
          * kendi keydown'ında; "yalnızca blok şema görünürken" koşulu orada
          * zaten var. İkisini de burada yapsaydık aynı seçim iki kez kurulur,
@@ -2588,20 +3661,41 @@
     if (HDiagram.deleteSelection()) toast(t('ui.shell.toast.deleted'));
   }
 
-  function showAbout() {
-    const overlay = document.createElement('div');
-    overlay.className = 'modal-overlay';
-    overlay.innerHTML = '<div class="modal-box" style="width:460px">' +
-      '<h2>' + escHtml(HVersion.APP_NAME) + '</h2>' +
-      '<div style="font-size:12.5px;line-height:1.6;color:var(--fg-muted)">' +
-      escHtml(t('ui.shell.about.lead')) + ' <b>' + escHtml(HVersion.APP_VERSION) + '</b><br />' +
+  function showAbout(event) {
+    if (document.getElementById('aboutDialog')) return;
+    const opener = event?.currentTarget || document.activeElement;
+    const dialog = document.createElement('dialog');
+    dialog.id = 'aboutDialog';
+    dialog.className = 'modal-box about-dialog';
+    dialog.setAttribute('aria-labelledby', 'aboutBrand');
+    dialog.innerHTML =
+      '<h2 id="aboutBrand" class="about-brand"><img src="brand-lockup.png" alt="' +
+      escHtml(HVersion.APP_NAME) + '" /></h2>' +
+      '<div class="about-description">' +
+      escHtml(t('ui.shell.about.lead')) + ' <b>' + escHtml(HVersion.DISPLAY_VERSION) + '</b><br />' +
       escHtml(t('ui.shell.about.text')) + '</div>' +
-      '<div class="modal-actions"><button data-close>' + escHtml(t('ui.shell.btn.close')) +
-      '</button></div></div>';
-    document.body.appendChild(overlay);
-    const close = () => overlay.remove();
-    overlay.querySelector('[data-close]').addEventListener('click', close);
-    overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+      '<div class="modal-actions"><button type="button" data-close>' + escHtml(t('ui.shell.btn.close')) +
+      '</button></div>';
+    document.body.appendChild(dialog);
+    const close = () => dialog.close();
+    const closeButton = dialog.querySelector('[data-close]');
+    closeButton.addEventListener('click', close);
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      HDialogKeyboard.restoreFocus(opener, document.getElementById('canvasSvg'));
+    }, { once: true });
+    dialog.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      HDialogKeyboard.trapTab(event, dialog);
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) close();
+    });
+    dialog.showModal();
+    closeButton.focus();
   }
 
   /* ================= Menü çubuğu komutları =================
@@ -2625,11 +3719,12 @@
       mnSelectAll: doSelectAll,
       mnDelete: doDelete,
       mnFind: openSearch,
-      mnAutoLayout: () => HDiagram.autoArrange(),
+      mnAutoLayout: doAutoLayout,
       mnFit: () => HDiagram.fitToView(),
       mnZoomIn: () => HDiagram.setZoom(HDiagram.getView().zoom * 1.2),
       mnZoomOut: () => HDiagram.setZoom(HDiagram.getView().zoom / 1.2),
       mnTheme: toggleTheme,
+      mnReduceMotion: () => window.HMotion?.toggle(),
       mnAbout: showAbout,
       btnLibraryManager: () => openLibrary(null)
     };
@@ -2637,6 +3732,13 @@
       const el = document.getElementById(id);
       if (el) el.addEventListener('click', map[id]);
     });
+    const motionButton = document.getElementById('mnReduceMotion');
+    const updateMotion = () => {
+      motionButton?.setAttribute('aria-checked', String(!!window.HMotion?.reduced()));
+      if (motionButton) motionButton.disabled = !!window.HMotion?.reduced() && !window.HMotion?.manual();
+    };
+    window.HMotion?.preference.addEventListener('change', updateMotion);
+    updateMotion();
 
     /* Kütüphane sekmesine doğrudan açan kısa yollar. Sekme kimlikleri
      * ui/library.js TABS listesinden gelir; buradaki data-dd-lib değeri
@@ -2974,6 +4076,7 @@
     applyI18nDom(document);
     updateThemeButton();
     updatePageButton();
+    updatePageStrip();
     buildUiLangMenu();
     refreshDocLangSelect();
     refreshMetaFields();
@@ -3042,7 +4145,7 @@
     const n = document.getElementById('brandName');
     const v = document.getElementById('brandVer');
     if (n) n.textContent = HVersion.APP_NAME;
-    if (v) v.textContent = 'v' + HVersion.APP_VERSION;
+    if (v) v.textContent = 'v' + HVersion.DISPLAY_VERSION;
     document.title = HVersion.full();
   }
 
@@ -3071,12 +4174,12 @@
     /* Sunucu kipinde "Aç" sunucudaki proje listesini gösterir; diskten açma
        yolu kapanmadı ama artık ikinci sıradadır — projelerin asıl evi
        sunucudur. Sunucu yoksa davranış aynen eskisi gibi kalır. */
-    document.getElementById('btnOpen').addEventListener('click', () => {
-      if (sunucuKipi()) return void sunucuProjeListesiAc();
-      openProject();
-    });
+    updateProjectFileMenu();
+    document.getElementById('btnOpen').addEventListener('click', openProjectDefault);
     document.getElementById('btnSave').addEventListener('click', () => saveProject(false));
     document.getElementById('btnSaveAs').addEventListener('click', () => saveProject(true));
+    document.getElementById('btnOpenLocal').addEventListener('click', openProject);
+    document.getElementById('btnDownloadProject').addEventListener('click', downloadProject);
     document.getElementById('btnExportPdf').addEventListener('click', exportPdf);
     document.getElementById('btnTheme').addEventListener('click', toggleTheme);
 
@@ -3095,6 +4198,10 @@
     const helpBtn = document.getElementById('btnHelp');
     if (helpBtn) helpBtn.addEventListener('click', showHelp);
 
+    document.getElementById('btnCloseInspector')?.addEventListener('click', () => {
+      HDiagram.setSelection(null);
+      document.getElementById('canvasSvg').focus({ preventScroll: true });
+    });
     document.getElementById('btnUndo').addEventListener('click', doUndo);
     document.getElementById('btnRedo').addEventListener('click', doRedo);
     /* Otomatik yerleşim: durum metnini ve geri alma adımını HDiagram.autoArrange
@@ -3111,6 +4218,7 @@
      * (HDiagram.VIEW_OPTIONS içinde showGrid / snapToGrid). */
 
     if (window.HLibraryUi) HLibraryUi.init();
+    if (window.HLibraryXMLUi) HLibraryXMLUi.init();
     if (window.HYonetim) HYonetim.init();
     /* getState AÇIK bağlanır: modül bağsız kalırsa HApp.getState()'e düşüyor,
        ama o dolaylı yol bağın koptuğunu gizler. */
@@ -3140,7 +4248,10 @@
     HDiagram.init({
       svg: document.getElementById('canvasSvg'),
       getState, onChange, onEdit,
-      onSelectionChange: () => { if (window.HInspector) HInspector.render(); }
+      onSelectionChange: () => {
+        if (window.HInspector) HInspector.render();
+        window.HMotion?.reveal(document.getElementById('inspector')?.firstElementChild);
+      }
     });
     HInspector.init({ container: document.getElementById('inspector'), getState, onChange, onEdit });
     HFaces.init({ container: document.getElementById('facesPanel'), getState, onChange, onEdit });
@@ -3152,6 +4263,10 @@
     /* Cirris sayfası projeyi yalnızca OKUR (hesap ve denetim); onChange/onEdit
      * yine de kalıp gereği verilir. Parametreleri localStorage'da tutar. */
     HCirrisUi.init({ container: document.getElementById('cirrisPanel'), getState, onChange, onEdit });
+    window.HBenchUi?.init({
+      container: document.getElementById('benchPanel'), getState,
+      onChange: commitBenchRecord, onEdit: commitBenchRecord
+    });
 
     HHistory.init({
       getState,
@@ -3171,8 +4286,17 @@
        çubuk açılır menüye dönüşünce ölçülecek bir sekme kalmadı. Etkin
        sayfayı artık menü düğmesinin kendi metni gösteriyor. */
 
-    loadState(HDemo.build(), null);
-    setStatus(t('ui.shell.status.demoLoaded'));
+    /* SUNUCU KİPİNDE açılış BOŞ bir projedir — "Farklı Kaydet → yeni proje"
+     * seçmiş gibi. Örnek proje yalnızca tek kullanıcı kipinde (Electron /
+     * dosyadan açılış) yüklenir; orada onboarding değeri var, sunucuda ise
+     * kullanıcı kendi işini açacak. */
+    if (window.HSunucu && HSunucu.acik()) {
+      loadState(HSchema.createEmpty(), null);
+      setStatus(t('ui.shell.status.bosProje'));
+    } else {
+      loadState(HDemo.build(), null);
+      setStatus(t('ui.shell.status.demoLoaded'));
+    }
 
     /* Otomatik kayıt EN SONDA kurulur: kurtarma kipi, örnek proje yüklendikten
      * sonra açılmalı ki kullanıcı "Yoksay" derse arkasında çalışan bir ekran
@@ -3184,6 +4308,25 @@
 
   window.HApp = {
     toast, getState, renderActiveTab, renderAll, switchTab, openSearch, closeSearch,
+    openConnectionTrace, openWireJourney, openCutList: () => openBomSection('bomCutList'),
+    editWireStrip(wireId) {
+      switchTab('diagram');
+      HDiagram.focusEntity({ type: 'wire', id: wireId }, { attention: true });
+      const field = document.getElementById('wire-strip-endA') || document.getElementById('wire-strip-endB');
+      field?.focus();
+      field?.select?.();
+    },
+    editGroupCover(wireId, groupId) {
+      switchTab('diagram');
+      HDiagram.focusEntity({ type: 'wire', id: wireId }, { attention: true });
+      document.getElementById('group-sleeve-' + groupId)?.focus();
+    },
+    changeAssemblyOrientation(conn, orientation) {
+      if (HSchema.setAssemblyDirection(currentState, 'connector:' + conn.id, orientation))
+        commitAssemblyLayout('montaj-konektor-yonu');
+      assemblyFocusRef = conn.refDes;
+      switchTab('assembly');
+    },
     /* Denetçideki "Kütüphanede göster" bağlantısı buradan geçer — ui/inspector.js
      * HLibraryUi'yi doğrudan çağırmasın diye kabuk üzerinden veriliyor. */
     openLibrary,
@@ -3205,11 +4348,102 @@
    * Electron'da ve dosyadan açılışta bugünkü davranış aynen sürer. */
   document.addEventListener('DOMContentLoaded', function () {
     if (!window.HSunucu) { init(); return; }
-    HSunucu.baslat().then(function (acik) {
+    HSunucu.baslat().then(function (sonuc) {
+      if (sonuc === 'giris') { girisEkraniGoster(); return; }
       init();
-      if (acik) sunucuKipiBildir();
+      if (sonuc === 'acik') {
+        sunucuKipiBildir();
+        yonetimMenusunuAyarla();
+        girisDurumunuAyarla();
+      }
     }, function () { init(); });
   });
+
+  /* ================= Giriş ekranı =================
+   *
+   * Yalnızca SUNUCU KİPİNDE ve giriş yapılmamışken gösterilir (baslat()
+   * 'giris' döndürür). Uygulamanın geri kalanı kurulmaz; başarılı girişten
+   * sonra sayfa yeniden yüklenir ve bootstrap temiz baştan çalışır. */
+  function girisEkraniGoster() {
+    document.body.classList.add('giris-kipi');
+    var o = document.createElement('div');
+    o.className = 'giris-overlay';
+    document.body.appendChild(o);
+
+    var kayitKipi = false;         // false: giriş, true: kayıt
+    var kimlikKipi = 'yerel';      // 'yerel' | 'ldap' | 'karma' — sunucudan gelir
+
+    function ciz(kayitAyari) {
+      var kayitVar = kayitAyari && kayitAyari !== 'kapali';
+      o.innerHTML =
+        '<form class="giris-kutu" autocomplete="on">' +
+        '  <div class="giris-marka">' + (window.HVersion ? HVersion.APP_NAME : 'EHSİM Harness Designer') + '</div>' +
+        '  <h1>' + t(kayitKipi ? 'ui.shell.giris.kayitBaslik' : 'ui.shell.giris.baslik') + '</h1>' +
+        (kayitKipi
+          ? '  <label>' + t('ui.shell.giris.adSoyad') +
+            '    <input id="gAd" type="text" autocomplete="name" required></label>'
+          : '') +
+        '  <label>' + t('ui.shell.giris.kullanici') +
+        '    <input id="gKul" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>' +
+        '  <label>' + t('ui.shell.giris.parola') +
+        '    <input id="gPar" type="password" autocomplete="' + (kayitKipi ? 'new-password' : 'current-password') + '" required></label>' +
+        '  <div class="giris-hata" id="gHata" hidden></div>' +
+        '  <div class="giris-bilgi" id="gBilgi" hidden></div>' +
+        '  <button type="submit" id="gGonder">' + t(kayitKipi ? 'ui.shell.giris.kayitGonder' : 'ui.shell.giris.gonder') + '</button>' +
+        (kayitVar
+          ? '  <button type="button" class="giris-link" id="gGecis">' +
+            t(kayitKipi ? 'ui.shell.giris.geriGiris' : 'ui.shell.giris.kayitOl') + '</button>'
+          : '') +
+        '</form>';
+
+      var form = o.querySelector('form');
+      var hata = o.querySelector('#gHata');
+      var bilgi = o.querySelector('#gBilgi');
+      var dugme = o.querySelector('#gGonder');
+      var gecis = o.querySelector('#gGecis');
+      (o.querySelector('#gAd') || o.querySelector('#gKul')).focus();
+
+      if (gecis) gecis.addEventListener('click', function () {
+        kayitKipi = !kayitKipi; ciz(kayitAyari);
+      });
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var kul = o.querySelector('#gKul').value.trim();
+        var par = o.querySelector('#gPar').value;
+        var ad = o.querySelector('#gAd') ? o.querySelector('#gAd').value.trim() : '';
+        if (!kul || !par || (kayitKipi && !ad)) return;
+        dugme.disabled = true; hata.hidden = true; bilgi.hidden = true;
+
+        var istek = kayitKipi ? HSunucu.kayit(kul, ad, par) : HSunucu.giris(kul, par, kimlikKipi);
+        istek.then(function (y) {
+          if (kayitKipi && y && y.onayBekliyor) {
+            /* 'onay' kipi: hesap açıldı ama yönetici etkinleştirene kadar
+               giriş yapılamaz. */
+            kayitKipi = false; ciz(kayitAyari);
+            var b = o.querySelector('#gBilgi');
+            b.textContent = t('ui.shell.giris.onayBekliyor');
+            b.hidden = false;
+            return;
+          }
+          window.location.reload();
+        }, function (err) {
+          dugme.disabled = false;
+          hata.textContent = (err && err.message) ||
+            t(kayitKipi ? 'ui.shell.giris.kayitHata' : 'ui.shell.giris.hata');
+          hata.hidden = false;
+        });
+      });
+    }
+
+    /* Kimlik kipi + kayıt durumunu sunucuya sor; cevap gelene kadar sade
+       giriş formunu göster (kayıt bağlantısız). */
+    ciz('kapali');
+    HSunucu.girisBilgi().then(function (bilgi) {
+      kimlikKipi = bilgi.kimlik || 'yerel';
+      if (!kayitKipi) ciz(bilgi.kayit);
+    });
+  }
 
   /* Sunucu kipinde kullanıcıya kim olarak bağlandığı ve kütüphanenin ORTAK
    * olduğu söylenir. Sessiz kalmak, kullanıcının kendi yerel kütüphanesine
@@ -3229,11 +4463,70 @@
   }
 
   function sunucuKipiBildir() {
+    updateProjectFileMenu();
     const b = HSunucu.ben();
     if (!b) return;
     setStatus(t('ui.shell.sunucu.bagli', {
       kullanici: b.ad || b.uid,
       rol: b.admin ? t('ui.shell.sunucu.yonetici') : t('ui.shell.sunucu.kullanici')
     }));
+  }
+
+  /* Yerel hesapla (çerez) girildiyse üst çubuğa "kullanıcı ▾ / Çıkış" düğmesi
+   * eklenir. Başlık (LDAP/SSO) yolunda çıkış uygulamanın işi değildir —
+   * oturumu vekil yönetir, düğme gösterilmez. */
+  function girisDurumunuAyarla() {
+    const b = HSunucu.ben();
+    if (!b || b.kaynak !== 'cerez') return;
+    const alan = document.querySelector('#topbar .topbar-actions');
+    if (!alan || document.getElementById('btnCikisUst')) return;
+
+    const sarmal = document.createElement('div');
+    sarmal.className = 'kullanici-menu';
+    const ad = String(b.ad || b.uid || '');
+    const dugme = document.createElement('button');
+    dugme.id = 'btnKullaniciUst';
+    dugme.className = 'btn icon';
+    dugme.type = 'button';
+    dugme.title = ad;
+    dugme.setAttribute('aria-expanded', 'false');
+    dugme.setAttribute('aria-controls', 'kuMenu');
+
+    const adAlani = document.createElement('span');
+    adAlani.className = 'ku-ad';
+    adAlani.textContent = ad;
+    dugme.append(adAlani, '▾');
+
+    const menu = document.createElement('div');
+    menu.id = 'kuMenu';
+    menu.className = 'ku-menu';
+    menu.hidden = true;
+    const cikis = document.createElement('button');
+    cikis.id = 'btnCikisUst';
+    cikis.type = 'button';
+    cikis.dataset.i18n = 'ui.shell.giris.cikis';
+    cikis.textContent = t('ui.shell.giris.cikis');
+    menu.appendChild(cikis);
+    sarmal.append(dugme, menu);
+    alan.appendChild(sarmal);
+
+    function menuAc(acik) {
+      menu.hidden = !acik;
+      dugme.setAttribute('aria-expanded', String(acik));
+    }
+    dugme.addEventListener('click', (event) => {
+      event.stopPropagation();
+      menuAc(menu.hidden);
+    });
+    document.addEventListener('click', () => menuAc(false));
+    sarmal.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || menu.hidden) return;
+      event.stopPropagation();
+      menuAc(false);
+      dugme.focus();
+    });
+    cikis.addEventListener('click', () => {
+      HSunucu.cikis().then(() => window.location.reload());
+    });
   }
 })();

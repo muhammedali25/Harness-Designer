@@ -100,14 +100,15 @@
   /* ================= v1 -> v2 ================= */
 
   function migrateV1toV2(old) {
-    const s = HSchema.createEmpty();
+    const s = Object.assign(HSchema.createEmpty(), JSON.parse(JSON.stringify(old)));
+    s.connectors = []; s.terminals = []; s.wires = [];
 
     /* --- meta --- */
     if (old.meta) Object.assign(s.meta, old.meta);
     if (s.meta.classification === 'HIZMETE OZEL') s.meta.classification = 'HİZMETE ÖZEL';
 
     /* --- konektörler --- */
-    const pinIdMap = {};   // eski pinId -> yeni pinId (aynı kalır ama güvenlik için)
+    const pinIdMap = new Map();
     (old.connectors || []).forEach((oc) => {
       const conn = HSchema.addConnector(s, {
         refDes: oc.refDes,
@@ -123,7 +124,10 @@
         x: oc.x, y: oc.y,
         pinCount: 0
       });
-      conn.id = oc.id || conn.id;
+      conn.id = oc.id ?? conn.id;
+      const pinIds = new Map();
+      pinIdMap.set(conn.id, pinIds);
+      Object.keys(oc).forEach(k => { if (!(k in conn)) conn[k] = JSON.parse(JSON.stringify(oc[k])); });
       conn.accessories.boot.type = mapOr(BOOT_MAP, oc.bootType, 'none');
       conn.accessories.boot.partNumber = oc.bootPartNumber || '';
       if (oc.backshellPartNumber) {
@@ -136,14 +140,15 @@
       const shell = conn.pins.find((p) => p.isShell);
       conn.pins = [];
       (oc.pins || []).forEach((op, i) => {
-        const np = HSchema.makePin({
+        const np = Object.assign({}, op, HSchema.makePin(Object.assign({}, op, {
           id: op.id,
           index: i,
           num: op.num != null ? String(op.num) : String(i + 1),
           signal: op.signal || '',
           contactType: conn.gender === 'socket' ? 'socket' : 'pin'
-        });
-        pinIdMap[op.id] = np.id;
+        })));
+        if (op.id != null) pinIds.set(op.id, np.id);
+        Object.keys(op).forEach(k => { if (!(k in np)) np[k] = JSON.parse(JSON.stringify(op[k])); });
         conn.pins.push(np);
       });
       if (shell) conn.pins.push(shell);
@@ -151,7 +156,7 @@
     });
 
     /* --- serbest uçlar -> terminaller --- */
-    const looseIdMap = {};
+    const looseIdMap = new Map();
     (old.looseEnds || []).forEach((ol) => {
       const t = HSchema.addTerminal(s, {
         refDes: ol.refDes,
@@ -159,9 +164,9 @@
         signal: ol.signal,
         x: ol.x, y: ol.y
       });
-      looseIdMap[ol.id] = t.id;
-      t.id = ol.id || t.id;
-      looseIdMap[ol.id] = t.id;
+      t.id = ol.id ?? t.id;
+      Object.keys(ol).forEach(k => { if (!(k in t)) t[k] = JSON.parse(JSON.stringify(ol[k])); });
+      if (ol.id != null) looseIdMap.set(ol.id, t.id);
     });
 
     /* --- kablolar --- */
@@ -169,9 +174,10 @@
       const conv = (end) => {
         if (!end) return null;
         if (end.kind === 'looseEnd') {
-          return { kind: 'terminal', refId: looseIdMap[end.refId] || end.refId };
+          return { ...end, kind: 'terminal', refId: looseIdMap.get(end.refId) ?? end.refId };
         }
-        return { kind: 'connector', refId: end.refId, pinId: pinIdMap[end.pinId] || end.pinId };
+        const kind = end.kind || 'connector';
+        return { ...end, kind, pinId: pinIdMap.get(end.refId)?.get(end.pinId) ?? end.pinId };
       };
       const w = HSchema.addWire(s, {
         endA: conv(ow.endA),
@@ -189,7 +195,9 @@
         twistPerMeter: ow.twistPerMeter,
         notes: ow.notes
       });
-      w.id = ow.id || w.id;
+      w.id = ow.id ?? w.id;
+      if (ow.route != null) w.route = JSON.parse(JSON.stringify(ow.route));
+      Object.keys(ow).forEach(k => { if (!(k in w)) w[k] = JSON.parse(JSON.stringify(ow[k])); });
       const def = HSchema.CABLE_TYPES.find((c) => c.id === w.cableType);
       if (def) {
         w.twisted = def.twisted;
@@ -219,6 +227,7 @@
   /* ================= v2 normalizasyonu ================= */
 
   function normalizeV2(raw) {
+    raw = JSON.parse(JSON.stringify(raw));
     const base = HSchema.createEmpty();
     /* DİKKAT: Object.assign(base, raw) sonrası base.meta / base.view artık
        raw'ın nesnelerini gösterir; varsayılanlar bu noktadan sonra okunamaz.
@@ -229,10 +238,12 @@
     const metaDefaults = base.meta;
     const viewDefaults = base.view;
     const s = Object.assign(base, raw);
+    if (!s.meta || typeof s.meta !== 'object' || Array.isArray(s.meta)) s.meta = {};
+    if (!s.view || typeof s.view !== 'object' || Array.isArray(s.view)) s.view = {};
 
     /* dizilerin varlığını garanti et */
     ['connectors', 'terminals', 'nodes', 'components', 'cables', 'wires', 'segments',
-      'bom', 'testPlan', 'assemblySteps', 'manufacturingNotes', 'revisionHistory'].forEach((k) => {
+      'bom', 'testPlan', 'benchRuns', 'assemblySteps', 'manufacturingNotes', 'revisionHistory'].forEach((k) => {
         if (!Array.isArray(s[k])) s[k] = [];
       });
 
@@ -300,7 +311,7 @@
       fill(w, {
         cableId: null, conductorId: null, label: '', labelOverride: false, cableType: 'single',
         awg: '22', shielded: false, twisted: false, twistPerMeter: '',
-        lengthMode: 'manual', lengthMm: 300, route: [], partNumber: '', ehsimStockNo: '',
+        lengthMode: 'manual', lengthMm: null, route: [], partNumber: '', ehsimStockNo: '',
         sleeveType: 'none', markerText: '', currentA: '', voltageV: '', notes: ''
       });
       w.color = HColors.parse(w.color);
@@ -321,6 +332,7 @@
   function migrate(raw) {
     if (!raw || typeof raw !== 'object') return HSchema.createEmpty();
     const v = Number(raw.schemaVersion || 0);
+    if (!Number.isInteger(v) || v < 0 || v > HSchema.SCHEMA_VERSION) throw Error('Bu proje şeması desteklenmiyor; daha yeni uygulama sürümü gerekebilir.');
 
     if (v >= 2) return normalizeV2(raw);
 

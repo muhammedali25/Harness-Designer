@@ -91,14 +91,14 @@ t('konektör kimlikleri benzersiz (tek konektör = tek öneri)', () => {
   eq(new Set(ids).size, ids.length, 'aynı konektör birden fazla satırda');
 });
 
-t('sabit kaviteli konektörlerde kavite sayısı damar sayısını karşılıyor', () => {
+t('sabit pinli konektörlerde pin sayısı damar sayısını karşılıyor', () => {
   HCables.READY_ASSEMBLIES.forEach((r) => {
     const cab = HCables.findById(r.cableId);
     [r.connectorId, r.mateConnectorId].forEach((id) => {
       const lib = HLibrary.findById(id);
       if (!lib.fixedPinCount) return;
       ok(lib.fixedPinCount >= cab.conductorCount,
-        id + ' (' + lib.fixedPinCount + ' kavite) ' + r.cableId + ' kablosunun ' +
+        id + ' (' + lib.fixedPinCount + ' pin) ' + r.cableId + ' kablosunun ' +
         cab.conductorCount + ' damarını taşıyamaz');
     });
   });
@@ -118,8 +118,8 @@ t('ekranlı kablo seçilen satırlarda uçlarda gövde (shell) vardır', () => {
 
 t('şüpheli eşleşmeler bilerek tabloda YOK', () => {
   const ids = HCables.READY_ASSEMBLIES.map((r) => r.connectorId);
-  /* usb-c: USB 2.0 damarları 24 kaviteli Tip C\'ye düz gitmez (D+ = A6, D− = A7).
-     xlr-multi: DMX\'te pin 1 ekran, kavite sayısı sabit değil. */
+  /* usb-c: USB 2.0 damarları 24 pinli Tip C\'ye düz gitmez (D+ = A6, D− = A7).
+     xlr-multi: DMX\'te pin 1 ekran, pin sayısı sabit değil. */
   ['usb-c', 'xlr-multi', 'm12-d'].forEach((id) => {
     ok(ids.indexOf(id) < 0, id + ' doğrulanmadan tabloya konmuş');
   });
@@ -174,7 +174,7 @@ t('RJ45\'ten takım kurulunca 2 konektör + 1 kablo + 8 damar üretilir', () => 
 t('karşı uç aynı kütüphane kaydından gelir (RJ45 → RJ45)', () => {
   const { res } = scenarioA();
   eq(res.connectorB.libraryId, 'rj45');
-  eq(HSchema.signalPins(res.connectorB).length, 8, 'karşı uçta 8 kavite olmalı');
+  eq(HSchema.signalPins(res.connectorB).length, 8, 'karşı uçta 8 pin olmalı');
   eq(res.connectorB.gender, 'pin', 'yama kablosunun iki ucu da fiştir');
 });
 
@@ -183,10 +183,10 @@ t('damarlar pin↔pin (düz kablo) bağlanır', () => {
   res.wires.forEach((w) => {
     const a = endOf(s, w, 'a');
     const b = endOf(s, w, 'b');
-    eq(a.pinNum, b.pinNum, 'kavite numaraları eşleşmiyor: ' + a.label + ' ↔ ' + b.label);
+    eq(a.pinNum, b.pinNum, 'pin numaraları eşleşmiyor: ' + a.label + ' ↔ ' + b.label);
   });
   const nums = res.wires.map((w) => endOf(s, w, 'a').pinNum);
-  eq(nums.join(','), '1,2,3,4,5,6,7,8', 'kavite sırası');
+  eq(nums.join(','), '1,2,3,4,5,6,7,8', 'pin sırası');
 });
 
 t('her damarın cableId + conductorId\'si doğru, renk damardan geliyor', () => {
@@ -196,7 +196,7 @@ t('her damarın cableId + conductorId\'si doğru, renk damardan geliyor', () => 
     eq(w.cableId, cab.id, 'cableId');
     const cond = cab.conductors.find((c) => c.id === w.conductorId);
     ok(cond, 'conductorId kabloda yok');
-    eq(cond.num, String(i + 1), 'damar numarası kavite numarasıyla aynı olmalı');
+    eq(cond.num, String(i + 1), 'damar numarası pin numarasıyla aynı olmalı');
     eq(HColors.codeLabel(HSchema.wireColor(s, w)), HColors.codeLabel(cond.color), 'renk damardan gelmiyor');
     eq(HSchema.wireAwg(s, w), cond.awg, 'AWG damardan gelmiyor');
   });
@@ -215,11 +215,11 @@ t('T568B için 4 bükümlü çift grubu oluşur', () => {
     eq(HSchema.validateWireGroup(s, g).ok, true, g.refDes + ' doğrulaması: ' +
       HSchema.validateWireGroup(s, g).errors.join(' · '));
   });
-  /* Çift 1 mavi: damar 5 ve 4 (T568B kavite 4-5) */
+  /* Çift 1 mavi: damar 5 ve 4 (T568B pin 4-5) */
   const p1 = res.groups.find((g) => (g.note || '').indexOf('Mavi') >= 0);
   ok(p1, 'mavi çift grubu yok');
   const nums = p1.wireIds.map((id) => endOf(s, HSchema.findWire(s, id), 'a').pinNum).sort();
-  eq(nums.join(','), '4,5', 'mavi çift kaviteleri');
+  eq(nums.join(','), '4,5', 'mavi çift pinleri');
 });
 
 t('gruba giren damarlarda wire.twisted türetilir', () => {
@@ -241,7 +241,7 @@ t('uzunluk verilmezse varsayılan 1000 mm olur', () => {
   eq(res.cable.lengthMm, 1000);
 });
 
-t('kavite sinyalleri damar işlevinden kısa biçimde doldurulur', () => {
+t('pin sinyalleri damar işlevinden kısa biçimde doldurulur', () => {
   const { res } = scenarioA();
   eq(HSchema.signalPins(res.connectorA)[0].signal, 'BI_DA+');
   eq(HSchema.signalPins(res.connectorB)[0].signal, 'BI_DA+');
@@ -280,7 +280,9 @@ t('bağımsız takım projeyi ikiye böler (HDrc.harnessGroups)', () => {
   eq(groups.length, 2, 'bağımsız takım ayrı bir demet olmalı');
   const f = HDrc.checkRule(s, 'harness-split');
   ok(f.length >= 1, 'harness-split uyarısı çıkmadı');
-  f.forEach((x) => eq(x.severity, 'error', 'kural hata seviyesinde olmalı'));
+  f.forEach(x => eq(x.severity, 'warning', 'belirsiz kapsamda ayrı demet uyarı olmalı'));
+  s.electricalSettings = { harnessScope:'single' };
+  eq(HDrc.checkRule(s,'harness-split')[0].severity,'error');
 });
 
 t('USB takımında karşı uç Tip B olur (asimetrik kablo)', () => {
@@ -297,7 +299,7 @@ t('USB takımında karşı uç Tip B olur (asimetrik kablo)', () => {
   eq(res.groups.length, 1, 'USB 2.0 veri çifti tek bükümlü çifttir');
 });
 
-t('ekranlı RJ45 (STP) takımında ekran gövde kavitesine bağlanır', () => {
+t('ekranlı RJ45 (STP) takımında ekran gövde pinsine bağlanır', () => {
   const s = newState();
   const res = HCables.createAssembly(s, { cableId: 'cat6-ftp', connectorLibraryId: 'rj45-stp' });
   eq(res.connectorA.libraryId, 'rj45-stp');
@@ -319,7 +321,7 @@ t('koaksiyel takım: 1 iç iletken + 1 ekran, bükümlü çift yok', () => {
   eq(endOf(s, res.wires[0], 'a').pinNum, 'C', 'merkez kontak etiketi');
 });
 
-t('şebeke kordonunda L / N / PE kaviteleri düz eşleşir', () => {
+t('şebeke kordonunda L / N / PE pinleri düz eşleşir', () => {
   const s = newState();
   const res = HCables.createAssembly(s, { cableId: 'mains-3core' });
   eq(res.connectorA.libraryId, 'iec-c13');
@@ -338,16 +340,16 @@ t('gövdesi olmayan konektörde ekran bağlanamaz, damarlar ekranlı işaretleni
   ok(res.notes.some((n) => n.indexOf('gövde') >= 0), 'durum notlanmadı: ' + res.notes.join(' | '));
 });
 
-t('kavite sayısı damar sayısından azsa fazla damarlar bağlanmaz ve notlanır', () => {
+t('pin sayısı damar sayısından azsa fazla damarlar bağlanmaz ve notlanır', () => {
   const s = newState();
-  const j1 = libConnector(s, 'dsub-9', 'J1');          /* 9 kavite */
+  const j1 = libConnector(s, 'dsub-9', 'J1');          /* 9 pin */
   const res = HCables.createAssembly(s, { cableId: 'cat6-utp', sourceConnectorId: j1.id });
-  eq(res.wires.length, 8, 'D-Sub 9 kavite, Cat6 8 damar → 8 bağlantı');
-  /* Ters durum: 1 kaviteli konektör, 8 damarlı kablo */
+  eq(res.wires.length, 8, 'D-Sub 9 pin, Cat6 8 damar → 8 bağlantı');
+  /* Ters durum: 1 pinli konektör, 8 damarlı kablo */
   const s2 = newState();
   const b1 = libConnector(s2, 'bnc', 'J1');
   const r2 = HCables.createAssembly(s2, { cableId: 'cat6-utp', sourceConnectorId: b1.id });
-  eq(r2.wires.length, 1, 'yalnızca 1 kavite kullanılabilir');
+  eq(r2.wires.length, 1, 'yalnızca 1 pin kullanılabilir');
   ok(r2.notes.some((n) => n.indexOf('bağlanmadan') >= 0), 'eksik damar notlanmadı: ' + r2.notes.join(' | '));
 });
 

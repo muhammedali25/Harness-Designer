@@ -1,0 +1,36 @@
+.cirris-scope {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  font-size: 12px;
+}
+.cirris-scope .cirris-param-hint { flex-basis: 100%; }
+.cirris-trace-chain {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.cirris-trace-chain li {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border-inline-start: 2px solid var(--accent);
+  background: var(--bg-sunken);
+  font-size: 12px;
+}
+.cirris-trace-chain small { color: var(--fg-muted); }
+.cirris-mapping-trace[hidden] { display: none; }
+.cirris-trace-pin { min-width: 2.4em; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .cirris-trace-chain li { animation: cirris-trace-in 220ms ease-out both; }
+  :root:not([data-motion="reduce"]) .cirris-trace-chain li:nth-child(2) { animation-delay: 75ms; }
+  :root:not([data-motion="reduce"]) .cirris-trace-chain li:nth-child(3) { animation-delay: 150ms; }
+}
+@keyframes cirris-trace-in { from { opacity: .35; } to { opacity: 1; } }

@@ -846,7 +846,7 @@ t('Kablosuz projede net hesabı çökertmez', () => {
 
 console.log('\n--- Sağ tık: çoğaltma ---');
 
-t('Konektör çoğaltıldığında yeni Ref Des ve yeni kavite kimlikleri alır', () => {
+t('Konektör çoğaltıldığında yeni Ref Des ve yeni pin kimlikleri alır', () => {
   const c = makeCanvas({});
   const s = HSchema.createEmpty();
   const j1 = c.sb.HSchema.addConnector(s, { refDes: 'J1', pinCount: 4, partNumber: 'PN-1' });
@@ -858,7 +858,7 @@ t('Konektör çoğaltıldığında yeni Ref Des ve yeni kavite kimlikleri alır'
   eq(copy.partNumber, 'PN-1', 'parça numarası kopyalanmalı');
   ok(copy.id !== j1.id, 'kimlik yinelendi');
   copy.pins.forEach((p) => {
-    ok(!j1.pins.some((q) => q.id === p.id), 'kavite kimliği paylaşılıyor');
+    ok(!j1.pins.some((q) => q.id === p.id), 'pin kimliği paylaşılıyor');
   });
   ok(copy.x !== j1.x || copy.y !== j1.y, 'kopya üst üste bindi');
 });

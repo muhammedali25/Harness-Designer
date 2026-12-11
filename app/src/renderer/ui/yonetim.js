@@ -21,7 +21,7 @@
 
   let overlay = null, tabsEl = null, bodyEl = null, ozetEl = null;
   let aktif = 'kuyruk';
-  let veri = { kayitlar: [], stoklar: {}, projeler: [], denetim: [] };
+  let veri = { kayitlar: [], stoklar: {}, projeler: [], denetim: [], kullanicilar: [] };
   let yukleniyor = false;
 
   function T(k, v) {
@@ -30,6 +30,7 @@
 
   const SEKMELER = [
     { id: 'kuyruk', anahtar: 'ui.yon.tab.kuyruk' },
+    { id: 'kullanici', anahtar: 'ui.yon.tab.kullanici' },
     { id: 'stok', anahtar: 'ui.yon.tab.stok' },
     { id: 'kilit', anahtar: 'ui.yon.tab.kilit' },
     { id: 'denetim', anahtar: 'ui.yon.tab.denetim' }
@@ -105,9 +106,11 @@
         stoklar: {}
       })),
       HSunucu.projeListe().catch(() => ({ projeler: [] })),
-      HSunucu.denetimIzi().catch(() => ({ kayitlar: [] }))
+      HSunucu.denetimIzi().catch(() => ({ kayitlar: [] })),
+      HSunucu.kullaniciListe().catch(() => ({ kullanicilar: [] }))
     ]).then((sonuc) => {
       veri.kayitlar = HSunucu.kayitlar();
+      veri.kullanicilar = sonuc[3].kullanicilar || [];
       /* Stok listesi kütüphane yanıtından geliyor; HSunucu onu bellekte
          tutuyor ama dışa tek tek veriyor. Tüm kimlikleri gezmek yerine
          yanıtı doğrudan okumak gerekirdi — burada kayıt kimliklerinden
@@ -365,12 +368,108 @@
     return g;
   }
 
+  /* ================= Kullanıcılar ================= */
+
+  const ROL_SECENEK = ['kullanici', 'yonetici'];   // root buradan atanamaz
+
+  function renderKullanici() {
+    const g = h('div');
+    g.appendChild(h('p', 'yon-aciklama', T('ui.yon.ku.aciklama')));
+
+    /* Yeni kullanıcı */
+    const yeniSar = h('div', 'yon-ku-yeni');
+    const yKul = h('input', 'yon-giris'); yKul.type = 'text'; yKul.placeholder = T('ui.yon.ku.kadi');
+    const yAd = h('input', 'yon-giris'); yAd.type = 'text'; yAd.placeholder = T('ui.yon.ku.ad');
+    const yPar = h('input', 'yon-giris'); yPar.type = 'text'; yPar.placeholder = T('ui.yon.ku.parola');
+    const yRol = h('select', 'yon-giris');
+    ROL_SECENEK.forEach((r) => { const o = h('option', null, T('ui.yon.ku.rol.' + r)); o.value = r; yRol.appendChild(o); });
+    yeniSar.appendChild(yKul); yeniSar.appendChild(yAd); yeniSar.appendChild(yPar); yeniSar.appendChild(yRol);
+    yeniSar.appendChild(dugme(T('ui.yon.ku.ekle'), 'mini-btn primary', () => {
+      const kadi = yKul.value.trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,32}$/.test(kadi)) { bildir(T('ui.yon.ku.kadiHata'), 'warn'); return; }
+      if (yPar.value.length < 4) { bildir(T('ui.yon.ku.parolaHata'), 'warn'); return; }
+      HSunucu.kullaniciEkle({ uid: kadi, ad: yAd.value.trim() || kadi, parola: yPar.value, rol: yRol.value })
+        .then(() => { bildir(T('ui.yon.ku.eklendi', { ad: kadi })); tazele(); },
+          (e) => bildir(e.message, 'warn'));
+    }));
+    g.appendChild(yeniSar);
+
+    if (!veri.kullanicilar.length) { g.appendChild(bos(T('ui.yon.ku.bos'))); return g; }
+
+    const { sar, t } = tablo([
+      T('ui.yon.ku.ad'), T('ui.yon.ku.kadi'), T('ui.yon.ku.rolBaslik'),
+      T('ui.yon.ku.durum'), T('ui.yon.ku.sonGiris'), ''
+    ]);
+
+    veri.kullanicilar.forEach((u) => {
+      const tr = h('tr');
+      const kok = u.rol === 'root';
+
+      const ad = h('td', 'yon-ad');
+      ad.appendChild(h('div', null, u.ad || u.uid));
+      if (!u.parola_var) ad.appendChild(h('div', 'yon-alt', T('ui.yon.ku.parolasiz')));
+      tr.appendChild(ad);
+      tr.appendChild(h('td', null, u.uid));
+
+      /* Rol */
+      const rtd = h('td');
+      if (kok) {
+        rtd.appendChild(h('span', 'yon-rozet', 'root'));
+      } else {
+        const sel = h('select', 'yon-giris');
+        ROL_SECENEK.forEach((r) => {
+          const o = h('option', null, T('ui.yon.ku.rol.' + r)); o.value = r;
+          if (r === u.rol) o.selected = true;
+          sel.appendChild(o);
+        });
+        sel.addEventListener('change', () => {
+          HSunucu.kullaniciGuncelle(u.uid, { rol: sel.value })
+            .then(() => { bildir(T('ui.yon.ku.rolDegisti', { ad: u.uid, rol: sel.value })); tazele(); },
+              (e) => { bildir(e.message, 'warn'); tazele(); });
+        });
+        rtd.appendChild(sel);
+      }
+      tr.appendChild(rtd);
+
+      /* Durum */
+      tr.appendChild(h('td', null, u.aktif ? T('ui.yon.ku.aktif') : T('ui.yon.ku.pasif')));
+      tr.appendChild(h('td', 'yon-sure', u.son_giris ? gecenSure(u.son_giris) : '—'));
+
+      /* Eylemler */
+      const eylem = h('td', 'yon-eylem');
+      if (!kok) {
+        eylem.appendChild(dugme(
+          u.aktif ? T('ui.yon.ku.pasiflestir') : T('ui.yon.ku.aktiflestir'),
+          'mini-btn' + (u.aktif ? ' danger' : ''),
+          () => {
+            HSunucu.kullaniciGuncelle(u.uid, { aktif: !u.aktif })
+              .then(() => { bildir(T('ui.yon.ku.durumDegisti', { ad: u.uid })); tazele(); },
+                (e) => bildir(e.message, 'warn'));
+          }));
+      }
+      eylem.appendChild(dugme(T('ui.yon.ku.parolaSifirla'), 'mini-btn', () => {
+        const yeni = window.prompt(T('ui.yon.ku.yeniParolaSor', { ad: u.uid }));
+        if (yeni == null) return;
+        if (yeni.length < 4) { bildir(T('ui.yon.ku.parolaHata'), 'warn'); return; }
+        HSunucu.kullaniciGuncelle(u.uid, { parola: yeni })
+          .then(() => bildir(T('ui.yon.ku.parolaSifirlandi', { ad: u.uid })),
+            (e) => bildir(e.message, 'warn'));
+      }));
+      tr.appendChild(eylem);
+      t.appendChild(tr);
+    });
+
+    g.appendChild(sar);
+    return g;
+  }
+
   /* ================= Çizim ================= */
 
   function sayac(id) {
     if (id === 'kuyruk') return bekleyenler().length;
     if (id === 'kilit') return aktifKilitler().filter((p) => !p.kilitHam.olu).length;
     if (id === 'stok') return veri.stoklar.length;
+    if (id === 'kullanici') return veri.kullanicilar.filter((u) => !u.aktif).length;
     return 0;
   }
 
@@ -420,6 +519,7 @@
       return;
     }
     if (aktif === 'kuyruk') bodyEl.appendChild(renderKuyruk());
+    else if (aktif === 'kullanici') bodyEl.appendChild(renderKullanici());
     else if (aktif === 'stok') bodyEl.appendChild(renderStok());
     else if (aktif === 'kilit') bodyEl.appendChild(renderKilit());
     else bodyEl.appendChild(renderDenetim());
@@ -479,9 +579,34 @@
         'ui.yon.sunucuYok': 'Bu ekran yalnızca sunucu kipinde çalışır.',
         'ui.yon.yetkiYok': 'Bu ekran yönetici yetkisi gerektirir.',
         'ui.yon.tab.kuyruk': 'Doğrulama Kuyruğu',
+        'ui.yon.tab.kullanici': 'Kullanıcılar',
         'ui.yon.tab.stok': 'Stok Numaraları',
         'ui.yon.tab.kilit': 'Kilitler',
         'ui.yon.tab.denetim': 'Denetim İzi',
+        'ui.yon.ku.aciklama': 'Kullanıcılar giriş ekranından kendileri hesap açar. Buradan rollerini değiştirir, pasifleştirir veya parolalarını sıfırlarsınız. root hesabı değiştirilemez.',
+        'ui.yon.ku.bos': 'Henüz kayıtlı kullanıcı yok.',
+        'ui.yon.ku.ad': 'Ad soyad',
+        'ui.yon.ku.kadi': 'Kullanıcı adı',
+        'ui.yon.ku.parola': 'Parola',
+        'ui.yon.ku.rolBaslik': 'Rol',
+        'ui.yon.ku.durum': 'Durum',
+        'ui.yon.ku.sonGiris': 'Son giriş',
+        'ui.yon.ku.aktif': 'Aktif',
+        'ui.yon.ku.pasif': 'PASİF',
+        'ui.yon.ku.parolasiz': 'parola atanmamış',
+        'ui.yon.ku.rol.kullanici': 'Kullanıcı',
+        'ui.yon.ku.rol.yonetici': 'Yönetici',
+        'ui.yon.ku.ekle': '＋ Ekle',
+        'ui.yon.ku.eklendi': '{ad} eklendi.',
+        'ui.yon.ku.kadiHata': 'Kullanıcı adı 3-32 karakter olmalı (küçük harf, rakam, . _ -).',
+        'ui.yon.ku.parolaHata': 'Parola en az 4 karakter olmalı.',
+        'ui.yon.ku.rolDegisti': '{ad} rolü: {rol}',
+        'ui.yon.ku.aktiflestir': 'Aktifleştir',
+        'ui.yon.ku.pasiflestir': 'Pasifleştir',
+        'ui.yon.ku.durumDegisti': '{ad} güncellendi.',
+        'ui.yon.ku.parolaSifirla': 'Parola sıfırla',
+        'ui.yon.ku.yeniParolaSor': '{ad} için yeni parola:',
+        'ui.yon.ku.parolaSifirlandi': '{ad} parolası değiştirildi.',
         'ui.yon.ozet.bekleyen': 'Bekleyen doğrulama',
         'ui.yon.ozet.kilit': 'Canlı kilit',
         'ui.yon.ozet.olu': 'Ölü kilit',
@@ -552,8 +677,33 @@
         'ui.yon.sunucuYok': 'This screen only works in server mode.',
         'ui.yon.yetkiYok': 'This screen requires administrator rights.',
         'ui.yon.tab.kuyruk': 'Approval Queue',
+        'ui.yon.tab.kullanici': 'Users',
         'ui.yon.tab.stok': 'Stock Numbers',
         'ui.yon.tab.kilit': 'Locks',
+        'ui.yon.ku.aciklama': 'Users create their own accounts from the sign-in screen. Here you change their roles, deactivate them or reset passwords. The root account cannot be changed.',
+        'ui.yon.ku.bos': 'No users yet.',
+        'ui.yon.ku.ad': 'Full name',
+        'ui.yon.ku.kadi': 'Username',
+        'ui.yon.ku.parola': 'Password',
+        'ui.yon.ku.rolBaslik': 'Role',
+        'ui.yon.ku.durum': 'Status',
+        'ui.yon.ku.sonGiris': 'Last sign-in',
+        'ui.yon.ku.aktif': 'Active',
+        'ui.yon.ku.pasif': 'INACTIVE',
+        'ui.yon.ku.parolasiz': 'no password set',
+        'ui.yon.ku.rol.kullanici': 'User',
+        'ui.yon.ku.rol.yonetici': 'Administrator',
+        'ui.yon.ku.ekle': '＋ Add',
+        'ui.yon.ku.eklendi': '{ad} added.',
+        'ui.yon.ku.kadiHata': 'Username must be 3-32 chars (lowercase, digits, . _ -).',
+        'ui.yon.ku.parolaHata': 'Password must be at least 4 characters.',
+        'ui.yon.ku.rolDegisti': '{ad} role: {rol}',
+        'ui.yon.ku.aktiflestir': 'Activate',
+        'ui.yon.ku.pasiflestir': 'Deactivate',
+        'ui.yon.ku.durumDegisti': '{ad} updated.',
+        'ui.yon.ku.parolaSifirla': 'Reset password',
+        'ui.yon.ku.yeniParolaSor': 'New password for {ad}:',
+        'ui.yon.ku.parolaSifirlandi': "{ad}'s password changed.",
         'ui.yon.tab.denetim': 'Audit Trail',
         'ui.yon.ozet.bekleyen': 'Awaiting approval',
         'ui.yon.ozet.kilit': 'Live locks',

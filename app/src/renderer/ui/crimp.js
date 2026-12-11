@@ -11,7 +11,7 @@
  * ============ ÇEVİRİ (v2.14.0) ============
  * ÇEVRİLİR : sayfa başlığı, sütun adları, düğmeler, uyarı ve kabul kriteri
  *            metinleri, satırın "Soket / Pim" gibi TÜRETİLEN sınıf adı.
- * ÇEVRİLMEZ: Ref Des, kavite numarası, sinyal adı, kontak ve kablo parça
+ * ÇEVRİLMEZ: Ref Des, pin numarası, sinyal adı, kontak ve kablo parça
  *            numaraları, AWG, renk kodu, alet ve pozisyoner adları
  *            (M22520/1-01 …), HCrimpSpec / HContacts metinleri. Bunlar
  *            katalog ve proje verisidir; sipariş ve tezgâh kaydıyla birebir
@@ -36,18 +36,25 @@
    * ui/notes.js başındaki notta. */
   const TEXT = {
     tr: {
-      'ui.crimp.title': 'Kıvırma Çizelgesi',
-      'ui.crimp.sub': '{rows} kıvrılacak uç · {tools} farklı alet kurulumu',
-      'ui.crimp.fill': 'Eksik Kontak Bilgilerini Doldur',
-      'ui.crimp.fill.title': 'Kontak boyutu, parça numarası ve kıvırma aletini bağlı kablonun AWG değerinden tamamlar.',
-      'ui.crimp.fill.done': '{n} ucun kontak bilgisi tamamlandı.',
+      'ui.crimp.title': 'Uç Sonlandırma Çizelgesi',
+      'ui.crimp.sub': '{rows} sonlandırma · {tools} farklı sıkma aleti kurulumu',
+      'ui.crimp.operation.screw': 'Vidalı klemens bağlantısı',
+      'ui.crimp.operation.spring': 'Yaylı klemens bağlantısı',
+      'ui.crimp.operation.clamp': 'Klemens bağlantısı',
+      'ui.crimp.operation.solder': 'Lehimli sonlandırma',
+      'ui.crimp.operation.integral': 'Sabit kontak bağlantısı',
+      'ui.crimp.operation.seal': 'Kablo ucu kapatma',
+      'ui.crimp.operation.ultrasonic': 'Ultrasonik kaynak',
+      'ui.crimp.fill': 'Önerilen Kontak Boyutlarını Kaydet',
+      'ui.crimp.fill.title': 'Yalnız boş kontak boyutlarını kablonun AWG değerinden doldurur.',
+      'ui.crimp.fill.done': '{n} ucun kontak boyutu kaydedildi.',
       'ui.crimp.fill.none': 'Tamamlanacak eksik bilgi yok.',
       'ui.crimp.csv': 'CSV',
       'ui.crimp.csvDone': 'Kıvırma çizelgesi CSV olarak indirildi.',
-      'ui.crimp.hint': 'Kontak parça numarası, kıvırma aleti ve pozisyoner girilmemişse M39029 / M22520 referans tablosundan ' +
-        'tamamlanır ve italik gösterilir. Nihai seçim ile kabul kriterleri konektör üreticisinin veri sayfasından ' +
-        've projenin kalite şartnamesinden doğrulanmalıdır.',
-      'ui.crimp.empty': 'Kıvrılacak uç yok. Blok Şema sayfasında konektör pinlerine kablo bağladığınızda bu çizelge otomatik dolar.',
+      'ui.crimp.hint': 'Desteklenen konektör ailelerinde M39029 / M22520 referansları öneri olarak gösterilir. ' +
+        'Kontak, alet ve kabul değerlerini üretici belgesi ve proje şartnamesiyle doğrulayın.',
+      'ui.crimp.pullForSplice': 'Şartname gerekli',
+      'ui.crimp.empty': 'Sonlandırılacak uç yok. Blok Şema sayfasında konektör pinlerine kablo bağladığınızda bu çizelge otomatik dolar.',
       'ui.crimp.mismatch': '{n} uçta kontak boyutu ile kablo kesiti uyumsuz: {list}. Kontak boyutunu ya da kablo AWG değerini düzeltin.',
       /* --- satır değerleri (ekran + CSV + PDF ortak) --- */
       'ui.crimp.socket': 'Soket',
@@ -56,7 +63,7 @@
       /* --- ana çizelge sütunları --- */
       'ui.crimp.col.no': '#',
       'ui.crimp.col.refDes': 'Ref Des',
-      'ui.crimp.col.cavity': 'Kavite',
+      'ui.crimp.col.cavity': 'Pin yuvası',
       'ui.crimp.col.signal': 'Sinyal',
       'ui.crimp.col.contact': 'Kontak',
       'ui.crimp.col.contactType': 'Kontak Tipi',
@@ -74,8 +81,15 @@
       'ui.crimp.tools.title': 'Hazırlanacak Alet Listesi',
       'ui.crimp.tools.size': 'Kontak Boyutu',
       'ui.crimp.tools.count': 'Uç Adedi',
-      'ui.crimp.tools.empty': 'Alet bilgisi girilmemiş. "Eksik Kontak Bilgilerini Doldur" ile tamamlayabilirsiniz.',
-      'ui.crimp.order.title': 'Kontak Sipariş Özeti',
+      'ui.crimp.tools.empty': 'Kıvırma aleti tanımlı değil.',
+      'ui.crimp.order.title': 'Bağlı Hatlardaki Kontaklar',
+      'ui.crimp.pn.status': 'Kontak P/N Kaynağı',
+      'ui.crimp.pn.catalog': 'Katalogdan atanmış',
+      'ui.crimp.pn.entered': 'Kayıtlı P/N · inceleyin',
+      'ui.crimp.pn.review': 'Katalog bağı · inceleyin',
+      'ui.crimp.pn.saved': 'Arşiv P/N · katalog bulunamadı',
+      'ui.crimp.pn.suggested': 'Referans önerisi · {pn}',
+      'ui.crimp.pn.missing': 'P/N atanmamış',
       'ui.crimp.order.type': 'Tip',
       'ui.crimp.order.qty': 'Adet',
       'ui.crimp.order.conns': 'Konektörler',
@@ -85,25 +99,32 @@
       'ui.crimp.acc.visual.body': 'Tel telciklerinin tamamı kıvırma namlusunda olmalı; yalıtım kıvırma bölgesinde yalıtım kavranmış, ' +
         'iletken kıvırmasında dışarıda telcik kalmamış olmalıdır (IPC/WHMA-A-620 Sınıf 3).',
       'ui.crimp.acc.pull': 'Çekme testi',
-      'ui.crimp.acc.pull.body': 'Her kıvırma, AWG değerine karşılık gelen asgari çekme kuvvetinde kopmadan dayanmalıdır. ' +
-        'Değerler yukarıdaki çizelgede uç bazında verilmiştir.',
+      'ui.crimp.acc.pull.body': 'Tel uçları için AWG bazlı referans değerleri çizelgededir. ' +
+        'Ek manşonunun çekme eşiğini üretici belgesi ve proje şartnamesinden belirleyin.',
       'ui.crimp.acc.height': 'Kıvırma yüksekliği',
       'ui.crimp.acc.cal': 'Alet kalibrasyonu',
       'ui.crimp.acc.cal.body': 'Kıvırma aletleri kalibrasyon geçerlilik süresi içinde olmalı; her vardiya başında ' +
         'ilk parça onayı yapılmalıdır.'
     },
     en: {
-      'ui.crimp.title': 'Crimp Schedule',
+      'ui.crimp.title': 'Termination Schedule',
       'ui.crimp.sub': '{rows} terminations · {tools} distinct tool setups',
-      'ui.crimp.fill': 'Fill Missing Contact Data',
-      'ui.crimp.fill.title': 'Completes contact size, part number and crimp tool from the AWG of the connected wire.',
-      'ui.crimp.fill.done': 'Contact data completed for {n} terminations.',
+      'ui.crimp.fill': 'Save Suggested Contact Sizes',
+      'ui.crimp.fill.title': 'Fills blank contact sizes from the connected wire gauge.',
+      'ui.crimp.fill.done': 'Contact size saved for {n} terminations.',
       'ui.crimp.fill.none': 'There is no missing data to complete.',
       'ui.crimp.csv': 'CSV',
       'ui.crimp.csvDone': 'Crimp schedule downloaded as CSV.',
-      'ui.crimp.hint': 'If contact part number, crimp tool or positioner is not entered, it is completed from the ' +
-        'M39029 / M22520 reference tables and shown in italics. The final selection and the acceptance criteria must be ' +
-        'verified against the connector manufacturer data sheet and the project quality specification.',
+      'ui.crimp.hint': 'M39029 / M22520 references appear as suggestions for supported connector families. ' +
+        'Verify the contacts, tools and acceptance values against manufacturer documentation and project specifications.',
+      'ui.crimp.operation.screw': 'Screw clamp termination',
+      'ui.crimp.operation.spring': 'Spring clamp termination',
+      'ui.crimp.operation.clamp': 'Terminal block connection',
+      'ui.crimp.operation.solder': 'Solder termination',
+      'ui.crimp.operation.integral': 'Integral contact connection',
+      'ui.crimp.operation.seal': 'Wire end sealing',
+      'ui.crimp.operation.ultrasonic': 'Ultrasonic weld',
+      'ui.crimp.pullForSplice': 'Specification required',
       'ui.crimp.empty': 'No terminations to crimp. This schedule fills automatically once wires are connected to connector pins on the Block Diagram page.',
       'ui.crimp.mismatch': 'Contact size and wire gauge are incompatible at {n} terminations: {list}. Correct the contact size or the wire AWG.',
       'ui.crimp.socket': 'Socket',
@@ -128,8 +149,15 @@
       'ui.crimp.tools.title': 'Tool Set-up List',
       'ui.crimp.tools.size': 'Contact Size',
       'ui.crimp.tools.count': 'Terminations',
-      'ui.crimp.tools.empty': 'No tool data entered. Use "Fill Missing Contact Data" to complete it.',
-      'ui.crimp.order.title': 'Contact Order Summary',
+      'ui.crimp.tools.empty': 'No crimp tool specified.',
+      'ui.crimp.order.title': 'Contacts on Connected Wires',
+      'ui.crimp.pn.status': 'Contact P/N Source',
+      'ui.crimp.pn.catalog': 'Assigned from catalog',
+      'ui.crimp.pn.entered': 'Saved P/N · review',
+      'ui.crimp.pn.review': 'Catalog link · review',
+      'ui.crimp.pn.saved': 'Archived P/N · catalog unavailable',
+      'ui.crimp.pn.suggested': 'Reference suggestion · {pn}',
+      'ui.crimp.pn.missing': 'P/N unassigned',
       'ui.crimp.order.type': 'Type',
       'ui.crimp.order.qty': 'Qty',
       'ui.crimp.order.conns': 'Connectors',
@@ -138,8 +166,8 @@
       'ui.crimp.acc.visual.body': 'All strands must be inside the crimp barrel; the insulation crimp must grip the insulation and ' +
         'no strand may be left outside the conductor crimp (IPC/WHMA-A-620 Class 3).',
       'ui.crimp.acc.pull': 'Pull test',
-      'ui.crimp.acc.pull.body': 'Every crimp must withstand the minimum pull force for its AWG without separating. ' +
-        'The values are given per termination in the schedule above.',
+      'ui.crimp.acc.pull.body': 'The schedule lists AWG-based reference values for wire terminations. ' +
+        'Determine the splice pull-force limit from manufacturer documentation and project specifications.',
       'ui.crimp.acc.height': 'Crimp height',
       'ui.crimp.acc.cal': 'Tool calibration',
       'ui.crimp.acc.cal.body': 'Crimp tools must be within their calibration validity period; a first-article approval must be ' +
@@ -190,10 +218,20 @@
     return e;
   }
 
-  /* Bir pine bağlı ilk kablonun AWG ve parça numarası */
-  function wireAt(state, conn, pin) {
-    const ws = HSchema.wiresAtPin(state, 'connector', conn.id, pin.id);
-    return ws.length ? ws[0] : null;
+  function describeStripAt(state, wires, target) {
+    const values = [];
+    for (const wire of wires) {
+      for (const side of ['endA', 'endB']) {
+        const end = wire[side];
+        if (!end || end.kind !== target.kind || end.refId !== target.refId ||
+            (target.pinId != null && end.pinId !== target.pinId)) continue;
+        const mm = window.HCutLength?.wireStripInfo(state, wire, side).effectiveMm;
+        values.push({ wire, text: mm == null ? '—' : mm + ' mm' });
+      }
+    }
+    if (!values.length) return '—';
+    if (values.every((row) => row.text === values[0].text)) return values[0].text;
+    return values.map((row) => HSchema.computeWireLabel(state, row.wire) + ' · ' + row.text).join(' / ');
   }
 
   /* Kıvırma çizelgesi satırlarını üretir.
@@ -202,17 +240,23 @@
     const lang = (opts && (opts.lang === 'en' || opts.lang === 'tr')) ? opts.lang : docLang(state);
     const rows = [];
 
+    const catalog = new Map(HContacts.catalogParts().map(entry => [entry.id, entry]));
     state.connectors.forEach((c) => {
-      const isSocket = c.gender === 'socket';
       HSchema.signalPins(c).forEach((p) => {
-        const w = wireAt(state, c, p);
-        if (!w) return;                                  // boş kavite kıvrılmaz
+        const wires = HSchema.wiresAtPin(state, 'connector', c.id, p.id);
+        const w = wires[0];
+        if (!w) return;
+        const operation = HSchema.connectorTermination(c, p);
+        const isCrimp = operation === 'crimp';
         const awg = HSchema.wireAwg(state, w);
-        const size = p.contactSize || HContacts.suggestSize(awg) || '';
-        const tool = p.crimpTool || (size ? HContacts.toolFor(size).tool : '');
-        const positioner = size ? HContacts.toolFor(size).positioner : '';
-        const pn = p.contactPN || (size ? HContacts.partNumberFor(size, isSocket ? 'socket' : 'pin') : '');
-        const compat = size && awg ? HContacts.isCompatible(size, awg) : null;
+        const pnOrigin = HContacts.pinContact(c, p, awg, catalog);
+        const { size, pn, type } = pnOrigin;
+        const referenceTool = isCrimp && pnOrigin.reference && size ? HContacts.toolFor(size, type) : {};
+        const tool = isCrimp ? p.crimpTool || referenceTool.tool || '' : '';
+        const positioner = isCrimp
+          ? p.contactPositioner || (tool === referenceTool.tool ? referenceTool.positioner : '') || ''
+          : '';
+        const compat = isCrimp && size && awg ? HContacts.pinCompatible(p, awg) : null;
 
         rows.push({
           kind: 'connector',
@@ -222,20 +266,23 @@
           signal: p.signal || '',
           /* Kontak sınıfı TÜRETİLEN bir etikettir (cinsiyet alanından), veri
              değil: çevrilir. Kontak PARÇA NUMARASI ise çevrilmez. */
-          contactType: isSocket ? D('ui.crimp.socket', lang) : D('ui.crimp.pin', lang),
-          size, pn, tool, positioner, awg,
+          contactType: D(isCrimp ? (type === 'socket' ? 'ui.crimp.socket' : 'ui.crimp.pin') :
+            'ui.crimp.operation.' + operation, lang),
+          operation, size: isCrimp ? size : '', pn: isCrimp || operation === 'solder' ? pn : '',
+          pnOrigin: isCrimp ? pnOrigin : undefined, tool, positioner, awg,
           wirePN: w.partNumber || '',
           color: HColors.codeLabel(HSchema.wireColor(state, w)),
-          strip: HCrimpSpec.stripLengthLabel(size),
-          pull: HCrimpSpec.pullForceLabel(awg),
+          strip: describeStripAt(state, wires, { kind: 'connector', refId: c.id, pinId: p.id }),
+          pull: isCrimp ? HCrimpSpec.pullForceLabel(awg) : '—',
           mismatch: compat === false,
-          fromPin: true
+          fromPin: isCrimp
         });
       });
     });
 
-    /* Terminaller de kıvrılır */
     state.terminals.forEach((t) => {
+      const operation = HSchema.terminalTermination(t);
+      if (!operation) return;
       const ws = HSchema.wiresAtEntity(state, 'terminal', t.id);
       if (!ws.length) return;
       const w = ws[0];
@@ -248,37 +295,40 @@
         signal: t.signal || '',
         /* Terminal / ek yöntemi adları KATALOG metnidir (HSchema tabloları,
            bu ajanın dosyaları değil): oldukları dilde geçirilir. */
-        contactType: HSchema.labelOf(HSchema.TERMINAL_TYPES, t.type).split(' (')[0],
+        contactType: operation === 'crimp' ? HSchema.labelOf(HSchema.TERMINAL_TYPES, t.type).split(' (')[0]
+          : D('ui.crimp.operation.' + operation, lang),
+        operation,
         size: t.awgRange || '',
         pn: t.partNumber || '',
-        tool: t.crimpTool || '',
+        tool: operation === 'crimp' ? t.crimpTool || '' : '',
         positioner: '',
         awg,
         wirePN: w.partNumber || '',
         color: HColors.codeLabel(HSchema.wireColor(state, w)),
-        strip: '—',
-        pull: HCrimpSpec.pullForceLabel(awg),
+        strip: describeStripAt(state, ws, { kind: 'terminal', refId: t.id }),
+        pull: operation === 'crimp' ? HCrimpSpec.pullForceLabel(awg) : '—',
         mismatch: false,
         fromPin: false
       });
     });
 
-    /* Ek noktaları (splice) da kıvrılan bağlantılardır */
-    state.nodes.filter((n) => n.type === 'splice').forEach((n) => {
+    state.nodes.filter(n => n.type === 'splice' && HSchema.SPLICE_METHODS.some(method => method.id === n.method)).forEach(n => {
       const ws = HSchema.wiresAtEntity(state, 'node', n.id);
       if (!ws.length) return;
-      const awg = HSchema.wireAwg(state, ws[0]);
+      const awg = [...new Set(ws.map(wire => HSchema.wireAwg(state, wire) || '—'))].join(' / ');
       rows.push({
         kind: 'splice',
         entity: n, pin: null, wire: ws[0],
         refDes: n.refDes,
         cavity: D('ui.crimp.cores', lang, { n: ws.length }),
         signal: '',
-        contactType: HSchema.labelOf(HSchema.SPLICE_METHODS, n.method).split(' (')[0],
+        contactType: n.method === 'crimp' ? HSchema.labelOf(HSchema.SPLICE_METHODS, n.method).split(' (')[0]
+          : D('ui.crimp.operation.' + (n.method === 'solder-sleeve' ? 'solder' : n.method), lang),
+        operation: n.method,
         size: '', pn: n.partNumber || '', tool: '', positioner: '',
         awg, wirePN: '', color: '',
         strip: '—',
-        pull: HCrimpSpec.pullForceLabel(awg),
+        pull: n.method === 'crimp' ? D('ui.crimp.pullForSplice', lang) : '—',
         mismatch: false,
         fromPin: false
       });
@@ -300,18 +350,21 @@
     return Object.values(map).sort((a, b) => b.count - a.count);
   }
 
-  /* Kontak sipariş özeti.
-     'PN-YOK' yalnızca gruplama ANAHTARIDIR, ekrana hiç basılmaz (satırda
-     `c.pn || '—'` gösterilir) — bu yüzden çeviriye girmez. */
+  /* Atanmış ve önerilmiş P/N'ler ayrı sayılır. */
   function contactSummary(rows) {
     const map = {};
     rows.filter((r) => r.fromPin).forEach((r) => {
-      const key = (r.pn || 'PN-YOK') + '|' + r.size + '|' + r.contactType;
-      if (!map[key]) map[key] = { pn: r.pn, size: r.size, type: r.contactType, count: 0, refs: [] };
+      const key = JSON.stringify([r.pn, r.size, r.contactType, r.pnOrigin?.kind]);
+      if (!map[key]) map[key] = { pn: r.pn, pnOrigin: r.pnOrigin, size: r.size, type: r.contactType, count: 0, refs: [] };
       map[key].count++;
       if (map[key].refs.indexOf(r.refDes) < 0) map[key].refs.push(r.refDes);
     });
     return Object.values(map).sort((a, b) => b.count - a.count);
+  }
+
+  function pnStatus(row, lang) {
+    const origin = row.pnOrigin;
+    return origin ? D('ui.crimp.pn.' + origin.kind, lang, { pn: origin.pn }) : '';
   }
 
   function toCsv(state) {
@@ -322,12 +375,12 @@
     const head = ['ui.crimp.col.refDes', 'ui.crimp.col.cavity', 'ui.crimp.col.signal',
       'ui.crimp.col.contactType', 'ui.crimp.col.size', 'ui.crimp.col.contactPn',
       'ui.crimp.col.awg', 'ui.crimp.col.wirePn', 'ui.crimp.col.color', 'ui.crimp.col.strip',
-      'ui.crimp.col.tool', 'ui.crimp.col.positioner', 'ui.crimp.col.pullFull'].map((k) => D(k, lang));
+      'ui.crimp.col.tool', 'ui.crimp.col.positioner', 'ui.crimp.col.pullFull', 'ui.crimp.pn.status'].map((k) => D(k, lang));
     const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const lines = [head.map(esc).join(';')];
     rows.forEach((r) => {
-      lines.push([r.refDes, r.cavity, r.signal, r.contactType, r.size, r.pn,
-        r.awg, r.wirePN, r.color, r.strip, r.tool, r.positioner, r.pull].map(esc).join(';'));
+      lines.push([r.refDes, r.cavity, r.signal, r.contactType, r.size, r.pnOrigin?.assigned === false ? '' : r.pn,
+        r.awg, r.wirePN, r.color, r.strip, r.tool, r.positioner, r.pull, pnStatus(r, lang)].map(esc).join(';'));
     });
     return '﻿' + lines.join('\r\n');
   }
@@ -354,21 +407,17 @@
     fillBtn.addEventListener('click', () => {
       let n = 0;
       state.connectors.forEach((c) => {
-        const isSocket = c.gender === 'socket';
         HSchema.signalPins(c).forEach((p) => {
+          if (p.contactCatalogId || p.contactPN || p.contactSize || !HContacts.referenceAllowed(c) ||
+              HSchema.connectorTermination(c, p) !== 'crimp') return;
           const w = wireAt(state, c, p);
-          if (!w) return;
-          const awg = HSchema.wireAwg(state, w);
-          const size = p.contactSize || HContacts.suggestSize(awg);
+          const size = w && HContacts.suggestSize(HSchema.wireAwg(state, w));
           if (!size) return;
-          let touched = false;
-          if (!p.contactSize) { p.contactSize = size; touched = true; }
-          if (!p.contactPN) { p.contactPN = HContacts.partNumberFor(size, isSocket ? 'socket' : 'pin'); touched = true; }
-          if (!p.crimpTool) { p.crimpTool = HContacts.toolFor(size).tool; touched = true; }
-          if (touched) n++;
+          p.contactSize = size;
+          n++;
         });
       });
-      onChange('crimp-doldur');
+      if (n) onChange('crimp-doldur');
       if (window.HApp) {
         HApp.toast(n ? T('ui.crimp.fill.done', { n: n }) : T('ui.crimp.fill.none'), n ? null : 'warn');
       }
@@ -398,7 +447,7 @@
     if (mismatches.length) {
       const w = h('div', 'warn-banner');
       w.appendChild(h('span', null, '⚠'));
-      /* Ref Des ve kavite numarası listesi VERİDİR: cümlenin içine olduğu gibi
+      /* Ref Des ve pin numarası listesi VERİDİR: cümlenin içine olduğu gibi
          yerleştirilir, çeviriden geçmez. */
       w.appendChild(h('span', null, T('ui.crimp.mismatch', {
         n: mismatches.length,
@@ -437,10 +486,14 @@
         const inp = document.createElement('input');
         inp.type = 'text';
         inp.value = r.pin.contactPN || '';
-        inp.placeholder = r.pn || '';
-        if (!r.pin.contactPN && r.pn) inp.classList.add('inherited');
-        inp.addEventListener('input', () => { r.pin.contactPN = inp.value; onEdit('kontak-pn'); });
-        tdPn.appendChild(inp);
+        inp.setAttribute('aria-label', T('ui.crimp.col.contactPn') + ' · ' + r.refDes + ':' + r.cavity);
+        const source = h('small', 'contact-ref-note', pnStatus(r, uiLang()));
+        inp.addEventListener('change', () => {
+          if (HContacts.setManualPartNumber(r.pin, inp.value, window.HInspector?.warnLegacyCatalogFields)) {
+            onChange('kontak-pn');
+          }
+        });
+        tdPn.append(inp, source);
       } else {
         tdPn.textContent = r.pn || '—';
       }
@@ -458,7 +511,11 @@
         inp.value = r.pin.crimpTool || '';
         inp.placeholder = r.tool || '';
         if (!r.pin.crimpTool && r.tool) inp.classList.add('inherited');
-        inp.addEventListener('input', () => { r.pin.crimpTool = inp.value; onEdit('crimp-alet'); });
+        inp.addEventListener('input', () => {
+          const pin = r.pin;
+          HContacts.setManualField(pin, 'crimpTool', inp.value, 'contactCatalogFields', !!pin.contactCatalogId);
+          onEdit('crimp-alet');
+        });
         tdTool.appendChild(inp);
       } else {
         tdTool.textContent = r.tool || '—';
@@ -513,13 +570,13 @@
     ct.className = 'data-table';
     const cth = document.createElement('tr');
     ['ui.crimp.col.contactPn', 'ui.crimp.col.size', 'ui.crimp.order.type',
-      'ui.crimp.order.qty', 'ui.crimp.order.conns'].forEach((k) => {
+      'ui.crimp.order.qty', 'ui.crimp.order.conns', 'ui.crimp.pn.status'].forEach((k) => {
       const th = document.createElement('th'); th.textContent = T(k); cth.appendChild(th);
     });
     ct.appendChild(cth);
     contactSummary(rows).forEach((c) => {
       const tr = document.createElement('tr');
-      [c.pn || '—', c.size || '—', c.type, c.count, c.refs.join(', ')].forEach((v, i) => {
+      [c.pnOrigin?.assigned ? c.pn : '—', c.size || '—', c.type, c.count, c.refs.join(', '), pnStatus(c, uiLang())].forEach((v, i) => {
         const e = document.createElement('td');
         e.textContent = v;
         if (i === 0) e.className = 'b';
@@ -564,5 +621,5 @@
     });
   }
 
-  window.HCrimp = { init, render, buildRows, toolSummary, contactSummary, toCsv };
+  window.HCrimp = { init, render, buildRows, toolSummary, contactSummary, pnStatus, toCsv };
 })();

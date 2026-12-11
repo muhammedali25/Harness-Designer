@@ -80,10 +80,10 @@ function twoPieces() {
 }
 
 console.log('\n=== Kural tanımı ===');
-t('harness-split kuralı HATA seviyesinde', () => {
+t('harness-split kuralı profil belirtilmediyse uyarı seviyesinde', () => {
   const r = HDrc.ruleById('harness-split');
   ok(r, 'kural bulunamadı');
-  eq(r.severity, 'error');
+  eq(r.severity, 'warning');
   eq(r.category, 'topology');
   ok(/tek parça/i.test(r.tr), 'kural metni tek parça kuralını anlatmıyor: ' + r.tr);
 });
@@ -102,14 +102,30 @@ t('tek konektörlü, kablosuz projede kural tetiklenmez', () => {
   conn(s, 'J1');
   eq(findings(s).length, 0);
 });
-t('ikiye ayrılmış projede kural tetiklenir ve severity error', () => {
+t('ikiye ayrılmış projede kapsam verilmemişse uyarı üretir', () => {
   const f = findings(twoPieces().s);
   ok(f.length >= 1, 'kopuk demet yakalanmadı');
-  f.forEach((x) => eq(x.severity, 'error', 'severity yanlış'));
+  f.forEach(x => eq(x.severity, 'warning'));
 });
-t('ikiye ayrılmış projede genel denetim HATA üretir', () => {
-  const errs = HDrc.check(twoPieces().s).findings.filter((x) => x.severity === 'error');
+t('tek demet olarak işaretlenen iki parçalı proje hata üretir', () => {
+  const {s} = twoPieces();
+  s.electricalSettings = { harnessScope:'single' };
+  const errs = HDrc.check(s).findings.filter(x => x.severity === 'error');
   ok(errs.some((x) => x.ruleId === 'harness-split'), 'hata listesinde harness-split yok');
+});
+
+t('ayrı montaj kimlikleri çoklu demet profilinde aynı demet sayılmaz', () => {
+  const { s, j1, j2, p1, p2 } = twoPieces();
+  s.electricalSettings = { harnessScope:'multiple' };
+  j1.assemblyId = j2.assemblyId = 'A';
+  p1.assemblyId = p2.assemblyId = 'B';
+  eq(findings(s).length,0);
+  eq(HDrcUi.splitSummary(s).intentional,true);
+  delete p2.assemblyId;
+  eq(HDrcUi.splitSummary(s).intentional,false);
+  p2.assemblyId = 'B';
+  p1.assemblyId = p2.assemblyId = 'A';
+  eq(findings(s)[0].severity,'error');
 });
 
 console.log('\n=== harness-split — bulgu içeriği ===');
@@ -118,7 +134,7 @@ t('bulgu metni her iki grubun Ref Des\'lerini içerir', () => {
   eq(f.length, 1, 'kopuk grup başına bir bulgu bekleniyor');
   const m = f[0].message;
   ['J1', 'J2', 'P1', 'P2'].forEach((rd) => ok(m.indexOf(rd) >= 0, rd + ' mesajda yok: ' + m));
-  ok(/2 ayrı demete/.test(m), 'parça sayısı mesajda yok: ' + m);
+  ok(/2 ayrı fiziksel kablo takımı/.test(m), 'parça sayısı mesajda yok: ' + m);
 });
 t('bulgu kopuk gruptaki varlığa işaret eder', () => {
   const { s, p1, p2 } = twoPieces();
@@ -163,7 +179,7 @@ t('üç parçalı projede grup sayısı doğru', () => {
   eq(groups[0].main, true, 'ilk grup ana demet olarak işaretlenmeli');
   eq(groups[1].main, false);
   eq(findings(s).length, 2, 'ana demet dışındaki her grup için bir bulgu');
-  findings(s).forEach((f) => ok(/3 ayrı demete/.test(f.message), 'mesaj: ' + f.message));
+  findings(s).forEach((f) => ok(/3 ayrı fiziksel kablo takımı/.test(f.message), 'mesaj: ' + f.message));
 });
 t('harnessGroups grup içeriğini Ref Des sıralı verir', () => {
   const groups = HDrc.harnessGroups(twoPieces().s);
@@ -220,9 +236,9 @@ t('ikiye ayrılmış projede özet doğru', () => {
   ok(/^Ana demet: /.test(sum.detail[0]), 'ilk satır ana demet değil: ' + sum.detail[0]);
   ok(/^Kopuk grup 1: /.test(sum.detail[1]), 'ikinci satır kopuk grup değil: ' + sum.detail[1]);
   ['J1', 'J2', 'P1', 'P2'].forEach((rd) => ok(sum.text.indexOf(rd) >= 0, rd + ' özet metninde yok'));
-  ok(/birbirine bağlı olmalı/.test(sum.text), 'kural cümlesi yok: ' + sum.text);
-  ok(/hazır kablaj/.test(sum.advice), 'hazır kablaj notu yok: ' + sum.advice);
-  ok(/engellemez/.test(sum.advice), 'engelleyici olmadığı belirtilmemiş: ' + sum.advice);
+  ok(/2 ayrı fiziksel grup/.test(sum.text));
+  ok(/montaj kapsamını/.test(sum.advice));
+  eq(sum.intentional,false);
 });
 t('üç parçalı projede özet grup sayısını doğru verir', () => {
   const s = HSchema.createEmpty();

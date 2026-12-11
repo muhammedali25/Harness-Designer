@@ -52,7 +52,7 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
   'core/wirerules.js', 'core/cutlength.js', 'core/numbering.js', 'render/symbols.js',
-  'render/face.js', 'data/library-imported.js', 'data/library.js', 'data/wirespec.js', 'data/inserts.js', 'data/cables.js',
+  'render/face.js', 'data/backshells.js', 'data/library-imported.js', 'data/library.js', 'data/wirespec.js', 'data/inserts.js', 'data/cables.js',
   'core/migrate.js', 'core/mass.js'].forEach(load);
 
 const { HSchema, HLibrary, HMass } = sandbox;
@@ -337,7 +337,7 @@ t('styles/shell.css bağlanmış ve dosya gerçekten var', () => {
 t('index.html\'de bağlanan her yerel dosya diskte var', () => {
   const files = [];
   html.replace(/(?:src|href)="([^"#:]+)"/g, (m, f) => { files.push(f); return m; });
-  files.forEach((f) => ok(fs.existsSync(path.join(R, f)), f + ' diskte yok'));
+  files.forEach((f) => ok(fs.existsSync(path.join(R, f.split(/[?#]/, 1)[0])), f + ' diskte yok'));
 });
 
 console.log('\n=== 8. Denetçideki "Kütüphaneye Ekle" ===');
@@ -660,6 +660,14 @@ t('kaynak süzgeci yerleşik ile kullanıcı kaydını ayırır', () => {
   eq(HLibraryUi.filterRows(rows, '', { source: 'user' }).map((r) => r.id).join(','), 'b');
   eq(HLibraryUi.filterRows(rows, '', { source: 'builtin' }).map((r) => r.id).join(','), 'a');
 });
+t('Montaj ve aile filtrelenir, aile adı ve ayraçsız P/N aranır', () => {
+  const generic = { id:'group', name:'Grup', pn:'PHR-20', family:'JST PH', mount:'header' };
+  const target = { id:'part', name:'Parça', pn:'PHR-2', family:'JST PH', mount:'inline' };
+  const sibling = { id:'other', name:'Diğer', pn:'XHP-2', family:'JST XH', mount:'inline' };
+  const rows = [generic,target,sibling];
+  eq(HLibraryUi.filterRows(rows,'phr2',{}).map(value => value.id).join(','),'part,group');
+  eq(HLibraryUi.filterRows(rows,'JST PH',{mount:'inline',family:'JST PH'}).map(value => value.id).join(','),'part');
+});
 t('süzgeçler ve arama birlikte çalışır (VE mantığı)', () => {
   const rows = [
     { id: 'a', name: 'Dairesel Fiş', sub: 'Glenair', pn: 'D38999', gender: 'pin', pinCounts: [19], custom: false, category: '' },
@@ -691,13 +699,57 @@ t('arama EHSİM stok numarasını da bulur (her sekmede)', () => {
     });
   clearStore();
 });
-t('süzgeçler yalnızca konektör sekmesinde açık', () => {
-  eq(!!tabDef('connectors').filters, true, 'konektör sekmesinde süzgeç yok');
-  eq(!!tabDef('connectors').group, true, 'konektör sekmesinde gruplama yok');
-  ['terminals', 'cables', 'contacts', 'backshells'].concat(READONLY_TABS).forEach((id) => {
-    ok(!tabDef(id).filters, id + ': süzgeç oraya sızmış');
-    ok(!tabDef(id).group, id + ': gruplama oraya sızmış');
+t('katalog sekmeleri ilgili alanlarla süzülür, teknik tablolarda gereksiz kontroller yoktur', () => {
+  const cases = {
+    connectors: 'category', terminals: 'terminalType', cables: 'cableCategory',
+    contacts: 'contactSize', backshells: 'accessoryRole', inserts: 'insertFamily'
+  };
+  Object.entries(cases).forEach(([id, key]) => {
+    const def = tabDef(id);
+    ok(def.filters.includes(key), id + ': ilgili süzgeç yok');
+    const rows = def.rows();
+    const value = rows.find((row) => row[key])?.[key];
+    ok(value, id + ': süzülebilecek alan bulunamadı');
+    const matches = HLibraryUi.filterRows(rows, '', { [key]: value });
+    eq(matches.length, rows.filter((row) => row[key] === value).length, id + ': yanlış eşleşme sayısı');
+    ok(matches.length < rows.length, id + ': süzgeç kayıtları ayırmadı');
   });
+  ok(tabDef('connectors').group, 'konektör sekmesinde gruplama yok');
+  ['wirespec', 'crimp'].forEach((id) => {
+    ok(!tabDef(id).filters, id + ': süzgeç oraya sızmış');
+  });
+});
+
+t('kategori ve pin sayısı birlikte süzülür; kategorisiz kayıtlar erişilebilir', () => {
+  const rows = [
+    { id: 'exact', category: 'dsub', pinCounts: [9] },
+    { id: 'unknown', category: 'dsub', pinCounts: [] },
+    { id: 'wrong', category: 'dsub', pinCounts: [15] },
+    { id: 'other', category: 'power', pinCounts: [9] },
+    { id: 'old', category: '', pinCounts: [] },
+    { id: 'imported', category: 'old-category', pinCounts: [9] }
+  ];
+  eq(HLibraryUi.filterRows(rows, '', { category: 'dsub', pins: '9' }).map((row) => row.id).join(','), 'exact,unknown');
+  eq(HLibraryUi.filterRows(rows, '', { category: '__uncategorized__' }).map((row) => row.id).join(','), 'old,imported');
+});
+
+t('kontak aramasında dişi kontak parça numarası da bulunur', () => {
+  const rows = [
+    { id: 'match', name: 'Kontak', pn: 'M39029/58-364', contactSize: '22D', extraNumbers: ['M39029/57-354'] },
+    { id: 'wrong-size', name: 'Kontak', pn: 'M39029/58-365', contactSize: '20', extraNumbers: ['M39029/57-354'] }
+  ];
+  eq(HLibraryUi.filterRows(rows, 'm3902957354', { contactSize: '22D' }).map((row) => row.id).join(','), 'match');
+});
+
+t('kaynak ve alan teyidi, katalog kaydını kendiliğinden doğrulanmış yapmaz', () => {
+  const rows = [
+    { id: 'linked', raw: { source: 'https://example.invalid/datasheet', checkedFields: ['identity'], verified: false } },
+    { id: 'approved', raw: { verified: false, sunucuDurum: 'dogrulanmis' } },
+    { id: 'pending', raw: { verified: true, sunucuDurum: 'dogrulanmamis' } }
+  ];
+  eq(HLibraryUi.filterRows(rows, '', { evidence: 'sourceLink' }).map((row) => row.id).join(','), 'linked');
+  eq(HLibraryUi.filterRows(rows, '', { evidence: 'approved' }).map((row) => row.id).join(','), 'approved');
+  eq(HLibraryUi.filterRows(rows, '', { evidence: 'pending' }).map((row) => row.id).join(','), 'linked,pending');
 });
 
 /* ============================================================================

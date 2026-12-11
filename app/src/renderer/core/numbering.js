@@ -1,6 +1,6 @@
 /* Harness Designer - Pin numaralandırma motoru
  *
- * Bir konektörün kavite etiketlerini (1, 2, 3… / A, B, C… / A1, A2, B1… gibi)
+ * Bir konektörün pin etiketlerini (1, 2, 3… / A, B, C… / A1, A2, B1… gibi)
  * seçilen şemaya göre üretir.
  *
  * ŞEMALAR
@@ -12,14 +12,14 @@
  *   custom     kullanıcının verdiği liste
  *
  * SIRALAMA (order)
- *   Etiketlerin kavitelere hangi geometrik sırayla dağıtılacağını belirler.
+ *   Etiketlerin pinlere hangi geometrik sırayla dağıtılacağını belirler.
  *   Saf dizi dönüşümü olanlar (row, reverse, zigzag) burada uygulanır;
  *   dairesel sıralamalar (ring-cw / ring-ccw) yüz diyagramının geometrisini
  *   gerektirir ve HFace tarafından tüketilir.
  *
  * GRUPLAR
  *   Karışık kontak boyutlu konektörler için (ör. 1–4 arası güç size 16,
- *   5–20 arası sinyal size 22) kavite aralıklarına ayrı şema, ön ek ve
+ *   5–20 arası sinyal size 22) pin aralıklarına ayrı şema, ön ek ve
  *   kontak boyutu atanabilir.
  */
 (function () {
@@ -125,7 +125,7 @@
   /* ---- Gruplar ---- */
 
   /* Grup: { id, name, count, scheme, start, prefix, suffix, contactSize, netClass }
-   * Kaviteler gruplara sırayla dağıtılır; artan kaviteler için konektörün
+   * Pinler gruplara sırayla dağıtılır; artan pinler için konektörün
    * ana şeması kullanılır. */
   function makeGroup(opts) {
     opts = opts || {};

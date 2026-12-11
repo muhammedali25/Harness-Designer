@@ -43,6 +43,7 @@
  */
 (function () {
   let container, getState, onChange, onEdit;
+  let bomFilter = 'all', activeRowId = '', renderedState;
 
   /* ================= Çeviri sözlüğü =================
    * Sözlük bu dosyada durur (core/i18n.js bölüm 4). Yerel yedeğin gerekçesi
@@ -66,15 +67,48 @@
       'ui.bom.locked': 'Kilitli',
       'ui.bom.auto': 'Oto',
       'ui.bom.manual': 'Manuel',
+      'ui.bom.supplySplit': 'Ayrı tedarik',
+      'ui.bom.supplySplit.detail': 'Aynı parça numarası için üretici veya stok numarası farklı. Tedarik satırları ayrı gösteriliyor. Kilitli bir eski satır varsa miktarını gözden geçirin.',
       'ui.bom.lockHint': 'Kilit durumunu değiştirmek için tıklayın',
       'ui.bom.undefTag': 'TANIMSIZ',
+      'ui.bom.pn.templateTag': 'P/N TAMAMLANMALI',
+      'ui.bom.pn.candidateTag': 'KARŞILIK ADAYI',
+      'ui.bom.pn.selected': 'P/N girilmiş',
+      'ui.bom.pn.template': 'P/N tamamlanmalı · Şablon {pn}',
+      'ui.bom.pn.candidate': 'Karşılık adayı · {pn}',
+      'ui.bom.pn.missing': 'karşılık P/N girilmeli',
+      'ui.bom.pn.banner': '{n} kalemde P/N şablonu veya referans önerisi var. Sipariş için tam parça numarasını girin.',
+      'ui.bom.pn.suggested': 'Kontak referans önerisi · {pn}',
+      'ui.bom.pn.suggestedTag': 'KONTAK ÖNERİSİ',
+      'ui.bom.details': 'Satır {n} ayrıntıları',
+      'ui.bom.copyPn': 'P/N kopyala',
+      'ui.bom.copyRef': 'Referansı kopyala',
+      'ui.bom.copied': 'Kopyalandı.',
+      'ui.bom.copySelect': 'Metin seçildi. Ctrl+C ile kopyalayın.',
+      'ui.bom.source.catalog': 'Katalogdan atanmış',
+      'ui.bom.source.entered': 'Kayıtlı P/N · inceleyin',
+      'ui.bom.source.review': 'Katalog bağı · inceleyin',
+      'ui.bom.source.saved': 'Arşiv P/N · katalog bulunamadı',
+      'ui.bom.source.suggested': 'Referans önerisi',
+      'ui.bom.source.missing': 'P/N atanmamış',
+      'ui.bom.unverifiedTag': 'DOĞRULANMAMIŞ',
+      'ui.bom.unverifiedBanner': '{n} kalemin parça verileri inceleme gerektiriyor. Kaynağı ve üretici belgesini kontrol edin.',
+      'ui.bom.undef.contactReview': 'Kontak P/N incelemesi gerekli · {lib}',
+      'ui.bom.sub.review': ' · {n} kalem inceleme gerektiriyor',
       'ui.bom.undefTag.title': 'Bu kalem tanımsız — {what}. Tanımsız kalem bu hâliyle sipariş edilemez; parça numarasını girin ya da konektörü kütüphane kaydına bağlayın.',
       'ui.bom.undefBanner': '{n} kalem TANIMSIZ ve bu hâliyle SİPARİŞ EDİLEMEZ — {noPn} kalemin parça numarası boş, {noLib} kalem kütüphane kaydına bağlı değil. ' +
         '(Bir kalem her iki eksiği birden taşıyabilir; sayıların toplamı kalem sayısını aşabilir.) Kütüphane bağı olmayan konektörün numarası elle girilmiş olsa bile ' +
         'hiçbir katalogla doğrulanmamıştır. Tanımsız satırlar aşağıda işaretlidir ve CSV çıktısına da "Tanım Durumu" sütunuyla girer.',
       /* --- tanımsızlık gerekçesi (ekran + CSV ortak) --- */
       'ui.bom.undef.noPn': 'parça numarası yok',
+      'ui.bom.measurement-missing': 'fiziksel boy belirlenemedi',
+      'ui.bom.cover.no-route': 'ortak güzergâh tanımlı değil',
+      'ui.bom.cover.missing-length': 'ortak güzergâh boyu eksik',
+      'ui.bom.cover.pending': 'Boy eksik',
+      'ui.bom.cover.banner': '{n} ortak kaplamanın miktarı eksik. Ortak güzergâhı ve demet parçası boylarını kontrol edin.',
+      'ui.bom.mass.sharedSleeves': '{n} ortak kaplamanın kütlesi, demet çapı ve kılıf malzemesi üzerinden tahmin edildi.',
       'ui.bom.undef.noLib': 'kütüphane kaydına bağlı değil: {lib}',
+      'ui.bom.undef.unverified': 'DOĞRULANMAMIŞ kütüphane verisi: {lib}',
       'ui.bom.undef.cell': 'TANIMSIZ — {what}',
       /* --- malzeme listesi sütunları (ekran) --- */
       'ui.bom.col.no': '#',
@@ -98,13 +132,12 @@
       'ui.bom.csv.undefTitle': 'TANIMSIZ KALEMLER',
       'ui.bom.csv.undefClean': 'Tanımsız kalem yok — listedeki her satırın parça numarası var.',
       'ui.bom.csv.undefEmpty': 'Malzeme listesi boş.',
-      'ui.bom.csv.undefWarn': 'UYARI: aşağıdaki {n} kalem BU HÂLİYLE SİPARİŞ EDİLEMEZ. Parça numarası boş olan satır tedariğe boş gider; ' +
-        'kütüphane kaydına bağlı olmayan konektörün numarası da hiçbir katalogla doğrulanmamıştır.',
+      'ui.bom.csv.undefWarn': 'UYARI: aşağıdaki {n} kalem BU HÂLİYLE SİPARİŞ EDİLEMEZ. Parça numarası ve doğrulama durumunu inceleyin.',
       'ui.bom.csv.undefMissing': 'Eksik olan',
       /* --- CSV: kesim listesi bloğu --- */
       'ui.bom.csv.cutTitle': 'KESİM LİSTESİ',
       'ui.bom.csv.cutNotEntered': 'girilmedi — uygulanmadı',
-      'ui.bom.csv.cutComputed': 'Hesaplanan / toplam tel',
+      'ui.bom.csv.cutComputed': 'Boyu belli / toplam kesim kalemi',
       'ui.bom.cut.col.wire': 'Tel',
       'ui.bom.cut.col.endA': 'Uç A',
       'ui.bom.cut.col.endB': 'Uç B',
@@ -123,13 +156,33 @@
       'ui.bom.cut.notComputed': 'HESAPLANAMADI',
       /* --- Kesim Listesi bölümü (ekran) --- */
       'ui.bom.cut.title': 'Kesim Listesi',
-      'ui.bom.cut.sub': '{n} tel · {c} tanesinin kesim boyu hesaplandı',
-      'ui.bom.cut.sub.missing': ' · {n} tel eksik veri',
+      'ui.bom.cut.bodies': 'Kablo gövdeleri',
+      'ui.bom.cut.individual': 'Tekil teller',
+      'ui.bom.cut.jobSum': 'Tekil tel kesimi {wire} mm · Gövde kesimi {body} mm · Gövde tedariki {purchase} mm',
+      'ui.bom.cut.bodyCut': 'Gövde kesimi (mm)',
+      'ui.bom.cut.purchase': 'Gövde tedariki (mm)',
+      'ui.bom.cut.bodyRoute': 'En uzun ölçülmüş damar güzergâhı (mm)',
+      'ui.bom.cut.preparation': 'Damar hazırlığı · {n}',
+      'ui.bom.cut.stripA': 'Uç A soyma (mm)',
+      'ui.bom.cut.stripB': 'Uç B soyma (mm)',
+      'ui.bom.readHint': 'Tablo metnini seçip kopyalayabilirsiniz. Düzenlemek için satır numarasını açın.',
+      'ui.bom.filter.all': 'Tüm kalemler',
+      'ui.bom.filter.missing': 'Eksik parça veya katalog',
+      'ui.bom.filter.unverified': 'Teyit bekleyen',
+      'ui.bom.filter.review': 'P/N incelemesi',
+      'ui.bom.filter.length': 'Boyu eksik',
+      'ui.bom.filter.supply': 'Ayrı tedarik',
+      'ui.bom.filter.empty': 'Bu süzgeçte kalem yok.',
+      'ui.bom.purchaseQty': 'Tedarik miktarı',
+      'ui.bom.editRow': 'Satırı düzenle',
+      'ui.bom.deleteRow': 'Satırı sil',
+      'ui.bom.cut.sub': '{n} kesim kalemi · {c} boy belli',
+      'ui.bom.cut.sub.missing': ' · {n} kalemde eksik veri',
       'ui.bom.cut.sub.total': ' · hesaplananların toplamı {mm} mm',
       'ui.bom.cut.hint': 'Kesim boyu = güzergâh boyu + her iki uçtaki pay + servis kıvrımı. Güzergâh boyu, telin uç ' +
         'varlıkları arasındaki demet gövdesidir; konektörün arkasından kontağa kadarki mesafe güzergâha ' +
         'dahil değildir, uç payı olarak eklenir. Konektör uçlarında pay konektörün kendi kaydından ' +
-        '(dal mesafesi + soyma boyu) gelir; diğer uç türlerinin payları aşağıda girilir. ' +
+        '(dal mesafesi + soyma boyu) gelir. Tel ucuna girilen soyma boyu önceliklidir. Diğer uç türlerinin payları aşağıda girilir. ' +
         'Boş bırakılan pay UYDURULMAZ: o uca sahip tellerin kesim boyu hesaplanmaz.',
       'ui.bom.cut.noService': 'Servis kıvrımı girilmedi ve hesaba KATILMADI. Bu pay için sayı veren bir standart ' +
         'bilinmiyor; değer müşteri şartnamesinden ya da atölye uygulamasından gelir.',
@@ -196,6 +249,7 @@
       'ui.bom.mass.seg.col.mass': 'Kütle (g)',
       'ui.bom.mass.seg.col.uncertainty': 'Belirsizlik',
       'ui.bom.mass.seg.outOfTable': '— tablo dışı',
+      'ui.bom.mass.seg.diameterMissing': '— çap bilinmiyor',
       'ui.bom.mass.seg.title': 'Çap yöntemi: {method} · doluluk faktörü k={k}',
       'ui.bom.mass.seg.title.cover': ' · kaplama çapa +{mm} mm ekledi',
       'ui.bom.mass.unc.noWireMass': '{n} kablo kütlesi yok',
@@ -243,14 +297,47 @@
       'ui.bom.locked': 'Locked',
       'ui.bom.auto': 'Auto',
       'ui.bom.manual': 'Manual',
+      'ui.bom.supplySplit': 'Separate supply',
+      'ui.bom.supplySplit.detail': 'This part number has different manufacturers or stock codes. The supply rows are separate. Review the quantity of any locked legacy row.',
       'ui.bom.lockHint': 'Click to toggle the lock',
       'ui.bom.undefTag': 'UNDEFINED',
+      'ui.bom.pn.templateTag': 'P/N INCOMPLETE',
+      'ui.bom.pn.candidateTag': 'MATE CANDIDATE',
+      'ui.bom.pn.selected': 'P/N entered',
+      'ui.bom.pn.template': 'P/N incomplete · Template {pn}',
+      'ui.bom.pn.candidate': 'Mate candidate · {pn}',
+      'ui.bom.pn.missing': 'enter the mating part number',
+      'ui.bom.pn.banner': '{n} items contain a P/N template or reference suggestion. Enter the complete part number before ordering.',
+      'ui.bom.pn.suggested': 'Contact reference suggestion · {pn}',
+      'ui.bom.pn.suggestedTag': 'SUGGESTED CONTACT',
+      'ui.bom.details': 'Row {n} details',
+      'ui.bom.copyPn': 'Copy P/N',
+      'ui.bom.copyRef': 'Copy reference',
+      'ui.bom.copied': 'Copied.',
+      'ui.bom.copySelect': 'Text selected. Press Ctrl+C to copy.',
+      'ui.bom.source.catalog': 'Assigned from catalog',
+      'ui.bom.source.entered': 'Saved P/N · review',
+      'ui.bom.source.review': 'Catalog link · review',
+      'ui.bom.source.saved': 'Archived P/N · catalog unavailable',
+      'ui.bom.source.suggested': 'Reference suggestion',
+      'ui.bom.source.missing': 'P/N unassigned',
+      'ui.bom.unverifiedTag': 'UNVERIFIED',
+      'ui.bom.unverifiedBanner': '{n} items have part data requiring review. Check the source and manufacturer documentation.',
+      'ui.bom.undef.contactReview': 'Contact P/N requires review · {lib}',
+      'ui.bom.sub.review': ' · {n} items require review',
       'ui.bom.undefTag.title': 'This item is undefined — {what}. An undefined item cannot be ordered as it stands; enter the part number or link the connector to a library record.',
       'ui.bom.undefBanner': '{n} items are UNDEFINED and CANNOT BE ORDERED as they stand — {noPn} items have an empty part number, {noLib} items are not linked to a library record. ' +
         '(One item may carry both gaps; the sum of the counts can exceed the number of items.) Even if it was typed in by hand, the part number of a connector without a library link ' +
         'has not been verified against any catalogue. Undefined rows are marked below and also appear in the CSV output in the "Definition Status" column.',
       'ui.bom.undef.noPn': 'no part number',
+      'ui.bom.measurement-missing': 'physical length is unknown',
+      'ui.bom.cover.no-route': 'no shared route defined',
+      'ui.bom.cover.missing-length': 'shared route length is incomplete',
+      'ui.bom.cover.pending': 'Length missing',
+      'ui.bom.cover.banner': '{n} shared coverings have no quantity. Check the common route and its segment lengths.',
+      'ui.bom.mass.sharedSleeves': 'Mass for {n} shared coverings was estimated from bundle diameter and sleeve material.',
       'ui.bom.undef.noLib': 'not linked to a library record: {lib}',
+      'ui.bom.undef.unverified': 'UNVERIFIED library data: {lib}',
       'ui.bom.undef.cell': 'UNDEFINED — {what}',
       'ui.bom.col.no': '#',
       'ui.bom.col.item': 'Item',
@@ -269,12 +356,11 @@
       'ui.bom.csv.undefTitle': 'UNDEFINED ITEMS',
       'ui.bom.csv.undefClean': 'No undefined items — every row in the list has a part number.',
       'ui.bom.csv.undefEmpty': 'The bill of materials is empty.',
-      'ui.bom.csv.undefWarn': 'WARNING: the {n} items below CANNOT BE ORDERED as they stand. A row with an empty part number reaches procurement empty; ' +
-        'the part number of a connector without a library link has not been verified against any catalogue either.',
+      'ui.bom.csv.undefWarn': 'WARNING: the {n} items below CANNOT BE ORDERED as they stand. Review their part numbers and verification status.',
       'ui.bom.csv.undefMissing': 'What is missing',
       'ui.bom.csv.cutTitle': 'CUT LIST',
       'ui.bom.csv.cutNotEntered': 'not entered — not applied',
-      'ui.bom.csv.cutComputed': 'Computed / total wires',
+      'ui.bom.csv.cutComputed': 'Known / total cut jobs',
       'ui.bom.cut.col.wire': 'Wire',
       'ui.bom.cut.col.endA': 'End A',
       'ui.bom.cut.col.endB': 'End B',
@@ -292,12 +378,32 @@
       'ui.bom.cut.notApplied': 'not applied',
       'ui.bom.cut.notComputed': 'NOT COMPUTED',
       'ui.bom.cut.title': 'Cut List',
-      'ui.bom.cut.sub': '{n} wires · cut length computed for {c}',
-      'ui.bom.cut.sub.missing': ' · {n} wires with missing data',
+      'ui.bom.cut.bodies': 'Cable bodies',
+      'ui.bom.cut.individual': 'Individual wires',
+      'ui.bom.cut.jobSum': 'Individual wire cuts {wire} mm · Body cuts {body} mm · Body procurement {purchase} mm',
+      'ui.bom.cut.bodyCut': 'Body cut (mm)',
+      'ui.bom.cut.purchase': 'Body procurement (mm)',
+      'ui.bom.cut.bodyRoute': 'Longest measured core route (mm)',
+      'ui.bom.cut.preparation': 'Core preparation · {n}',
+      'ui.bom.cut.stripA': 'End A strip (mm)',
+      'ui.bom.cut.stripB': 'End B strip (mm)',
+      'ui.bom.readHint': 'Select and copy the table text. Open a row number to edit it.',
+      'ui.bom.filter.all': 'All items',
+      'ui.bom.filter.missing': 'Missing part or catalog',
+      'ui.bom.filter.unverified': 'Verification pending',
+      'ui.bom.filter.review': 'Part number review',
+      'ui.bom.filter.length': 'Missing length',
+      'ui.bom.filter.supply': 'Separate supply',
+      'ui.bom.filter.empty': 'No items match this filter.',
+      'ui.bom.purchaseQty': 'Procurement quantity',
+      'ui.bom.editRow': 'Edit row',
+      'ui.bom.deleteRow': 'Delete row',
+      'ui.bom.cut.sub': '{n} cut jobs · {c} lengths known',
+      'ui.bom.cut.sub.missing': ' · {n} jobs with missing data',
       'ui.bom.cut.sub.total': ' · computed total {mm} mm',
       'ui.bom.cut.hint': 'Cut length = route length + the allowance at both ends + the service loop. The route length is the bundle body between ' +
         'the end entities of the wire; the distance from the back of the connector to the contact is not part of the route, it is added as an ' +
-        'end allowance. At connector ends the allowance comes from the connector record itself (breakout distance + strip length); the allowances ' +
+        'end allowance. At connector ends the allowance starts with the connector record (breakout distance + strip length). An explicit wire end strip length takes priority. The allowances ' +
         'for the other end types are entered below. An allowance left empty is NOT INVENTED: the cut length of the wires with that end is not computed.',
       'ui.bom.cut.noService': 'The service loop was not entered and was NOT INCLUDED in the calculation. No standard is known that gives a number for ' +
         'this allowance; the value comes from the customer specification or from shop practice.',
@@ -358,6 +464,7 @@
       'ui.bom.mass.seg.col.mass': 'Mass (g)',
       'ui.bom.mass.seg.col.uncertainty': 'Uncertainty',
       'ui.bom.mass.seg.outOfTable': '— outside table',
+      'ui.bom.mass.seg.diameterMissing': '— diameter unknown',
       'ui.bom.mass.seg.title': 'Diameter method: {method} · packing factor k={k}',
       'ui.bom.mass.seg.title.cover': ' · the covering added +{mm} mm to the diameter',
       'ui.bom.mass.unc.noWireMass': '{n} wires without mass',
@@ -438,7 +545,11 @@
     const i = document.createElement('input');
     i.type = type || 'text';
     i.value = value != null ? value : '';
-    i.addEventListener('input', () => onInput(i.value));
+    i.title = String(i.value);
+    i.addEventListener('input', () => { i.title = String(i.value); onInput(i.value); });
+    i.addEventListener('blur', () => {
+      if (window.HHistory && HHistory.breakGroup) HHistory.breakGroup();
+    });
     td.appendChild(i);
     return td;
   }
@@ -501,17 +612,68 @@
    * ekrandan (arayüz dili) hem CSV'den (belge dili) çağrılıyor; satırın kendisi
    * hangi dile ait olduğunu bilemez, o yüzden dili ÇAĞIRAN söyler. Varsayılanın
    * Türkçe olması eski dışa açık imzayı ('undefOf(row)') aynen korur. */
+  function partNumberPresentation(row, lang) {
+    const pn = window.HDerive && HDerive.bomPartNumber
+      ? HDerive.bomPartNumber(row)
+      : { kind: '', value: String(row && row.partNumber != null ? row.partNumber : '').trim(), reference: '' };
+    const text = pn.kind ? D('ui.bom.pn.' + pn.kind, lang === 'en' ? 'en' : 'tr', { pn: pn.reference }) : '';
+    return { ...pn, text };
+  }
+
+  function coverLengthStatus(row, lang) {
+    const issue = row?.coverLengthIssue;
+    return issue === 'no-route' || issue === 'missing-length'
+      ? D('ui.bom.cover.' + issue, lang === 'en' ? 'en' : 'tr')
+      : row?.lengthIssue
+        ? D('ui.bom.measurement-missing', lang === 'en' ? 'en' : 'tr') : '';
+  }
+
+  const visibleQuantity = (value, lang) => typeof value === 'number'
+    ? value.toLocaleString(lang === 'en' ? 'en-US' : 'tr-TR', { maximumFractionDigits: 6, useGrouping: false })
+    : value;
+
+  function quantityNotes(state, row, lang) {
+    const detail = window.HDerive?.detailsFor?.(state, row);
+    if (!detail) return [];
+    const note = [];
+    const en = lang === 'en';
+    if (detail.missing.length) {
+      note.push((en ? 'Known subtotal' : 'Bilinen ara toplam') + ' ' +
+        visibleQuantity(detail.known, lang) + ' ' + detail.unit);
+      note.push((en ? 'Missing length' : 'Boyu eksik') + ' · ' + detail.missing.map(use => use.label).join(', '));
+    }
+    if (row.locked && detail.expected !== null &&
+        (detail.expected === '' || row.qty === '' || Number(row.qty) !== detail.expected || detail.unit !== row.unit)) {
+      const expected = detail.expected === '' ? (en ? 'unknown' : 'belirsiz')
+        : visibleQuantity(detail.expected, lang) + ' ' + detail.unit;
+      note.push((en ? 'Calculated quantity' : 'Hesaplanan miktar') + ' · ' + expected);
+    }
+    const extraPlugs = detail.uses.filter(use => use.status === 'extra-plug');
+    if (extraPlugs.length) note.push((en ? 'Unallocated plugs' : 'Yuvaya atanmamış tıpalar') + ' · ' +
+      extraPlugs.map(use => use.label + ' × ' + use.amount).join(', '));
+    return note;
+  }
+
   function undefOf(r, lang) {
     const lg = (lang === 'en' || lang === 'tr') ? lang : 'tr';
-    const noPn = String(r && r.partNumber != null ? r.partNumber : '').trim() === '';
+    const pn = partNumberPresentation(r, lg);
+    const pnReview = ['template', 'candidate', 'suggested'].includes(pn.kind);
+    const noPn = !pn.value && !pnReview;
     /* lib = bağsız Ref Des listesi — PROJE VERİSİDİR, çevrilmez. */
     const lib = String(r && r.undefLibrary != null ? r.undefLibrary : '').trim();
+    const coverIssue = coverLengthStatus(r, lg);
     const parts = [];
-    if (noPn) parts.push(D('ui.bom.undef.noPn', lg));
+    if (coverIssue) parts.push(coverIssue);
+    if (pnReview || pn.kind === 'missing') parts.push(pn.text);
+    else if (noPn) parts.push(D('ui.bom.undef.noPn', lg));
     if (lib) parts.push(D('ui.bom.undef.noLib', lg, { lib: lib }));
+    if (r && r.unverifiedLibrary) {
+      parts.push(D(r.contactSources ? 'ui.bom.undef.contactReview' : 'ui.bom.undef.unverified', lg, { lib: r.unverifiedLibrary }));
+    }
     return {
-      noPn: noPn,
+      noPn, pn, pnReview, coverIssue,
       noLibrary: lib,
+      unverified: !!(r && r.unverifiedLibrary),
       undef: parts.length > 0,
       text: parts.join(' · ')
     };
@@ -550,7 +712,17 @@
     st.id = 'bom-undef-style';
     st.textContent =
       '.data-table tr.bom-undef td { background: var(--warn-soft); }' +
-      '.data-table tr.bom-undef td:first-child { box-shadow: inset 3px 0 0 var(--warn); }';
+      '.data-table tr.bom-undef td:first-child { box-shadow: inset 3px 0 0 var(--warn); }' +
+      '.bom-pn-reference { display: block; color: var(--fg-muted, currentColor); font-size: 11px; overflow-wrap: anywhere; }' +
+      '.bom-pn-reference:empty { display: none; }' +
+      '.bom-pn-selected { margin-left: 5px; font-size: 11px; }' +
+      '.bom-catalog { overflow-x: auto; } .data-table.bom-readout { width: 100%; }' +
+      '.data-table.bom-readout th,.data-table.bom-readout td { height: auto; white-space: normal; overflow-wrap: anywhere; }' +
+      '.bom-readout .bom-content { min-width: 8ch; user-select: text; } .bom-readout .bom-number { min-width: 11ch; }' +
+      '.bom-row-edit { display:grid; grid-template-columns: repeat(auto-fit,minmax(165px,1fr)); gap:8px 12px; margin:8px 0; }' +
+      '.bom-row-edit label { display:grid; gap:4px; } .bom-row-edit input { width:100%; min-width:0; }' +
+      '.bom-filter-bar { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0 12px; }' +
+      '.cut-body-table { margin-bottom:10px; } .cut-body-table details { min-width: 10ch; }';
     document.head.appendChild(st);
   }
 
@@ -601,17 +773,17 @@
         esc(v === null ? D('ui.bom.csv.cutNotEntered', lang) : v)].join(';'));
     });
     out.push([esc('# ' + D('ui.bom.csv.cutComputed', lang)),
-      esc(res.summary.computed + ' / ' + res.summary.wireCount)].join(';'));
+      esc(res.summary.computed + ' / ' + res.summary.jobCount)].join(';'));
     out.push('');
     out.push(['ui.bom.col.no', 'ui.bom.cut.col.wire', 'ui.bom.cut.col.endA', 'ui.bom.cut.col.endB',
       'ui.bom.cut.col.mode', 'ui.bom.cut.col.route', 'ui.bom.cut.col.allowA', 'ui.bom.cut.col.allowB',
       'ui.bom.cut.col.service', 'ui.bom.cut.col.cut', 'ui.bom.col.awgHead', 'ui.bom.col.colorHead',
       'ui.bom.cut.col.marker', 'ui.bom.cut.col.missing'].map((k) => esc(D(k, lang))).join(';'));
-    res.rows.forEach((r, i) => {
+    res.standalones.forEach((r, i) => {
       out.push([
         i + 1, r.label, r.endALabel, r.endBLabel,
         r.lengthMode === 'segment' ? D('ui.bom.cut.modeSegment', lang) : D('ui.bom.cut.modeManual', lang),
-        r.routeMm,
+        r.routeMm == null ? '—' : r.routeMm,
         r.ends[0].mm === null ? D('ui.bom.cut.unknownCaps', lang) : r.ends[0].mm,
         r.ends[1].mm === null ? D('ui.bom.cut.unknownCaps', lang) : r.ends[1].mm,
         r.serviceApplied ? r.serviceMm : D('ui.bom.cut.notApplied', lang),
@@ -619,6 +791,17 @@
         r.awg, r.colorCode, r.markerText, r.missing.join(' ')
       ].map(esc).join(';'));
     });
+    if (res.bodies.length) {
+      out.push('', esc('# ' + D('ui.bom.cut.bodies', lang)));
+      out.push(['ui.bom.cut.col.wire','ui.bom.cut.bodyRoute','ui.bom.cut.bodyCut','ui.bom.cut.purchase']
+        .map(key => esc(D(key, lang))).join(';'));
+      res.bodies.forEach(body => out.push([body.label, body.routeMm, body.cutMm, body.purchaseMm].map(esc).join(';')));
+      out.push('', esc('# ' + D('ui.bom.cut.preparation', lang, {n:res.bodies.reduce((n,body)=>n+body.preparation.length,0)})));
+      out.push(['ui.bom.cut.col.wire','ui.bom.col.refDes','ui.bom.cut.col.ends','ui.bom.cut.stripA','ui.bom.cut.stripB']
+        .map(key => esc(D(key, lang))).join(';'));
+      res.bodies.forEach(body => body.preparation.forEach(w => out.push(
+        [body.label, w.label, w.endALabel + ' → ' + w.endBLabel, w.stripA, w.stripB].map(esc).join(';'))));
+    }
     return out;
   }
 
@@ -653,6 +836,9 @@
     if (m.assumedWireCount) {
       out.push(esc('# ' + D('ui.bom.csv.massAssumed', lang,
         { n: m.assumedWireCount, type: HMass.DEFAULT_TYPE })));
+    }
+    if (m.estimatedSharedSleeveCount) {
+      out.push(esc('# ' + D('ui.bom.mass.sharedSleeves', lang, { n: m.estimatedSharedSleeveCount })));
     }
     /* rep.note çekirdeğin YÖNTEM notudur; ikinci bir kopyası tutulmaz. */
     out.push(esc('# ' + rep.note));
@@ -713,8 +899,9 @@
     const lines = [head.map(esc).join(';')];
     state.bom.forEach((r, i) => {
       const u = undefOf(r, lang);
-      lines.push([i + 1, r.item, r.refDes, r.partNumber, r.ehsimStockNo, r.description, r.qty, r.unit, r.manufacturer, r.notes,
-        u.undef ? D('ui.bom.undef.cell', lang, { what: u.text }) : ''].map(esc).join(';'));
+      const notes = [r.notes, ...quantityNotes(state, r, lang)].filter(Boolean).join(' · ');
+      lines.push([i + 1, r.item, r.refDes, u.pn.value, r.ehsimStockNo, r.description, r.qty, r.unit, r.manufacturer, notes,
+        u.undef ? D('ui.bom.undef.cell', lang, { what: u.text }) : u.pn.text].map(esc).join(';'));
     });
     undefCsvLines(state).forEach((l) => lines.push(l));
     cutCsvLines(state).forEach((l) => lines.push(l));
@@ -750,7 +937,8 @@
          ikinci bir kopya tutulmaz, olduğu gibi gösterilir. */
       fld.appendChild(h('label', null, d.tr + ' (' + d.unit + ')'));
       const inp = document.createElement('input');
-      inp.type = 'number';
+      inp.type = 'text';
+      inp.inputMode = 'decimal';
       if (d.min != null) inp.min = d.min;
       if (d.max != null) inp.max = d.max;
       if (d.step != null) inp.step = d.step;
@@ -759,8 +947,16 @@
       /* change: her tuş vuruşunda değil, onayda uygulanır — aksi hâlde tablo
          yeniden çizilir ve alan odağı kaybolurdu. */
       inp.addEventListener('change', () => {
+        const value = window.HProjectFile?.userDecimal ? HProjectFile.userDecimal(inp.value) :
+          inp.value.trim() === '' ? null : Number(inp.value.replace(',', '.'));
+        if (value !== null && (!Number.isFinite(value) || (d.min != null && value < d.min) ||
+            (d.max != null && value > d.max))) {
+          inp.setAttribute('aria-invalid', 'true');
+          return;
+        }
+        inp.removeAttribute('aria-invalid');
         const next = Object.assign({}, params);
-        next[d.key] = inp.value === '' ? null : inp.value;
+        next[d.key] = value;
         state.cutParams = HCutLength.normalizeParams(next);
         onChange('kesim-pay');
       });
@@ -773,15 +969,16 @@
 
   function renderCutList(state) {
     const wrap = h('div', 'cut-list-block');
+    wrap.id = 'bomCutList';
+    wrap.tabIndex = -1;
     const res = HCutLength.analyze(state, null);
 
     const header = h('div', 'panel-header');
     const left = h('div');
     left.appendChild(h('h2', null, T('ui.bom.cut.title')));
     left.appendChild(h('div', 'panel-sub',
-      T('ui.bom.cut.sub', { n: res.summary.wireCount, c: res.summary.computed }) +
-      (res.summary.missing ? T('ui.bom.cut.sub.missing', { n: res.summary.missing }) : '') +
-      (res.summary.totalCutMm != null ? T('ui.bom.cut.sub.total', { mm: res.summary.totalCutMm }) : '')));
+      T('ui.bom.cut.sub', { n: res.summary.jobCount, c: res.summary.computed }) +
+      (res.summary.missing ? T('ui.bom.cut.sub.missing', { n: res.summary.missing }) : '')));
     header.appendChild(left);
     wrap.appendChild(header);
 
@@ -792,6 +989,34 @@
     }
 
     wrap.appendChild(renderCutParams(state));
+    const mm = value => value === null ? '—' : String(value);
+    wrap.appendChild(h('div', 'panel-sub', T('ui.bom.cut.jobSum', {
+      wire: mm(res.summary.standaloneCutMm), body: mm(res.summary.bodyCutMm), purchase: mm(res.summary.bodyPurchaseMm)
+    })));
+    if (res.bodies.length) {
+      wrap.appendChild(h('h3', '', T('ui.bom.cut.bodies')));
+      const bodyTable = massTable(['ui.bom.cut.col.wire','ui.bom.cut.bodyRoute','ui.bom.cut.bodyCut',
+        'ui.bom.cut.purchase','ui.bom.col.note'].map(key => T(key)));
+      bodyTable.className += ' cut-body-table';
+      res.bodies.forEach(body => {
+        const row = massRow(bodyTable, [body.label, mm(body.routeMm), mm(body.cutMm), mm(body.purchaseMm), '']);
+        if (!body.preparation.length) return;
+        const details = h('details', 'cut-body-preparation');
+        details.appendChild(h('summary', '', T('ui.bom.cut.preparation', {n:body.preparation.length})));
+        const prepTable = massTable(['ui.bom.cut.col.wire','ui.bom.cut.col.ends',
+          'ui.bom.cut.stripA','ui.bom.cut.stripB'].map(key => T(key)));
+        body.preparation.forEach(item => massRow(prepTable,
+          [item.label, item.endALabel + ' → ' + item.endBLabel, mm(item.stripA), mm(item.stripB)]));
+        details.appendChild(prepTable);
+        row.lastElementChild.appendChild(details);
+      });
+      wrap.appendChild(bodyTable);
+    }
+    if (!res.standalones.length) {
+      if (!res.bodies.length) wrap.appendChild(h('div', 'empty-note', T('ui.bom.cut.empty')));
+      return wrap;
+    }
+    if (res.bodies.length) wrap.appendChild(h('h3', '', T('ui.bom.cut.individual')));
 
     const table = document.createElement('table');
     table.className = 'data-table';
@@ -819,14 +1044,14 @@
       return c;
     };
 
-    res.rows.forEach((r, i) => {
+    res.standalones.forEach((r, i) => {
       const tr = document.createElement('tr');
       tr.appendChild(td(String(i + 1)));
       /* r.label / uç adları / AWG / renk kodu VERİDİR; çevrilmez. */
       tr.appendChild(td(r.label));
       tr.appendChild(td(r.endALabel + ' → ' + r.endBLabel));
       tr.appendChild(td(r.lengthMode === 'segment' ? T('ui.bom.cut.modeSegment') : T('ui.bom.cut.modeManual')));
-      tr.appendChild(td(String(r.routeMm)));
+      tr.appendChild(td(r.routeMm == null ? '—' : String(r.routeMm)));
       tr.appendChild(endCell(r.ends[0]));
       tr.appendChild(endCell(r.ends[1]));
       tr.appendChild(td(r.serviceApplied ? String(r.serviceMm) : T('ui.bom.cut.notApplied')));
@@ -838,9 +1063,6 @@
     });
     wrap.appendChild(table);
 
-    if (!res.rows.length) {
-      wrap.appendChild(h('div', 'empty-note', T('ui.bom.cut.empty')));
-    }
     return wrap;
   }
 
@@ -909,6 +1131,8 @@
 
   function renderMassBlock(state) {
     const wrap = h('div', 'mass-block');
+    wrap.id = 'bomMass';
+    wrap.tabIndex = -1;
     const rep = HMass.report(state);
     const m = rep.mass;
 
@@ -941,7 +1165,7 @@
       T('ui.bom.mass.card.assumed.title', { type: HMass.DEFAULT_TYPE })));
     cards.appendChild(massCard('', m.knownItemCount + ' / ' + m.itemCount,
       T('ui.bom.mass.card.filled'), T('ui.bom.mass.card.filled.title')));
-    if (rep.maxOdMm > 0) {
+    if (rep.maxOdMm > 0 && !rep.unknownOdSegments) {
       /* Birim kart sayısının içinde değil etiketinde: "5.01 mm" 26 px yazıyla
          kart genişliğine sığmıyor ve kartı komşularından uzun yapıyordu. */
       cards.appendChild(massCard('', String(rep.maxOdMm),
@@ -952,8 +1176,11 @@
     /* Yöntem notu doğrudan çekirdek modülden gelir: doluluk faktörünün
        şartname değeri OLMADIĞI uyarısı arayüzde kopyalanmaz, taşınır. */
     wrap.appendChild(h('div', 'panel-hint', rep.note));
+    if (m.estimatedSharedSleeveCount) {
+      wrap.appendChild(h('div', 'panel-hint', T('ui.bom.mass.sharedSleeves', { n: m.estimatedSharedSleeveCount })));
+    }
 
-    if (rep.maxOdMm > 0) {
+    if (rep.maxOdMm > 0 && !rep.unknownOdSegments) {
       const sz = HMass.sleeveSizeFor(rep.maxOdMm);
       wrap.appendChild(h('div', 'panel-hint', T('ui.bom.mass.sleeve', {
         mm: rep.maxOdMm,
@@ -1008,13 +1235,12 @@
           /* Uç adları ve kaplama tipi VERİ / KATALOG değeridir; çevrilmez. */
           s.from + ' → ' + s.to,
           String(s.count),
-          String(s.lengthMm || 0),
+          s.lengthMm == null ? '—' : String(s.lengthMm),
           s.coreOdMm == null ? '—' : String(s.coreOdMm),
           s.odMm == null ? '—' : String(s.odMm),
           s.coverType ? s.coverType + ' (' + s.coverSource + ')' : '—',
-          /* sleeveSize, HMass.sleeveSizeFor() çıktısıdır; null = ölçü tablosu dışı,
-             yani öneri UYDURULMAZ. */
-          s.sleeveSize == null ? T('ui.bom.mass.seg.outOfTable') : String(s.sleeveSize),
+          s.odMm == null ? T('ui.bom.mass.seg.diameterMissing') :
+            s.sleeveSize == null ? T('ui.bom.mass.seg.outOfTable') : String(s.sleeveSize),
           s.massPerMeter == null ? '—' : String(s.massPerMeter),
           s.massGrams == null ? '—' : String(s.massGrams),
           segUncertainty(s)
@@ -1027,14 +1253,114 @@
     return wrap;
   }
 
+  function sourceSelections(state, uses) {
+    const targets = uses.flatMap(use => {
+      if (use.kind === 'cable') return HSchema.cableWires(state, HSchema.findCable(state, use.id))
+        .map(wire => ({ type: 'wire', id: wire.id }));
+      if (use.kind === 'segment') {
+        const segment = state.segments.find(row => row.id === use.id);
+        return segment ? HSchema.wiresOnSegment(state, segment).map(wire => ({ type: 'wire', id: wire.id })) : [];
+      }
+      if (use.kind === 'wireGroup') {
+        const group = HSchema.findWireGroup(state, use.id);
+        return (group?.wireIds || []).map(id => ({ type: 'wire', id }));
+      }
+      return [{ type: use.kind, id: use.id }];
+    });
+    return Array.from(new Map(targets.map(target => [JSON.stringify(target), target])).values());
+  }
+
+  function rowDetail(state, row, lang) {
+    const pane = h('div', 'bom-row-detail');
+    const u = undefOf(row, lang);
+    const pn = u.pn.value || u.pn.reference;
+    pane.appendChild(h('strong', null, [row.item, row.refDes].filter(Boolean).join(' · ')));
+    if (pn) {
+      const line = h('div', 'bom-copy-line');
+      const number = h('code', 'bom-full-pn', pn);
+      number.tabIndex = -1;
+      const btn = h('button', 'mini-btn', T(u.pn.value ? 'ui.bom.copyPn' : 'ui.bom.copyRef'));
+      const notice = h('span', 'contact-ref-note');
+      notice.setAttribute('role', 'status');
+      btn.type = 'button';
+      btn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(pn);
+          notice.textContent = T('ui.bom.copied');
+        } catch (_) {
+          number.focus();
+          window.getSelection().selectAllChildren(number);
+          notice.textContent = T('ui.bom.copySelect');
+        }
+      });
+      line.append(number, btn, notice);
+      pane.appendChild(line);
+    }
+    if (u.text) pane.appendChild(h('div', 'contact-ref-note', u.text));
+    if (row.description) pane.appendChild(h('div', null, row.description));
+    if (row.notes) pane.appendChild(h('div', null, row.notes));
+    const en = lang === 'en';
+    for (const note of quantityNotes(state, row, lang)) pane.appendChild(h('div', 'contact-ref-note', note));
+    const usage = window.HDerive?.detailsFor?.(state, row);
+    if (usage?.uses.length) {
+      const details = h('details', 'bom-uses');
+      details.append(h('summary', '', (en ? 'Quantity sources' : 'Miktarı oluşturan kullanımlar') + ' (' + usage.uses.length + ')'));
+      const list = h('ul');
+      const statusLabels = {
+        'installed-spare': en ? 'Installed spare contact' : 'Takılı yedek kontak',
+        installed: en ? 'Installed contact' : 'Takılı kontak',
+        planned: en ? 'Contact required by wiring' : 'Tel için gerekli kontak',
+        'allocated-plug': en ? 'Allocated plug' : 'Yuvaya atanmış tıpa',
+        'extra-plug': en ? 'Unallocated plugs' : 'Yuvaya atanmamış tıpa'
+      };
+      for (const use of usage.uses) {
+        const amount = use.amount === null ? (en ? 'Length unknown' : 'Boy belirsiz')
+          : visibleQuantity(use.amount, lang) + ' ' + usage.unit;
+        list.append(h('li', '', [use.label, amount, statusLabels[use.status]].filter(Boolean).join(' · ')));
+      }
+      details.append(list);
+      const targets = sourceSelections(state, usage.uses);
+      if (targets.length && window.HDiagram && window.HApp) {
+        const find = h('button', 'mini-btn', en ? 'Show all uses on drawing' : 'Tüm kullanımları çizimde göster');
+        find.type = 'button';
+        find.addEventListener('click', () => {
+          HApp.switchTab('diagram');
+          HDiagram.focusEntity(targets[0]);
+          HDiagram.setSelections(targets);
+          const classes = { connector: 'conn-group', terminal: 'term-group', node: 'node-group',
+            component: 'comp-group', wire: 'wire-group' };
+          const keys = new Set(targets.map(target => classes[target.type] + ':' + target.id));
+          document.querySelectorAll('#tab-diagram g[data-id]').forEach(node => {
+            if (Array.from(node.classList).some(name => keys.has(name + ':' + node.dataset.id)))
+              node.classList.add('engineering-focus');
+          });
+        });
+        details.append(find);
+      }
+      pane.append(details);
+    }
+    const keys = ['catalog', 'entered', 'review', 'saved', 'suggested', 'missing'];
+    const sources = h('dl', 'bom-contact-sources');
+    keys.forEach(kind => {
+      const refs = row.contactSources?.[kind];
+      if (refs) sources.append(h('dt', null, T('ui.bom.source.' + kind)), h('dd', null, refs));
+    });
+    if (sources.childElementCount) pane.appendChild(sources);
+    return pane;
+  }
+
   function render() {
     const state = getState();
+    if (renderedState !== state) {
+      renderedState = state;
+      activeRowId = '';
+      bomFilter = 'all';
+    }
     container.innerHTML = '';
     ensureStyle();
 
     /* Ekranda ARAYÜZ dili geçerlidir; CSV kendi dilini kendisi ister. */
     const lang = uiLang();
-    const undefList = undefRows(state, lang);
 
     const header = h('div', 'panel-header');
     const left = h('div');
@@ -1043,11 +1369,8 @@
        tanımsız olduğunu görmeli. Sıfırken hiç yazılmaz — "0 tanımsız" satırı
        her açılışta yer kaplar ve bir süre sonra okunmaz olur.
        'adet' ÇEVRİLMEZ: satırın BİRİM alanının değeridir (veri), etiket değil. */
-    left.appendChild(h('div', 'panel-sub',
-      T('ui.bom.sub', {
-        n: state.bom.length,
-        q: state.bom.filter((r) => r.unit === 'adet').reduce((s, r) => s + (Number(r.qty) || 0), 0)
-      }) + (undefList.length ? T('ui.bom.sub.undef', { n: undefList.length }) : '')));
+    const summary = h('div', 'panel-sub');
+    left.appendChild(summary);
     header.appendChild(left);
 
     const actions = h('div', 'panel-actions');
@@ -1055,14 +1378,17 @@
     syncBtn.addEventListener('click', () => { HDerive.syncBom(state); onChange('bom-sync'); });
     const addBtn = h('button', 'tbtn', T('ui.bom.add'));
     addBtn.addEventListener('click', () => {
+      activeRowId = HSchema.nextId('bom');
+      bomFilter = 'all';
       state.bom.push({
-        id: HSchema.nextId('bom'), auto: false, locked: true, item: '', refDes: '',
+        id: activeRowId, auto: false, locked: true, item: '', refDes: '',
         /* unit: 'adet' bir VERİ değeridir (core/derive.js de aynısını yazar) ve
            arayüz diline bağlanamaz — bağlansaydı İngilizce ekranda eklenen satır
            Türkçe satırlarla aynı birimde sayılmazdı ve üstteki toplam bozulurdu. */
         partNumber: '', ehsimStockNo: '', description: '', qty: 1, unit: 'adet', manufacturer: '', notes: ''
       });
       onChange('bom-ekle');
+      document.getElementById('bom-edit-item')?.focus();
     });
     const csvBtn = h('button', 'tbtn', T('ui.bom.csv'));
     csvBtn.title = T('ui.bom.csv.title');
@@ -1078,80 +1404,197 @@
     header.appendChild(actions);
     container.appendChild(header);
 
-    container.appendChild(h('div', 'panel-hint', T('ui.bom.hint')));
+    container.appendChild(h('div', 'panel-hint', T('ui.bom.readHint')));
 
-    /* Tanımsız kalem afişi — kütle bölümündeki uyarı bandıyla AYNI sınıfı
-       kullanır (warn-banner). Yeni bir uyarı biçimi açılmadı: aynı ağırlıkta
-       iki uyarı ekranda farklı görünürse kullanıcı birini önemsiz sanır. */
-    if (undefList.length) {
-      const noLib = undefList.filter((x) => x.undef.noLibrary).length;
-      const noPn = undefList.filter((x) => x.undef.noPn).length;
-      const w = h('div', 'warn-banner');
-      w.appendChild(h('span', null, '⚠'));
-      w.appendChild(h('span', null,
-        T('ui.bom.undefBanner', { n: undefList.length, noPn: noPn, noLib: noLib })));
-      container.appendChild(w);
+    const notices = h('div', 'bom-filter-bar');
+    container.appendChild(notices);
+    const matches = {
+      all: () => true,
+      missing: u => u.noPn || u.noLibrary,
+      unverified: u => u.unverified,
+      review: u => u.pnReview,
+      length: u => u.coverIssue,
+      supply: (_, row) => row.supplyConflict
+    };
+
+    function updateSummary() {
+      const counts = Object.fromEntries(Object.keys(matches).map(id => [id, 0]));
+      let pending = 0, qty = 0;
+      for (const row of state.bom) {
+        const status = undefOf(row,lang);
+        if (status.undef) pending++;
+        if (row.unit === 'adet') qty += Number(row.qty) || 0;
+        Object.entries(matches).forEach(([id, match]) => { if (match(status, row)) counts[id]++; });
+      }
+      summary.textContent = T('ui.bom.sub', { n:state.bom.length, q:qty }) +
+        (pending ? T(counts.unverified ? 'ui.bom.sub.review' : 'ui.bom.sub.undef', { n:pending }) : '');
+      notices.innerHTML = '';
+      for (const [id, n] of Object.entries(counts)) {
+        if (id !== 'all' && !n && bomFilter !== id) continue;
+        const button = h('button', 'tbtn' + (bomFilter === id ? ' on' : ''),
+          T('ui.bom.filter.' + id) + ' (' + n + ')');
+        button.id = 'bom-filter-' + id;
+        button.type = 'button';
+        if (id === 'missing') {
+          const missingPn = state.bom.filter(row => undefOf(row,lang).noPn).length;
+          const missingLib = state.bom.filter(row => undefOf(row,lang).noLibrary).length;
+          button.title = T('ui.bom.undefBanner', {n, noPn:missingPn, noLib:missingLib});
+        }
+        button.setAttribute('aria-pressed', String(bomFilter === id));
+        button.addEventListener('click', () => {
+          activeRowId = '';
+          bomFilter = id;
+          render();
+          document.getElementById('bom-filter-' + id)?.focus();
+        });
+        notices.appendChild(button);
+      }
     }
 
-    const table = document.createElement('table');
-    table.className = 'data-table';
+    updateSummary();
+
+    const tableHost = h('div', 'bom-catalog');
+    const table = h('table', 'data-table bom-readout');
     const thead = document.createElement('tr');
-    ['ui.bom.col.no', 'ui.bom.col.item', 'ui.bom.col.refDes', 'ui.bom.col.pn', 'ui.bom.col.stock',
-      'ui.bom.col.desc', 'ui.bom.col.qty', 'ui.bom.col.unit', 'ui.bom.col.mfr', 'ui.bom.col.note',
-      'ui.bom.col.state'].forEach((k) => {
-      const th = document.createElement('th'); th.textContent = T(k); thead.appendChild(th);
+    const fields = [
+      ['item','item'], ['refDes','refDes'], ['partNumber','pn'], ['ehsimStockNo','stock'], ['description','desc'],
+      ['qty','qty'], ['unit','unit'], ['manufacturer','mfr'], ['notes','note']
+    ];
+    ['no', ...fields.map(([, key]) => key), 'state'].forEach(key => {
+      const th = h('th', '', T(key === 'qty' ? 'ui.bom.purchaseQty' : 'ui.bom.col.' + key));
+      th.scope = 'col';
+      thead.appendChild(th);
     });
-    /* Son sütun (satır silme) başlıksız; çevrilecek bir metni yok. */
-    thead.appendChild(document.createElement('th'));
     table.appendChild(thead);
 
-    state.bom.forEach((r, idx) => {
-      const tr = document.createElement('tr');
-      const u = undefOf(r, lang);
-      if (u.undef) tr.className = 'bom-undef';
-      const tdIdx = document.createElement('td'); tdIdx.textContent = idx + 1;
-      tr.appendChild(tdIdx);
-      /* Aşağıdaki alanların HEPSİ kullanıcı verisidir: çeviriye girmez. */
-      tr.appendChild(cell(r.item, (v) => { r.item = v; onEdit('bom'); }));
-      tr.appendChild(cell(r.refDes, (v) => { r.refDes = v; onEdit('bom'); }));
-      tr.appendChild(cell(r.partNumber, (v) => { r.partNumber = v; onEdit('bom'); }));
-      /* EHSİM stok numarası: manuel satırlarda da elle girilebilir. */
-      tr.appendChild(cell(r.ehsimStockNo, (v) => { r.ehsimStockNo = v; onEdit('bom'); }));
-      tr.appendChild(cell(r.description, (v) => { r.description = v; onEdit('bom'); }));
-      tr.appendChild(cell(r.qty, (v) => { r.qty = v; onEdit('bom'); }, 'number'));
-      tr.appendChild(cell(r.unit, (v) => { r.unit = v; onEdit('bom'); }));
-      tr.appendChild(cell(r.manufacturer, (v) => { r.manufacturer = v; onEdit('bom'); }));
-      tr.appendChild(cell(r.notes, (v) => { r.notes = v; onEdit('bom'); }));
+    const display = (row, field) => field === 'partNumber' ? partNumberPresentation(row,lang).value : row[field];
+    let currentDetails = null, displayed = 0;
+    state.bom.forEach((row, idx) => {
+      if (row.id !== activeRowId && !matches[bomFilter](undefOf(row,lang), row)) return;
+      displayed++;
+      const tr = h('tr');
+      const details = h('tr', 'bom-details-row');
+      details.id = 'bomRowDetail' + idx;
+      details.hidden = true;
+      const holder = h('td');
+      holder.colSpan = fields.length + 2;
+      details.appendChild(holder);
 
-      const tdStatus = document.createElement('td');
-      const chip = h('span', 'lock-chip' + (r.locked ? ' locked' : ''),
-        r.locked ? T('ui.bom.locked') : (r.auto ? T('ui.bom.auto') : T('ui.bom.manual')));
-      chip.title = T('ui.bom.lockHint');
-      chip.addEventListener('click', () => { r.locked = !r.locked; onChange('bom-kilit'); });
-      tdStatus.appendChild(chip);
-      /* Rozet, Kural Denetimi'nin uyarı etiketiyle AYNI sınıfı taşır
-         (drc-sev-tag sev-warning): iki ekranda aynı şeyin aynı görünmesi
-         için. Yeni sütun AÇILMADI — "Durum" sütunu zaten satırın hâlini
-         anlatıyor ve sütun eklemek tabloyu dar pencerede taşırırdı. */
-      if (u.undef) {
-        const tag = h('span', 'drc-sev-tag sev-warning', T('ui.bom.undefTag'));
-        tag.title = T('ui.bom.undefTag.title', { what: u.text });
-        tdStatus.appendChild(tag);
+      const toggle = h('button', 'bom-row-toggle', String(idx+1));
+      toggle.type = 'button';
+      toggle.title = T('ui.bom.editRow');
+      toggle.setAttribute('aria-label', T('ui.bom.details', {n:idx+1}));
+      toggle.setAttribute('aria-controls', details.id);
+      toggle.setAttribute('aria-expanded', 'false');
+      const cellNo = h('td');
+      cellNo.appendChild(toggle);
+      tr.appendChild(cellNo);
+
+      const valueCells = new Map();
+      for (const [field] of fields) {
+        const td = h('td');
+        const span = h('span', 'bom-content' + (field === 'partNumber' ? ' bom-number' : ''), '');
+        td.appendChild(span);
+        if (field === 'ehsimStockNo' && row.supplyConflict) {
+          const note = h('span', 'bom-pn-reference', T('ui.bom.supplySplit'));
+          note.title = T('ui.bom.supplySplit.detail');
+          td.appendChild(note);
+        }
+        tr.appendChild(td);
+        valueCells.set(field, span);
       }
-      tr.appendChild(tdStatus);
+      const status = h('td');
+      tr.appendChild(status);
 
-      const tdDel = document.createElement('td');
-      const del = h('button', 'row-del-btn', '✕');
-      del.addEventListener('click', () => {
-        state.bom = state.bom.filter((x) => x.id !== r.id);
-        onChange('bom-sil');
+      function updateRow() {
+        for (const [field] of fields) {
+          const value = display(row,field);
+          valueCells.get(field).textContent = value === '' || value == null ? '—'
+            : String(field === 'qty' ? visibleQuantity(value, lang) : value);
+        }
+        const u = undefOf(row,lang);
+        tr.className = u.undef ? 'bom-undef' : '';
+        status.innerHTML = '';
+        status.appendChild(h('span', 'bom-state',
+          T(row.locked ? 'ui.bom.locked' : row.auto ? 'ui.bom.auto' : 'ui.bom.manual')));
+        if (u.undef) {
+          const key = u.pnReview ? 'ui.bom.pn.' + u.pn.kind + 'Tag'
+            : u.unverified ? 'ui.bom.unverifiedTag' : u.coverIssue && !u.noPn ? 'ui.bom.cover.pending' : 'ui.bom.undefTag';
+          const badge = h('span', 'drc-sev-tag sev-warning', T(key));
+          badge.title = u.text;
+          status.appendChild(badge);
+        }
+      }
+
+      function close() {
+        details.hidden = true;
+        holder.innerHTML = '';
+        toggle.setAttribute('aria-expanded','false');
+        activeRowId = '';
+      }
+
+      function open() {
+        if (currentDetails) currentDetails();
+        activeRowId = row.id;
+        currentDetails = close;
+        details.hidden = false;
+        toggle.setAttribute('aria-expanded','true');
+        const form = h('div', 'bom-row-edit');
+        const evidence = rowDetail(state, row, lang);
+        holder.appendChild(evidence);
+        for (const [field, key] of fields) {
+          const label = h('label', '', T('ui.bom.col.' + key));
+          const input = h('input');
+          input.id = 'bom-edit-' + field;
+          input.type = field === 'qty' ? 'number' : 'text';
+          if (field === 'qty') { input.step = 'any'; input.min = '0'; }
+          input.value = display(row,field) ?? '';
+          input.addEventListener('input', () => {
+            if (input.validity?.badInput) return;
+            row[field] = field === 'qty' && input.value !== '' ? Number(input.value) : input.value;
+            if (field === 'partNumber') row.pnSelected = !!input.value.trim();
+            if (row.auto) (row.manualFields ||= {})[field] = true;
+            onEdit('bom-edition', 'bom:' + row.id + ':' + field);
+            updateRow();
+            updateSummary();
+            const nextEvidence = rowDetail(state, row, lang);
+            evidence.replaceChildren(...Array.from(nextEvidence.childNodes));
+          });
+          label.appendChild(input);
+          form.appendChild(label);
+        }
+        holder.appendChild(form);
+        const controls = h('div', 'panel-actions');
+        const lock = h('button','lock-chip' + (row.locked ? ' locked' : ''),
+          T(row.locked ? 'ui.bom.locked' : row.auto ? 'ui.bom.auto' : 'ui.bom.manual'));
+        lock.type = 'button';
+        lock.title = T('ui.bom.lockHint');
+        lock.setAttribute('aria-pressed', String(!!row.locked));
+        lock.addEventListener('click', () => { row.locked = !row.locked; onChange('bom-kilit'); });
+        controls.appendChild(lock);
+        const del = h('button', 'tbtn', T('ui.bom.deleteRow'));
+        del.type = 'button';
+        del.addEventListener('click', () => {
+          activeRowId = '';
+          state.bom = state.bom.filter(item => item.id !== row.id);
+          onChange('bom-sil');
+        });
+        controls.appendChild(del);
+        holder.appendChild(controls);
+      }
+
+      toggle.addEventListener('click', () => {
+        if (details.hidden) open();
+        else { close(); currentDetails = null; }
       });
-      tdDel.appendChild(del);
-      tr.appendChild(tdDel);
-
+      updateRow();
       table.appendChild(tr);
+      table.appendChild(details);
+      if (activeRowId === row.id) open();
     });
-    container.appendChild(table);
+    tableHost.appendChild(table);
+    container.appendChild(tableHost);
+    if (state.bom.length && !displayed) container.appendChild(h('div','empty-note',T('ui.bom.filter.empty')));
 
     if (!state.bom.length) {
       container.appendChild(h('div', 'empty-note', T('ui.bom.empty')));
@@ -1190,5 +1633,7 @@
      sınanabilsin ve HMass yokken gerçekten BOŞ döndüğü kanıtlanabilsin.
      undefOf / undefRows / undefCsvLines aynı gerekçeyle açıktır: "hangi satır
      neden tanımsız" kararı DOM'a hiç girmeden sınanabilmelidir. */
-  window.HBom = { init, render, toCsv, cutCsvLines, massCsvLines, undefOf, undefRows, undefCsvLines };
+  window.HBom = { init, render, toCsv, cutCsvLines, massCsvLines, undefOf, undefRows, undefCsvLines,
+    partNumberPresentation, coverLengthStatus, visibleQuantity, quantityNotes };
 })();
+

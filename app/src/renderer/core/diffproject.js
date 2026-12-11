@@ -26,14 +26,15 @@
  *   KABLONUN REF DES'İ YOKTUR. Karşılığı, kablonun BAĞLANTI İMZASIDIR:
  *      iki ucun insan tarafından okunan etiketi (örn. "J1-3|SP1"), sıralanmış.
  *      Bu imza id yenilenmesinden etkilenmez, çünkü Ref Des ve pin numarası
- *      korunur. Pinler için ikinci tur anahtarı pin NUMARASIDIR (kavite).
+ *      korunur. Pinler için ikinci tur anahtarı pin NUMARASIDIR (pin).
  *
  * GÜRÜLTÜ ÜRETİLMEZ
  *   · Kanvas konumu (x / y) üretimi değiştirmez. Ayrı `moved` kategorisindedir
  *     ve `changed` içine ASLA karışmaz; yalnız konumu değişen bir öğe
  *     "değişti" sayılmaz. `opts.ignoreMoves` ile tamamen bastırılır.
- *   · Türetilen listeler (bom, testPlan, segments) karşılaştırılmaz: onlar
- *     kaynak veriden üretilir, kaynak değişmeden değişmezler.
+ *   · Ölçülmüş demet parçaları ve el ile düzenlenen BOM kalemleri üretim
+ *     kaynağıdır. Otomatik BOM miktarları ve otomatik test satırları türetilir.
+ *   · Sınıflandırılmamış alan değişiklikleri ayrı bir karşılaştırma uyarısıdır.
  *   · "Açılacak konektör" listesi yalnız FİZİKSEL iş gerektiren değişiklikleri
  *     taşır. Sinyal adı / açıklama değişikliği belgeyi değiştirir, tezgâhı
  *     değiştirmez; ayrı `documentation` gerekçesi olarak listelenir ve
@@ -52,9 +53,21 @@
     const src = state && typeof state === 'object' ? state : {};
     const s = {};
     Object.keys(src).forEach((k) => { s[k] = src[k]; });
-    ['connectors', 'terminals', 'nodes', 'components', 'cables', 'wires', 'wireGroups']
+    ['connectors', 'terminals', 'nodes', 'components', 'cables', 'wires', 'wireGroups', 'segments']
       .forEach((k) => { if (!Array.isArray(s[k])) s[k] = []; });
     if (!s.meta || typeof s.meta !== 'object') s.meta = {};
+    s.manualBom = arr(s.bom).filter(row => !row.auto || row.locked || row.pnSelected || Object.keys(row.manualFields || {}).length)
+      .map(row => !row.auto || row.locked ? row : {
+        id: row.id, autoKey: row.autoKey, name: row.item,
+        ...Object.fromEntries(Object.keys(row.manualFields || {}).map(field => [field, row[field]])),
+        ...(row.pnSelected ? { partNumber: row.partNumber } : {})
+      });
+    s.productionSettings = [{
+      id: 'production-settings', refDes: 'Proje üretim bilgileri',
+      cutParams: s.cutParams, assemblyLayout: s.assemblyLayout, electricalSettings: s.electricalSettings,
+      manufacturingNotes: s.manufacturingNotes,
+      assemblySteps: arr(s.assemblySteps).map(({ order, text }) => ({ order, text }))
+    }];
     return s;
   }
 
@@ -81,6 +94,31 @@
     return String(v).trim();
   }
 
+  function stableJson(value) {
+    if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
+    if (value && typeof value === 'object') {
+      return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + stableJson(value[key])).join(',') + '}';
+    }
+    return JSON.stringify(value);
+  }
+
+  function uncovered(a, b, paths, prefix, out) {
+    if (stableJson(a) === stableJson(b)) return;
+    const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+    const aa = a && typeof a === 'object' ? a : {};
+    const bb = b && typeof b === 'object' ? b : {};
+    for (const key of keys) {
+      if (paths.includes(key) || stableJson(aa[key]) === stableJson(bb[key])) continue;
+      const nested = paths.filter(path => path.startsWith(key + '.')).map(path => path.slice(key.length + 1));
+      if (nested.length && (aa[key] == null || typeof aa[key] === 'object') &&
+          (bb[key] == null || typeof bb[key] === 'object')) {
+        uncovered(aa[key], bb[key], nested, prefix + key + '.', out);
+      } else {
+        out.add(prefix + key);
+      }
+    }
+  }
+
   function refKey(v) {
     return String(v == null ? '' : v).trim().toLocaleUpperCase('tr');
   }
@@ -101,6 +139,19 @@
       if (i && i.label && i.label !== '?') return i.label;
     }
     return String(end.kind || '?') + ':' + String(end.refId || '?');
+  }
+
+  function refName(state, ref) {
+    if (!ref) return '';
+    return (typeof HSchema !== 'undefined' && HSchema.findEntity(state, ref.kind, ref.refId)?.refDes) ||
+      String(ref.refId ?? '?');
+  }
+
+  function routeLabel(wire, state) {
+    return (Array.isArray(wire.route) ? wire.route : []).map(id => {
+      const ref = typeof HSchema !== 'undefined' && HSchema.refOfEntityId(state, id);
+      return ref ? refName(state, ref) : String(id);
+    }).join(' → ');
   }
 
   function wireSignature(state, w) {
@@ -148,18 +199,36 @@
     F('shell.keying', 'Keying', true),
     F('accessories.boot.type', 'Buşon tipi', true),
     F('accessories.boot.partNumber', 'Buşon parça no', true),
+    F('accessories.boot.lengthMm', 'Buşon boyu (mm)', true),
+    F('accessories.boot.ehsimStockNo', 'Buşon stok no', false),
     F('accessories.backshell.type', 'Backshell tipi', true),
     F('accessories.backshell.partNumber', 'Backshell parça no', true),
-    F('breakoutMm', 'Dallanma payı (mm)', false),
+    F('accessories.backshell.ehsimStockNo', 'Arka kapak stok no', false),
+    F('accessories.backshell.emiBand', 'EMI bandı', true),
+    F('accessories.backshell.strainRelief', 'Kablo sabitleme', true),
+    F('accessories.dustCover.present', 'Toz kapağı takılı', true),
+    F('accessories.dustCover.partNumber', 'Toz kapağı parça no', true),
+    F('accessories.dustCover.ehsimStockNo', 'Toz kapağı stok no', false),
+    F('accessories.dustCover.lanyard', 'Toz kapağı bağlantı ipi', true),
+    F('accessories.lockRing', 'Kilit halkası', true),
+    F('accessories.jamNut', 'Panel somunu', true),
+    F('accessories.grommet', 'Sızdırmazlık lastiği', true),
+    F('accessories.sealingPlug', 'Pin tıpası', true),
+    F('accessories.label', 'Konektör etiketi', true),
+    F('breakoutMm', 'Dallanma payı (mm)', true),
     F('stripLengthMm', 'Soyma boyu (mm)', true)
   ];
 
   const PIN_FIELDS = [
-    F('num', 'Kavite no', true),
+    F('num', 'Pin no', true),
     F('signal', 'Sinyal adı', false),
     F('contactType', 'Kontak tipi', true),
     F('contactSize', 'Kontak boyutu', true),
     F('contactPN', 'Kontak parça no', true),
+    F('contactStripLengthMm', 'Kontak soyma boyu (mm)', true),
+    F('contactPositioner', 'Kontak pozisyoneri', true),
+    F('contactStockNo', 'Kontak stok no', false),
+    F('contactInstalled', 'Kontak takılı', true),
     F('crimpTool', 'Kıvırma aleti', true),
     F('sealed', 'Tıkaç / sızdırmazlık', true),
     F('netClass', 'Ağ sınıfı', false),
@@ -169,7 +238,18 @@
   const WIRE_FIELDS = [
     F('endA', 'Uç A', true, (w, s) => endLabel(s, w.endA)),
     F('endB', 'Uç B', true, (w, s) => endLabel(s, w.endB)),
-    F('lengthMm', 'Boy (mm)', true),
+    F('lengthMm', 'Boy (mm)', true, (w, s) =>
+      typeof HSchema !== 'undefined' ? HSchema.effectiveWireLength(s, w) : w.lengthMm),
+    F('lengthMode', 'Boy kaynağı', true, w => w.lengthMode || 'manual'),
+    F('route', 'Fiziksel güzergâh', true, routeLabel),
+    F('cableId', 'Kablo gövdesi', true, (w, s) =>
+      refName(s, w.cableId ? { kind: 'cable', refId: w.cableId } : null)),
+    F('conductorId', 'Kablo gövdesindeki damar', true, (w, s) => {
+      const c = arr(s.cables).find(cable => cable.id === w.cableId);
+      return arr(c?.conductors).find(cd => cd.id === w.conductorId)?.num ?? w.conductorId;
+    }),
+    F('stripLengthAMm', 'Uç A soyma boyu (mm)', true),
+    F('stripLengthBMm', 'Uç B soyma boyu (mm)', true),
     F('awg', 'AWG', true, (w, s) => effAwg(s, w)),
     F('color', 'Renk', true, (w, s) => effColor(s, w)),
     F('cableType', 'Kablo tipi', true),
@@ -182,6 +262,11 @@
     F('partNumber', 'Parça no', true),
     F('ehsimStockNo', 'EHSİM stok no', false),
     F('currentA', 'Akım (A)', false),
+    F('currentDirection', 'Akım yönü', false, (w, s) => {
+      if (w.currentDirection === 'a-to-b') return endLabel(s, w.endA) + ' → ' + endLabel(s, w.endB);
+      if (w.currentDirection === 'b-to-a') return endLabel(s, w.endB) + ' → ' + endLabel(s, w.endA);
+      return '';
+    }),
     F('voltageV', 'Gerilim (V)', false),
     F('notes', 'Not', false)
   ];
@@ -202,6 +287,8 @@
     F('partNumber', 'Parça no', true),
     F('ehsimStockNo', 'EHSİM stok no', false),
     F('studSize', 'Cıvata boyu', true),
+    F('stripLengthMm', 'Terminal soyma boyu (mm)', true),
+    F('insulation', 'Yalıtım', true),
     F('awgRange', 'AWG aralığı', true),
     F('crimpTool', 'Kıvırma aleti', true),
     F('signal', 'Sinyal adı', false),
@@ -225,7 +312,10 @@
     F('ehsimStockNo', 'EHSİM stok no', false),
     F('shielded', 'Ekran', true),
     F('twisted', 'Büküm', true),
-    F('odMm', 'Dış çap (mm)', false),
+    F('lengthMm', 'Sabit kablo boyu (mm)', true),
+    F('odMm', 'Dış çap (mm)', true),
+    F('jacketColor', 'Kablo kılıfı rengi', true, c => colorText(c.jacketColor)),
+    F('manufacturer', 'Üretici', false),
     F('conductors', 'Damarlar', true,
       (c) => arr(c.conductors).map((x) => x.num + ':' + (x.awg || '') + ':' + colorText(x.color)).join(', '))
   ];
@@ -241,10 +331,43 @@
         return w ? wireLabel(s, w) : String(id);
       }).sort().join(', ')),
     F('twistPerMeter', 'Büküm adımı', true),
+    F('sleeveType', 'Ortak kaplama', true, (g) => g.sleeveType || 'none'),
+    F('fanoutLengthMm', 'Ortak çıkış boyu (mm)', true),
     F('shielded', 'Ekran', true),
     F('shieldTermination', 'Ekran sonlandırma', true),
     F('note', 'Not', false)
   ];
+
+  const SEGMENT_FIELDS = [
+    F('refDes', 'Demet parçası', false),
+    F('fromRef', 'Başlangıç', true, (e, s) => refName(s, e.fromRef)),
+    F('toRef', 'Bitiş', true, (e, s) => refName(s, e.toRef)),
+    F('lengthMm', 'Demet parçası boyu (mm)', true),
+    F('sleeveType', 'Kaplama tipi', true),
+    F('sleevePartNumber', 'Kaplama parça no', true),
+    F('ehsimStockNo', 'Kaplama stok no', false),
+    F('note', 'Not', false)
+  ];
+
+  const BOM_FIELDS = [
+    F('item', 'Malzeme', false), F('refDes', 'Ref Des', false),
+    F('partNumber', 'Parça no', true), F('ehsimStockNo', 'Stok no', true),
+    F('description', 'Açıklama', false), F('manufacturer', 'Üretici', true),
+    F('qty', 'Miktar', true), F('unit', 'Birim', true), F('notes', 'Not', false),
+    F('locked', 'Kilitli', false)
+  ];
+
+  const SETTINGS_FIELDS = [
+    F('cutParams', 'Kesim payları', true),
+    F('electricalSettings', 'Akım denetimi koşulları', false),
+    F('manufacturingNotes', 'İmalat notları', true, e => stableJson(e.manufacturingNotes)),
+    F('assemblySteps', 'Montaj adımları', true, e => stableJson(e.assemblySteps)),
+    F('assemblyLayout', 'Montaj çizimi düzeni', false, e => stableJson(e.assemblyLayout))
+  ];
+  const META_FIELDS = ['projectName', 'partNumber', 'ehsimPartNumber', 'drawingNumber', 'revision',
+    'description', 'classification', 'configuration', 'lengthTolerance', 'sheetSize', 'docLang',
+    'includeFormboard', 'date', 'platform', 'cageCode', 'drawnBy', 'designerName',
+    'groupLeader', 'quality', 'projectManager', 'units'];
 
   /* Konum alanları — ayrı kategori (üretimi etkilemez) */
   const POS_FIELDS = ['x', 'y'];
@@ -256,22 +379,25 @@
     { kind: 'component', coll: 'components', tr: 'Eleman', fields: COMPONENT_FIELDS, pins: true },
     { kind: 'cable', coll: 'cables', tr: 'Kablo', fields: CABLE_FIELDS },
     { kind: 'wire', coll: 'wires', tr: 'Damar', fields: WIRE_FIELDS },
-    { kind: 'wireGroup', coll: 'wireGroups', tr: 'Kablo grubu', fields: GROUP_FIELDS }
+    { kind: 'wireGroup', coll: 'wireGroups', tr: 'Kablo grubu', fields: GROUP_FIELDS },
+    { kind: 'segment', coll: 'segments', tr: 'Demet parçası', fields: SEGMENT_FIELDS },
+    { kind: 'bom', coll: 'manualBom', tr: 'Elle düzenlenen malzeme', fields: BOM_FIELDS },
+    { kind: 'productionSettings', coll: 'productionSettings', tr: 'Üretim bilgileri', fields: SETTINGS_FIELDS }
   ];
 
   /* ================= Eşleştirme ================= */
 
-  /* İki tur: önce id, sonra ikinci anahtar (Ref Des / bağlantı imzası / kavite).
+  /* İki tur: önce id, sonra ikinci anahtar (Ref Des / bağlantı imzası / pin).
    * İkinci turla eşleşenler `rebuilt` işaretini alır. */
   function matchLists(oldList, newList, keyFn) {
     const pairs = [], added = [], removed = [];
     const usedNew = {};
-    const byId = {};
-    newList.forEach((n, i) => { if (n.id != null) byId[n.id] = i; });
+    const byId = new Map();
+    newList.forEach((n, i) => { if (n.id != null) byId.set(n.id, i); });
 
     const leftOld = [];
     oldList.forEach((o) => {
-      const i = (o.id != null && byId[o.id] != null) ? byId[o.id] : -1;
+      const i = byId.get(o.id) ?? -1;
       if (i >= 0 && !usedNew[i]) { usedNew[i] = true; pairs.push({ o, n: newList[i], rebuilt: false }); }
       else leftOld.push(o);
     });
@@ -279,16 +405,22 @@
     /* 2. tur: ikinci anahtar. Anahtar çift kayıtta bulunuyorsa (benzersiz
      * değilse) eşleştirme yapılmaz — yanlış eşleştirmektense ekleme+silme
      * göstermek daha az zararlıdır. */
-    const bucket = {};
+    const bucket = new Map();
+    const oldKeys = new Map();
+    leftOld.forEach(o => {
+      const k = keyFn?.(o);
+      oldKeys.set(k, (oldKeys.get(k) || 0) + 1);
+    });
     newList.forEach((n, i) => {
       if (usedNew[i]) return;
-      const k = keyFn ? keyFn(n) : '';
+      const k = keyFn?.(n);
       if (!k) return;
-      (bucket[k] = bucket[k] || []).push(i);
+      if (!bucket.has(k)) bucket.set(k, []);
+      bucket.get(k).push(i);
     });
     leftOld.forEach((o) => {
       const k = keyFn ? keyFn(o) : '';
-      const list = k ? bucket[k] : null;
+      const list = k && oldKeys.get(k) === 1 ? bucket.get(k) : null;
       if (list && list.length === 1 && !usedNew[list[0]]) {
         usedNew[list[0]] = true;
         pairs.push({ o, n: newList[list[0]], rebuilt: true });
@@ -323,7 +455,7 @@
 
   function nameOf(def, state, ent) {
     if (def.kind === 'wire') return wireLabel(state, ent);
-    return ent.refDes || ent.id || '?';
+    return (def.kind === 'bom' && (ent.partNumber || ent.item || ent.name)) || ent.refDes || ent.id || '?';
   }
 
   /* ================= Ana karşılaştırma ================= */
@@ -335,6 +467,11 @@
     const added = [], removed = [], changed = [], moved = [], rebuilt = [];
     const byKind = {};
     const warnings = [];
+    const outside = new Set();
+    uncovered(A, B, [...KINDS.map(def => def.coll), 'meta', 'schemaVersion', 'appVersion',
+      'bom', 'testPlan', 'view', 'revisionHistory', 'looseEnds', 'cutParams', 'manufacturingNotes',
+      'assemblySteps', 'assemblyLayout', 'electricalSettings'], '', outside);
+    uncovered(A.meta, B.meta, [...META_FIELDS, 'pageNoText', 'scale'], 'meta.', outside);
 
     KINDS.forEach((def) => {
       const oldList = arr(A[def.coll]);
@@ -342,7 +479,7 @@
       /* Damarın Ref Des'i yoktur; ikinci tur anahtarı bağlantı imzasıdır. */
       const m = def.kind === 'wire'
         ? matchWires(A, B, oldList, newList)
-        : matchLists(oldList, newList, (e) => refKey(e.refDes));
+        : matchLists(oldList, newList, (e) => refKey(def.kind === 'bom' ? e.autoKey : e.refDes));
 
       const bucket = { added: [], removed: [], changed: [], moved: [], rebuilt: [] };
       byKind[def.kind] = bucket;
@@ -358,7 +495,10 @@
 
       m.pairs.forEach((pr) => {
         const fields = fieldDiff(pr.o, pr.n, def.fields, A, B);
-        const pins = def.pins ? pinDiff(pr.o, pr.n) : null;
+        const pins = def.pins ? pinDiff(pr.o, pr.n, outside, def.coll + '.pins.') : null;
+        uncovered(pr.o, pr.n, [...def.fields.map(f => f.f), ...POS_FIELDS, 'id', 'pins',
+          'shell.pinId', 'autoKey', 'auto', 'manualFields', 'name', 'supplySource', 'supplyConflict',
+          'lengthIssue', 'coverLengthIssue', 'undefLibrary', 'unverifiedLibrary'], def.coll + '.', outside);
         const it = {
           kind: def.kind, kindTr: def.tr,
           id: pr.n.id, oldId: pr.o.id,
@@ -383,12 +523,14 @@
       });
     });
 
-    if (arr(A.wires).length && !arr(A.connectors).length && !arr(A.nodes).length) {
+    if (arr(A.wires).length && !['connectors','nodes','terminals','components'].some(kind => arr(A[kind]).length)) {
       warnings.push('Eski durumda uç varlık bulunamadı; kablo uçları çözülemedi.');
     }
 
     const production = buildProduction(A, B, { added, removed, changed });
-    const identical = !added.length && !removed.length && !changed.length;
+    const uncomparedFields = Array.from(outside).sort();
+    const identical = !added.length && !removed.length && !changed.length && !rebuilt.length &&
+      !uncomparedFields.length && !warnings.length;
 
     return {
       identical,
@@ -397,12 +539,12 @@
         moved: moved.length, rebuilt: rebuilt.length
       },
       added, removed, changed, moved, rebuilt, byKind,
-      production, warnings,
+      production, warnings, uncomparedFields,
       meta: metaDiff(A, B)
     };
   }
 
-  /* Damar eşleştirmesi: 1) id, 2) bağlantı imzası (Ref Des + kavite tabanlı).
+  /* Damar eşleştirmesi: 1) id, 2) bağlantı imzası (Ref Des + pin tabanlı).
    * İmza iki tarafta da benzersiz olmalıdır; aynı iki uç arasında birden çok
    * damar varsa (çok damarlı köprü) eşleştirme yapılmaz. */
   function matchWires(A, B, oldList, newList) {
@@ -422,13 +564,14 @@
     });
   }
 
-  /* Pin karşılaştırması: 1) pin id, 2) kavite numarası. */
-  function pinDiff(oldEnt, newEnt) {
+  /* Pin karşılaştırması: 1) pin id, 2) pin numarası. */
+  function pinDiff(oldEnt, newEnt, outside, prefix) {
     const m = matchLists(arr(oldEnt.pins), arr(newEnt.pins), (p) => refKey(p.num));
     const changed = [];
     m.pairs.forEach((pr) => {
       const fields = fieldDiff(pr.o, pr.n, PIN_FIELDS, null, null);
-      if (fields.length) {
+      if (outside) uncovered(pr.o, pr.n, [...PIN_FIELDS.map(f => f.f), 'id', 'index'], prefix, outside);
+      if (fields.length || pr.rebuilt) {
         changed.push({
           id: pr.n.id, num: pr.n.num, oldNum: pr.o.num,
           rebuilt: pr.rebuilt, fields, pin: pr.n, oldPin: pr.o
@@ -443,10 +586,8 @@
   }
 
   function metaDiff(A, B) {
-    const keys = ['projectName', 'partNumber', 'ehsimPartNumber', 'drawingNumber', 'revision',
-      'description', 'classification', 'configuration', 'lengthTolerance'];
     const out = [];
-    keys.forEach((k) => {
+    META_FIELDS.forEach((k) => {
       const a = norm(getPath(A.meta, k)), b = norm(getPath(B.meta, k));
       if (a !== b) out.push({ field: k, from: a, to: b });
     });
@@ -458,15 +599,15 @@
    * "Hangi konektör açılacak, hangi tel değişecek, hangi kontak yeniden
    * kıvrılacak" sorusunun cevabı. Ölçüt: TEZGÂHTA YAPILAN İŞ DEĞİŞİYOR MU.
    *   · Konektör AÇILIR: ucundaki bir damar eklendi / söküldü / fiziksel
-   *     olarak değişti (boy, AWG, renk, uç), ya da kavitesindeki kontak
+   *     olarak değişti (boy, AWG, renk, uç), ya da pinsindeki kontak
    *     değişti, ya da konektörün kendisi / aksesuarı değişti.
-   *   · Kontak YENİDEN KIVRILIR: o kavitedeki damar değişti/eklendi/söküldü,
+   *   · Kontak YENİDEN KIVRILIR: o pindeki damar değişti/eklendi/söküldü,
    *     ya da kontağın parça no / boyutu / aleti değişti.
    *   · Sinyal adı, açıklama, not gibi belge alanları konektörü AÇTIRMAZ;
    *     `documentation` gerekçesi olarak listelenir.
    */
   function buildProduction(A, B, sets) {
-    const conn = {};     /* refDes -> kayıt */
+    const conn = Object.create(null);     /* refDes -> kayıt */
     const wires = [];
     const recrimp = [];
 
@@ -496,6 +637,11 @@
       });
     };
 
+    function isCrimpEndpoint(state, end, connector) {
+      if (end.kind !== 'connector' || !connector) return false;
+      return HSchema.connectorTermination(connector, HSchema.findPin(state, end.kind, end.refId, end.pinId)) === 'crimp';
+    }
+
     /* --- Eklenen / silinen damarlar --- */
     const wireEvent = (it, state, verb, detail) => {
       const w = it.entity;
@@ -506,9 +652,9 @@
         if (end.kind !== 'connector' && end.kind !== 'component' && end.kind !== 'terminal') return;
         const rec = touchConn(ref, end.refId);
         rec.open = true;
-        rec.reasons.push(verb + ': ' + it.name + (info && info.pinNum !== '-' ? ' (kavite ' + info.pinNum + ')' : ''));
+        rec.reasons.push(verb + ': ' + it.name + (info && info.pinNum !== '-' ? ' (pin ' + info.pinNum + ')' : ''));
         addCavity(rec, info && info.pinNum);
-        if (end.kind === 'connector' || end.kind === 'component') {
+        if (isCrimpEndpoint(state, end, ent)) {
           recrimp.push({
             refDes: ref, cavity: (info && info.pinNum) || '-', wire: it.name,
             reason: verb === 'eklendi' ? 'Yeni damar kıvrılacak'
@@ -540,7 +686,7 @@
           rec.open = true;
           rec.reasons.push('damar değişti: ' + it.name + ' (' + phys.map((f) => f.label).join(', ') + ')');
           addCavity(rec, info && info.pinNum);
-          if (end.kind === 'connector' || end.kind === 'component') {
+          if (isCrimpEndpoint(B, end, ent)) {
             recrimp.push({
               refDes: ref, cavity: (info && info.pinNum) || '-', wire: it.name,
               reason: phys.map((f) => f.label).join(', ') + ' değişti'
@@ -583,35 +729,39 @@
         if (!it.pins) return;
         it.pins.added.forEach((p) => {
           rec.open = true;
-          rec.reasons.push('kavite eklendi: ' + p.num);
+          rec.reasons.push('pin eklendi: ' + p.num);
           addCavity(rec, p.num);
-          recrimp.push({ refDes: it.name, cavity: p.num, wire: '', reason: 'Yeni kavite' });
+          if (it.kind === 'connector' && HSchema.connectorTermination(it.entity, p.pin) === 'crimp')
+            recrimp.push({ refDes: it.name, cavity: p.num, wire: '', reason: 'Yeni pin' });
         });
         it.pins.removed.forEach((p) => {
           rec.open = true;
-          rec.reasons.push('kavite silindi: ' + p.num);
+          rec.reasons.push('pin silindi: ' + p.num);
           addCavity(rec, p.num);
-          recrimp.push({ refDes: it.name, cavity: p.num, wire: '', reason: 'Kavite kaldırıldı' });
+          if (it.kind === 'connector' && HSchema.connectorTermination(it.oldEntity, p.pin) === 'crimp')
+            recrimp.push({ refDes: it.name, cavity: p.num, wire: '', reason: 'Pin kaldırıldı' });
         });
         it.pins.changed.forEach((p) => {
           const phys = p.fields.filter((f) => f.phys);
           const doc = p.fields.filter((f) => !f.phys);
           if (phys.length) {
             rec.open = true;
-            rec.reasons.push('kavite ' + p.num + ': ' + phys.map((f) => f.label).join(', ') + ' değişti');
+            rec.reasons.push('pin ' + p.num + ': ' + phys.map((f) => f.label).join(', ') + ' değişti');
             addCavity(rec, p.num);
-            recrimp.push({
-              refDes: it.name, cavity: p.num, wire: '',
-              reason: phys.map((f) => f.label).join(', ') + ' değişti'
-            });
+            if (it.kind === 'connector' && HSchema.connectorTermination(it.entity, p.pin) === 'crimp') {
+              recrimp.push({
+                refDes: it.name, cavity: p.num, wire: '',
+                reason: phys.map((f) => f.label).join(', ') + ' değişti'
+              });
+            }
           }
           if (doc.length) {
-            rec.documentation.push('kavite ' + p.num + ': ' + doc.map((f) => f.label).join(', ') + ' değişti');
+            rec.documentation.push('pin ' + p.num + ': ' + doc.map((f) => f.label).join(', ') + ' değişti');
           }
         });
       });
 
-    /* Aynı kavite birden çok gerekçeyle listelenebilir; tekilleştirilir. */
+    /* Aynı pin birden çok gerekçeyle listelenebilir; tekilleştirilir. */
     const seen = {};
     const recrimpUnique = recrimp.filter((r) => {
       const k = refKey(r.refDes) + '|' + r.cavity + '|' + r.reason;

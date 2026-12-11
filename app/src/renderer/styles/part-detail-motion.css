@@ -1,0 +1,67 @@
+.part-motion-dialog {
+  width: min(690px, calc(100vw - 24px));
+  max-height: min(86vh, 800px);
+  overflow: auto;
+  color: var(--fg, CanvasText);
+  background: var(--bg-panel, Canvas);
+  border: 1px solid var(--border, ButtonBorder);
+  border-radius: var(--radius, 8px);
+  padding: 14px;
+}
+.part-motion-dialog::backdrop { background: rgb(8 18 31 / 50%); }
+.part-motion-dialog header,
+.part-motion-toolbar,
+.part-motion-controls,
+.part-motion-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.part-motion-dialog header { justify-content: space-between; }
+.part-motion-dialog h2 { margin: 0; font-size: 16px; }
+.part-motion-dialog p { margin: 4px 0; overflow-wrap: anywhere; }
+.part-motion-dialog > select { max-width: 100%; margin: 8px 0; }
+.part-motion-main, .part-motion-form, .part-motion-picture { display: grid; gap: 8px; }
+.part-motion-field { display: grid; align-items: center; gap: 3px; min-width: 0; }
+.part-motion-field > span, .part-motion-intro { color: var(--fg-muted, CanvasText); }
+.part-motion-form {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  align-items: end;
+}
+.part-motion-form > :is(p, div) { grid-column: 1 / -1; }
+.part-motion-field :is(input, select, textarea) { min-width: 0; width: 100%; }
+.part-motion-field textarea { resize: vertical; }
+.part-motion-status:empty, .part-motion-picture:empty { display: none; }
+.part-motion-status { color: var(--accent, Highlight); }
+.part-motion-stage { border: 1px solid var(--border, ButtonBorder); border-radius: 6px; padding: 5px; }
+.part-motion-stage svg { display: block; width: 100%; height: min(25vh, 210px); }
+.part-motion-stage svg * { vector-effect: non-scaling-stroke; }
+.part-motion-stage svg text {
+  font: 11px system-ui, sans-serif;
+  fill: var(--fg, CanvasText);
+}
+.part-motion-stage .part-motion-axis { stroke: var(--fg-muted, CanvasText); stroke-dasharray: 4 4; }
+.part-motion-stage .part-motion-key, .part-motion-stage .part-motion-dimension { stroke: var(--warn, #9e6600); stroke-width: 2; }
+.part-motion-stage .part-motion-body, .part-motion-stage .part-motion-panel {
+  fill: var(--border, ButtonFace);
+  stroke: var(--fg-muted, CanvasText);
+}
+.part-motion-stage .part-motion-opening { fill: var(--bg-panel, Canvas); }
+.part-motion-stage .part-motion-moving, .part-motion-stage .part-motion-reference {
+  fill: var(--accent, Highlight);
+  stroke: var(--fg-strong, CanvasText);
+}
+.part-motion-stage .part-motion-neutral { fill: var(--fg-muted, CanvasText); }
+.part-motion-stage .part-motion-envelope {
+  stroke: var(--fg-muted, CanvasText);
+  stroke-dasharray: 4 4;
+  fill: none;
+}
+.part-motion-stage .part-motion-shrink { stroke: var(--accent, Highlight); fill: none; stroke-width: 3; }
+.part-motion-stage .part-motion-route { stroke: var(--accent, Highlight); stroke-width: 2; }
+.part-motion-spare-list { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.part-motion-spare-list label { display: flex; align-items: center; gap: 6px; }
+.part-motion-conductors { margin: 0; columns: 2; }
+.part-motion-conductors li { break-inside: avoid; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .part-motion-conductors { columns: 1; }
+}
+@media print {
+  .part-motion-dialog, .part-motion-open { display: none !important; }
+}

@@ -27,11 +27,11 @@
  *   bu modül aynı şeye "net" demek zorundadır.
  *
  * REDDEDİLEN ALTERNATİFLER
- *   1) FİZİKSEL EŞLEŞME (J1 kavite 3  ->  P1 kavite 3).
+ *   1) FİZİKSEL EŞLEŞME (J1 pin 3  ->  P1 pin 3).
  *      Reddedildi: bu projede konektörlerin çiftleşme (mate) ilişkisi hiç
- *      modellenmemiştir. "Aynı kavite numarası = aynı sinyal" varsayımı ise
+ *      modellenmemiştir. "Aynı pin numarası = aynı sinyal" varsayımı ise
  *      yanlıştır; ters cinsiyetli ve farklı ekleme (insert) düzenli çiftlerde
- *      kavite numaraları eşleşmez. Var olmayan bir ilişkiyi tahmin etmek,
+ *      pin numaraları eşleşmez. Var olmayan bir ilişkiyi tahmin etmek,
  *      yanlış adı sessizce yazmak demektir.
  *   2) SİNYAL ADI ÜZERİNDEN NET KURMAK (ui/diagram.js içindeki buildNets).
  *      Reddedildi: o net kurulumu, uçları ADLARINA bakarak da birleştirir.
@@ -68,7 +68,7 @@
  *     vermiş olurdu; onun yerine çakışma sayılıp kullanıcıya sorulur.
  *
  * GÖVDE (SH) PİNİ NE KAYNAK NE HEDEFTİR
- *   Gövde pini bir kavite değildir; taşıdığı "SHIELD" adı bir sinyal adı değil
+ *   Gövde pini bir pin değildir; taşıdığı "SHIELD" adı bir sinyal adı değil
  *   yapısal bir etikettir. Ekran bağı ile şase topraklaması çoğu zaman aynı
  *   nete düşer — oraya sinyal adı yazmak kablo listesini bozar.
  *
@@ -86,7 +86,7 @@
     const ent = HSchema.findEntity(state, ref.kind, ref.refId);
     if (!ent) return null;
 
-    /* Konektör ve eleman: ad PİNİN üstündedir (kavite başına ayrı ad). */
+    /* Konektör ve eleman: ad PİNİN üstündedir (pin başına ayrı ad). */
     if (ref.kind === 'connector' || ref.kind === 'component') {
       const pins = Array.isArray(ent.pins) ? ent.pins : [];
       const pin = pins.find((p) => p && p.id === ref.pinId);
@@ -165,7 +165,7 @@
       return out;
     }
     if (src.isShell) {
-      out.reason = 'Gövde (SH) pini bir kavite değildir; ekran bağının adı sinyal olarak yayılmaz.';
+      out.reason = 'Gövde (SH) pini bir pin değildir; ekran bağının adı sinyal olarak yayılmaz.';
       return out;
     }
 

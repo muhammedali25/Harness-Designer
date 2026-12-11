@@ -141,7 +141,7 @@ function createWindow() {
      * doğrudan, "Kaydetmeden Çık" seçildiğinde ise forceClose ile ikinci kez
      * girilen bu daldan. Uygulama çökerse buraya hiç girilmez — dosya kalır,
      * kurtarma da zaten o durum için vardır. */
-    if (forceClose || !isDirty) { clearRecoverySync(); return; }
+    if (forceClose || !isDirty) return; // Kurtarma yalnız başarılı kayıt veya açık silme isteğiyle temizlenir.
     e.preventDefault();
     const choice = dialog.showMessageBoxSync(mainWindow, {
       type: 'warning',
@@ -247,34 +247,63 @@ ipcMain.handle('autosave:clear', () => {
 // ---- Proje kaydet / aç ----
 
 const PROJECT_FILTERS = [
-  { name: 'Harness Projesi', extensions: ['json'] },
+  { name: 'WIREx Projesi (.mah)', extensions: ['mah'] },
+  { name: 'Eski Harness Projesi (.json)', extensions: ['json'] },
   { name: 'Tüm Dosyalar', extensions: ['*'] }
 ];
+
+function writeProjectFile(targetPath, json) {
+  if (typeof json !== 'string' || Buffer.byteLength(json, 'utf8') > 64 * 1024 * 1024)
+    throw new Error('Proje dosyası en fazla 64 MB olabilir.');
+  const tempPath = targetPath + '.writing-' + process.pid + '-' + Date.now();
+  let fd;
+  let created = false;
+  try {
+    fd = fs.openSync(tempPath, 'wx');
+    created = true;
+    fs.writeFileSync(fd, json, 'utf-8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = undefined;
+    fs.renameSync(tempPath, targetPath);
+    created = false;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+    if (created) { try { fs.unlinkSync(tempPath); } catch (error) { console.warn(error.message); } }
+  }
+  return new Date(fs.statSync(targetPath).mtimeMs).toISOString();
+}
+
+function readProjectFile(filePath) {
+  const stat = fs.statSync(filePath);
+  if (!stat.isFile() || stat.size > 64 * 1024 * 1024)
+    throw new Error('Proje dosyası en fazla 64 MB olabilir.');
+  return { filePath, json: fs.readFileSync(filePath, 'utf-8'), savedAt: stat.mtime.toISOString() };
+}
 
 ipcMain.handle('project:save', async (evt, { json, suggestedName, existingPath }) => {
   let targetPath = existingPath;
   if (!targetPath) {
     const res = await dialog.showSaveDialog(mainWindow, {
       title: 'Harness Projesini Kaydet',
-      defaultPath: suggestedName || 'harness-projesi.hwproj.json',
-      filters: PROJECT_FILTERS
+      defaultPath: path.join(app.getPath('desktop'), suggestedName || 'harness-projesi.mah'),
+      filters: PROJECT_FILTERS.slice(0,1)
     });
     if (res.canceled || !res.filePath) return { canceled: true };
-    targetPath = res.filePath;
+    targetPath = /\.mah$/i.test(res.filePath) ? res.filePath : res.filePath + '.mah';
   }
-  fs.writeFileSync(targetPath, json, 'utf-8');
-  return { canceled: false, filePath: targetPath };
+  return { canceled: false, filePath: targetPath, savedAt: writeProjectFile(targetPath, json) };
 });
 
 ipcMain.handle('project:save-as', async (evt, { json, suggestedName }) => {
   const res = await dialog.showSaveDialog(mainWindow, {
     title: 'Farklı Kaydet',
-    defaultPath: suggestedName || 'harness-projesi.hwproj.json',
-    filters: PROJECT_FILTERS
+    defaultPath: path.join(app.getPath('desktop'), suggestedName || 'harness-projesi.mah'),
+    filters: PROJECT_FILTERS.slice(0,1)
   });
   if (res.canceled || !res.filePath) return { canceled: true };
-  fs.writeFileSync(res.filePath, json, 'utf-8');
-  return { canceled: false, filePath: res.filePath };
+  const targetPath=/\.mah$/i.test(res.filePath)?res.filePath:res.filePath+'.mah';
+  return { canceled: false, filePath: targetPath, savedAt: writeProjectFile(targetPath, json) };
 });
 
 ipcMain.handle('project:open', async () => {
@@ -284,8 +313,7 @@ ipcMain.handle('project:open', async () => {
     filters: PROJECT_FILTERS
   });
   if (res.canceled || !res.filePaths.length) return { canceled: true };
-  const content = fs.readFileSync(res.filePaths[0], 'utf-8');
-  return { canceled: false, filePath: res.filePaths[0], json: content };
+  return { canceled: false, ...readProjectFile(res.filePaths[0]) };
 });
 
 /* Son açılanlar listesinden gelen dosyayı açar — dosya seçme kipi AÇILMAZ.
@@ -297,7 +325,7 @@ ipcMain.handle('project:open', async () => {
 ipcMain.handle('project:open-path', (evt, { filePath }) => {
   try {
     if (!filePath || !fs.existsSync(filePath)) return { missing: true };
-    return { missing: false, filePath, json: fs.readFileSync(filePath, 'utf-8') };
+    return { missing: false, ...readProjectFile(filePath) };
   } catch (err) {
     return { missing: true, error: String(err && err.message ? err.message : err) };
   }

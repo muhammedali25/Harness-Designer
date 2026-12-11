@@ -29,6 +29,12 @@ let db = null;
  * yeni kurulumla eski kurulum sessizce farklı şemalara sahip olur.
  */
 const GOCLER = [
+  { no: 3, ad: 'kisisel-kurtarma', sql: `
+    CREATE TABLE kurtarma (
+      uid TEXT NOT NULL, id TEXT NOT NULL, icerik TEXT NOT NULL, zaman TEXT NOT NULL,
+      PRIMARY KEY (uid, id)
+    );
+  ` },
   {
     no: 1,
     ad: 'baslangic',
@@ -114,6 +120,37 @@ const GOCLER = [
       CREATE INDEX ix_denetim_zaman ON denetim(id DESC);
       CREATE INDEX ix_denetim_hedef ON denetim(hedef_tur, hedef_id);
     `
+  },
+
+  {
+    no: 2,
+    ad: 'yerel-hesaplar',
+    /* v2.19.0 — uygulamanın kendi giriş ekranı.
+     *
+     * v2.18.0'a kadar kimlik YALNIZCA ters vekilin X-Remote-User başlığından
+     * geliyordu; LDAP kurulana kadar EHSİM'de o başlığı dolduran bir şey yok.
+     * Bu göç kullanici tablosuna parola alanı ekliyor: kullanıcı uygulamadan
+     * girer, imzalı bir çerez alır. Başlık yolu KALDIRILMADI — LDAP gelince
+     * ikisi yan yana çalışır (bkz. sunucu.js kimlik()).
+     *
+     * ALTER TABLE ... ADD COLUMN: SQLite bunu satırları yeniden yazmadan yapar;
+     * NOT NULL sütun için DEFAULT zorunludur, hepsinde var.
+     *
+     * ayar: anahtar/değer tablosu. İlk kullanımı çerez imza anahtarını
+     * saklamak (oturumGizli) — süreç yeniden başlayınca herkesin çerezi
+     * geçersizleşmesin diye kalıcı olmalı. */
+    sql: `
+      ALTER TABLE kullanici ADD COLUMN sifre_hash TEXT;
+      ALTER TABLE kullanici ADD COLUMN rol        TEXT NOT NULL DEFAULT 'kullanici';
+      ALTER TABLE kullanici ADD COLUMN sicil      TEXT NOT NULL DEFAULT '';
+      ALTER TABLE kullanici ADD COLUMN aktif      INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE kullanici ADD COLUMN olusturma  TEXT;
+
+      CREATE TABLE ayar (
+        anahtar  TEXT PRIMARY KEY,
+        deger    TEXT NOT NULL
+      );
+    `
   }
 ];
 
@@ -133,7 +170,7 @@ function ac(dosya) {
   db.exec('CREATE TABLE IF NOT EXISTS goc (no INTEGER PRIMARY KEY, ad TEXT, zaman TEXT)');
   const uygulanan = new Set(db.prepare('SELECT no FROM goc').all().map((r) => r.no));
 
-  GOCLER.forEach((g) => {
+  GOCLER.slice().sort((a, b) => a.no - b.no).forEach((g) => {
     if (uygulanan.has(g.no)) return;
     db.exec('BEGIN');
     try {
@@ -154,18 +191,94 @@ function simdi() { return new Date().toISOString(); }
 
 function kapat() { if (db) { db.close(); db = null; } }
 
+/* ================= Ayar (anahtar/değer) ================= */
+
+function ayarAl(anahtar) {
+  const r = db.prepare('SELECT deger FROM ayar WHERE anahtar = ?').get(anahtar);
+  return r ? r.deger : null;
+}
+
+function ayarYaz(anahtar, deger) {
+  db.prepare(`INSERT INTO ayar (anahtar, deger) VALUES (?, ?)
+              ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger`)
+    .run(anahtar, String(deger));
+}
+
+/* Çerez imza anahtarı. İLK ÇAĞRIDA üretilir ve saklanır; sonra hep aynısı
+ * döner. Kalıcı olmalı — süreç her yeniden başladığında değişse, herkesin
+ * oturumu düşerdi. .env'e koymak da olurdu ama o zaman "dosyaları kopyala"
+ * kurulumunda anahtar üretme adımı elle yapılırdı; burada kendiliğinden olur. */
+function oturumGizli() {
+  let s = ayarAl('oturum_gizli');
+  if (!s) {
+    s = require('crypto').randomBytes(32).toString('hex');
+    ayarYaz('oturum_gizli', s);
+  }
+  return s;
+}
+
 /* ================= Kullanıcı ================= */
 
+/* "Bu kimliği gördük" upsert'i — HER kimlikli istekte çağrılır (hem çerez
+ * hem başlık yolundan). YALNIZCA ad / admin / son_giris'e dokunur; rol,
+ * sifre_hash, aktif, sicil korunur (onları /api/kullanicilar yönetir).
+ * Yeni satır eklerken rol/aktif/sicil sütun DEFAULT'larını alır. */
 function kullaniciYaz(uid, ad, admin) {
-  db.prepare(`INSERT INTO kullanici (uid, ad, admin, son_giris) VALUES (?, ?, ?, ?)
+  db.prepare(`INSERT INTO kullanici (uid, ad, admin, son_giris, olusturma)
+              VALUES (?, ?, ?, ?, ?)
               ON CONFLICT(uid) DO UPDATE SET ad = excluded.ad,
                                              admin = excluded.admin,
                                              son_giris = excluded.son_giris`)
-    .run(uid, ad || uid, admin ? 1 : 0, simdi());
+    .run(uid, ad || uid, admin ? 1 : 0, simdi(), simdi());
 }
 
 function kullanici(uid) {
   return db.prepare('SELECT * FROM kullanici WHERE uid = ?').get(uid) || null;
+}
+
+function kullaniciSayisi() {
+  return db.prepare('SELECT COUNT(*) AS n FROM kullanici').get().n;
+}
+
+/* Yönetici ekranı listesi — parola hash'i DÖNMEZ. */
+function kullaniciListe() {
+  return db.prepare(`SELECT uid, ad, rol, sicil, aktif, son_giris, olusturma,
+                            (sifre_hash IS NOT NULL AND sifre_hash <> '') AS parola_var
+                     FROM kullanici ORDER BY (rol = 'root') DESC, rol, ad`).all();
+}
+
+/* Yeni yerel hesap. sifreHash = SHA-256 hex ya da null (parolasız → giriş
+ * yapamaz, sonradan yönetici atar). */
+function kullaniciEkle(uid, ad, sifreHash, rol, sicil) {
+  db.prepare(`INSERT INTO kullanici (uid, ad, sifre_hash, rol, sicil, admin, aktif, olusturma)
+              VALUES (?, ?, ?, ?, ?, ?, 1, ?)`)
+    .run(uid, ad || uid, sifreHash || null, rol || 'kullanici', sicil || '',
+      (rol === 'root' || rol === 'yonetici') ? 1 : 0, simdi());
+  return kullanici(uid);
+}
+
+/* Alan güncelleme. alanlar: { ad, sifre_hash, rol, sicil, aktif } — yalnız
+ * verilenler yazılır. */
+function kullaniciGuncelle(uid, alanlar) {
+  const izin = ['ad', 'sifre_hash', 'rol', 'sicil', 'aktif'];
+  const set = [];
+  const deg = [];
+  izin.forEach((a) => {
+    if (Object.prototype.hasOwnProperty.call(alanlar, a) && alanlar[a] !== undefined) {
+      set.push(a + ' = ?');
+      deg.push(a === 'aktif' ? (alanlar[a] ? 1 : 0) : alanlar[a]);
+    }
+  });
+  if (!set.length) return kullanici(uid);
+  /* rol yönetici seviyesine çıkarsa admin bayrağı da tutulsun (kimlik()
+   * yine hesaplar ama liste sorguları admin sütununa bakıyor). */
+  if (Object.prototype.hasOwnProperty.call(alanlar, 'rol')) {
+    set.push('admin = ?');
+    deg.push((alanlar.rol === 'root' || alanlar.rol === 'yonetici') ? 1 : 0);
+  }
+  deg.push(uid);
+  db.prepare('UPDATE kullanici SET ' + set.join(', ') + ' WHERE uid = ?').run(...deg);
+  return kullanici(uid);
 }
 
 /* ================= Denetim izi ================= */
@@ -221,12 +334,17 @@ function projeSil(id, uid) {
 
 /* ---- Sürümler ---- */
 
-function surumYaz(projeId, uid, icerik, tur, kunye) {
+function surumYaz(projeId, uid, icerik, tur, kunye, beklenenSurum) {
   const t = simdi();
   db.exec('BEGIN IMMEDIATE');
   try {
-    const son = db.prepare('SELECT MAX(surum_no) AS n FROM proje_surum WHERE proje_id = ?').get(projeId);
-    const no = (son && son.n ? son.n : 0) + 1;
+    const son = sonSurum(projeId);
+    const mevcut = son?.surum_no || 0;
+    if (beklenenSurum != null && beklenenSurum !== mevcut) {
+      db.exec('ROLLBACK');
+      return { conflict: true, surumNo: mevcut, zaman: son?.zaman || null, yazan: son?.yazan_uid || '' };
+    }
+    const no = mevcut + 1;
 
     db.prepare(`INSERT INTO proje_surum (proje_id, surum_no, icerik, tur, yazan_uid, zaman)
                 VALUES (?, ?, ?, ?, ?, ?)`)
@@ -313,6 +431,15 @@ function kutuphaneListe() {
   return db.prepare('SELECT * FROM kutuphane_kayit WHERE silindi IS NULL ORDER BY eklenme DESC').all();
 }
 
+function transaction(fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try { const result=fn(); db.exec('COMMIT'); return result; }
+  catch(e) { db.exec('ROLLBACK'); throw e; }
+}
+function kutuphaneSilinmis(id) {
+  return !!db.prepare('SELECT id FROM kutuphane_kayit WHERE id = ? AND silindi IS NOT NULL').get(id);
+}
+
 function kutuphaneKayit(id) {
   return db.prepare('SELECT * FROM kutuphane_kayit WHERE id = ? AND silindi IS NULL').get(id) || null;
 }
@@ -382,9 +509,23 @@ function stokYaz(kayitId, deger, uid) {
   return true;
 }
 
+function kurtarmaListe(uid) {
+  return db.prepare('SELECT id, icerik FROM kurtarma WHERE uid = ? ORDER BY zaman DESC').all(uid)
+    .map((r) => ({ id: r.id, kayit: JSON.parse(r.icerik) }));
+}
+function kurtarmaYaz(uid, id, kayit) {
+  db.prepare(`INSERT INTO kurtarma (uid, id, icerik, zaman) VALUES (?, ?, ?, ?)
+    ON CONFLICT(uid, id) DO UPDATE SET icerik=excluded.icerik, zaman=excluded.zaman`)
+    .run(uid, id, JSON.stringify(kayit), simdi());
+}
+function kurtarmaSil(uid, id) { db.prepare('DELETE FROM kurtarma WHERE uid = ? AND id = ?').run(uid, id); }
+
 module.exports = {
+  transaction, kutuphaneSilinmis,
+  kurtarmaListe, kurtarmaYaz, kurtarmaSil,
   ac, kapat, simdi,
-  kullaniciYaz, kullanici,
+  ayarAl, ayarYaz, oturumGizli,
+  kullaniciYaz, kullanici, kullaniciSayisi, kullaniciListe, kullaniciEkle, kullaniciGuncelle,
   denetimYaz, denetimListe,
   projeListe, proje, projeOlustur, projeKunyeGuncelle, projeSil,
   surumYaz, sonSurum, surum, surumListe,

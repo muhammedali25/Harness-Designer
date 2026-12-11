@@ -130,6 +130,8 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
   'core/mass.js', 'core/demo.js', 'ui/bom.js'].forEach(load);
 
 const { HSchema, HDrc, HDerive, HBom, HExportGate, HDemo, HLibrary } = sandbox;
+// Yalnız bu izole test VM'inde, onaylanmış kurum kaydı senaryosu.
+HLibrary.BUILTIN.find(r => r.id === 'd38999-3-plug').verified = true;
 
 let pass = 0, fail = 0;
 function t(name, fn) {
@@ -172,7 +174,7 @@ const EXISTING_RULES = ['pin-multi-wire', 'pin-unused', 'wire-dangling-end', 'wi
   'contact-pn-missing', 'cavity-contact-size-mismatch', 'cavity-size-capacity',
   'current-over-awg', 'current-over-contact', 'net-voltage-conflict', 'wire-voltage-over-cable',
   'net-awg-mismatch', 'splice-current-imbalance', 'shield-not-terminated', 'shell-pin-no-shell',
-  'net-power-to-ground-point', 'net-multiple-ground-points', 'cavity-overflow',
+  'net-power-to-ground-point', 'net-multiple-ground-points',
   'sealing-plug-missing', 'pin-label-duplicate', 'refdes-duplicate', 'backshell-missing',
   'entity-unconnected', 'harness-split', 'splice-underused', 'length-missing',
   'length-inconsistent', 'net-no-access-point', 'net-single-access-point',
@@ -181,9 +183,12 @@ const EXISTING_RULES = ['pin-multi-wire', 'pin-unused', 'wire-dangling-end', 'wi
 t('mevcut kuralların tamamı yerinde (regresyon)', () => {
   const now = HDrc.RULES.map((r) => r.id);
   EXISTING_RULES.forEach((id) => ok(now.indexOf(id) >= 0, id + ' kuralı kaybolmuş'));
-  eq(HDrc.RULES.length, EXISTING_RULES.length + 2,
-    'kural sayısı beklenenden farklı (eski ' + EXISTING_RULES.length + ' + 2 yeni)');
+  ok(now.includes('catalog-reference-review'), 'eski katalog referanslarını inceleme kuralı eksik');
+  ok(now.includes('wire-voltage-unrated'), 'değerlendirilemeyen yalıtım kuralı eksik');
+  eq(HDrc.RULES.length, EXISTING_RULES.length + 4,
+    'kural sayısı beklenenden farklı (eski ' + EXISTING_RULES.length + ' + 4 yeni)');
   eq(new Set(now).size, now.length, 'yinelenen kural kimliği');
+  ok(HDrc.ruleById('cavity-overflow').retired && !now.includes('cavity-overflow'), 'eski kimlik korunmalı, kural çalıştırılmamalı');
 });
 
 t('iki yeni kural tanımlı, Türkçe adı ve bilinen kategorisi var', () => {
@@ -211,13 +216,14 @@ t('SEVERITY error DEĞİL (PDF kapısı kilitlenmesin)', () => {
 /* ==================================================================== */
 console.log('\n=== 2. Kütüphane bağı: var / yok ===');
 
-t('libraryId yokken bulgu ÜRETİLİYOR', () => {
-  const { s } = oneConn();
+t('çözülemeyen kayıt bağlantısı tek başına işaretlenir', () => {
+  const { s, c } = oneConn({ partNumber:'ÖZEL-PN-1' });
+  c.libraryId = 'bulunamayan-eski-kayit';
   const f = ids(s, LIB);
-  eq(f.length, 1, 'bulgu üretilmedi');
+  eq(f.length, 1);
   eq(f[0].refDes, 'J1');
-  eq(f[0].entity.kind, 'connector', 'bulgu konektöre işaret etmiyor');
-  ok(f[0].hint && f[0].hint.length > 20, 'ipucu yok');
+  eq(f[0].entity.kind, 'connector');
+  eq(f[0].evidence.value, c.libraryId);
 });
 
 t('libraryId varken bulgu ÜRETİLMİYOR', () => {
@@ -247,7 +253,7 @@ console.log('\n=== 3. Parça numarası: AYRI bir eksiklik ===');
 
 t('P/N boşken AYRI bir bulgu üretiliyor', () => {
   const { s, c } = oneConn();
-  HLibrary.applyToConnector(c, HLibrary.findById('d38999-3-plug'));
+  HLibrary.applyToConnector(c, Object.assign({}, HLibrary.findById('d38999-3-plug'), {verified:true}));
   c.partNumber = '';
   eq(ids(s, LIB).length, 0, 'kütüphane bağlıyken kütüphane bulgusu çıktı');
   const f = ids(s, PN);
@@ -255,25 +261,17 @@ t('P/N boşken AYRI bir bulgu üretiliyor', () => {
   eq(f[0].refDes, 'J1');
 });
 
-t('elle P/N girilmiş ama kütüphaneye eklenmemiş konektör: TEK eksik raporlanır', () => {
-  /* Bu MEŞRU bir durumdur (kütüphanede olmayan özel parça). "Numaran da yok"
-     demek yanlış olurdu; eksik olan yalnızca doğrulanabilirliktir. */
+t('elle girilmiş P/N tek başına kütüphane uyarısı üretmez', () => {
   const { s } = oneConn({ partNumber: 'ÖZEL-PN-1' });
-  eq(ids(s, LIB).length, 1, 'kütüphane bulgusu yok');
-  eq(ids(s, PN).filter((f) => f.refDes === 'J1' && /konektörün/.test(f.message)).length, 0,
-    'P/N girili olduğu hâlde numara eksik denmiş');
-  ok(/ÖZEL-PN-1/.test(ids(s, LIB)[0].message),
-    'mesaj elle girilmiş numarayı söylemiyor: ' + ids(s, LIB)[0].message);
+  eq(ids(s, LIB).length, 0);
+  eq(ids(s, PN).length, 0);
 });
 
-t('iki eksik birden varsa İKİ AYRI bulgu çıkar, tek bulguya yığılmaz', () => {
+t('bağ ve P/N birlikte eksikse tek parça tanımı bulgusu çıkar', () => {
   const { s } = oneConn();
-  const lib = ids(s, LIB), pn = ids(s, PN);
-  eq(lib.length, 1, 'kütüphane bulgusu');
-  ok(pn.length >= 1, 'parça numarası bulgusu');
-  ok(lib[0].ruleId !== pn[0].ruleId, 'iki eksik aynı kuralda');
-  /* Aynı varlığı gösterirler ama ayrı satırdırlar: ekranda ikisi de görünür. */
-  eq(lib[0].entity.refId, pn[0].entity.refId, 'aynı konektöre işaret etmiyorlar');
+  eq(ids(s, LIB).length, 0);
+  eq(ids(s, PN).length, 1);
+  eq(HDrc.check(s).checks.find(check => check.ruleId === LIB).status, 'unevaluated');
 });
 
 t('terminal / ek noktası / hat üstü eleman kapsamda', () => {
@@ -294,7 +292,7 @@ t('dallanma ve topraklama noktası kapsam DIŞI (sipariş kalemi değil)', () =>
 
 t('aksesuarlar kapsamda ve konektör başına TEK bulguda toplanıyor', () => {
   const { s, c } = oneConn({ partNumber: 'PN-1' });
-  HLibrary.applyToConnector(c, HLibrary.findById('d38999-3-plug'));
+  HLibrary.applyToConnector(c, Object.assign({}, HLibrary.findById('d38999-3-plug'), {verified:true}));
   c.partNumber = 'PN-1';
   c.accessories.backshell.type = 'straight';
   c.accessories.backshell.partNumber = '';
@@ -358,7 +356,7 @@ function halfDesignedButDocumented() {
 
 t('parçaları seçilmemiş tasarım hâlâ PDF üretebiliyor', () => {
   const s = halfDesignedButDocumented();
-  ok(ids(s, LIB).length > 0, 'test anlamsız: kütüphane bulgusu hiç çıkmamış');
+  eq(ids(s, LIB).length, 0, 'parça numarası bulgusu aynı eksiği kapsar');
   ok(ids(s, PN).length > 0, 'test anlamsız: parça numarası bulgusu hiç çıkmamış');
   const r = HExportGate.check(s);
   ok(r.ok, 'kapı kapandı: ' + r.blockers.map((b) => b.code).join(', '));
@@ -388,7 +386,8 @@ console.log('\n=== 5. Malzeme listesi ekranı ===');
 function mixedState() {
   const s = HSchema.createEmpty();
   const good = HSchema.addConnector(s, { refDes: 'J1', pinCount: 2 });
-  HLibrary.applyToConnector(good, HLibrary.findById('d38999-3-plug'));
+  // Bu testin iyi satırı, doğrulanmış kurum kaydını temsil eder; gerçek yerleşik katalog onaylanmış sayılmaz.
+  HLibrary.applyToConnector(good, Object.assign({}, HLibrary.findById('d38999-3-plug'), {verified:true}));
   good.partNumber = 'D38999/26WB35PN';
   const bad = HSchema.addConnector(s, { refDes: 'J9', pinCount: 3 });
   bad.partNumber = '';
@@ -431,7 +430,7 @@ t('kütüphaneye sonradan bağlanınca işaret KALKIYOR (asılı kalmıyor)', ()
   c.partNumber = 'PN-1';
   HDerive.syncBom(s);
   ok(HBom.undefOf(rowOf(s, 'J1')).noLibrary, 'ilk durumda işaret yok');
-  HLibrary.applyToConnector(c, HLibrary.findById('d38999-3-plug'));
+  HLibrary.applyToConnector(c, Object.assign({}, HLibrary.findById('d38999-3-plug'), {verified:true}));
   c.partNumber = 'PN-1';
   HDerive.syncBom(s);
   eq(HBom.undefOf(rowOf(s, 'J1')).noLibrary, '', 'işaret satırda asılı kalmış');
@@ -449,18 +448,19 @@ t('satır tabloda görsel olarak işaretleniyor ve rozet basılıyor', () => {
   ok(rows.length > marked.length, 'bütün satırlar işaretlenmiş');
 });
 
-t('sayaç ve uyarı afişi listenin ÜSTÜNDE', () => {
+t('sayaç ve açıklamalı eksik parça süzgeci listenin üstünde', () => {
   const box = renderBom(mixedState());
   const txt = deepText(box);
   ok(/kalem TANIMSIZ/.test(txt), 'özet sayacı yok: ' + txt.slice(0, 200));
-  ok(box.querySelectorAll('.warn-banner').length >= 1, 'uyarı afişi çizilmemiş');
-  ok(/SİPARİŞ EDİLEMEZ/.test(txt), 'afiş sonucu söylemiyor');
+  const chooser = box.querySelectorAll('button').find(b=>b.id==='bom-filter-missing');
+  ok(chooser && /Eksik parça veya katalog/.test(chooser.textContent), 'süzgeç görünmüyor');
+  ok(/SİPARİŞ EDİLEMEZ/.test(chooser.title), 'süzgeç sipariş etkisini söylemiyor');
 });
 
 t('tanımsız kalem yokken sayaç ve afiş HİÇ çıkmıyor', () => {
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 2 });
-  HLibrary.applyToConnector(c, HLibrary.findById('d38999-3-plug'));
+  HLibrary.applyToConnector(c, Object.assign({}, HLibrary.findById('d38999-3-plug'), {verified:true}));
   c.partNumber = 'D38999/26WB35PN';
   HDerive.syncBom(s);
   /* Kontak ve aksesuar satırı üretmeyen en sade proje. */
@@ -595,7 +595,8 @@ t('bozuk / eksik alanlı varlıklarda çökmüyor', () => {
   ok(!res.findings.some((f) => /çalıştırılamadı/.test(f.message)),
     'kural istisna fırlattı: ' + res.findings.filter((f) => /çalıştırılamadı/.test(f.message))
       .map((f) => f.message).join(' | '));
-  ok(ids(s, LIB).length >= 1, 'bozuk konektörde kütüphane bulgusu üretilmedi');
+  eq(ids(s, LIB).length, 0, 'bozuk kayıtta aynı eksik yinelenmiş');
+  ok(ids(s, PN).length >= 1, 'bozuk kayıtta parça numarası bulgusu yok');
 });
 
 t('bozuk BOM satırlarında işaretleme çökmüyor', () => {
@@ -630,7 +631,7 @@ t('ui/bom.js işaretlemeyi render() yolunda uyguluyor', () => {
   const iRender = code.indexOf('function render()');
   ok(iRender >= 0, 'render() bulunamadı');
   /* Aynı gerekçe: argüman listesine değil, ÇAĞRININ YERİNE bakılır. */
-  ok(/undefOf\(\s*r\b/.test(code.slice(iRender)), 'satır işaretlemesi render() içinde değil');
+  ok(/undefOf\(\s*row\b/.test(code.slice(iRender)), 'satır işaretlemesi render() içinde değil');
 });
 
 t('toCsv işareti dosyaya yazıyor (ekranda kalmıyor)', () => {

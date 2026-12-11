@@ -239,7 +239,7 @@ t('BOM kontak satırında alet bilgisi var', () => {
   ok(/M22520/.test(row.notes), 'alet bilgisi eksik: ' + row.notes);
   ok(/AWG/.test(row.description), 'AWG aralığı eksik: ' + row.description);
 });
-t('kontak PN boşsa referans tablodan doldurulur', () => {
+t('kontak P/N boşsa referans yalnız öneri olarak taşınır', () => {
   const s = HDemo.build();
   const j2 = s.connectors.find((c) => c.refDes === 'J2');
   HSchema.signalPins(j2).forEach((p) => { p.contactPN = ''; });
@@ -247,7 +247,8 @@ t('kontak PN boşsa referans tablodan doldurulur', () => {
   HDerive.syncBom(s);
   const rows = s.bom.filter((r) => r.item === 'Kontak (Crimp)' && r.refDes.indexOf('J2') >= 0);
   ok(rows.length, 'J2 kontak satırı yok');
-  ok(rows.some((r) => /M39029/.test(r.partNumber)), 'PN doldurulmadı');
+  ok(rows.some((r) => /M39029/.test(r.pnHint?.value)), 'kontak önerisi yok');
+  ok(rows.every((r) => !r.partNumber), 'öneri sipariş P/N alanına yazıldı');
 });
 t('soket konektörde soket PN kullanılır', () => {
   const s = HDemo.build();
@@ -257,7 +258,8 @@ t('soket konektörde soket PN kullanılır', () => {
   s.bom = [];
   HDerive.syncBom(s);
   const row = s.bom.find((r) => r.item === 'Kontak (Crimp)' && r.refDes.indexOf('J2') >= 0);
-  eq(row.partNumber, HContacts.partNumberFor('20', 'socket'));
+  eq(row.pnHint?.value, HContacts.partNumberFor('20', 'socket'));
+  eq(row.partNumber, '');
 });
 
 console.log('\n=== Taşıma uyumluluğu ===');

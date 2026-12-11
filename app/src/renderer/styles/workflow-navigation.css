@@ -1,0 +1,19 @@
+/* Üretim ayrıntılarına Montaj Çizimi üzerinden erişim. */
+.assembly-production-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.assembly-production-links .tbtn {
+  min-height: 30px;
+  font-size: 12px;
+}
+.assembly-production-links .tbtn:focus-visible,
+#bomCutList:focus-visible, #bomMass:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media print {
+  .assembly-production-links { display: none !important; }
+}

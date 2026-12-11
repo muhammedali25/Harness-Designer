@@ -134,7 +134,7 @@
  *                                           birleşir, kalan ' … (+k)' olur
  *   - dizi                                → ', ' ile birleşir
  *
- * İç içe çözüm NEDEN gerekli: bir DRC bulgusu "J1-3 — konektör kavitesi" gibi
+ * İç içe çözüm NEDEN gerekli: bir DRC bulgusu "J1-3 — konektör pinsi" gibi
  * parçalar içerir; bu parçalar da çevrilmelidir. Bulgu üretilirken dil BİLİNMEZ
  * (bkz. core/drc.js), bu yüzden parça da hazır metin değil, anahtar olarak
  * taşınır ve gösterim anında hedef dilde çözülür.

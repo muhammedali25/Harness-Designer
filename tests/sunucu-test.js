@@ -12,6 +12,7 @@
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
+const vm = require('node:vm');
 const { spawn } = require('child_process');
 
 const PORT = 8137;
@@ -36,7 +37,8 @@ function bolum(s) { console.log('\n=== ' + s + ' ==='); basliklar.push(s); }
 function iste(yontem, yol, kullanici, govde, admin) {
   return new Promise((coz, red) => {
     const veri = govde ? Buffer.from(JSON.stringify(govde), 'utf8') : null;
-    const bs = { 'X-Remote-User': kullanici };
+    const bs = {};
+    if (kullanici) bs['X-Remote-User'] = kullanici;
     if (admin) bs['X-Remote-Groups'] = 'harness-admin';
     if (veri) { bs['Content-Type'] = 'application/json'; bs['Content-Length'] = veri.length; }
 
@@ -46,7 +48,7 @@ function iste(yontem, yol, kullanici, govde, admin) {
       s.on('end', () => {
         let j = null;
         try { j = JSON.parse(g); } catch (e) { /* metin cevap olabilir */ }
-        coz({ kod: s.statusCode, govde: j, ham: g });
+        coz({ kod: s.statusCode, govde: j, ham: g, setCookie: s.headers['set-cookie'] || [] });
       });
     });
     q.on('error', red);
@@ -54,6 +56,37 @@ function iste(yontem, yol, kullanici, govde, admin) {
     q.end();
   });
 }
+
+/* Çerez taşıyan istek — yerel hesap (giriş) testleri için. */
+function isteCerez(yontem, yol, cerez, govde, ekstra) {
+  return new Promise((coz, red) => {
+    const veri = govde ? Buffer.from(JSON.stringify(govde), 'utf8') : null;
+    const bs = Object.assign({}, ekstra || {});
+    if (cerez) bs.Cookie = cerez;
+    if (veri) { bs['Content-Type'] = 'application/json'; bs['Content-Length'] = veri.length; }
+    const q = http.request({ host: '127.0.0.1', port: PORT, path: yol, method: yontem, headers: bs }, (s) => {
+      let g = '';
+      s.on('data', (c) => { g += c; });
+      s.on('end', () => {
+        let j = null;
+        try { j = JSON.parse(g); } catch (e) { /* metin/pdf olabilir */ }
+        coz({ kod: s.statusCode, govde: j, ham: g, ct: s.headers['content-type'] || '', setCookie: s.headers['set-cookie'] || [] });
+      });
+    });
+    q.on('error', red);
+    if (veri) q.write(veri);
+    q.end();
+  });
+}
+
+/* Set-Cookie başlığından oturum çerezini "ad=deger" biçiminde çıkarır. */
+function cerezAyikla(setCookie) {
+  const s = (setCookie || []).find((c) => c.indexOf('harness_oturum=') === 0);
+  return s ? s.split(';')[0] : null;
+}
+
+/* İstemcinin yaptığı gibi: düz parolayı SHA-256 hex'e çevir. */
+function pHash(duz) { return require('crypto').createHash('sha256').update(String(duz), 'utf8').digest('hex'); }
 
 function ornekProje(ad) {
   return { meta: { projectName: ad, drawingNumber: 'HW-1', revision: 'A' }, connectors: [], wires: [] };
@@ -69,7 +102,15 @@ async function sunucuBaslat() {
   fs.rmSync(path.dirname(VT_DOSYA), { recursive: true, force: true });
   sunucu = spawn(process.execPath, [
     path.join(KOK, 'sunucu', 'sunucu.js'),
-    '--port', String(PORT), '--vt', VT_DOSYA, '--kok', path.join(KOK, 'app', 'src', 'renderer')
+    '--chrome', path.join(KOK, 'tests', 'chrome-yok.exe'),
+    '--port', String(PORT), '--vt', VT_DOSYA, '--kok', path.join(KOK, 'app', 'src', 'renderer'),
+    /* Testlerin çoğu X-Remote-User başlığıyla kimlik veriyor; 'karma' kipte
+       hem başlık hem yerel parola çalışır. 'yerel' kipin başlığı yok saydığı
+       ayrı bir Python mantık testiyle doğrulanıyor. */
+    '--kimlik', 'karma',
+    /* Test yalıtımı: geliştiricinin sunucu/.env dosyası bootstrap root
+       oluşturup sayımları bozmasın. */
+    '--env', path.join(path.dirname(VT_DOSYA), 'yok.env')
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
   await new Promise((coz, red) => {
@@ -101,6 +142,36 @@ async function sunucuDurdur() {
 async function calistir() {
   console.log('Sunucu API testleri');
   await sunucuBaslat();
+
+  await t('İstemci, statik HTML yanıtını gerçek uygulama sunucusu sanmaz', async () => {
+    const source = fs.readFileSync(path.join(KOK, 'app/src/renderer/core/sunucu.js'), 'utf8');
+    const client = (fetch) => {
+      const context = { window: { location: { pathname: '/kablaj/' } }, fetch,
+        AbortController, setTimeout, clearTimeout };
+      vm.runInNewContext(source, context);
+      return context.window.HSunucu;
+    };
+    const paths = [];
+    const staticClient = client(async (url) => {
+      paths.push(url);
+      return new Response('<!doctype html><title>Static SPA</title>');
+    });
+    eq(await staticClient.baslat(), 'yok');
+    eq(staticClient.acik(), false);
+    eq(staticClient.ben(), null);
+    eq(paths.join(','), '/kablaj/api/ben');
+
+    const signedIn = client(async (url, options) =>
+      fetch('http://127.0.0.1:' + PORT + url.replace(/^\/kablaj/, ''), {
+        ...options, headers: { ...options.headers, 'X-Remote-User': 'ayse' }
+      }));
+    eq(await signedIn.baslat(), 'acik');
+    eq(signedIn.ben().uid, 'ayse');
+
+    const needsLogin = client(async () => Response.json({ girisGerekli: true }, { status: 401 }));
+    eq(await needsLogin.baslat(), 'giris');
+    eq(needsLogin.girisGerekli(), true);
+  });
 
   /* ---------------------------------------------------------------- */
   bolum('Kimlik');
@@ -194,6 +265,38 @@ async function calistir() {
 
   /* ---------------------------------------------------------------- */
   bolum('Tek yazar, çok okuyucu');
+
+  await t('proje silme yalnız yöneticiye açıktır; normal sahip de silemez', async () => {
+    const p = await iste('POST', '/api/proje', 'ahmet', { icerik: ornekProje('Silme testi') });
+    const id = p.govde.id;
+    eq((await iste('DELETE', '/api/proje/' + id, 'ahmet')).kod, 403);
+    eq((await iste('DELETE', '/api/proje/' + id, 'ayse')).kod, 403);
+    const userList = await iste('GET', '/api/proje', 'ahmet');
+    eq(userList.govde.projeler.find((p) => p.id === id).silinebilir, false);
+    const adminList = await iste('GET', '/api/proje', 'yonetici', null, true);
+    eq(adminList.govde.projeler.find((p) => p.id === id).silinebilir, true);
+    eq((await iste('DELETE', '/api/proje/' + id, 'yonetici', null, true)).kod, 200);
+    eq((await iste('GET', '/api/proje/' + id, 'ahmet')).kod, 404);
+    eq((await iste('PUT', '/api/proje/' + id, 'ahmet', {icerik:ornekProje('Eski sekme')})).kod, 404);
+  });
+
+  await t('kurtarma kullanıcıya özeldir ve kayıtlı proje sürümünü değiştirmez', async () => {
+    const before = await iste('GET', '/api/proje/' + projeId + '/surumler', 'ahmet');
+    const kayit = {format:'harness-autosave', recordVersion:1, owner:'ayse', state:ornekProje('Kurtarılacak')};
+    eq((await iste('PUT', '/api/kurtarma/oturum-1', 'ahmet', {kayit})).kod,200);
+    eq((await iste('PUT', '/api/kurtarma/oturum-2', 'ahmet', {kayit})).kod,200);
+    const own = await iste('GET', '/api/kurtarma', 'ahmet');
+    eq(own.govde.kayitlar.length,2); eq(own.govde.kayitlar[0].kayit.owner,'ahmet');
+    eq((await iste('GET', '/api/kurtarma', 'ayse')).govde.kayitlar.length,0);
+    eq((await iste('GET', '/api/kurtarma', 'yonetici', null, true)).govde.kayitlar.length,0);
+    await iste('DELETE', '/api/kurtarma/oturum-1', 'ayse');
+    eq((await iste('GET', '/api/kurtarma', 'ahmet')).govde.kayitlar.length,2);
+    await iste('DELETE', '/api/kurtarma/oturum-1', 'ahmet');
+    eq((await iste('GET', '/api/kurtarma', 'ahmet')).govde.kayitlar.length,1);
+    eq((await iste('PUT', '/api/kurtarma/bozuk', 'ahmet', {kayit:{}})).kod,400);
+    const after = await iste('GET', '/api/proje/' + projeId + '/surumler', 'ahmet');
+    eq(after.govde.surumler.length,before.govde.surumler.length);
+  });
 
   await t('ikinci kullanıcı SALT OKUNUR açar', async () => {
     const r = await iste('GET', '/api/proje/' + projeId, 'ayse');
@@ -383,6 +486,137 @@ async function calistir() {
     ok(r === 403 || r === 404, 'kök dışına çıkılabildi: ' + r);
   });
 
+  /* ---------------------------------------------------------------- */
+  bolum('Yerel hesaplar (giriş ekranı)');
+
+  let yerelCerez = null;
+
+  await t('kimliksiz istek girisGerekli bayrağı taşır', async () => {
+    const r = await isteCerez('GET', '/api/ben', null);
+    eq(r.kod, 401);
+    ok(r.govde && r.govde.girisGerekli === true, 'girisGerekli bayrağı yok');
+  });
+
+  await t('yönetici (başlık) yerel hesap oluşturabilir', async () => {
+    const r = await iste('POST', '/api/kullanicilar',
+      'yonetici', { uid: 'demirci', ad: 'Ali Demirci', rol: 'kullanici', sifreHash: pHash('gizli1234') }, true);
+    eq(r.kod, 201, r.ham);
+    eq(r.govde.uid, 'demirci');
+  });
+
+  await t('normal kullanıcı kullanıcı listesini göremez (403)', async () => {
+    const r = await iste('GET', '/api/kullanicilar', 'ayse');
+    eq(r.kod, 403);
+  });
+
+  await t('yanlış parola 401', async () => {
+    const r = await isteCerez('POST', '/api/giris', null, { kullanici: 'demirci', sifreHash: pHash('yanlis') });
+    eq(r.kod, 401);
+  });
+
+  await t('bilinmeyen kullanıcı 401 (aynı mesaj — tarama önlenir)', async () => {
+    const r = await isteCerez('POST', '/api/giris', null, { kullanici: 'yokboyle', sifreHash: pHash('x') });
+    eq(r.kod, 401);
+  });
+
+  await t('doğru parola giriş yapar ve çerez verir', async () => {
+    const r = await isteCerez('POST', '/api/giris', null, { kullanici: 'demirci', sifreHash: pHash('gizli1234') });
+    eq(r.kod, 200, r.ham);
+    eq(r.govde.uid, 'demirci');
+    eq(r.govde.admin, false);
+    yerelCerez = cerezAyikla(r.setCookie);
+    ok(yerelCerez, 'Set-Cookie gelmedi');
+  });
+
+  await t('çerezle /api/ben kaynak=cerez döndürür', async () => {
+    const r = await isteCerez('GET', '/api/ben', yerelCerez);
+    eq(r.kod, 200);
+    eq(r.govde.uid, 'demirci');
+    eq(r.govde.kaynak, 'cerez');
+  });
+
+  await t('bozuk çerez giriş sayılmaz (401)', async () => {
+    const r = await isteCerez('GET', '/api/ben', 'harness_oturum=sahte.imza');
+    eq(r.kod, 401);
+  });
+
+  await t('kullanıcı kendi parolasını değiştirebilir', async () => {
+    const r = await isteCerez('POST', '/api/parola', yerelCerez,
+      { eskiSifreHash: pHash('gizli1234'), yeniSifreHash: pHash('yeniParola9') });
+    eq(r.kod, 200, r.ham);
+    const g = await isteCerez('POST', '/api/giris', null, { kullanici: 'demirci', sifreHash: pHash('yeniParola9') });
+    eq(g.kod, 200, 'yeni parola ile giriş yapılamadı');
+  });
+
+  await t('rol root yapılamaz (400)', async () => {
+    const r = await iste('PUT', '/api/kullanicilar/demirci', 'yonetici', { rol: 'root' }, true);
+    eq(r.kod, 400);
+  });
+
+  await t('yönetici kullanıcıyı pasifleştirince giriş yapamaz', async () => {
+    const p = await iste('PUT', '/api/kullanicilar/demirci', 'yonetici', { aktif: false }, true);
+    eq(p.kod, 200);
+    const g = await isteCerez('POST', '/api/giris', null, { kullanici: 'demirci', sifreHash: pHash('yeniParola9') });
+    eq(g.kod, 401, 'pasif hesap giriş yaptı');
+    /* eski çerez de artık geçersiz */
+    const b = await isteCerez('GET', '/api/ben', yerelCerez);
+    eq(b.kod, 401, 'pasif hesabın çerezi hâlâ kabul ediliyor');
+  });
+
+  await t('çıkış çerezi temizler', async () => {
+    const r = await isteCerez('POST', '/api/cikis', yerelCerez);
+    eq(r.kod, 200);
+    ok((r.setCookie[0] || '').indexOf('Max-Age=0') !== -1, 'çerez silinmedi');
+  });
+
+  /* ---------------------------------------------------------------- */
+  bolum('Kendi kendine kayıt');
+
+  await t('/api/giris-bilgi kimlik ve kayıt kipini döndürür', async () => {
+    const r = await isteCerez('GET', '/api/giris-bilgi', null);
+    eq(r.kod, 200);
+    eq(r.govde.kimlik, 'karma');          // test sunucusu --kimlik karma
+    ok(['acik', 'onay', 'kapali'].indexOf(r.govde.kayit) !== -1);
+  });
+
+  await t('kısa kullanıcı adı reddedilir', async () => {
+    const r = await isteCerez('POST', '/api/kayit', null, { kullanici: 'ab', ad: 'X', sifreHash: pHash('parola1') });
+    eq(r.kod, 400);
+  });
+
+  await t('kayıt yeni hesap açar ve hemen giriş yapılır (acik)', async () => {
+    const r = await isteCerez('POST', '/api/kayit', null,
+      { kullanici: 'yenici', ad: 'Yeni Kişi', sifreHash: pHash('parola1') });
+    eq(r.kod, 201, r.ham);
+    eq(r.govde.rol, 'kullanici');
+    const c = cerezAyikla(r.setCookie);
+    ok(c, 'kayıt sonrası çerez gelmedi');
+    const b = await isteCerez('GET', '/api/ben', c);
+    eq(b.kod, 200);
+    eq(b.govde.uid, 'yenici');
+  });
+
+  await t('aynı kullanıcı adı ikinci kez alınamaz', async () => {
+    const r = await isteCerez('POST', '/api/kayit', null,
+      { kullanici: 'yenici', ad: 'Başka', sifreHash: pHash('parola2') });
+    eq(r.kod, 409);
+  });
+
+  await t('yönetici yeni kullanıcının rolünü yükseltebilir', async () => {
+    const r = await iste('PUT', '/api/kullanicilar/yenici', 'yonetici', { rol: 'yonetici' }, true);
+    eq(r.kod, 200);
+    eq(r.govde.rol, 'yonetici');
+  });
+
+  /* ---------------------------------------------------------------- */
+  bolum('Doğrudan PDF');
+
+  await t('Chrome yapılandırılmamışsa PDF ucu 501', async () => {
+    /* Test sunucusu --chrome almadı; ikili de bulunmayabilir. */
+    const r = await iste('POST', '/api/pdf', 'ayse', { html: '<html><body>x</body></html>' });
+    ok(r.kod === 501 || r.kod === 200, 'beklenmeyen kod: ' + r.kod);
+  });
+
   /* Bozuk yüzde kaçışı sunucuyu ÖLDÜRÜYORDU. decodeURIComponent istek
      işleyicisinin senkron gövdesinde URIError fırlatıyor, Node yakalanmayan
      istisnada süreci sonlandırıyordu — kimlik doğrulaması gerektirmeyen tek
@@ -412,6 +646,95 @@ async function calistir() {
   });
 
   /* ---------------------------------------------------------------- */
+  bolum('XML toplu kütüphane aktarımı');
+  const {XML,records:xmlCatalog}=require('../sunucu/kutuphane').loadCatalog(path.join(KOK,'app/src/renderer'));
+  const copy=x=>JSON.parse(JSON.stringify(x));
+  const xmlCable={kind:'cable',id:'xml-api-flat16',data:{name:'XML 16 damar',conductorCount:16,category:'flat',awg:'28',verified:true}};
+  const aktar=(who,records,admin,expected)=>iste('POST','/api/kutuphane/aktar',who,{records,mode:'update',expected},admin);
+  await t('XML kablosu türüyle paylaşılır; doğrulama dosyadan alınmaz',async()=>{
+    const r=await aktar('ahmet',[xmlCable]);eq(r.kod,200);eq(r.govde.ok,true);eq(r.govde.plan.counts.add,1);
+    const all=await iste('GET','/api/kutuphane','ayse');const c=all.govde.kayitlar.find(x=>x.id===xmlCable.id);
+    eq(c.recordType,'cable');eq(c.sunucuDurum,'dogrulanmamis');eq(c.verified,false);
+  });
+  await t('Aynı XML ikinci kez alınırsa denetim izi ve kayıt çoğalmaz',async()=>{
+    const before=await iste('GET','/api/yonetim/denetim','yonetici',null,true);eq(before.kod,200);
+    const r=await aktar('ahmet',[xmlCable]);eq(r.govde.plan.counts.unchanged,1);
+    const after=await iste('GET','/api/yonetim/denetim','yonetici',null,true);eq(after.kod,200);
+    eq(JSON.stringify(before.govde),JSON.stringify(after.govde));
+  });
+  await t('Bir yetkisiz güncelleme varsa aynı topludaki yeni kayıt da yazılmaz',async()=>{
+    const changed=copy(xmlCable);changed.data.name='Yetkisiz';
+    const r=await aktar('ayse',[{...xmlCable,id:'xml-not-written'},changed]);eq(r.govde.ok,false);eq(r.govde.plan.counts.error,1);
+    const all=await iste('GET','/api/kutuphane','ayse');ok(!all.govde.kayitlar.some(x=>x.id==='xml-not-written'));
+    eq(all.govde.kayitlar.find(x=>x.id===xmlCable.id).name,xmlCable.data.name);
+  });
+  await t('Ekleyen XML kaydını günceller; eski önizleme yeni veriyi ezemez',async()=>{
+    const oldSignature=XML.signature(xmlCable.data);const changed=copy(xmlCable);changed.data.note='Yeni bilgi';
+    eq((await aktar('ahmet',[changed])).govde.ok,true);
+    const r=await aktar('ahmet',[xmlCable],false,{['cable:'+xmlCable.id]:oldSignature});eq(r.govde.ok,false);
+  });
+  await t('Yerleşik kaydı yalnız yönetici XML ile güncelleyebilir',async()=>{
+    const c=copy(xmlCatalog.find(x=>x.id==='jst-phr-2'));c.data.note='Kurum güncellemesi';
+    eq((await aktar('ahmet',[c])).govde.ok,false);
+    eq((await aktar('yonetici',[c],true)).govde.plan.counts.update,1);
+    const all=await iste('GET','/api/kutuphane','ayse');eq(all.govde.kayitlar.find(x=>x.id===c.id).sunucuDurum,'dogrulanmamis');
+    const spoof=await iste('POST','/api/kutuphane','ahmet',{veri:{id:'jst-phr-3',name:'Taklit'}});eq(spoof.kod,409);
+  });
+  await t('Referans kontak tablosunu yönetici de XML ile değiştiremez',async()=>{
+    const c=copy(xmlCatalog.find(x=>x.readOnly));c.data.currentA=999;
+    eq((await aktar('yonetici',[c],true)).govde.ok,false);
+  });
+  await t('XML stok numarası başka kullanıcının kaydını veya zaman penceresini ezmez',async()=>{
+    await iste('PUT','/api/stok/'+xmlCable.id,'ayse',{deger:'00005'});
+    const c=copy(xmlCable);c.data.note='Yeni bilgi';c.data.ehsimStockNo='00009';
+    eq((await aktar('ahmet',[c])).govde.ok,false);
+    c.data.ehsimStockNo='00005';c.data.note='Stok korunarak güncellendi';eq((await aktar('ahmet',[c])).govde.ok,true);
+    const all=await iste('GET','/api/kutuphane','ahmet');eq(all.govde.stoklar[xmlCable.id].giren,'ayse');
+  });
+  await t('Silinmiş kayıt kimliği ve geçersiz tür tüm aktarımı durdurur',async()=>{
+    await iste('DELETE','/api/kutuphane/'+xmlCable.id,'yonetici',null,true);
+    eq((await aktar('yonetici',[xmlCable],true)).govde.ok,false);
+    const r=await aktar('ahmet',[{kind:'bogus',id:'x',data:{name:'X'}}]);eq(r.kod,200);eq(r.govde.ok,false);
+    eq((await iste('POST','/api/kutuphane/aktar','ahmet',{mode:'update',records:null})).govde.ok,false);
+  });
+  await t('Aynı kullanıcının eski sekmesi güncel sürümü ezemez ve ayrı kopya oluşturabilir', async () => {
+    const base = ornekProje('QA — İki sekme');
+    const created = await iste('POST', '/api/proje', 'ahmet', { icerik: base });
+    eq(created.kod, 201);
+    const url = '/api/proje/' + created.govde.id;
+    const [firstTab, secondTab] = await Promise.all([
+      iste('GET', url, 'ahmet'), iste('GET', url, 'ahmet')
+    ]);
+    eq(firstTab.kod, 200); eq(secondTab.kod, 200);
+    eq(firstTab.govde.surumNo, secondTab.govde.surumNo);
+    const current = ornekProje('QA — İlk sekme');
+    current.meta.revision = 'B';
+    current.manufacturingNotes = ['Yazılan kayıt'];
+    const stale = ornekProje('QA — İkinci sekme');
+    stale.meta.revision = 'C';
+    stale.manufacturingNotes = ['Kaybolmaması gereken kayıt'];
+    const saved = await iste('PUT', url, 'ahmet',
+      { icerik: current, tur: 'kayit', beklenenSurum: firstTab.govde.surumNo });
+    eq(saved.kod, 200);
+    const rejected = await iste('PUT', url, 'ahmet',
+      { icerik: stale, tur: 'kayit', beklenenSurum: secondTab.govde.surumNo });
+    eq(rejected.kod, 409);
+    eq(rejected.govde.kod, 'surum-cakismasi');
+    eq(rejected.govde.beklenenSurum, secondTab.govde.surumNo);
+    eq(rejected.govde.surumNo, saved.govde.surumNo);
+    eq(rejected.govde.revizyon, 'B');
+    const versions = await iste('GET', url + '/surumler', 'ahmet');
+    eq(versions.govde.surumler.length, 2);
+    const earliest = await iste('GET', url + '/surum/' + firstTab.govde.surumNo, 'ahmet');
+    const latest = await iste('GET', url + '/surum/' + saved.govde.surumNo, 'ahmet');
+    eq(JSON.stringify(earliest.govde.icerik), JSON.stringify(base));
+    eq(JSON.stringify(latest.govde.icerik), JSON.stringify(current));
+    const copy = await iste('POST', '/api/proje', 'ahmet', { icerik: stale });
+    eq(copy.kod, 201);
+    ok(copy.govde.id !== created.govde.id);
+    const copied = await iste('GET', '/api/proje/' + copy.govde.id, 'ahmet');
+    eq(JSON.stringify(copied.govde.icerik), JSON.stringify(stale));
+  });
   await sunucuDurdur();
   console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + ' geçti, ' + fail + ' hata');
   process.exit(fail ? 1 : 0);

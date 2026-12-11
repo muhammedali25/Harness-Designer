@@ -515,7 +515,7 @@ t('kılıf adı parça etiketinde görünür', () => {
 });
 t('kaplama kılavuzu tüm tipleri gösterir', () => {
   const guide = HAssembly.buildCoveringGuide();
-  ['ÖRGÜ KILIF', 'KONVOLÜT BORU', 'SPİRAL SARIM', 'KABLO BANDI', 'EMI EKRAN ÖRGÜSÜ']
+  ['ÖRGÜ KORUMA KILIFI', 'KÖRÜKLÜ KORUMA BORUSU', 'SPİRAL SARIM', 'KABLO BANDI', 'EMI EKRAN ÖRGÜSÜ']
     .forEach((n) => ok(guide.indexOf(n) >= 0, n + ' kılavuzda yok'));
 });
 
@@ -1074,6 +1074,692 @@ t('Dal parçalarının genişliği düz uç sabitine çökmemiş', () => {
     const tekil = boylar.filter((v, i) => boylar.indexOf(v) === i);
     ok(tekil.length <= 1, px + ' px genişliği farklı boylarda paylaşılıyor: ' + tekil.join(', '));
   });
+});
+
+
+/* Explicit saved routing and incomplete engineering input must remain visible. */
+function routeFixture() {
+  const s = HSchema.createEmpty();
+  const a = HSchema.addConnector(s, { refDes: 'J-A', pinCount: 2 });
+  const b = HSchema.addConnector(s, { refDes: 'J-B', pinCount: 2 });
+  const n = HSchema.addNode(s, { refDes: 'BP-X', type: 'breakout' });
+  const ra = { kind: 'connector', refId: a.id, pinId: HSchema.signalPins(a)[0].id };
+  const rb = { kind: 'connector', refId: b.id, pinId: HSchema.signalPins(b)[0].id };
+  const rn = { kind: 'node', refId: n.id };
+  const w = HSchema.addWire(s, { endA: ra, endB: rb, route: [n.id], lengthMm: 999, lengthMode: 'segment' });
+  return { s, a, b, n, ra, rb, rn, w };
+}
+t('Kayıtlı ara güzergâh noktası atlanmaz; tel toplamı parçalara kopyalanmaz', () => {
+  const f = routeFixture(), g = HAssembly.buildGraph(f.s);
+  eq(Object.keys(g.edges).length, 2);
+  ok(g.nodes.includes('node:' + f.n.id));
+  Object.values(g.edges).forEach(e => { eq(e.lengthMm, 0); eq(e.known, false); });
+  const r = HAssembly.build(f.s);
+  ok(r.svg.includes('BP-X')); ok(r.svg.includes('Hesaplanamadı')); ok(!r.svg.includes('999 mm'));
+  ok(r.warnings.length > 0);
+});
+t('Parça boyu ve kılıfı montaj çizimine girer, eski tel önbelleği kullanılmaz', () => {
+  const f = routeFixture();
+  HSchema.addSegment(f.s, { fromRef: f.ra, toRef: f.rn, lengthMm: 120, sleeveType: 'braid' });
+  HSchema.addSegment(f.s, { fromRef: f.rn, toRef: f.rb, lengthMm: 230 });
+  const r = HAssembly.build(f.s);
+  const g = HAssembly.buildGraph(f.s);
+  deq(Object.values(g.edges).map(e => e.lengthMm).sort((a,b) => a-b), [120,230]);
+  ok(r.svg.includes('350 mm')); ok(r.svg.includes('as-cover-braid')); ok(!r.svg.includes('999 mm'));
+  eq(r.warnings.length, 0);
+});
+function siblingWire(f, route) {
+  return HSchema.addWire(f.s, {
+    endA: { ...f.ra, pinId: HSchema.signalPins(f.a)[1].id },
+    endB: { ...f.rb, pinId: HSchema.signalPins(f.b)[1].id },
+    route
+  });
+}
+
+function sharedCoverMarks(svg) {
+  return [...svg.matchAll(/class="as-shared-cover" data-cover-groups="([^"]+)" data-cover-a="([^"]+)" data-cover-b="([^"]+)" data-cover-scope="([^"]+)"/g)]
+    .map((m) => [m[1], [m[2], m[3]].sort().join('–'), m[4]]).sort((a, b) => a[1].localeCompare(b[1]));
+}
+
+t('Kaplamasız demet adı yalnız iki damarın ortak güzergâhında okunur', () => {
+  const f = routeFixture();
+  const sibling = siblingWire(f, [f.n.id]);
+  HSchema.addWireGroup(f.s, { type: 'bundle', refDes: 'DM7', wireIds: [f.w.id, sibling.id] });
+  const r = HAssembly.build(f.s);
+  eq((r.svg.match(/DM7 demet/g) || []).length, 2);
+  eq(sharedCoverMarks(r.svg).length, 0);
+});
+
+t('Ortak makaron her ortak parça üzerinde tek katman ve kılavuz girdisi üretir', () => {
+  const f = routeFixture();
+  const sibling = siblingWire(f, [f.n.id]);
+  HSchema.addSegment(f.s, { fromRef: f.ra, toRef: f.rn, lengthMm: 123 });
+  HSchema.addSegment(f.s, { fromRef: f.rn, toRef: f.rb, lengthMm: 367 });
+  const g = HSchema.addWireGroup(f.s, { type: 'bundle', refDes: 'DM7', wireIds: [f.w.id, sibling.id] });
+  g.sleeveType = 'heatshrink';
+  const before = JSON.stringify(f.s);
+  const r = HAssembly.build(f.s);
+  deq(sharedCoverMarks(r.svg), [['DM7', 'BP-X–J-A', 'full'], ['DM7', 'BP-X–J-B', 'full']]);
+  ok(r.svg.includes('DM7 ortak kaplama'));
+  eq((r.svg.match(/as-shared-cover-fill/g) || []).length, 2);
+  eq((r.svg.match(/as-cover-line/g) || []).length, 4);
+  eq((HAssembly.buildCoveringGuide(f.s).match(/ISIYLA DARALAN MAKARON/g) || []).length, 1);
+  eq(JSON.stringify(f.s), before);
+  eq(r.warnings.length, 0);
+});
+
+t('Grup ve ayrı parça kılıfı aynı kenarda farklı anlamlarla gösterilir', () => {
+  const f = routeFixture();
+  const sibling = siblingWire(f, [f.n.id]);
+  const g = HSchema.addWireGroup(f.s, { type: 'bundle', refDes: 'DM7', wireIds: [f.w.id, sibling.id] });
+  g.sleeveType = 'heatshrink';
+  HSchema.addSegment(f.s, { fromRef: f.ra, toRef: f.rn, lengthMm: 123, sleeveType: 'braid' });
+  HSchema.addSegment(f.s, { fromRef: f.rn, toRef: f.rb, lengthMm: 367 });
+  const third = HSchema.addConnector(f.s, { refDes: 'J-C', pinCount: 1 });
+  const rc = { kind: 'connector', refId: third.id, pinId: HSchema.signalPins(third)[0].id };
+  HSchema.addWire(f.s, { endA: f.ra, endB: rc, route: [f.n.id], lengthMm: 290 });
+  HSchema.addSegment(f.s, { fromRef: f.rn, toRef: rc, lengthMm: 220 });
+  const r = HAssembly.build(f.s);
+  deq(sharedCoverMarks(r.svg), [['DM7', 'BP-X–J-A', 'marked'], ['DM7', 'BP-X–J-B', 'full']]);
+  ok(r.svg.includes('DM7 (2/3 damar) ortak kaplama'));
+  ok(r.svg.includes('as-cover-braid'));
+});
+
+t('Ortak yolu çizilemeyen demet, ilgisiz hatlara kılıf eklemez ve belge dilinde uyarır', () => {
+  const f = routeFixture();
+  const sibling = siblingWire(f, []);
+  const g = HSchema.addWireGroup(f.s, { type: 'bundle', refDes: 'DM7', wireIds: [f.w.id, sibling.id] });
+  g.sleeveType = 'braid';
+  const r = HAssembly.build(f.s, { lang: 'en' });
+  eq(sharedCoverMarks(r.svg).length, 0);
+  ok(r.warnings.some((message) => message.includes('DM7') && message.includes('no recorded route segment in common')));
+  ok(!HAssembly.buildCoveringGuide(f.s, { lang: 'en' }).includes('BRAIDED SLEEVING'));
+});
+
+t('Ölçülmemiş ortak parçada örgü çizilir, kaplama boyu için uyarı verilir', () => {
+  const f = routeFixture();
+  const sibling = siblingWire(f, [f.n.id]);
+  const g = HSchema.addWireGroup(f.s, { type: 'bundle', refDes: 'DM7', wireIds: [f.w.id, sibling.id] });
+  g.sleeveType = 'braid';
+  const r = HAssembly.build(f.s, { lang: 'en', trace: true });
+  ok(r.svg.includes('DM7 shared covering'));
+  ok(/<g class="as-shared-cover"[^>]+>.*?class="as-cover-braid"/.test(r.svg));
+  ok(r.warnings.some((message) => message.includes('DM7') && message.includes('measurements')));
+  ok(!(r.svg.match(/<path[^>]*class="as-shared-cover-[^>]*>/g) || []).some((path) => path.includes('data-segment-key')));
+});
+
+t('Açıkça girilmiş 0 mm parça, telin eski boyuyla doldurulmaz', () => {
+  const f = routeFixture(); f.w.route = []; f.w.lengthMode = 'manual';
+  HSchema.addSegment(f.s, { fromRef: f.ra, toRef: f.rb, lengthMm: 0 });
+  const r = HAssembly.build(f.s); ok(r.svg.includes('Boy eksik')); ok(!r.svg.includes('999 mm'));
+});
+t('Bir demetteki farklı tel boyları kesin demet boyu gibi sunulmaz', () => {
+  const f = routeFixture(); f.w.route = []; f.w.lengthMode = 'manual'; f.w.lengthMm = 120;
+  HSchema.addWire(f.s, { endA: f.ra, endB: f.rb, lengthMm: 170 });
+  const r = HAssembly.build(f.s);
+  ok(r.svg.includes('En uzun tel: 170 mm')); ok(r.svg.includes('Hesaplanamadı'));
+  ok(r.warnings.some(w => w.includes('farklı tel uzunlukları')));
+});
+t('Tek bir telin eksik boyu, başka telin boyuyla gizlenmez', () => {
+  const f = routeFixture(); f.w.route = []; f.w.lengthMode = 'manual'; f.w.lengthMm = 120;
+  HSchema.addWire(f.s, { endA: f.ra, endB: f.rb, lengthMm: 0 });
+  const r = HAssembly.build(f.s); ok(r.svg.includes('Boy eksik')); ok(r.svg.includes('Hesaplanamadı'));
+});
+t('Montaj görünümü projeyi ve eksik dizileri değiştirmez', () => {
+  const f = routeFixture(); delete f.s.segments;
+  const before = JSON.stringify(f.s);
+  HAssembly.build(f.s); eq(JSON.stringify(f.s), before);
+});
+t('Güzergâh toplamları konektör yüzleri arasına ölçü oku olarak çizilmez', () => {
+  const r = HAssembly.build(HDemo.build());
+  ok(r.svg.includes('KESİM BOYU DEĞİLDİR')); ok(!r.svg.includes('class="as-dim"'));
+  ok(r.svg.includes('as-route-total'));
+});
+t('Uzun açıklama montajı gereksiz büyütmez ve tam metin korunur', () => {
+  const f = routeFixture(); f.w.route = []; f.w.lengthMode = 'manual';
+  const short = HAssembly.build(f.s);
+  f.a.name = 'GENİŞ KONEKTÖR '.repeat(50).trim(); f.b.name = 'UZUN PARÇA '.repeat(50).trim();
+  const r = HAssembly.build(f.s);
+  ok(r.diagramBounds.width < short.diagramBounds.width + 350, 'uzun metin çizimi yatayda gereksiz büyüttü');
+  ok(r.svg.includes('<title>' + f.b.name + '</title>'), 'tam açıklama çizime eklenmedi');
+  ok(r.labels.some((x) => x.text.includes(f.a.name)), 'balon listesinde tam açıklama yok');
+  deq(symbolsOf(r.svg), symbolsOf(short.svg));
+});
+t('Montajın çizim sınırı notları ve güzergâh toplamı kuşağını dışarıda bırakır', () => {
+  const r = HAssembly.build(HDemo.build());
+  const firstNote = Number(/<text[^>]*y="([^"]+)" class="as-note as-doc-note"/.exec(r.svg)[1]);
+  const firstTotal = Number(/<text[^>]*y="([^"]+)" class="as-route-total"/.exec(r.svg)[1]);
+  ok(/<g class="as-diagram-content">/.test(r.svg), 'çizim grubu eksik');
+  ok(r.diagramBounds.width > 0 && r.diagramBounds.height > 0, 'geçersiz çizim sınırı');
+  ok(r.diagramBounds.y + r.diagramBounds.height < Math.min(firstNote, firstTotal), 'belge notları odak alanına girdi');
+  eq(HAssembly.build(HSchema.createEmpty()).diagramBounds, null);
+});
+t('Ayrı uzun dal grubu önceki özetin ve sembollerin üzerine çıkmaz', () => {
+  const f = routeFixture(); f.w.route = []; f.w.lengthMode = 'manual';
+  let previous = f.b;
+  for (const name of ['J-C', 'J-D']) {
+    const c = HSchema.addConnector(f.s, { refDes: name, pinCount: 2 });
+    HSchema.addWire(f.s, {
+      endA: { kind: 'connector', refId: previous.id, pinId: HSchema.signalPins(previous)[1].id },
+      endB: { kind: 'connector', refId: c.id, pinId: HSchema.signalPins(c)[0].id }, lengthMm: 120
+    });
+    previous = c;
+  }
+  const center = HSchema.addConnector(f.s, { refDes: 'K0', pinCount: 14 });
+  const centerPins = HSchema.signalPins(center);
+  for (let i = 0; i < 14; i++) {
+    const c = HSchema.addConnector(f.s, { refDes: 'K' + (i + 1), pinCount: 1 });
+    HSchema.addWire(f.s, {
+      endA: { kind: 'connector', refId: center.id, pinId: centerPins[i].id },
+      endB: { kind: 'connector', refId: c.id, pinId: HSchema.signalPins(c)[0].id }, lengthMm: 120
+    });
+  }
+  const svg = HAssembly.build(f.s).svg;
+  const above = Math.max(...[...svg.matchAll(/<text[^>]*y="([^"]+)" class="as-route-total">J-[^<]+/g)].map(x => Number(x[1])));
+  const secondTop = Math.min(...symbolsOf(svg).filter(x => /^K/.test(x.ref)).map(x => x.y));
+  ok(Number.isFinite(above) && Number.isFinite(secondTop), 'deneme demetlerinin geometrisi bulunamadı');
+  ok(secondTop > above + 40, 'ayrı demetler arası dikey boşluk kayboldu');
+});
+t('Dil değişikliği aynı örnekte J3 ve SP1 çizim geometrisini değiştirmez', () => {
+  const s=HDemo.build(), a=HAssembly.build(s), b=HAssembly.build(s,{lang:'en'});
+  deq(symbolsOf(a.svg), symbolsOf(b.svg));
+  const returnPath = (svg) => (svg.match(/<path[^>]+data-ret="1"[^>]*>/g)||[])
+    .find(x=>x.includes('data-a="J1"')&&x.includes('data-b="SP1"'));
+  eq(returnPath(a.svg),returnPath(b.svg));
+});
+t('Büküm notu gerçek adımın sembolden ölçülemeyeceğini açıklar', () => {
+  const s = HDemo.build(), r = HAssembly.build(s);
+  ok(r.svg.includes('gerçek büküm adımı değildir'));
+  ok(!r.svg.includes('büküm adımı parça etiketindedir'));
+});
+
+
+t('Montajda konektörler yatay kalır; J3 sağa bakar ve kablo arkadan girer', () => {
+  const svg=HAssembly.build(HDemo.build()).svg;
+  symbolsOf(svg).forEach(s=>eq(s.axis,'h',s.ref+' dik çevrilmiş'));
+  const j3=symOf(svg,'J3');ok(j3.face>j3.rear,'J3 sağa bakmıyor');
+  checkRearOnly(svg,'J3',1);deq(faceViolations(svg),[]);
+});
+t('J1–SP1 hattı ana demeti alttan dolaşmaz; SP1 sağ ucuna üstten gelir', () => {
+  const svg=HAssembly.build(HDemo.build()).svg;
+  const tag=(svg.match(/<path[^>]+data-ret="1"[^>]*>/g)||[])
+    .find(t=>t.includes('data-a="J1"')&&t.includes('data-b="SP1"'));
+  ok(tag,'J1–SP1 gerçek parçası çizilmedi');
+  const points=HAssembly.routePoints(/d="([^"]+)"/.exec(tag)[1]);
+  const sp=/<g class="as-part" data-ref="SP1"[^>]*data-out="([^"]+)"[^>]*data-y="([^"]+)"/.exec(svg);
+  const x=Number(sp[1]),y=Number(sp[2]),last=points[points.length-1],before=points[points.length-2];
+  ok(Math.abs(last.x-x)<0.1&&Math.abs(last.y-y)<0.1,'SP1 sağ uç bağlantısı kopuk');
+  ok(before.y<y,'SP1 alttan bağlanıyor');ok(points.every(p=>p.y<=y+0.1),'ana demetin altından dolaşıyor');
+});
+t('Örnek projede çevrim hatları sıfır kesişmeli adaylardan seçilir', () => {
+  const svg=HAssembly.build(HDemo.build()).svg;
+  const tags=svg.match(/<path[^>]+data-ret="1"[^>]*>/g)||[];
+  eq(tags.length,3);tags.forEach(t=>ok(t.includes('data-crossings="0"'),'kesişmeli aday seçildi: '+t));
+});
+t('Yol seçimi engelli alt taraf yerine açık üst tarafı kullanır ve uçları korur', () => {
+  const a={x:0,y:0,side:0},b={x:200,y:0,side:0};
+  const box={x1:-100,y1:20,x2:300,y2:200};
+  const r=HAssembly.planReturnRoute(a,b,[],[box],{top:-20,bottom:200});
+  const points=HAssembly.routePoints(r.d);
+  ok(r.y<0);eq(r.hits,0);eq(r.crosses,0);
+  deq(points[0],{x:0,y:0});deq(points[points.length-1],{x:200,y:0});
+  ok(points.every(p=>!(p.x>box.x1&&p.x<box.x2&&p.y>box.y1&&p.y<box.y2)),'yol sembolün içinden geçiyor');
+});
+
+
+console.log('\n=== Elle montaj yerleşimi ===');
+
+function placementOf(svg, key) {
+  const tags = [...svg.matchAll(/<g class="as-(?:sym|part)"[^>]*data-assembly-key="([^"]+)"[^>]*data-assembly-x="([^"]+)"[^>]*data-assembly-y="([^"]+)"[^>]*>/g)];
+  const item = tags.find((tag) => tag[1] === key);
+  ok(item, 'Montaj düzenleme konumu yok: ' + key);
+  return { x: Number(item[2]), y: Number(item[3]) };
+}
+
+function tracedPaths(svg, key) {
+  return [...svg.matchAll(/<path d="([^"]+)" class="(?:as-wire|as-bundle-edge)"[^>]*data-segment-key="([^"]+)"[^>]*>/g)]
+    .filter((tag) => tag[2] === key).map((tag) => HAssembly.routePoints(tag[1]));
+}
+
+t('Elle taşıma tek çizim konumunu değiştirir; kablo ve Blok Şema ölçüsü sabit kalır', () => {
+  const f = routeFixture();
+  const node = 'node:' + f.n.id;
+  const connector = 'connector:' + f.b.id;
+  const automatic = HAssembly.build(f.s, { editable: true }).svg;
+  const orig = placementOf(automatic, node);
+  const beforeModel = JSON.stringify({ nodes: f.s.nodes, connectors: f.s.connectors, wires: f.s.wires });
+  const dest = { x: orig.x + 40, y: orig.y - 166 };
+  HSchema.setAssemblyPosition(f.s, node, dest);
+  const updated = HAssembly.build(f.s, { editable: true }).svg;
+  deq(placementOf(updated, node), dest);
+  deq(placementOf(updated, connector), placementOf(automatic, connector));
+  eq(JSON.stringify({ nodes: f.s.nodes, connectors: f.s.connectors, wires: f.s.wires }), beforeModel);
+  ok(!HAssembly.build(f.s).svg.includes('data-assembly-key='));
+  ok(HAssembly.build(f.s).svg !== HAssembly.build(HMigrate.migrate({ ...f.s, assemblyLayout: {} })).svg);
+});
+
+t('Sola geçen sağ konektör kopmadan arka ucuna bağlanır', () => {
+  const f = routeFixture();
+  f.w.route = [];
+  f.w.lengthMode = 'manual';
+  f.w.lengthMm = 255;
+  const svg0 = HAssembly.build(f.s, { editable: true }).svg;
+  const left = placementOf(svg0, 'connector:' + f.a.id);
+  HSchema.setAssemblyPosition(f.s, 'connector:' + f.b.id, { x: left.x - 310, y: left.y });
+  const res = HAssembly.build(f.s, { editable: true, trace: true });
+  const a = symOf(res.svg, f.a.refDes);
+  const b = symOf(res.svg, f.b.refDes);
+  const paths = tracedPaths(res.svg, HSchema.segmentPairKey(f.ra, f.rb));
+  eq(paths.length, 1);
+  deq(paths[0][0], { x: a.rear, y: a.rearY });
+  deq(paths[0].at(-1), { x: b.rear, y: b.rearY });
+  ok(paths[0][1].x > a.rear && paths[0].at(-2).x < b.rear, 'bağlı yüzlerin arkasındaki kısa demet yok');
+  ok(a.face < a.rear && b.face > b.rear, 'konektörün yönelimi oynadı');
+  ok(res.svg.includes('255 mm · 1 damar'));
+  ok(!res.svg.includes('NaN'));
+});
+
+t('Yukarı taşınan hat düğümü tüm kayıtlı kenarları ve desenleri korur', () => {
+  const f = routeFixture();
+  const s1 = HSchema.addSegment(f.s, { fromRef: f.ra, toRef: f.rn, lengthMm: 100, sleeveType: 'tape' });
+  const s2 = HSchema.addSegment(f.s, { fromRef: f.rn, toRef: f.rb, lengthMm: 140, sleeveType: 'braid' });
+  const initial = HAssembly.build(f.s, { editable: true });
+  const p = placementOf(initial.svg, 'node:' + f.n.id);
+  HSchema.setAssemblyPosition(f.s, 'node:' + f.n.id, { x: p.x, y: p.y - 600 });
+  const r = HAssembly.build(f.s, { editable: true, trace: true });
+  for (const [segment, len] of [[s1, 100], [s2, 140]]) {
+    const points = tracedPaths(r.svg, HSchema.segmentKey(segment)).flat();
+    ok(points.some((q) => Math.abs(q.y - (p.y - 600)) < 0.1 && Math.abs(q.x - p.x) < 24), 'hattın ucu taşınan düğümde değil');
+    ok(r.svg.includes(len + ' mm · 1 damar'));
+  }
+  ok(r.svg.includes('class="as-cover-braid"') && r.svg.includes('class="as-cover-rib"'));
+  ok(r.diagramBounds.y < initial.diagramBounds.y, 'yerleşim sayfa sınırını genişletmedi');
+  const restored = HMigrate.migrate(JSON.parse(JSON.stringify(f.s)));
+  eq(HAssembly.build(f.s).svg, HAssembly.build(restored).svg, 'kaydet/aç çizim koordinatlarını değiştirdi');
+  HSchema.resetAssemblyPositions(restored);
+  eq(HAssembly.build(restored,{ editable: true }).svg, initial.svg, 'otomatik düzen ilk konumlara dönmedi');
+});
+
+t('Ayrı demetlere de uygulanan mutlak konum ve çakışma uyarısı', () => {
+  const f = routeFixture();
+  const c = HSchema.addConnector(f.s, { refDes: 'K1', pinCount: 1 });
+  const d = HSchema.addConnector(f.s, { refDes: 'K2', pinCount: 1 });
+  HSchema.addWire(f.s, {
+    endA: { kind: 'connector', refId: c.id, pinId: HSchema.signalPins(c)[0].id },
+    endB: { kind: 'connector', refId: d.id, pinId: HSchema.signalPins(d)[0].id }, lengthMm: 250
+  });
+  const svg = HAssembly.build(f.s, { editable: true }).svg;
+  const locA = placementOf(svg, 'connector:' + f.a.id);
+  const locB = placementOf(svg, 'connector:' + f.b.id);
+  HSchema.setAssemblyPosition(f.s, 'connector:' + c.id, locA);
+  HSchema.setAssemblyPosition(f.s, 'connector:' + d.id, { x: locB.x + 10, y: locB.y + 840 });
+  const r = HAssembly.build(f.s, { editable: true });
+  deq(placementOf(r.svg, 'connector:' + c.id), locA);
+  deq(placementOf(r.svg, 'connector:' + d.id), { x: locB.x + 10, y: locB.y + 840 });
+  // En az bir uç aynı yerdeki sembolün gövdesine oturur.
+  ok(r.warnings.some((warning) => warning.includes('üst üste') && warning.includes('K1')), 'çakışma görünmedi');
+});
+
+t('Uzak elle konumlarda kılıf taraması SVG boyunu sınırlı tutar', () => {
+  const f = routeFixture();
+  const seg = HSchema.addSegment(f.s, { fromRef: f.ra, toRef: f.rn, lengthMm: 100, sleeveType: 'braid' });
+  HSchema.setAssemblyPosition(f.s, 'connector:' + f.a.id, { x: -800000, y: 300 });
+  const r = HAssembly.build(f.s, { trace: true });
+  ok(tracedPaths(r.svg, HSchema.segmentKey(seg)).length);
+  ok(r.svg.includes('class="as-cover-braid"'));
+  ok(r.svg.length < 85000, 'uzun kılıf taraması SVG boyunu aşırı büyüttü: ' + r.svg.length);
+});
+
+t('Konektör başlangıcı ters seçildiğinde fiziksel güzergâh yönü ters çevrilir', () => {
+  const f = routeFixture();
+  HSchema.addSegment(f.s, { fromRef: f.ra, toRef: f.rn, lengthMm: 100 });
+  HSchema.addSegment(f.s, { fromRef: f.rn, toRef: f.rb, lengthMm: 140 });
+  const a = 'connector:' + f.a.id;
+  const b = 'connector:' + f.b.id;
+  const start = HAssembly.build(f.s);
+  eq(start.startKey, a);
+  deq(start.startOptions.map((item) => item.key).sort(), [a, b].sort());
+  HSchema.setAssemblyStart(f.s, b);
+  const drawing = HAssembly.build(f.s, { editable: true });
+  eq(drawing.startKey, b);
+  ok(drawing.svg.includes('J-B → BP-X → J-A : 240 mm'));
+  ok(!drawing.svg.includes('J-A → BP-X → J-B : 240 mm'));
+  ok(placementOf(drawing.svg, b).x < placementOf(drawing.svg, a).x);
+});
+
+t('Dört yüz yönü de kabloyu gerçek arka noktaya bağlar', () => {
+  const f = routeFixture();
+  f.w.route = [];
+  f.w.lengthMode = 'manual';
+  f.w.lengthMm = 255;
+  const a = 'connector:' + f.a.id;
+  const b = 'connector:' + f.b.id;
+  const edge = HSchema.segmentPairKey(f.ra, f.rb);
+  for (const [faceA, faceB] of [['up', 'left'], ['right', 'down']]) {
+    HSchema.setAssemblyDirection(f.s, a, faceA);
+    HSchema.setAssemblyDirection(f.s, b, faceB);
+    const result = HAssembly.build(f.s, { editable: true, trace: true });
+    const source = symOf(result.svg, f.a.refDes);
+    const last = symOf(result.svg, f.b.refDes);
+    const paths = tracedPaths(result.svg, edge);
+    eq(paths.length, 1);
+    const p = paths[0];
+    deq(p[0], { x: source.rear, y: source.rearY });
+    deq(p.at(-1), { x: last.rear, y: last.rearY });
+    const leadOf = (sym, point) => sym.axis === 'v'
+      ? (point.y - sym.rearY) * Math.sign(sym.rearY - sym.faceY)
+      : (point.x - sym.rear) * Math.sign(sym.rear - sym.face);
+    ok(leadOf(source, p[1]) > 0, faceA + ' arka çıkış yönü hatalı');
+    ok(leadOf(last, p.at(-2)) > 0, faceB + ' arka giriş yönü hatalı');
+    if (faceB === 'left') ok(result.svg.includes('text-anchor="end" class="as-conn-ref">J-B'));
+    ok(!result.svg.includes('class="as-note">J-A</text>'), 'konektör etiketi yineleniyor');
+    ok(!result.warnings.some((warning) => warning.includes('sembol üzerinden')));
+    ok(result.svg.includes('J-A → J-B : 255 mm'));
+  }
+});
+
+t('Dört çizim koridoru yalnız görünümü değiştirir ve seçilen taraftan geçer', () => {
+  const f = routeFixture();
+  f.w.route = [];
+  f.w.lengthMode = 'manual';
+  f.w.lengthMm = 255;
+  const edge = HSchema.segmentPairKey(f.ra, f.rb);
+  const original = JSON.stringify({ wires: f.s.wires, segments: f.s.segments });
+  for (const corridor of ['upper', 'lower', 'left', 'right']) {
+    HSchema.setAssemblyRoute(f.s, edge, corridor);
+    const result = HAssembly.build(f.s, { editable: true, trace: true });
+    ok(result.routeOptions.some((route) => route.key === edge));
+    ok(result.svg.includes('data-route-corridor="' + corridor + '"'), result.warnings.join('\n'));
+    const [p] = tracedPaths(result.svg, edge);
+    const axis = corridor === 'upper' || corridor === 'lower' ? 'y' : 'x';
+    const sign = corridor === 'upper' || corridor === 'left' ? -1 : 1;
+    ok(Math.max(...p.map((point) => sign * point[axis])) >
+      Math.max(sign * p[0][axis], sign * p.at(-1)[axis]) + 20, corridor + ' koridoru çizime yansımadı');
+    ok(result.svg.includes('J-A → J-B : 255 mm'));
+    ok(!result.warnings.some((warning) => warning.includes('sembol üzerinden')));
+  }
+  eq(JSON.stringify({ wires: f.s.wires, segments: f.s.segments }), original);
+});
+
+t('Dengeli şeritler simetriktir ve elle sabitlenmiş nokta korunur', () => {
+  const s = HSchema.createEmpty();
+  const connector = HSchema.addConnector(s, { refDes: 'J1', pinCount: 5 });
+  const root = 'connector:' + connector.id;
+  const ends = HSchema.signalPins(connector).map((pin, i) => {
+    const terminal = HSchema.addTerminal(s, { refDes: 'E' + (i + 1), type: 'loose' });
+    const endA = { kind: 'terminal', refId: terminal.id };
+    const endB = { kind: 'connector', refId: connector.id, pinId: pin.id };
+    HSchema.addWire(s, { endA, endB, lengthMm: 200 });
+    return 'terminal:' + terminal.id;
+  });
+  HSchema.setAssemblyStrategy(s, 'balanced');
+  const first = HAssembly.build(s, { editable: true });
+  eq(first.startKey, root);
+  const center = placementOf(first.svg, root).y;
+  const coords = ends.map((key) => placementOf(first.svg, key)).sort((a, b) => a.y - b.y);
+  for (let i = 0; i < coords.length; i++) {
+    eq(coords[i].x, coords[0].x);
+    eq(coords[i].y + coords[coords.length - 1 - i].y, 2 * center);
+  }
+  const pos = { x: coords[0].x + 80, y: coords[0].y - 100 };
+  HSchema.setAssemblyPosition(s, ends[0], pos);
+  HSchema.setAssemblyStrategy(s, 'classic');
+  HSchema.setAssemblyStrategy(s, 'balanced');
+  deq(placementOf(HAssembly.build(s, { editable: true }).svg, ends[0]), pos);
+});
+
+function fanoutFixture() {
+  const state = HSchema.createEmpty();
+  const connector = HSchema.addConnector(state, { refDes: 'J1', pinCount: 5 });
+  const connectorKey = 'connector:' + connector.id;
+  const wires = HSchema.signalPins(connector).map((pin, index) => {
+    const terminal = HSchema.addTerminal(state, { refDes: 'E' + (index + 1), type: 'loose' });
+    const from = { kind: 'connector', refId: connector.id, pinId: pin.id };
+    const to = { kind: 'terminal', refId: terminal.id };
+    return HSchema.addWire(state, index % 2 === 0
+      ? { endA: to, endB: from, lengthMm: 300 }
+      : { endA: from, endB: to, lengthMm: 300 });
+  });
+  const group = HSchema.addWireGroup(state, {
+    type: 'bundle', refDes: 'DM1', wireIds: wires.map((wire) => wire.id), sleeveType: 'heatshrink'
+  });
+  return { state, connectorKey, group, wires, junctionKey: 'fanout:' + group.id };
+}
+
+function fanoutTraceAttrs(svg) {
+  return [...svg.matchAll(/<path[^>]* data-fanout-keys="([^"]*)"[^>]* data-fanout-order="([^"]*)"[^>]*>/g)]
+    .map((match) => ({
+      keys: JSON.parse(match[1].replace(/&quot;/g, '"')), order: match[2]
+    }));
+}
+
+console.log('\n=== Ortak kaplamalı beş serbest uç ===');
+
+t('Bir konektör ve beş serbest uçta tek ortak gövde ve beş gerçek güzergâh kalır', () => {
+  const { state, connectorKey, junctionKey, wires } = fanoutFixture();
+  const original = JSON.stringify(state);
+  const drawing = HAssembly.build(state, { editable: true, trace: true });
+  const g = HAssembly.buildGraph(state);
+  const keys = wires.map((wire) => HSchema.segmentPairKey(wire.endA, wire.endB)).sort();
+
+  eq(Object.values(g.edges).filter((edge) => edge.fanoutTrunk).length, 1);
+  eq(Object.values(g.edges).filter((edge) => edge.fanoutLeg).length, 5);
+  deq(Object.keys(g.physical.edges).sort(), keys);
+  ok(Object.values(g.physical.edges).every((edge) => edge.lengthMm === 300));
+  eq((drawing.svg.match(/class="as-shared-cover"/g) || []).length, 1);
+  ok(drawing.svg.includes('class="as-fanout-junction"'));
+  ok(placementOf(drawing.svg, junctionKey).x > placementOf(drawing.svg, connectorKey).x);
+  ok(drawing.warnings.some((warning) => /DM1.*[Kk]aplama boyu/.test(warning)));
+  const totals = [...drawing.svg.matchAll(/class="as-route-total">([^<]+)</g)].map((match) => match[1]);
+  eq(totals.length, 5);
+  for (let end = 1; end <= 5; end++) {
+    ok(totals.some((text) => new RegExp('^J1 → E' + end + '\\s*:\\s*300 mm$').test(text)),
+      'yanlış güzergâh: ' + totals.join(', '));
+  }
+  const trace = fanoutTraceAttrs(drawing.svg);
+  ok(trace.some((fragment) => fragment.order === '0'));
+  ok(trace.filter((fragment) => fragment.order === '0').every((fragment) =>
+    JSON.stringify(fragment.keys.sort()) === JSON.stringify(keys)));
+  deq([...new Set(trace.filter((fragment) => fragment.order === '1').flatMap((fragment) => fragment.keys))].sort(), keys);
+  const terminalOrder = new Map(state.terminals.map((terminal) =>
+    [terminal.refDes, placementOf(drawing.svg, 'terminal:' + terminal.id).y]));
+  for (let end = 1; end < 5; end++) {
+    ok(terminalOrder.get('E' + end) < terminalOrder.get('E' + (end + 1)), 'uç sıralaması karışık');
+  }
+  const terminalYs = [...drawing.svg.matchAll(/data-assembly-key="terminal:[^"]*" data-assembly-x="[^"]*" data-assembly-y="([^"]*)"/g)]
+    .map((match) => +match[1]).sort((a, b) => a - b);
+  eq(terminalYs.length, 5);
+  deq(terminalYs.map((y) => y - terminalYs[2]), [terminalYs[0] - terminalYs[2], terminalYs[1] - terminalYs[2], 0,
+    terminalYs[2] - terminalYs[1], terminalYs[2] - terminalYs[0]], 'eşit boylu kollar simetrik dağıtılmadı');
+  eq(JSON.stringify(state), original);
+});
+
+t('Ortak makaron boyu fiziksel kablo toplamlarına eklenmez ve PDF verisi etkileşim içermez', () => {
+  const { state, group } = fanoutFixture();
+  group.fanoutLengthMm = 160;
+  const drawing = HAssembly.build(state, { lang: 'en' });
+  ok(drawing.svg.includes('shared covering length 160 mm'));
+  eq((drawing.svg.match(/class="as-route-total">J1 → E\d\s*:\s*300 mm</g) || []).length, 5);
+  ok(!drawing.svg.includes('data-fanout-keys=') && !drawing.svg.includes('data-assembly-key='));
+  ok(!drawing.warnings.some((warning) => /enter the shared covering length/i.test(warning)));
+  ok(HAssembly.buildCoveringGuide(state, { lang: 'en' }).includes('HEAT SHRINK TUBE'));
+});
+
+t('Konektörle taşınan ortak gövde, ayrı sabitlenmiş ayrılma noktasını korur', () => {
+  const { state, connectorKey, junctionKey } = fanoutFixture();
+  const initial = HAssembly.build(state, { editable: true }).svg;
+  const source = placementOf(initial, connectorKey);
+  const junction = placementOf(initial, junctionKey);
+  HSchema.setAssemblyPosition(state, connectorKey, { x: source.x + 23, y: source.y + 61 });
+  const moved = HAssembly.build(state, { editable: true });
+  deq(placementOf(moved.svg, junctionKey), { x: junction.x + 23, y: junction.y + 61 });
+  const pinned = { x: junction.x + 49, y: junction.y - 35 };
+  HSchema.setAssemblyPosition(state, junctionKey, pinned);
+  const rerouted = HAssembly.build(state, { editable: true, trace: true });
+  deq(placementOf(rerouted.svg, junctionKey), pinned);
+  eq((rerouted.svg.match(/class="as-shared-cover"/g) || []).length, 1);
+  eq(new Set(fanoutTraceAttrs(rerouted.svg).filter((fragment) => fragment.order === '1')
+    .flatMap((fragment) => fragment.keys)).size, 5);
+  const migrated = HMigrate.migrate(JSON.parse(JSON.stringify(state)));
+  deq(placementOf(HAssembly.build(migrated, { editable: true }).svg, junctionKey), pinned);
+});
+
+t('Çakışan demet çıkışlarında kaplamalı demet seçilir ve diğer demet belirtilir', () => {
+  const { state, group, wires } = fanoutFixture();
+  delete group.sleeveType;
+  const smaller = HSchema.addWireGroup(state, {
+    type: 'bundle', refDes: 'DM2', wireIds: wires.slice(0, 3).map((wire) => wire.id), sleeveType: 'braid'
+  });
+  const first = HAssembly.build(state, { lang: 'en' });
+  ok(first.warnings.some((warning) => warning.includes('DM1 · The shared exit overlaps DM2')));
+  ok(first.svg.includes('Some overlapping bundle trunks could not be drawn'));
+  eq((first.svg.match(/class="as-shared-cover"/g) || []).length, 1);
+  eq((first.svg.match(/class="as-route-total">J1 → E\d\s*:\s*300 mm</g) || []).length, 5);
+
+  group.sleeveType = 'heatshrink';
+  state.wireGroups.reverse();
+  const largerCovered = HAssembly.buildGraph(state);
+  deq(Object.keys(largerCovered.fanouts), ['fanout:' + group.id]);
+  deq(largerCovered.fanoutConflicts.get('fanout:' + smaller.id), [group.refDes]);
+  const guide = HAssembly.buildCoveringGuide(state, { lang: 'en' });
+  ok(guide.includes('HEAT SHRINK TUBE') && !guide.includes('BRAIDED SLEEVING'));
+});
+
+t('Konektör çevrilip taşınınca açık taraftaki beş kol ayrı eğrilerde kalır', () => {
+  const { state, connectorKey } = fanoutFixture();
+  const initial = HAssembly.build(state, { editable: true }).svg;
+  const source = placementOf(initial, connectorKey);
+  HSchema.setAssemblyPosition(state, connectorKey, { x: source.x + 70, y: source.y - 115 });
+  HSchema.setAssemblyDirection(state, connectorKey, 'right');
+  const drawing = HAssembly.build(state, { trace: true });
+  const curves = [...drawing.svg.matchAll(/<path d="([^"]* C [^"]*)"[^>]* data-fanout-order="1"[^>]*>/g)];
+  eq(curves.length, 5, 'açık koridordaki fanout kolları ayrı ayrı eğilmedi');
+  for (const curve of curves) {
+    ok(!curve[1].includes(' Q '), 'kol gereksiz dik dönüş yapıyor');
+  }
+  eq((drawing.svg.match(/class="as-shared-cover"/g) || []).length, 1);
+});
+
+t('Güzergâh yönü eş dal ayrıntılarını çoğaltmaz ve ara nokta farklıysa dal ayrılır', () => {
+  const { state, wires } = fanoutFixture();
+  const first = wires[0];
+  const sibling = HSchema.addWire(state, { endA: first.endB, endB: first.endA, lengthMm: 300 });
+  const via = HSchema.addNode(state, { type: 'breakout', refDes: 'BP-QA' });
+  const indirect = HSchema.addWire(state, { endA: first.endB, endB: first.endA,
+    route: [via.id], lengthMm: 400 });
+  const details = HAssembly.branchDetails(state, 'tr');
+  eq(details.length, 6);
+  const direct = details.find((d) => d.wireIds.includes(first.id));
+  deq(direct.wireIds, [first.id, sibling.id]);
+  ok(details.find((d) => d.wireIds.includes(indirect.id)).label.includes('BP-QA'));
+});
+
+t('Genel görünüşte tüm izler ve ortak kaplama kalır, tam çizimde balonlar vardır', () => {
+  const { state } = fanoutFixture();
+  const before = JSON.stringify(state);
+  const full = HAssembly.build(state, { editable: true, trace: true });
+  const overview = HAssembly.build(state, { editable: true, trace: true, compact: true });
+  deq(fanoutTraceAttrs(overview.svg), fanoutTraceAttrs(full.svg));
+  ok(overview.svg.includes('class="as-shared-cover"'));
+  eq(overview.labels.length, full.labels.length);
+  ok(full.svg.includes('class="as-callout"'));
+  ok(!overview.svg.includes('class="as-callout"'));
+  ok(overview.svg.length < full.svg.length);
+  eq(JSON.stringify(state), before);
+});
+
+t('Kesit modeli ortak kaplama ve beş teli gösterir, sanal uzunluğu ölçüye karıştırmaz', () => {
+  const { state, group } = fanoutFixture();
+  const branches = HAssembly.sectionRoutes(state, 'tr');
+  eq(branches.length, 5);
+  ok(branches.every(branch => branch.label.startsWith('J1 → E')));
+  for (const { sections: [common, own] } of branches) {
+    eq(common.sharedVirtual, true);
+    eq(common.wires.length, 5);
+    eq(common.covers.length, 1);
+    eq(common.covers[0].ref, group.refDes);
+    eq(common.mm, null);
+    eq(own.wires.length, 1);
+  }
+});
+
+t('Kapsamlı yerleşim taslağı kilitleri, diğer dalı ve elektriksel modeli korur', () => {
+  const { state, connectorKey, wires } = fanoutFixture();
+  const a = 'terminal:' + wires[0].endA.refId;
+  const b = 'terminal:' + wires[1].endB.refId;
+  ok(HAssembly.setLayoutLock(state, connectorKey, { x: 170, y: 340 }, true));
+  ok(HSchema.setAssemblyPosition(state, a, { x: 430, y: 133 }));
+  ok(HSchema.setAssemblyPosition(state, b, { x: 450, y: 370 }));
+  const prior = JSON.stringify(state);
+  const electrical = JSON.stringify(state.wires);
+  const plan = HAssembly.layoutPlan(state, [connectorKey, a], 'classic');
+  eq(plan.moved, 1);
+  eq(JSON.stringify(state), prior);
+  eq(HAssembly.commitLayoutPlan(state, plan), true);
+  eq(HAssembly.commitLayoutPlan(state, plan), false);
+  eq(state.assemblyLayout.positions[a], undefined);
+  eq(state.assemblyLayout.positions[b].x, 450);
+  eq(state.assemblyLayout.positions[connectorKey].x, 170);
+  eq(JSON.stringify(state.wires), electrical);
+});
+
+t('Simetri aksına yalnız açıkça seçilmiş kilitsiz parçalar yansıtılır', () => {
+  const { state, connectorKey, wires } = fanoutFixture();
+  const a = 'terminal:' + wires[0].endA.refId;
+  const b = 'terminal:' + wires[1].endB.refId;
+  ok(HAssembly.setLayoutLock(state, connectorKey, { x: 110, y: 250 }, true));
+  const plan = HAssembly.layoutPlan(state, [connectorKey, a], {
+    type: 'mirror', axisX: 300, points: [
+      [connectorKey, { x: 110, y: 250 }], [a, { x: 390, y: 222 }], [b, { x: 440, y: 405 }]
+    ]
+  });
+  eq(plan.moved, 1);
+  eq(HAssembly.commitLayoutPlan(state, plan), true);
+  eq(state.assemblyLayout.positions[a].x, 210);
+  eq(state.assemblyLayout.positions[a].y, 222);
+  eq(state.assemblyLayout.positions[b], undefined);
+  eq(state.assemblyLayout.positions[connectorKey].x, 110);
+});
+
+t('Açık yerleşim taslağı geometri verisi aynı nesnede değiştiğinde uygulanmaz', () => {
+  const { state, connectorKey, wires } = fanoutFixture();
+  ok(HSchema.setAssemblyPosition(state, connectorKey, { x: 110, y: 250 }));
+  const plan = HAssembly.layoutPlan(state, null, 'balanced');
+  wires[0].lengthMm = 999;
+  eq(HAssembly.commitLayoutPlan(state, plan), false);
+  eq(state.assemblyLayout.positions[connectorKey].x, 110);
+});
+
+t('Yerleşim karşılaştırması bağımsız kesişen çizgileri ve ortak temas noktalarını ayırır', () => {
+  const count = HAssembly.layoutCrossings([
+    'M0 0 L80 80', 'M0 80 L80 0', 'M80 0 L120 0', 'M0 160 L80 160'
+  ]);
+  eq(count.pairs, 1);
+  deq(count.dense.slice().sort(), [0, 1]);
+});
+
+t('Kayıtlı iki paralel güzergâh çevrimde aynı kalır ve doğru ölçüleri gösterir', () => {
+  const state = HSchema.createEmpty();
+  const start = HSchema.addConnector(state, { refDes: 'J1', pinCount: 2 });
+  const end = HSchema.addConnector(state, { refDes: 'J2', pinCount: 2 });
+  const upper = HSchema.addNode(state, { type: 'breakout', refDes: 'BP1' });
+  const lower = HSchema.addNode(state, { type: 'breakout', refDes: 'BP2' });
+  for (const [index, point] of [upper, lower].entries()) {
+    const endA = { kind: 'connector', refId: start.id, pinId: start.pins[index].id };
+    const endB = { kind: 'connector', refId: end.id, pinId: end.pins[index].id };
+    const middle = { kind: 'node', refId: point.id };
+    HSchema.addWire(state, { endA, endB, route: [point.id], lengthMode: 'segment' });
+    HSchema.addSegment(state, { fromRef: endA, toRef: middle, lengthMm: 50 + index * 25 });
+    HSchema.addSegment(state, { fromRef: middle, toRef: endB, lengthMm: 100 });
+  }
+  HSchema.setAssemblyStart(state, 'connector:' + start.id);
+  const drawing = HAssembly.build(state);
+  ok(drawing.multipleRoutes);
+  ok(drawing.svg.includes('J1 → BP1 → J2 : 150 mm'));
+  ok(drawing.svg.includes('J1 → BP2 → J2 : 175 mm'));
+  const reordered = HAssembly.build({ ...state, wires: state.wires.slice().reverse() });
+  const totals = svg => [...svg.matchAll(/class="as-route-total">([^<]+)/g)].map(match => match[1]);
+  deq(totals(reordered.svg), totals(drawing.svg));
 });
 
 console.log('\n' + (fail === 0 ? '✅ ' : '❌ ') + pass + ' başarılı, ' + fail + ' başarısız\n');

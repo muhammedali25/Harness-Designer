@@ -1,0 +1,61 @@
+/*
+ * Static meaning stays in the real focus, selected, status, and geometry states.
+ * Only transitions and decorative time interpolation are disabled here.
+ */
+.project-page-groups, .project-page-strip { position: relative; }
+.motion-nav-mark {
+  position: absolute;
+  inset: auto auto 0 0;
+  width: var(--motion-nav-width, 0px);
+  height: 2px;
+  transform: translateX(var(--motion-nav-x, 0px));
+  border-radius: 2px;
+  background: var(--accent);
+  transition: transform 160ms var(--ease), width 160ms var(--ease);
+  pointer-events: none;
+}
+.motion-focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg .motion-focus { outline: none; }
+svg .motion-focus .wire-halo { opacity: 1; }
+svg .motion-focus { filter: drop-shadow(0 0 3px var(--accent)); }
+.diagram-minimap {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: clamp(96px, 20%, 170px);
+  height: 90px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow-md);
+  z-index: 1;
+}
+.diagram-minimap[hidden] { display: none; }
+.diagram-minimap__entity { fill: var(--fg-muted); opacity: .55; }
+.diagram-minimap__viewport { stroke: var(--accent); fill: color-mix(in srgb, var(--accent) 14%, transparent); vector-effect: non-scaling-stroke; }
+.diagram-marquee-count { fill: var(--fg); font-weight: 650; pointer-events: none; paint-order: stroke; stroke: var(--bg-panel); stroke-width: 2.5px; }
+.diagram-layout-ghost { fill: color-mix(in srgb, var(--accent) 13%, transparent); stroke: var(--accent); stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.diagram-layout-preview { position: absolute; z-index: 3; inset: auto auto 14px 14px; padding: 9px; border-radius: var(--radius); background: var(--bg-panel); border: 1px solid var(--border); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pending-wire-line.pin-candidate { stroke: var(--accent); stroke-dasharray: none; }
+.diagram-crossing-marker { fill: none; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.diagram-edge-pin { position: absolute; pointer-events: none; background: var(--bg-panel); color: var(--fg); z-index: 2; font-size: 11px; border: 1px solid var(--accent); border-radius: 4px; padding: 2px 5px; }
+.diagram-edge-pin[hidden] { display: none; }
+.motion-shortcut { position: fixed; z-index: 300; padding: 4px 8px; color: var(--fg); background: var(--bg-panel); border: 1px solid var(--accent); border-radius: 4px; pointer-events: none; }
+.journey-dock { position: fixed; z-index: 16; inset: auto 14px 38px auto; width: min(490px, calc(100vw - 28px)); display: grid; gap: 8px; max-height: 60vh; overflow: auto; padding: 12px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-md); }
+.journey-title, .journey-steps, .journey-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.journey-title h2 { font-size: 14px; margin: 0; }
+.journey-title strong { color: var(--fg-muted); overflow-wrap: anywhere; }
+.journey-steps [aria-current="step"] { box-shadow: inset 0 -2px var(--accent); }
+.journey-card { min-width: 0; overflow-wrap: anywhere; }
+.journey-card p { margin: 5px 0; }
+.journey-route { max-height: 92px; overflow: auto; margin: 4px 0; padding-inline-start: 26px; }
+.journey-face { margin-top: 6px; height: 130px; background: #f6f8fa; border-radius: 5px; }
+[data-motion="reduce"] *, [data-motion="reduce"] *::before, [data-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media print {
+  .motion-nav-mark, .journey-dock, .diagram-minimap { display: none !important; }
+  .motion-focus { outline: none; filter: none !important; }
+}

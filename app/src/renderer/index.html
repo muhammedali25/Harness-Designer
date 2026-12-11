@@ -2,13 +2,20 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8" />
-<title>Harness Designer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EHSİM Harness Designer</title>
+<link rel="icon" href="favicon.ico?v=3.0.0-alpha" type="image/x-icon" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.0.0-alpha" sizes="180x180" />
 <link rel="stylesheet" href="styles/theme.css" />
 <link rel="stylesheet" href="styles/app.css" />
 <!-- styles/shell.css: menü çubuğu + kütüphane yöneticisi. app.css'ten SONRA
      gelmelidir — .lib-row gibi ortak sınıfları app.css tanımlar, bu dosya
      yalnızca üstüne ekleme yapar (seçim vurgusu, sembol kabı). -->
 <link rel="stylesheet" href="styles/shell.css" />
+<link rel="stylesheet" href="styles/engineering-workflow.css" />
+<link rel="stylesheet" href="styles/motion.css" />
+<link rel="stylesheet" href="styles/cirris-review.css" />
+<link rel="stylesheet" href="styles/part-detail-motion.css" />
 <!-- styles/diff.css: revizyon karşılaştırma kipi. app.css ve shell.css'ten SONRA —
      .modal-*, .drc-*, .tbtn gibi ortak sınıfları onlar tanımlar; bu dosya yalnız
      kip içi kaydırma, eski/yeni renk ayrımı ve "tezgâh" rozeti için ekleme yapar. -->
@@ -18,14 +25,23 @@
      yalnızca sayfa menüsüne özgü olanı (etkin sayfa işareti, "buradasınız"
      düğmesi) üstüne ekler. -->
 <link rel="stylesheet" href="styles/tabs.css" />
+<link rel="stylesheet" href="styles/library-workflow.css" />
+<link rel="stylesheet" href="styles/connection-trace.css" />
+<link rel="stylesheet" href="styles/assembly-layout.css" />
+<link rel="stylesheet" href="styles/assembly-impact.css" />
+<link rel="stylesheet" href="styles/bench.css" />
+<link rel="stylesheet" href="styles/workflow-navigation.css" />
+<link rel="stylesheet" href="styles/connector-inspector.css" />
+<link rel="stylesheet" href="styles/context-workflow.css" />
 </head>
 <body>
 <div id="app">
 
   <header id="topbar">
     <div class="brand">
+      <img class="brand-mark" src="brand-mark.png" alt="" width="30" height="30" />
       <span class="brand-name" id="brandName">EHSİM Harness Designer</span>
-      <span class="ver" id="brandVer">v2.18.0</span>
+      <span class="ver" id="brandVer">v3.0.0a</span>
     </div>
 
     <div class="meta-fields">
@@ -55,21 +71,7 @@
     <nav class="menubar" id="menubar" role="menubar" aria-label="Uygulama menüsü"
          data-i18n-aria="ui.shell.menu.aria">
 
-      <!-- ================= Sayfa menüsü (eski sekme çubuğu) =================
-           #tabbar'daki on sekme buraya, tek bir açılır menüye taşındı.
-
-           BEDELİ VE NASIL KARŞILANDIĞI
-             Sekme çubuğu tek tıkla sayfa değiştiriyordu; menü iki tık eder.
-             Karşılığında: (1) düğmenin kendisi ETKİN SAYFANIN adını ve
-             simgesini taşır — sekme çubuğunun tek gerçek üstünlüğü buydu,
-             kaybolmadı; (2) Alt+1…0 kısayolları tek tuşa indirir, yani
-             sekme çubuğundan da hızlıdır; (3) etkin satır listede işaretli.
-
-           SIRA ÖNEMLİDİR: Alt+rakam eşlemesi bu listenin sırasından
-           türetilir (app.js initPageMenu). Buraya eklenen sayfa kısayolunu
-           kendiliğinden alır; satırı taşımak kısayolu da taşır.
-           Kısayol rozetlerini (.dd-key) app.js yazar — elle yazılsaydı
-           liste değiştiğinde sessizce yalan söylerlerdi. -->
+      <!-- Dar pencerelerde bütün sayfalara doğrudan erişim. Alt+rakam sırası buradan türetilir. -->
       <div class="dropdown" id="ddPage">
         <button class="mb-btn mb-page" id="btnPageMenu" data-dd-toggle type="button"
                 role="menuitem" aria-haspopup="true">
@@ -79,15 +81,16 @@
         </button>
         <div class="dropdown-menu" id="ddPageMenu" role="menu" aria-label="Sayfalar"
              data-i18n-aria="ui.shell.menu.pagesAria">
-          <button class="dropdown-item" data-tab="diagram" data-icon="diagram"><span class="pg-name" data-i18n="ui.shell.page.diagram">Blok Şema</span></button>
-          <button class="dropdown-item" data-tab="assembly" data-icon="assembly"><span class="pg-name" data-i18n="ui.shell.page.assembly">Montaj Çizimi</span></button>
-          <button class="dropdown-item" data-tab="wiring" data-icon="wiring"><span class="pg-name" data-i18n="ui.shell.page.wiring">Wiring Diagram</span></button>
-          <button class="dropdown-item" data-tab="faces" data-icon="faces"><span class="pg-name" data-i18n="ui.shell.page.faces">Konektör Yüzleri</span></button>
-          <button class="dropdown-item" data-tab="crimp" data-icon="crimp"><span class="pg-name" data-i18n="ui.shell.page.crimp">Kıvırma Çizelgesi</span></button>
-          <button class="dropdown-item" data-tab="drc" data-icon="warn"><span class="pg-name" data-i18n="ui.shell.page.drc">Kural Denetimi</span></button>
-          <button class="dropdown-item" data-tab="notes" data-icon="notes"><span class="pg-name" data-i18n="ui.shell.page.notes">Montaj Notları</span></button>
-          <button class="dropdown-item" data-tab="bom" data-icon="bom"><span class="pg-name" data-i18n="ui.shell.page.bom">Malzeme Listesi</span></button>
-          <button class="dropdown-item" data-tab="testplan" data-icon="testplan"><span class="pg-name" data-i18n="ui.shell.page.testplan">Test Planı</span></button>
+          <button class="dropdown-item" data-tab="diagram" data-page-group="diagram" data-icon="diagram"><span class="pg-name" data-i18n="ui.shell.page.diagram">Blok Şema</span></button>
+          <button class="dropdown-item" data-tab="assembly" data-page-group="assembly" data-icon="assembly"><span class="pg-name" data-i18n="ui.shell.page.assembly">Montaj Çizimi</span></button>
+          <button class="dropdown-item" data-tab="wiring" data-page-group="diagram" data-icon="wiring"><span class="pg-name" data-i18n="ui.shell.page.wiring">Bağlantı Şeması</span></button>
+          <button class="dropdown-item" data-tab="faces" data-page-group="diagram" data-icon="faces"><span class="pg-name" data-i18n="ui.shell.page.faces">Konektör Yüzleri</span></button>
+          <button class="dropdown-item" data-tab="crimp" data-page-group="production" data-icon="crimp"><span class="pg-name" data-i18n="ui.shell.page.crimp">Uç Sonlandırma Çizelgesi</span></button>
+          <button class="dropdown-item" data-tab="drc" data-page-group="control" data-icon="warn"><span class="pg-name" data-i18n="ui.shell.page.drc">Kural Denetimi</span></button>
+          <button class="dropdown-item" data-tab="notes" data-page-group="assembly" data-icon="notes"><span class="pg-name" data-i18n="ui.shell.page.notes">Montaj Notları</span></button>
+          <button class="dropdown-item" data-page-action="cut" data-page-group="production" data-icon="bom"><span class="pg-name" data-i18n="ui.shell.asm.cutList">Kesim Listesi</span></button>
+          <button class="dropdown-item" data-tab="bom" data-page-group="production" data-icon="bom"><span class="pg-name" data-i18n="ui.shell.page.bom">Malzeme Listesi</span></button>
+          <button class="dropdown-item" data-tab="testplan" data-page-group="control" data-icon="testplan"><span class="pg-name" data-i18n="ui.shell.page.testplan">Test Planı</span></button>
           <!-- BETA rozeti AYRI bir düğümdür: özellik bir Cirris tezgâhında
                ölçümle doğrulandığı gün yalnızca bu span silinir, sayfa adı
                olduğu gibi kalır. Gerekçesi core/cirris.js başlığındadır.
@@ -96,7 +99,8 @@
                menü düğmesinde de görünür (app.js updatePageButton). -->
           <!-- BETA rozeti ÇEVRİLMEZ: uluslararası bir işaret ve iki dilde de
                aynı okunuyor; çevirmek onu tanınmaz yapardı. -->
-          <button class="dropdown-item" data-tab="cirris" data-icon="bolt"><span class="pg-name" data-i18n="ui.shell.page.cirris">Cirris Test</span><span class="beta-badge">BETA</span></button>
+          <button class="dropdown-item" data-tab="cirris" data-page-group="control" data-icon="bolt"><span class="pg-name" data-i18n="ui.shell.page.cirris">Cirris Test</span><span class="beta-badge">BETA</span></button>
+          <button class="dropdown-item" data-tab="bench" data-page-group="production" data-icon="crimp"><span class="pg-name" data-i18n="ui.shell.page.bench">Tezgâh Modu</span></button>
         </div>
       </div>
 
@@ -109,6 +113,7 @@
                simge kardeş düğüm olarak yerinde kalır (app.js applyI18nDom). -->
           <button class="dropdown-item" id="btnNew" data-icon="newFile" data-i18n="ui.shell.mn.new">Yeni Proje<span class="dd-key">Ctrl+N</span></button>
           <button class="dropdown-item" id="btnOpen" data-icon="open" data-i18n="ui.shell.mn.open">Aç…<span class="dd-key">Ctrl+O</span></button>
+          <button class="dropdown-item" id="btnOpenLocal" data-icon="open" data-i18n="ui.shell.mn.openLocal">Bilgisayardan Aç…</button>
           <!-- Revizyon karşılaştırma "Aç…"ın ikizidir: diskten ikinci bir proje
                DOSYASI okur, ama açmak yerine karşılaştırmak için. Bu yüzden
                Dosya menüsünde ve Aç…'ın hemen altında. Düzen menüsü projeyi
@@ -117,6 +122,7 @@
           <div class="dropdown-sep"></div>
           <button class="dropdown-item" id="btnSave" data-icon="save" data-i18n="ui.shell.mn.save">Kaydet<span class="dd-key">Ctrl+S</span></button>
           <button class="dropdown-item" id="btnSaveAs" data-icon="saveAs" data-i18n="ui.shell.mn.saveAs">Farklı Kaydet…<span class="dd-key">Ctrl+Shift+S</span></button>
+          <button class="dropdown-item" id="btnDownloadProject" data-icon="saveAs" data-i18n="ui.shell.mn.downloadProject">Bilgisayara Kaydet…</button>
           <div class="dropdown-sep"></div>
           <!-- ================= Son Açılanlar =================
                Satırları app.js renderRecentMenu() üretir; kaynak liste
@@ -146,7 +152,7 @@
           <button class="dropdown-item" id="mnSelectAll" data-icon="pins" data-i18n="ui.shell.mn.selectAll">Tümünü Seç<span class="dd-key">Ctrl+A</span></button>
           <button class="dropdown-item" id="mnDelete" data-icon="trash" data-i18n="ui.shell.mn.delete">Seçili Öğeyi Sil<span class="dd-key">Delete</span></button>
           <div class="dropdown-sep"></div>
-          <button class="dropdown-item" id="mnFind" data-icon="search" data-i18n="ui.shell.mn.find">Ara…<span class="dd-key">Ctrl+F</span></button>
+          <button class="dropdown-item" id="mnFind" data-icon="search" data-i18n="ui.shell.mn.find">Projede Ara…<span class="dd-key">Ctrl+Shift+F</span></button>
           <button class="dropdown-item" id="mnAutoLayout" data-icon="grid" data-i18n="ui.shell.mn.autoLayout">Otomatik Yerleşim<span class="dd-key">Ctrl+L</span></button>
         </div>
       </div>
@@ -167,6 +173,7 @@
           <button class="dropdown-item" id="mnViewOpts" data-icon="eye" data-i18n="ui.shell.mn.viewOpts">Görünüm Anahtarları…</button>
           <div class="dropdown-sep"></div>
           <button class="dropdown-item" id="mnTheme" data-icon="moon" data-i18n="ui.shell.mn.theme">Açık / Koyu Tema<span class="dd-key">Ctrl+Shift+D</span></button>
+          <button class="dropdown-item" id="mnReduceMotion" role="menuitemcheckbox" aria-checked="false" data-i18n="ui.shell.mn.reduceMotion">Azaltılmış hareket</button>
 
           <!-- ================= ARAYÜZ DİLİ =================
                NEDEN GÖRÜNÜM MENÜSÜNDE: arayüz dili KİŞİSEL bir ekran
@@ -260,6 +267,10 @@
        orada, listenin kendisiyle birlikte yazılı. #tabIndicator da onunla
        birlikte gitti: ölçülecek sekme kalmadı. -->
 
+  <nav id="projectPages" class="project-pages" aria-label="Proje sayfaları" data-i18n-aria="ui.shell.nav.projectPages">
+    <div class="project-page-groups"></div>
+    <div class="project-page-strip"></div>
+  </nav>
   <main id="content">
 
     <!-- ================= Blok şema ================= -->
@@ -280,6 +291,8 @@
         <button id="btnAutoLayout" class="tbtn" data-icon="grid"
           data-i18n="ui.shell.mn.autoLayout" data-i18n-title="ui.shell.tb.autoLayoutTitle"
           title="Otomatik yerleşim (Ctrl+L) — konektör, terminal, demet noktası ve elemanları düzene sokar. Ctrl+Z ile geri alınır.">Otomatik Yerleşim</button>
+        <button id="btnMiniMap" class="tbtn" type="button" aria-pressed="false"
+                aria-controls="diagramMiniMap" data-i18n="ui.shell.mn.miniMap">Mini harita</button>
 
         <div class="tbtn-group">
           <button id="btnUndo" class="tbtn icon" title="Geri al (Ctrl+Z)" data-icon="undo"
@@ -302,6 +315,8 @@
       <div class="diagram-body">
         <div id="canvasWrap">
           <svg id="canvasSvg"></svg>
+          <svg id="diagramMiniMap" class="diagram-minimap" role="img" hidden
+               aria-label="Çizim ve görüş alanı" data-i18n-aria="ui.shell.mn.miniMapArea"></svg>
 
           <!-- Arama katmanı: Ctrl+F ile veya araç çubuğundaki "Ara" düğmesiyle
                açılır, Esc ile kapanır. İçeriği app.js doldurur; arama mantığı
@@ -346,15 +361,20 @@
                     data-i18n-title="ui.shell.mn.zoomIn"></button>
           </div>
         </div>
-        <aside id="inspector"></aside>
+        <div class="inspector-surface">
+          <div class="inspector-drawer-bar">
+            <span data-i18n="ui.shell.inspector.title">Denetçi</span>
+            <button type="button" id="btnCloseInspector" class="tbtn icon"
+                    aria-label="Denetçiyi kapat" data-i18n-aria="ui.shell.inspector.close"
+                    aria-controls="inspector"><span aria-hidden="true">✕</span></button>
+          </div>
+          <aside id="inspector" aria-label="Denetçi" data-i18n-aria="ui.shell.inspector.title"></aside>
+        </div>
       </div>
     </section>
 
     <!-- ================= Montaj çizimi ================= -->
     <section id="tab-assembly" class="tab-panel">
-      <div class="toolbar">
-        <span class="hint" data-i18n="ui.shell.hint.assembly">Bu teknik çizim, Blok Şema sayfasındaki konektör / kablo verisinden otomatik üretilir ve PDF'in 1. sayfası olarak basılır.</span>
-      </div>
       <div class="panel-scroll" id="assemblyPanel"></div>
     </section>
 
@@ -369,7 +389,7 @@
     <!-- ================= Konektör yüzleri ================= -->
     <section id="tab-faces" class="tab-panel">
       <div class="toolbar">
-        <span class="hint" data-i18n="ui.shell.hint.faces">Her konektörün kavite yerleşimi, pin numaraları ve doluluk durumu. Bir kaviteye tıklayarak o konektörü düzenleyebilirsiniz.</span>
+        <span class="hint" data-i18n="ui.shell.hint.faces">Her konektörün pin yerleşimi, pin numaraları ve doluluk durumu. Bir pine tıklayarak o konektörü düzenleyebilirsiniz.</span>
       </div>
       <div class="panel-scroll" id="facesPanel"></div>
     </section>
@@ -394,6 +414,7 @@
     <section id="tab-bom" class="tab-panel"><div class="panel-scroll" id="bomPanel"></div></section>
     <section id="tab-testplan" class="tab-panel"><div class="panel-scroll" id="testplanPanel"></div></section>
     <section id="tab-cirris" class="tab-panel"><div class="panel-scroll" id="cirrisPanel"></div></section>
+    <section id="tab-bench" class="tab-panel"><div class="panel-scroll" id="benchPanel"></div></section>
 
   </main>
 
@@ -401,15 +422,16 @@
     <span id="statusText" data-i18n="ui.shell.status.ready">Hazır.</span>
     <!-- #dirtyText ve #autosaveText'i app.js sürekli yeniden yazar; buradaki
          data-i18n yalnızca ilk kare içindir (betikten önceki an). -->
-    <span class="status-pill"><span class="status-dot" id="dirtyDot"></span><span id="dirtyText" data-i18n="ui.shell.dirty.saved">Kaydedildi</span></span>
+    <span class="status-pill" role="status"><span class="status-dot unsaved" id="dirtyDot" aria-hidden="true"></span><span id="dirtyText" data-i18n="ui.shell.dirty.never">Kaydedilmedi</span></span>
     <!-- Otomatik kayıt göstergesi. GÖRÜNMEYEN KORUMA GÜVEN VERMEZ: kullanıcı
          korumanın çalıştığını göremezse ya ona güvenmez ve gereksiz yere
          sürekli Ctrl+S'e basar, ya da yanlışlıkla güvenir. Burası her yazmadan
          sonra saatiyle güncellenir; yazma başarısız olduğunda (disk/kota) bunu
          da açıkça söyler. İçeriği app.js updateAutosavePill() doldurur. -->
-    <span class="status-pill" id="autosavePill" title="Otomatik kurtarma kaydı — kendi proje dosyanızın üzerine yazılmaz."
+    <button type="button" class="status-pill" id="btnRecover" data-i18n="ui.shell.rec.recover">Kurtar</button>
+    <span class="status-pill" role="status" id="autosavePill" title="Otomatik kurtarma kaydı — kendi proje dosyanızın üzerine yazılmaz."
           data-i18n-title="ui.shell.autosave.title">
-      <span class="status-dot autosave-dot" id="autosaveDot"></span><span id="autosaveText" data-i18n="ui.shell.autosave.none">Oto. kayıt: —</span>
+      <span class="status-dot autosave-dot" id="autosaveDot" aria-hidden="true"></span><span id="autosaveText" data-i18n="ui.shell.autosave.none">Kurtarma kopyası yok</span>
     </span>
     <span id="statsText"></span>
     <!-- Blok şema görünüm anahtarları TEK bir düğmenin altında toplanır: alt bar
@@ -490,8 +512,8 @@
         <label data-i18n="ui.shell.antet.revNo">Rev. No <input id="metaRevision2" type="text" /></label>
         <label data-i18n="ui.shell.antet.date">Tarih <input id="metaDate2" type="date" /></label>
         <label data-i18n="ui.shell.antet.platform">Platform <input id="metaPlatform" type="text" /></label>
-        <label data-i18n="ui.shell.antet.sheetSize">Syf. Boyutu <input id="metaSheetSize" type="text" placeholder="ör. A3" data-i18n-ph="ui.shell.antet.sheetSizePh" /></label>
-        <label data-i18n="ui.shell.antet.scale">Ölçek <input id="metaScale" type="text" placeholder="ör. YOK" data-i18n-ph="ui.shell.antet.scalePh" /></label>
+          <div class="meta-lang-help" data-i18n="ui.shell.antet.sheetFormat">PDF sayfa biçimi · A4 yatay</div>
+        <div class="meta-lang-help" data-i18n="ui.shell.antet.sheetScale">PDF ölçeği · Yaprak türüne göre</div>
         <label data-i18n="ui.shell.antet.cageCode">CAGE Kodu <input id="metaCageCode" type="text" /></label>
         <label data-i18n="ui.shell.antet.classification">Gizlilik Derecesi <input id="metaClassification" type="text" /></label>
 
@@ -534,7 +556,7 @@
       <div id="revisionEditor"></div>
       <button id="btnAddRevision" class="mini-btn" data-i18n="ui.shell.antet.addRev">＋ Revizyon Satırı Ekle</button>
 
-      <div class="modal-section-title" data-i18n="ui.shell.antet.secNotes">İmalat Notları (Çizim Üzerinde Görünür)</div>
+      <div class="modal-section-title" data-i18n="ui.shell.antet.secNotes">Çizim üstü imalat notları</div>
       <div id="mfgNotesEditor"></div>
       <button id="btnAddMfgNote" class="mini-btn" data-i18n="ui.shell.antet.addNote">＋ Not Ekle</button>
 
@@ -547,7 +569,8 @@
   <div id="toastHost"></div>
 </div>
 
-<script src="core/version.js"></script>
+  <script src="core/version.js"></script>
+  <script src="core/project-file.js"></script>
 <!-- core/i18n.js: dil altyapısı. EN ÖNDE gelmeli — core/schema.js, core/drc.js ve
      pdf-template.js yüklenirken kendi sözlüklerini HI18n.register() ile
      bildiriyorlar; bu dosya sonra gelseydi kayıt defteri henüz yokken çağrılır
@@ -556,6 +579,7 @@
      d() dili zorunlu parametre alır ve varsayılana DÜŞMEZ (yanlış dilde belge
      üretmek, hiç üretmemekten kötüdür). Gerekçenin tamamı dosya başlığında. -->
 <script src="core/i18n.js"></script>
+<script src="ui/motion.js"></script>
 <!-- Sunucu istemcisi: kütüphaneden ÖNCE yüklenir, data/library.js açılışta
      HSunucu.acik() sorar. Sunucu yoksa hiçbir şey değişmez. -->
 <script src="core/sunucu.js"></script>
@@ -570,6 +594,7 @@
 <!-- Kesim uzunluğu: schema.js'ten SONRA (cutParams / breakoutMm alanlarını
      okur), ui/bom.js'ten ÖNCE gelmelidir (Kesim Listesi bölümünü o besler). -->
 <script src="core/cutlength.js"></script>
+<script src="core/connection-trace.js"></script>
 <script src="core/numbering.js"></script>
 <script src="render/icons.js"></script>
 <script src="render/symbols.js"></script>
@@ -579,7 +604,11 @@
      kendi elle yazılmış listesiyle birleştiriyor. Yüklenmezse uygulama
      çalışmaya devam eder, yalnız kütüphane küçük kalır. -->
 <script src="data/library-imported.js"></script>
+<script src="data/library-expanded.js"></script>
+<script src="data/libdata-documented.js"></script>
+<script src="data/libdata-bench-review.js"></script>
 <script src="data/library.js"></script>
+<script src="core/library-xml.js"></script>
 <script src="data/wirespec.js"></script>
 <script src="data/inserts.js"></script>
 <script src="data/cables.js"></script>
@@ -596,6 +625,9 @@
 <script src="core/migrate.js"></script>
 <script src="data/teststd.js"></script>
 <script src="core/derive.js"></script>
+<script src="core/drc-config.js"></script>
+<script src="core/drc-connectivity.js"></script>
+<script src="core/drc-engineering.js"></script>
 <script src="core/drc.js"></script>
 <!-- core/exportgate.js: PDF dışa aktarma kapısı. HDrc.check() çağırdığı için
      core/drc.js'ten SONRA gelmelidir. Yüklenmezse app.js kapıyı kapalı sayar. -->
@@ -604,6 +636,8 @@
      kurulumu, uç sınıflandırması) üzerine kuruludur; ikisinden SONRA gelmeli. -->
 <script src="core/cirris.js"></script>
 <script src="core/mass.js"></script>
+<script src="core/assembly-impact.js"></script>
+<script src="core/bench.js"></script>
 <!-- Revizyon karşılaştırma: saf mantık, iki proje durumunu karşılaştırır.
      Bağımlılığı yok; şemadan sonra gelmesi yeterli. -->
 <script src="core/diffproject.js"></script>
@@ -628,21 +662,28 @@
      ikisinden de ÖNCE gelmelidir. Yüklenmezse kanvas çalışmaya devam eder,
      yalnız pin sayacı ve uyum sıralaması görünmez (tüketiciler korumalı). -->
 <script src="core/connectorfit.js"></script>
+<script src="ui/dialog-keyboard.js"></script>
+<script src="ui/connector-picker.js"></script>
 <script src="ui/diagram.js"></script>
 <script src="ui/inspector.js"></script>
 <script src="render/face.js"></script>
 <script src="render/assembly.js"></script>
+<script src="ui/assembly-view.js"></script>
+<script src="ui/assembly-impact.js"></script>
+<script src="ui/connection-trace.js"></script>
 <!-- Formboard (1:1 üretim şablonu): kendi gerçek-ölçek yerleşimini kurar,
      pdf-template.js onu yaprak olarak ekler; o yüzden ondan ÖNCE gelmeli. -->
 <script src="render/formboard.js"></script>
 <script src="render/wiredrawing.js"></script>
 <script src="ui/faces.js"></script>
 <script src="ui/crimp.js"></script>
+<script src="ui/drc-inputs.js"></script>
 <script src="ui/drc.js"></script>
 <script src="ui/notes.js"></script>
 <script src="ui/bom.js"></script>
 <script src="ui/testplan.js"></script>
 <script src="ui/cirris.js"></script>
+<script src="ui/bench.js"></script>
 <!-- ui/library.js: kütüphane yöneticisi penceresi. Sekmeleri okuduğu tüm veri
      kaynaklarından SONRA gelmelidir — data/library.js, data/cables.js,
      data/contacts.js, data/crimpspec.js, data/inserts.js, data/wirespec.js,
@@ -651,12 +692,15 @@
      Hepsi yukarıda yükleniyor. app.js'ten ÖNCE gelmeli: app.js açılışta
      HLibraryUi.init() çağırıyor. -->
 <script src="ui/library.js"></script>
+<script src="ui/library-xml.js"></script>
 <script src="ui/yonetim.js"></script>
 <!-- ui/diffui.js: revizyon karşılaştırma kipi. core/diffproject.js (HDiffProject),
      core/migrate.js (HMigrate) ve core/schema.js üzerine kuruludur; üçünden de
      SONRA gelmelidir. Kip kabuğunu JS ile kendisi kurar, bu dosyada karşılığı
      yoktur. app.js'ten ÖNCE gelmeli: menü düğmesi HDiffUi.open()'a bağlanıyor. -->
 <script src="ui/diffui.js"></script>
+<script src="ui/wire-journey.js"></script>
+<script src="ui/part-detail-motion.js"></script>
 <script src="pdf-template.js"></script>
 <script src="app.js"></script>
 </body>

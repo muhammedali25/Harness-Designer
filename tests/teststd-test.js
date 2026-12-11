@@ -156,12 +156,59 @@ t('kilitli standart satır korunur', () => {
   eq(s.testPlan.find((r) => r.autoKey === row.autoKey).expectedResult, 'PROJEYE ÖZEL LİMİT');
 });
 
+t('prosedür ve limit alanı düzenlenince otomatik satır tarayıcıdan kayda ve PDF senkronuna kadar korunur', () => {
+  class Element {
+    constructor() {
+      this.children = [];
+      this.attributes = {};
+      this.events = {};
+      this.style = {};
+      this.classList = { toggle() {} };
+    }
+    appendChild(child) { this.children.push(child); }
+    addEventListener(type, fn) { this.events[type] = fn; }
+    setAttribute(name, value) { this.attributes[name] = value; }
+  }
+  load('ui/testplan.js');
+  load('core/project-file.js');
+  sandbox.document = { createElement: () => new Element() };
+  const state = HDemo.build();
+  const index = state.testPlan.findIndex((r) => r.autoKey.startsWith('std:dielektrik'));
+  const row = state.testPlan[index];
+  const container = new Element();
+  let edits = 0;
+  sandbox.HTestPlan.init({ container, getState: () => state, onChange() {}, onEdit() { edits++; } });
+  sandbox.HTestPlan.render();
+
+  const cells = container.children[2].children[index + 1].children;
+  const procedure = cells[3].children[0], expected = cells[5].children[0], lock = cells[6].children[0];
+  procedure.events.input();
+  eq(edits, 0, 'değer değişmediyse düzenleme kaydı oluşmaz');
+  eq(row.locked, false);
+  procedure.value = 'Proje prosedürü';
+  procedure.events.input();
+  expected.value = 'Proje limiti';
+  expected.events.input();
+  eq(edits, 2);
+  eq(row.locked, true);
+  eq(lock.attributes['aria-pressed'], 'true');
+
+  const reopened = sandbox.HProjectFile.parse(sandbox.HProjectFile.stringify(state));
+  HDerive.syncAll(reopened);
+  const saved = reopened.testPlan.find((r) => r.id === row.id);
+  eq(saved.procedure, 'Proje prosedürü');
+  eq(saved.expectedResult, 'Proje limiti');
+  lock.events.click();
+  HDerive.syncTestPlan(state);
+  ok(row.expectedResult !== 'Proje limiti', 'kullanıcı kilidi açtığında şablon tekrar uygulanmalı');
+});
+
 console.log('\n=== Karşılık (mating) konektör tedariki ===');
 t('fiş ↔ priz eşleşmesi kütüphaneden gelir', () => {
   const plug = HLibrary.findById('d38999-3-plug');
   const m = HLibrary.matingFor(plug);
   eq(m.libraryId, 'd38999-3-recep');
-  eq(m.confirmed, true);
+  eq(m.confirmed, false);
   const back = HLibrary.matingFor(HLibrary.findById('d38999-3-recep'));
   eq(back.libraryId, 'd38999-3-plug', 'eşleşme çift yönlü değil');
 });
@@ -175,7 +222,7 @@ t('hermafrodit konektörün karşılığı kendisidir', () => {
   ok(pp, 'Powerpole kaydı yok');
   const m = HLibrary.matingFor(pp);
   eq(m.libraryId, pp.id);
-  eq(m.confirmed, true);
+  eq(m.confirmed, false);
 });
 t('eşleşmesi olmayan ailede tarif üretilir ve doğrulama istenir', () => {
   const m = HLibrary.matingFor(HLibrary.findById('deutsch-dt'));

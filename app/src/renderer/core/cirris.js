@@ -52,8 +52,9 @@
  *
  * Ağın ölçüme esas direnci, ağın kablo ÇİZGESİ üzerinde iki ERİŞİM NOKTASI
  * arasındaki yolun direncidir (tek kablonun direnci değil, yolun toplamı).
- * En kötü hâl alınır: erişim noktası çiftleri arasındaki EN YÜKSEK yol
- * direnci raporlanır, çünkü önerilecek üst limit hepsini kapsamalıdır.
+ * Önerilen üst limit, erişim noktası çiftleri arasındaki en yüksek toplamı
+ * kapsar. Her çift için düzeltilmiş iletken direnci ve yoldaki kontak payı
+ * birlikte değerlendirilir. Kontak payı yoksa yalnızca iletken yolu gösterilir.
  *
  *
  * ================= 2) DÜZELTMELER VE PAYLAR =================
@@ -69,15 +70,10 @@
  *     olmalı, bu yüzden aralığın EN KÖTÜ ucu (%8) alınmıştır. AWG tablosu
  *     masif iletken içindir; havacılık kabloları örgülüdür.
  *
- * (b) tolerancePct — ölçüm / imalat payı. Varsayılan %10.
- *     KAYNAK YOK — bu bir MÜHENDİSLİK SEÇİMİDİR, standarttan alınmamıştır.
- *     Gerekçe: (i) kesim uzunluğu toleransı — antetteki "Uzunluk Toleransı"
- *     alanı tipik olarak ±10 mm'dir, 300 mm'lik bir kabloda bu ≈ %3'tür;
- *     (ii) cihazın kendi ölçüm belirsizliği ve test kablosu / adaptör
- *     direncinin sıfırlama sonrası artığı. İkisi toplanıp yuvarlanmıştır.
- *     PROJENİZE UYARLAYIN — alan ayarlanabilir bırakılmıştır.
- *     NOT: `meta.lengthTolerance` serbest metin bir alandır ("±10" gibi);
- *     bilinçli olarak AYRIŞTIRILMAZ, çünkü biçimi garanti değildir.
+ * (b) tolerancePct — imalat payı. %10, önceki sürümlerden korunan
+ *     başlangıç değeridir. Üretim değişkenliği proje bazında belirlenir.
+ *     Cihaz ve fikstür payları ayrı girilir. Antetteki uzunluk toleransı
+ *     serbest metindir ve direnç hesabına otomatik olarak aktarılmaz.
  *
  * (c) contactMilliOhm — kontak başına direnç payı. VARSAYILAN: null (BOŞ).
  *     UYDURULMAMIŞTIR. Kıvırma ve ayrılabilir kontak direnci için elimizde
@@ -99,17 +95,21 @@
  *     α, tavlanmış standart bakır için 20 °C'deki yerleşik değerdir
  *     (IEC 60028 / %100 IACS). Tabloyu 25 °C'ye taşımak direnci ≈ %2 artırır.
  *
- * ÖNERİLEN ÜST LİMİT (Cirris süreklilik eşiği):
+ * MODEL TAHMİNİ:
  *
  *     Rbakır = yolDirenci × strandFactor × sıcaklıkDüzeltmesi
  *     Rkontak = kontakSayısı × contactMilliOhm / 1000
  *     limit  = (Rbakır + Rkontak) × (1 + tolerancePct / 100)
  *
  * kontakSayısı: yol üzerindeki ayrılabilir / kıvrılmış birleşme sayısıdır —
- * yolun geçtiği konektör kaviteleri, terminaller, ek noktaları, birleşme ve
+ * yolun geçtiği konektör pinleri, terminaller, ek noktaları, birleşme ve
  * topraklama noktaları sayılır. Dallanma noktası SAYILMAZ (orada kontak
- * yoktur). Cihazın KENDİ test kablosu ve adaptörü sayılmaz; onlar ölçüm
- * öncesi sıfırlama (zeroing) ile giderilir.
+ * yoktur). Yöntem ve bütçe açıkça girilirse fikstürlü tahmin, bu değere
+ * ölçümde kalan fikstür payını ve cihazın mutlak belirsizlik payını ekler.
+ * Geçerli Kelvin bağlantısında ölçüm kablosunun katkısı algılama uçlarının
+ * yerleşimine bağlıdır. Buna göre kalan pay kullanıcı tarafından girilir.
+ * Cihaz çözünürlüğü gösterilir. Eşik adımı, aralık ve gerçek tezgâhtaki
+ * ölçüm tekrarlanabilirliği ayrıca doğrulanmalıdır.
  *
  *
  * ================= 3) NE ZAMAN SAYI ÜRETİLMEZ =================
@@ -129,58 +129,18 @@
  *
  * ================= 4) ADAPTÖR / TEST NOKTASI HARİTASI =================
  *
- * Cirris konektör adıyla ÇALIŞMAZ. Cihazın gördüğü tek adres kendi test
- * noktası numarasıdır: her konektör bir ADAPTÖRE takılır ve adaptörün her
- * kavitesi cihazda bir NOKTA NUMARASI taşır. Test programı `J1-A` diye değil
- * `adaptör 1, nokta 14` diye yazılır. Bu eşleme olmadan program elle yazılır.
+ * Proje bir konektör pinine mantıksal adaptör ve grup içi nokta
+ * atayabilir. Bunlar hazırlık etiketleridir. Kullanıcı tezgâhtaki fiziksel
+ * test noktasını ayrı ve cihaz genelinde benzersiz numara olarak girer.
  *
- * MODEL (`connector.testAdapter`, şema alanı):
+ * connector.testAdapter = {
+ *   adapterId: 'ADP-1',
+ *   pointMap: { <pinId>: 14 },
+ *   physicalPointMap: { <pinId>: 78 }
+ * }
  *
- *     connector.testAdapter = { adapterId: 'ADP-1', pointMap: { <pinId>: 14 } }
- *
- * Bir adaptörde BİRDEN ÇOK konektör bulunabilir (küçük konektörler çok gözlü
- * bir adaptör plakasını paylaşır); bu yüzden nokta numarası konektörde değil
- * ADAPTÖRDE benzersizdir. Alan bu modülde her zaman SAVUNMACI okunur: yoksa
- * ya da bozuksa varsayılan üretilir, hiçbir koşulda hata fırlatılmaz.
- *
- * NEDEN PROJE VERİSİ, tercih değil? (v2.11.0'daki direnç parametrelerinin
- * localStorage'a konmasıyla bilinçli olarak ZIT bir karardır.)
- *   - Harita bu kablajın KENDİ pinlerine atıf yapar (`pointMap` anahtarları
- *     yalnız bu projede var olan `pin.id` değerleridir). Başka projeye
- *     taşındığında hiçbir anlamı kalmaz; direnç parametreleri ise her projede
- *     aynı anlamı taşır.
- *   - Harita bir SAYI ÖNERİSİ değil, bir ADRES TABLOSUDUR: değişmesi üretilen
- *     test programının hangi teli ölçtüğünü değiştirir. Kaydedilmemiş bir
- *     düzenleme olarak işaretlenmesi DOĞRUDUR.
- *   - Test programı çizimin yanında yürüyen kontrollü bir belgedir. Harita
- *     localStorage'da dursaydı makine değişiminde sessizce kaybolur ve AYNI
- *     resim numarası için BAŞKA bir test programı üretilirdi.
- * Buna karşılık ADAPTÖRÜN KAÇ NOKTASI OLDUĞU tesis donanımına aittir, kablaja
- * değil: o değer parametre olarak localStorage'da tutulur (arayüz tarafı).
- *
- * OTOMATİK NUMARALANDIRMA KURALI (deterministik, çakışmasız):
- *   1. Konektörler adaptörlerine göre gruplanır. `adapterId` boşsa konektörün
- *      proje dizisindeki sırasından üretilir: 'ADP-1', 'ADP-2', … (varsayılan
- *      = her konektöre kendi adaptörü).
- *   2. Grup içinde konektörler proje dizisi sırasını, pinler `index` sırasını
- *      korur; gövde (SH) pini konektörün SONUNA alınır.
- *   3. ELLE girilmiş numaralar önce ayrılır ve ASLA değiştirilmez.
- *   4. Kalan pinlere 1'den başlayarak, elle ayrılmış numaralar ATLANARAK
- *      ardışık numara verilir.
- * Aynı girdi her zaman aynı çıktıyı üretir (hiçbir yerde Map/Set sırasına ya
- * da zamana bağlı seçim yoktur).
- *
- * BAĞLANMAMIŞ KAVİTELER DE NUMARALANIR. Cirris yalnız sürekliliği değil
- * İZOLASYONU da sınar: haritada olmayan bir kavite, oraya kaçmış bir teli
- * göremez. Bu yüzden konektörün bütün pinleri haritalanır.
- *
- * ÇAKIŞMA DENETİMİ (bu modülde raporlanır; `core/drc.js` bu turda bu ajanın
- * dosyası değildir, oraya kural EKLENMEZ):
- *   'nokta-cakismasi'   aynı adaptörde aynı numara iki pine verilmiş  (hata)
- *   'nokta-gecersiz'    haritadaki değer pozitif tam sayı değil       (hata)
- *   'kapasite-asimi'    numara / nokta sayısı adaptör kapasitesini aşıyor (hata)
- *   'nokta-eksik'       kısmen doldurulmuş haritada pin atlanmış      (uyarı)
- *   'adaptor-atanmamis' konektöre adaptör seçilmemiş, varsayılan kullanıldı (bilgi)
+ * Mevcut projelerin nokta haritası aynen okunur. Bu alandaki sayılardan
+ * cihaz adresi türetilmez; fiziksel eşleme yoksa durum açıkça gösterilir.
  *
  *
  * ================= 5) GÖMÜLÜ BİLEŞEN TEST PARAMETRELERİ =================
@@ -228,7 +188,12 @@
     tolerancePct: 10,
     contactMilliOhm: null,
     tempC: null,
-    adapterPoints: null
+    adapterPoints: null,
+    testerPoints: null,
+    measurementMethod: null,
+    fixtureMilliOhm: null,
+    meterUncertaintyMilliOhm: null,
+    meterResolutionMilliOhm: null
   };
 
   /* Arayüz alanlarını bu tanımdan üretir; gerekçe metinleri ipucu olarak
@@ -244,11 +209,10 @@
         'Bu alan boşken önerilen üst limit hesaplanmaz.'
     },
     {
-      key: 'tolerancePct', tr: 'Ölçüm / imalat payı', unit: '%',
+      key: 'tolerancePct', tr: 'İmalat payı', unit: '%',
       min: 0, max: 200, step: 1, allowEmpty: false,
       hint: 'Standarttan gelmez, mühendislik seçimidir: kesim uzunluğu toleransı (±10 mm, ' +
-        '300 mm kabloda ≈ %3) + cihazın ölçüm belirsizliği ve sıfırlama artığı. ' +
-        'Projenize göre değiştirin.'
+        '300 mm kabloda ≈ %3) ve üretim değişkenliği. Cihaz belirsizliğini ayrı girin.'
     },
     {
       key: 'strandFactor', tr: 'Örgü / kaplama düzeltmesi', unit: '×',
@@ -281,15 +245,42 @@
     }
   ];
 
-  /* normalizeParams her iki listeyi de tarar. */
-  const ALL_PARAM_DEFS = PARAM_DEFS.concat(ADAPTER_PARAM_DEFS);
+  const MEASUREMENT_PARAM_DEFS = [
+    {
+      key: 'measurementMethod', tr: 'Direnç ölçüm yöntemi', unit: '', allowEmpty: true,
+      options: [{ value: '2-wire', label: '2 telli' }, { value: '4-wire', label: '4 telli (Kelvin)' }],
+      hint: 'Tezgâhta kullanılan yöntemi girin. Geçerli dört telli bağlantıda ilgili ölçüm kablosu katkısı ayrılır; eşleşen kontaklar ve prob yerleşimi hâlâ önemlidir.'
+    },
+    {
+      key: 'fixtureMilliOhm', tr: 'Kalan fikstür direnci payı', unit: 'mΩ', min: 0, step: 0.1, allowEmpty: true,
+      hint: 'Seçilen yöntemde ölçümde kalan fikstür payı. Proje kontak payında sayılan bağlantıları tekrar eklemeyin.'
+    },
+    {
+      key: 'meterUncertaintyMilliOhm', tr: 'Cihaz belirsizlik payı', unit: 'mΩ', min: 0, step: 0.1, allowEmpty: true,
+      hint: 'Seçilen ölçüm aralığı için üst mutlak belirsizlik payı. Aralık ve sayım etkilerini cihaz teknik verisinden belirleyin.'
+    },
+    {
+      key: 'meterResolutionMilliOhm', tr: 'Cihaz çözünürlüğü', unit: 'mΩ', min: 0, step: 0.001, allowEmpty: true,
+      hint: 'Seçilen aralıkta pozitif ölçüm çözünürlüğü. Eşik, cihazın gerçek ayar adımına göre ayrıca doğrulanır.'
+    },
+    {
+      key: 'testerPoints', tr: 'Cihazın toplam nokta kapasitesi', unit: 'nokta', min: 1, step: 1, allowEmpty: true,
+      hint: 'Belirtilirse girilen fiziksel nokta numaraları bu kapasiteyle karşılaştırılır.'
+    }
+  ];
+  const ALL_PARAM_DEFS = PARAM_DEFS.concat(ADAPTER_PARAM_DEFS, MEASUREMENT_PARAM_DEFS);
+  const BUDGET_KEYS = ['fixtureMilliOhm', 'meterUncertaintyMilliOhm', 'meterResolutionMilliOhm'];
+  const METHODS = new Set(['2-wire', '4-wire']);
 
   /* ================= Küçük yardımcılar ================= */
 
   function num(v) {
-    if (v === null || v === undefined || v === '') return null;
-    const n = Number(v);
-    return isFinite(n) ? n : null;
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    if (typeof v !== 'string') return null;
+    const raw = v.trim();
+    if (!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(raw)) return null;
+    const n = Number(raw.replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
   }
 
   function rnd(v, n) {
@@ -307,7 +298,7 @@
   function normalizeParams(p) {
     const src = (p && typeof p === 'object') ? p : {};
     const out = {};
-    ALL_PARAM_DEFS.forEach((d) => {
+    PARAM_DEFS.concat(ADAPTER_PARAM_DEFS).forEach((d) => {
       const v = num(src[d.key]);
       if (v === null) {
         out[d.key] = d.allowEmpty ? null : DEFAULTS[d.key];
@@ -315,7 +306,28 @@
       }
       out[d.key] = clamp(v, d.min, d.max);
     });
+    out.measurementMethod = METHODS.has(src.measurementMethod) ? src.measurementMethod : null;
+    out.testerPoints = pointNo(src.testerPoints);
+    BUDGET_KEYS.forEach((key) => {
+      const n = num(src[key]);
+      const minimum = key === 'meterResolutionMilliOhm' ? Number.MIN_VALUE : 0;
+      out[key] = n !== null && n >= minimum && n <= Number.MAX_SAFE_INTEGER ? n : null;
+    });
     return out;
+  }
+
+  function measurementInfo(p, raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const keys = ['measurementMethod'].concat(BUDGET_KEYS);
+    return {
+      method: p.measurementMethod,
+      complete: keys.every((key) => p[key] !== null),
+      missing: keys.filter((key) => p[key] === null && !hasValue(src[key])),
+      issues: keys.concat('testerPoints').filter((key) => p[key] === null && hasValue(src[key])),
+      fixtureMilliOhm: p.fixtureMilliOhm,
+      meterUncertaintyMilliOhm: p.meterUncertaintyMilliOhm,
+      meterResolutionMilliOhm: p.meterResolutionMilliOhm
+    };
   }
 
   /* Tek kablonun 20 °C iletken direnci (Ω). Bilinmeyen AWG / uzunluk → null. */
@@ -351,7 +363,7 @@
 
   /* Ağı, uç anahtarları düğüm / kablolar kenar olacak biçimde çizgeye çevirir.
    * Anahtarlar HDrc.nets() tarafından yerleştirilmiştir (netKey / netKeyA / netKeyB). */
-  function buildGraph(net, cableById) {
+  function buildGraph(net, cableById, state) {
     const adj = new Map();
     const edges = [];
     const addEdge = (u, v, e) => {
@@ -362,10 +374,11 @@
       const u = l.netKeyA, v = l.netKeyB;
       if (!u || !v || u === v) return;                 /* kendi üstüne kapanan kablo */
       const awg = effectiveAwg(cableById, l.wire);
+      const length = HSchema.effectiveWireLength(state, l.wire);
       const e = {
         wire: l.wire, label: l.label, awg: awg,
-        lengthMm: num(l.wire.lengthMm),
-        ohm: wireOhm(awg, l.wire.lengthMm)
+        lengthMm: num(length),
+        ohm: wireOhm(awg, length)
       };
       edges.push(e);
       addEdge(u, v, e);
@@ -374,60 +387,32 @@
     return { adj: adj, edges: edges };
   }
 
-  /* Tek kaynaktan Dijkstra. Direnci bilinmeyen kenar 0 ağırlıkla geçilir ama
-   * `unknown` sayacı artar — sonuç "bilinmiyor" olarak işaretlenir. */
-  function shortestFrom(graph, source) {
-    const dist = new Map([[source, 0]]);
-    const unknown = new Map([[source, 0]]);
-    const prev = new Map();
-    const done = new Set();
-    for (;;) {
-      let best = null, bestD = Infinity;
-      dist.forEach((d, k) => { if (!done.has(k) && d < bestD) { bestD = d; best = k; } });
-      if (best === null) break;
-      done.add(best);
-      (graph.adj.get(best) || []).forEach((n) => {
-        const w = n.edge.ohm == null ? 0 : n.edge.ohm;
-        const nd = bestD + w;
-        if (dist.has(n.to) && dist.get(n.to) <= nd) return;
-        dist.set(n.to, nd);
-        unknown.set(n.to, (unknown.get(best) || 0) + (n.edge.ohm == null ? 1 : 0));
-        prev.set(n.to, { from: best, edge: n.edge });
-      });
+  /* Çevrimsiz bir ağda iki nokta arasında tek yol vardır. Her kaynaktan
+   * çıkan yolların iletken direnci ve kontak sayısı bir geçişte toplanır.
+   * Dallanma noktası kontak olarak sayılmaz. */
+  function treePaths(graph, source, contactKeys) {
+    const paths = new Map([[source, { ohm: 0, contacts: contactKeys.has(source) ? 1 : 0 }]]);
+    const pending = [source];
+    while (pending.length) {
+      const key = pending.pop();
+      const path = paths.get(key);
+      for (const neighbor of graph.adj.get(key) || []) {
+        if (paths.has(neighbor.to)) continue;
+        paths.set(neighbor.to, {
+          ohm: path.ohm + neighbor.edge.ohm,
+          contacts: path.contacts + (contactKeys.has(neighbor.to) ? 1 : 0)
+        });
+        pending.push(neighbor.to);
+      }
     }
-    return { dist: dist, unknown: unknown, prev: prev };
-  }
-
-  function pathVertices(res, source, target) {
-    const out = [target];
-    let cur = target;
-    let guard = 0;
-    while (cur !== source && guard++ < 10000) {
-      const p = res.prev.get(cur);
-      if (!p) return null;
-      out.push(p.from);
-      cur = p.from;
-    }
-    return out.reverse();
-  }
-
-  /* Yol üzerindeki kontak (ayrılabilir / kıvrılmış birleşme) sayısı.
-   * Dallanma noktası sayılmaz — orada kontak yoktur. */
-  function contactsOnPath(vertices, endByKey) {
-    let n = 0;
-    vertices.forEach((k) => {
-      const e = endByKey.get(k);
-      if (!e) return;
-      if (HDrc.accessKind(e) === 'breakout') return;
-      n++;
-    });
-    return n;
+    return paths;
   }
 
   /* ================= Ağ analizi ================= */
 
-  function endInfo(e) {
+  function endInfo(e, fixture) {
     const kind = HDrc.accessKind(e);
+    const mapping = kind === 'connector' && fixture && fixture.get(e.refId + ':' + (e.pin && e.pin.id));
     return {
       label: e.label,
       refDes: e.refDes,
@@ -435,16 +420,21 @@
       kindTr: HDrc.ACCESS_KIND_TR[kind] || kind,
       /* Topraklama saplamasına test adaptörü takılmaz; kablo elle klipslenir. */
       probe: kind === 'ground' ? 'manuel' : (kind === 'connector' ? 'adaptör' : 'prob'),
-      ref: { kind: e.kind, refId: e.refId, pinId: e.pin ? e.pin.id : undefined }
+      ref: { kind: e.kind, refId: e.refId, pinId: e.pin ? e.pin.id : undefined },
+      fixtureStatus: kind === 'connector' ? ((mapping && mapping.mappingStatus) || 'unmapped')
+        : (kind === 'terminal' || kind === 'ground' ? 'manual' : null),
+      logicalAddress: mapping ? mapping.logicalAddress : null,
+      physicalPoint: mapping && mapping.mappingStatus === 'entered' ? mapping.physicalPoint : null
     };
   }
 
-  function analyzeNet(net, cableById, p) {
+  function analyzeNet(net, cableById, p, state, fixture) {
     const acc = HDrc.netAccess(net);
-    const endByKey = new Map();
-    (net.ends || []).forEach((e) => { if (e.netKey) endByKey.set(e.netKey, e); });
+    const contactKeys = new Set((net.ends || [])
+      .filter((end) => end.netKey && HDrc.accessKind(end) !== 'breakout')
+      .map((end) => end.netKey));
 
-    const graph = buildGraph(net, cableById);
+    const graph = buildGraph(net, cableById, state);
     const notes = [];
 
     const wireCount = (net.links || []).length;
@@ -460,9 +450,9 @@
       id: net.id,
       label: net.label,
       signals: [],
-      accessPoints: acc.access.map(endInfo),
-      componentPoints: acc.component.map(endInfo),
-      buriedPoints: acc.buried.map(endInfo),
+      accessPoints: acc.access.map((e) => endInfo(e, fixture)),
+      componentPoints: acc.component.map((e) => endInfo(e)),
+      buriedPoints: acc.buried.map((e) => endInfo(e)),
       breakoutCount: acc.breakout.length,
       hasComponent: acc.component.length > 0,
       wireCount: wireCount,
@@ -476,8 +466,12 @@
       segmentOhm: null,
       copperOhm: null, contactCount: null, contactOhm: null,
       limitOhm: null, limitReason: '',
+      fixtureAdjustedOhm: null,
       notes: notes
     };
+
+    row.fixtureMapped = row.accessPoints.length >= 2 &&
+      row.accessPoints.every((e) => e.fixtureStatus === 'entered');
 
     let segSum = 0, segUnknown = false;
     graph.edges.forEach((e) => { if (e.ohm == null) segUnknown = true; else segSum += e.ohm; });
@@ -494,12 +488,9 @@
     if (acc.access.length < 2) {
       row.limitReason = 'erisim-yetersiz';
       if (acc.breakout.length) {
-        /* Hat burada BİTMİYOR, dallanma noktasında sürüyor. "Ölçülemez"
-         * demek yanlış olurdu; ölçüm karşı taraftaki ağla birlikte yapılır. */
-        notes.push('Hat dallanma noktasında sürüyor; bu parçanın kendi uçlarında ' +
-          (acc.access.length ? 'tek erişim noktası var' : 'erişim noktası yok') +
-          '. Ölçüm, dallanmanın karşı tarafındaki ağla birlikte uçtan uca yapılır — ' +
-          'aşağıdaki direnç yalnızca bu parçaya aittir.');
+        notes.push('Dallanma noktasında kablo devamı elektriksel olarak eşlenmemiş. ' +
+          'Bu parçada ' + (acc.access.length ? 'tek erişim noktası var' : 'erişim noktası yok') +
+          '. Gösterilen iletken direnci bu parçaya aittir.');
       } else {
         notes.push(acc.access.length === 0
           ? 'Erişim noktası yok — bu ağ cihazdan ölçülemez.'
@@ -513,44 +504,60 @@
       return row;
     }
 
-    /* En kötü hâl: erişim noktası çiftleri arasındaki EN YÜKSEK yol direnci. */
-    let worst = null;
-    acc.access.forEach((src) => {
-      if (!src.netKey) return;
-      const res = shortestFrom(graph, src.netKey);
-      acc.access.forEach((dst) => {
-        if (!dst.netKey || dst.netKey === src.netKey) return;
-        if (!res.dist.has(dst.netKey)) return;
-        const d = res.dist.get(dst.netKey);
-        if (worst && d <= worst.ohm) return;
-        worst = {
-          ohm: d,
-          unknown: (res.unknown.get(dst.netKey) || 0) > 0,
-          from: src, to: dst,
-          vertices: pathVertices(res, src.netKey, dst.netKey)
-        };
-      });
-    });
+    /* Bilinmeyen boy/kesitte limit üretme. Paralel bir ağ için sıradan
+       yol toplamı eşdeğer direnç hesabı yerine geçmez. */
+    if (graph.edges.some(e => e.ohm === null)) {
+      row.pathUnknown = true;
+      row.limitReason = 'kablo-verisi-eksik';
+      notes.push('Ağda AWG veya boyu bilinmeyen kablo var; tüm ölçüm çiftleri için limit üretilemez.');
+      return row;
+    }
+    if (graph.edges.length >= graph.adj.size) {
+      row.pathUnknown = true;
+      row.limitReason = 'paralel-yol';
+      notes.push('Ağ paralel yol veya çevrim içeriyor. Tek yol toplamı eşdeğer direnç değildir; otomatik süreklilik limiti üretilmedi.');
+      return row;
+    }
 
-    if (!worst || !worst.vertices) {
+    const copperFactor = p.strandFactor * tempFactor(p.tempC);
+    const toleranceFactor = 1 + p.tolerancePct / 100;
+    const contactPerPoint = p.contactMilliOhm === null ? null : p.contactMilliOhm / 1000;
+    const access = acc.access.filter((end) => end.netKey).sort((a, b) => {
+      if (a.label !== b.label) return a.label < b.label ? -1 : 1;
+      if (a.netKey === b.netKey) return 0;
+      return a.netKey < b.netKey ? -1 : 1;
+    });
+    let worst = null;
+    for (let i = 0; i < access.length - 1; i++) {
+      const from = access[i];
+      const paths = treePaths(graph, from.netKey, contactKeys);
+      for (let j = i + 1; j < access.length; j++) {
+        const to = access[j];
+        if (from.netKey === to.netKey) continue;
+        const path = paths.get(to.netKey);
+        if (!path) continue;
+
+        const copperOhm = path.ohm * copperFactor;
+        const contactOhm = contactPerPoint === null ? null : path.contacts * contactPerPoint;
+        const limitOhm = contactOhm === null ? null : (copperOhm + contactOhm) * toleranceFactor;
+        const score = limitOhm === null ? copperOhm : limitOhm;
+        // Eşit değerde sıralamaya göre ilk uç çifti korunur.
+        if (worst && score <= worst.score) continue;
+        worst = { from, to, path, copperOhm, contactOhm, limitOhm, score };
+      }
+    }
+
+    if (!worst) {
       row.limitReason = 'yol-bulunamadi';
       notes.push('Erişim noktaları arasında kablo yolu çözülemedi.');
       return row;
     }
 
-    row.pathFrom = endInfo(worst.from);
-    row.pathTo = endInfo(worst.to);
-    row.contactCount = contactsOnPath(worst.vertices, endByKey);
-
-    if (worst.unknown) {
-      row.pathUnknown = true;
-      row.limitReason = 'kablo-verisi-eksik';
-      notes.push('Yol üzerindeki bir kablonun AWG değeri veya uzunluğu eksik; direnç hesaplanamıyor.');
-      return row;
-    }
-
-    row.pathOhm = rnd(worst.ohm, OHM_DIGITS);
-    row.copperOhm = rnd(worst.ohm * p.strandFactor * tempFactor(p.tempC), OHM_DIGITS);
+    row.pathFrom = endInfo(worst.from, fixture);
+    row.pathTo = endInfo(worst.to, fixture);
+    row.contactCount = worst.path.contacts;
+    row.pathOhm = rnd(worst.path.ohm, OHM_DIGITS);
+    row.copperOhm = rnd(worst.copperOhm, OHM_DIGITS);
 
     if (row.hasComponent) {
       notes.push('Bu ağa bir hat üstü eleman bacağı da bağlı (' +
@@ -561,14 +568,15 @@
 
     if (p.contactMilliOhm === null) {
       row.limitReason = 'kontak-payi-yok';
-      notes.push('Üst limit hesaplanmadı: kontak direnci payı girilmedi. Bu değer ' +
-        'uydurulmaz — kullanacağınız kontağın veri sayfasından türetip parametre alanına girin.');
+      notes.push('Kontak direnci payı eksik. Kullandığınız kontağın veri sayfasından belirleyip parametre alanına girin.');
       return row;
     }
 
-    const contactOhm = row.contactCount * (p.contactMilliOhm / 1000);
-    row.contactOhm = rnd(contactOhm, OHM_DIGITS);
-    row.limitOhm = rnd((row.copperOhm + contactOhm) * (1 + p.tolerancePct / 100), OHM_DIGITS);
+    row.contactOhm = rnd(worst.contactOhm, OHM_DIGITS);
+    row.limitOhm = rnd(worst.limitOhm, OHM_DIGITS);
+    if (p.measurementMethod && BUDGET_KEYS.every((key) => p[key] !== null)) {
+      row.fixtureAdjustedOhm = rnd(worst.limitOhm + (p.fixtureMilliOhm + p.meterUncertaintyMilliOhm) / 1000, OHM_DIGITS);
+    }
     return row;
   }
 
@@ -584,25 +592,33 @@
     'nokta-gecersiz': 'Geçersiz nokta numarası',
     'kapasite-asimi': 'Adaptör kapasitesi aşıldı',
     'nokta-eksik': 'Haritada karşılığı olmayan pin',
-    'adaptor-atanmamis': 'Adaptör seçilmemiş'
+    'adaptor-atanmamis': 'Adaptör seçilmemiş',
+    'cihaz-noktasi-gecersiz': 'Geçersiz fiziksel test noktası',
+    'cihaz-noktasi-cakismasi': 'Fiziksel test noktası çakışması',
+    'cihaz-kapasite-asimi': 'Cihaz nokta kapasitesi aşıldı'
   };
 
   function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
-  /* SAVUNMACI OKUMA: `connector.testAdapter` şema alanını başka bir ajan
-   * ekliyor. Alan henüz yoksa da, bozuksa da çökmeden varsayılan üretilir. */
+  function hasValue(v) {
+    return v != null && (typeof v !== 'string' || v.trim() !== '');
+  }
+
+  /* Eski projelerde fiziksel eşleme alanı bulunmayabilir. */
   function readTestAdapter(conn) {
     const ta = (conn && conn.testAdapter && typeof conn.testAdapter === 'object') ? conn.testAdapter : null;
     const pm = (ta && ta.pointMap && typeof ta.pointMap === 'object' && !Array.isArray(ta.pointMap))
       ? ta.pointMap : {};
     const id = (ta && ta.adapterId != null) ? String(ta.adapterId).trim() : '';
-    return { adapterId: id, pointMap: pm };
+    const physical = (ta && ta.physicalPointMap && typeof ta.physicalPointMap === 'object' && !Array.isArray(ta.physicalPointMap))
+      ? ta.physicalPointMap : {};
+    return { adapterId: id, pointMap: pm, physicalPointMap: physical };
   }
 
   /* Alanı çalışma anında ÜRETİR (şemaya dokunmadan). Yalnız yazma yolunda. */
   function ensureAdapter(conn) {
     if (!conn || typeof conn !== 'object') return null;
-    if (!conn.testAdapter || typeof conn.testAdapter !== 'object') conn.testAdapter = {};
+    if (!conn.testAdapter || typeof conn.testAdapter !== 'object' || Array.isArray(conn.testAdapter)) conn.testAdapter = {};
     const ta = conn.testAdapter;
     if (typeof ta.adapterId !== 'string') ta.adapterId = '';
     if (!ta.pointMap || typeof ta.pointMap !== 'object' || Array.isArray(ta.pointMap)) ta.pointMap = {};
@@ -616,23 +632,38 @@
     return ta.adapterId;
   }
 
-  /* Boş / geçersiz değer haritadan SİLİNİR: nokta yeniden otomatiğe döner.
-   * Böylece kullanıcı elle atamayı geri alabilir. */
+  /* Boş değer eşlemeyi kaldırır; geçersiz değer önceki eşlemeyi korur. */
   function setPoint(conn, pinId, value) {
     const ta = ensureAdapter(conn);
     if (!ta || !pinId) return null;
     const n = pointNo(value);
-    if (n === null) { delete ta.pointMap[pinId]; return null; }
+    if (!hasValue(value)) delete ta.pointMap[pinId];
+    if (n === null) return null;
     ta.pointMap[pinId] = n;
     return n;
   }
 
-  /* Test noktası numarası: yalnız POZİTİF TAM SAYI geçerlidir. */
-  function pointNo(v) {
-    if (v === null || v === undefined || v === '') return null;
-    const n = Number(v);
-    if (!isFinite(n) || n <= 0 || Math.floor(n) !== n) return null;
+  function setPhysicalPoint(conn, pinId, value) {
+    if (!conn || !pinId) return null;
+    const n = pointNo(value);
+    if (n === null) {
+      if (!hasValue(value) && conn.testAdapter && conn.testAdapter.physicalPointMap) {
+        delete conn.testAdapter.physicalPointMap[pinId];
+      }
+      return null;
+    }
+    const ta = ensureAdapter(conn);
+    if (!ta) return null;
+    if (!ta.physicalPointMap || typeof ta.physicalPointMap !== 'object' || Array.isArray(ta.physicalPointMap)) {
+      ta.physicalPointMap = {};
+    }
+    ta.physicalPointMap[pinId] = n;
     return n;
+  }
+
+  function pointNo(v) {
+    const n = typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : v;
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
   }
 
   function defaultAdapterId(index) { return 'ADP-' + (index + 1); }
@@ -653,13 +684,13 @@
     return sig.concat(all.filter((p) => p.isShell));
   }
 
-  /* Kablo bağlı konektör pinleri — 'connId:pinId' kümesi. */
-  function connectedPinKeys(state) {
+  /* Kabloya atanan pinler; açık uçlu kablolar da bu kümeye dâhildir. */
+  function connectedPinKeys(state, kind) {
     const set = new Set();
     (Array.isArray(state && state.wires) ? state.wires : []).forEach((w) => {
       if (!w || typeof w !== 'object') return;
       [w.endA, w.endB].forEach((e) => {
-        if (e && e.kind === 'connector' && e.refId && e.pinId) set.add(e.refId + ':' + e.pinId);
+        if (e && e.kind === kind && e.refId && e.pinId) set.add(e.refId + ':' + e.pinId);
       });
     });
     return set;
@@ -669,17 +700,18 @@
     const p = normalizeParams(params);
     const capacity = p.adapterPoints;
     const out = {
-      rows: [], adapters: [], issues: [], capacity: capacity,
+      rows: [], adapters: [], issues: [], capacity: capacity, testerCapacity: p.testerPoints,
       summary: {
         connectorCount: 0, adapterCount: 0, pointCount: 0,
-        manualCount: 0, autoCount: 0, errorCount: 0, warningCount: 0, storedCount: 0
+        manualCount: 0, autoCount: 0, errorCount: 0, warningCount: 0, storedCount: 0,
+        physicalCount: 0, physicalMissingCount: 0
       }
     };
     const conns = (Array.isArray(state && state.connectors) ? state.connectors : [])
       .filter((c) => c && typeof c === 'object' && c.id);
     if (!conns.length) return out;
 
-    const wired = connectedPinKeys(state);
+    const wired = connectedPinKeys(state, 'connector');
     const addIssue = (id, severity, message, extra) => {
       out.issues.push(Object.assign({
         id: id, severity: severity, message: message,
@@ -692,18 +724,27 @@
     /* --- 1) Konektörleri oku, adaptörlerine göre grupla --- */
     const groups = [];
     const groupById = new Map();
+    const configs = conns.map(readTestAdapter);
+    const reserved = new Set(configs.map((ta) => ta.adapterId).filter(Boolean));
     conns.forEach((c, idx) => {
-      const ta = readTestAdapter(c);
-      const adapterId = ta.adapterId || defaultAdapterId(idx);
+      const ta = configs[idx];
+      let adapterId = ta.adapterId;
+      if (!adapterId) {
+        let index = idx;
+        while (reserved.has(defaultAdapterId(index))) index++;
+        adapterId = defaultAdapterId(index);
+        reserved.add(adapterId);
+      }
       if (!ta.adapterId) {
         addIssue('adaptor-atanmamis', 'info',
-          (c.refDes || '?') + ' için adaptör seçilmemiş; varsayılan "' + adapterId +
-          '" kullanıldı. Aynı plakayı paylaşan konektörlere aynı adaptör adını verin.',
+          (c.refDes || '?') + ' için mantıksal adaptör önerisi: "' + adapterId +
+          '". Fiziksel eşleme, tezgâh bağlantısı üzerinden girilir.',
           { refDes: c.refDes || '?', connId: c.id, adapterId: adapterId });
       }
       let g = groupById.get(adapterId);
       if (!g) { g = { id: adapterId, entries: [], rows: [] }; groupById.set(adapterId, g); groups.push(g); }
-      g.entries.push({ conn: c, index: idx, adapterId: adapterId, adapterAuto: !ta.adapterId, pointMap: ta.pointMap });
+      g.entries.push({ conn: c, adapterAuto: !ta.adapterId, pointMap: ta.pointMap,
+        physicalPointMap: ta.physicalPointMap });
     });
     out.summary.connectorCount = conns.length;
     out.summary.adapterCount = groups.length;
@@ -719,7 +760,10 @@
         pins.forEach((pin) => {
           const raw = hasOwn(e.pointMap, pin.id) ? e.pointMap[pin.id] : undefined;
           const n = pointNo(raw);
-          const filled = raw !== undefined && raw !== null && raw !== '';
+          const filled = hasValue(raw);
+          const physicalRaw = hasOwn(e.physicalPointMap, pin.id) ? e.physicalPointMap[pin.id] : undefined;
+          const physicalPoint = pointNo(physicalRaw);
+          const mappingStatus = physicalPoint !== null ? 'entered' : (hasValue(physicalRaw) ? 'invalid' : 'unmapped');
           if (n !== null) stored++;
           const row = {
             connId: e.conn.id,
@@ -736,6 +780,9 @@
             point: n,
             source: n === null ? 'auto' : 'manual',
             invalidRaw: (filled && n === null) ? String(raw) : '',
+            pointStatus: n === null ? (filled ? 'invalid' : 'proposed') : 'entered',
+            physicalPoint: physicalPoint,
+            mappingStatus: mappingStatus,
             issues: []
           };
           if (row.invalidRaw) {
@@ -744,6 +791,12 @@
               row.label + ' için haritada "' + row.invalidRaw + '" yazıyor; test noktası ' +
               'numarası pozitif tam sayı olmalıdır. Satır otomatik numaraya döndürüldü.',
               { refDes: row.refDes, pinLabel: row.label, adapterId: g.id });
+          }
+          if (mappingStatus === 'invalid') {
+            row.issues.push('cihaz-noktasi-gecersiz');
+            addIssue('cihaz-noktasi-gecersiz', 'error',
+              row.label + ' için fiziksel nokta pozitif bir tam sayı olmalıdır.',
+              { refDes: row.refDes, pinLabel: row.label, connId: row.connId, pinId: row.pinId });
           }
           e.rows.push(row);
           g.rows.push(row);
@@ -768,8 +821,7 @@
         arr.forEach((r) => r.issues.push('nokta-cakismasi'));
         addIssue('nokta-cakismasi', 'error',
           g.id + ' adaptöründe ' + n + ' numaralı nokta ' + arr.length + ' pine verilmiş: ' +
-          arr.map((r) => r.label).join(', ') + '. Cihaz bu noktayı tek bir tel sanır; ' +
-          'numaralardan biri değiştirilmelidir.',
+          arr.map((r) => r.label).join(', ') + '. Mantıksal numaralardan biri değiştirilmelidir.',
           { adapterId: g.id, point: n, pins: arr.map((r) => r.label) });
       });
 
@@ -823,6 +875,33 @@
       out.rows = out.rows.concat(g.rows);
     });
 
+    const byPhysical = new Map();
+    out.rows.forEach((row) => {
+      row.logicalAddress = row.adapterId + ':' + row.point;
+      if (row.physicalPoint === null) return;
+      if (!byPhysical.has(row.physicalPoint)) byPhysical.set(row.physicalPoint, []);
+      byPhysical.get(row.physicalPoint).push(row);
+      if (p.testerPoints !== null && row.physicalPoint > p.testerPoints) {
+        row.mappingStatus = 'out-of-range';
+        row.issues.push('cihaz-kapasite-asimi');
+        addIssue('cihaz-kapasite-asimi', 'error',
+          row.label + ' için girilen fiziksel nokta (' + row.physicalPoint + ') cihaz kapasitesini aşıyor.',
+          { point: row.physicalPoint, capacity: p.testerPoints, pinLabel: row.label });
+      }
+    });
+    byPhysical.forEach((rows, n) => {
+      if (rows.length < 2) return;
+      rows.forEach((row) => {
+        row.mappingStatus = 'collision';
+        row.issues.push('cihaz-noktasi-cakismasi');
+      });
+      const pins = rows.map((row) => row.label);
+      addIssue('cihaz-noktasi-cakismasi', 'error',
+        n + ' numaralı fiziksel nokta birden çok pine eşlendi: ' + pins.join(', ') + '.',
+        { point: n, pins: pins });
+    });
+    out.summary.physicalCount = out.rows.filter((r) => r.mappingStatus === 'entered').length;
+    out.summary.physicalMissingCount = out.rows.length - out.summary.physicalCount;
     out.summary.pointCount = out.rows.length;
     out.summary.manualCount = out.rows.filter((r) => r.source === 'manual').length;
     out.summary.autoCount = out.summary.pointCount - out.summary.manualCount;
@@ -836,8 +915,7 @@
   const COMPONENT_TEST_MODES = {
     junction: {
       tr: 'PN jonksiyon (yönlü)',
-      expect: 'İleri yönde iletir, ters yönde AÇIK DEVREDİR. Cihaza yön ve ileri gerilim ' +
-        'bildirilmezse bağlantı ya kopuk ya da tek yönlü kaçak sayılır.'
+      expect: 'İleri gerilim düşümünü tanımlı akım ve sıcaklıkta değerlendirin. Ters yöndeki sınırlar eleman veri sayfasına bağlıdır.'
     },
     resistive: {
       tr: 'Dirençli',
@@ -846,13 +924,15 @@
     },
     short: {
       tr: 'Kısa devre beklenir',
-      expect: 'İki bacak arasında süreklilik beklenir; ağın geri kalanıyla aynı süreklilik ' +
-        'eşiğine girer.'
+      expect: 'Uygun test koşulunda süreklilik beklenir. Direnç eşiği eleman ve ölçüm yoluna göre belirlenir.'
     },
     open: {
       tr: 'Süreklilik beklenmez',
-      expect: 'İki bacak arasında DC süreklilik BEKLENMEZ. Cihazda açık devre / izolasyon ' +
-        'olarak tanımlanmalıdır; aksi hâlde kopuk hatası verir.'
+      expect: 'Düşük gerilimdeki kararlı DC davranışı, eleman değerine ve test koşullarına bağlıdır. Yüksek gerilim sınaması ayrıca belirlenir.'
+    },
+    unknown: {
+      tr: 'Test profili yok',
+      expect: 'Beklenen elektriksel davranış ve kullanılabilir test yöntemi belirlenmeli.'
     },
     mixed: {
       tr: 'Karma (bobin + kontak)',
@@ -883,7 +963,7 @@
   };
 
   /* Tanınmayan tip için engelleyici bir şey uydurulmaz; yalnız not istenir. */
-  const COMPONENT_TEST_FALLBACK = { mode: 'open', fields: ['expectedOhm', 'note'], needs: [], asks: ['note'] };
+  const COMPONENT_TEST_FALLBACK = { mode: 'unknown', fields: ['note'], needs: [], asks: ['note'] };
 
   const COMPONENT_TEST_FIELDS = [
     {
@@ -913,19 +993,22 @@
   }
 
   function componentProfile(type) {
-    return COMPONENT_TEST_PROFILES[type] || COMPONENT_TEST_FALLBACK;
+    return hasOwn(COMPONENT_TEST_PROFILES, type) ? COMPONENT_TEST_PROFILES[type] : COMPONENT_TEST_FALLBACK;
   }
 
   /* SAVUNMACI OKUMA: `component.test` şema alanı başka bir ajanda. */
   function readComponentTest(comp) {
     const t = (comp && comp.test && typeof comp.test === 'object' && !Array.isArray(comp.test))
       ? comp.test : null;
-    const s = (v) => (v === null || v === undefined) ? '' : String(v);
+    const readNumber = (v) => {
+      if (v == null) return '';
+      return typeof v === 'number' || typeof v === 'string' ? String(v).trim() : 'Geçersiz değer';
+    };
     return {
-      forwardV: t ? s(t.forwardV) : '',
-      expectedOhm: t ? s(t.expectedOhm) : '',
-      tolerancePct: t ? s(t.tolerancePct) : '',
-      note: t ? s(t.note) : ''
+      forwardV: t ? readNumber(t.forwardV) : '',
+      expectedOhm: t ? readNumber(t.expectedOhm) : '',
+      tolerancePct: t ? readNumber(t.tolerancePct) : '',
+      note: t && typeof t.note === 'string' ? t.note.trim() : ''
     };
   }
 
@@ -956,12 +1039,15 @@
       return '';
     };
     const a = nameAt(0), b = nameAt(1);
-    if (!def || !def.polar) return { polar: false, from: a, to: b, text: '', tr: 'Yönsüz (simetrik)' };
+    if (!def || !def.polar) {
+      const tr = !def || comp.type === 'tvs' || comp.type === 'relay' ? 'Kutup bilgisi belirtilmedi' : 'İşaretli kutup yok';
+      return { polar: false, from: a, to: b, text: '', tr: tr };
+    }
     const mode = componentProfile(comp && comp.type).mode;
     return {
       polar: true, from: a, to: b, text: a + ' → ' + b,
       tr: mode === 'junction'
-        ? ('İletim yönü: ' + a + ' → ' + b + ' (ters yönde açık devre)')
+        ? ('İletim yönü: ' + a + ' → ' + b)
         : ('Kutuplu: ' + a + ' / ' + b + ' — ters takılmamalıdır')
     };
   }
@@ -973,21 +1059,19 @@
     const t = String(txt == null ? '' : txt).trim();
     if (!t) return null;
     /* 4k7 / 4R7 / 2M2 — birim simgesi ondalık ayracı yerine geçer */
-    let m = /^([0-9]+)\s*(R|K|M)\s*([0-9]+)$/i.exec(t);
+    let m = /^([0-9]+)\s*([RrKkM])\s*([0-9]+)$/.exec(t);
     if (m) {
       const v = Number(m[1] + '.' + m[3]);
       const mul = { R: 1, K: 1e3, M: 1e6 }[m[2].toUpperCase()];
-      return (isFinite(v) && v > 0) ? v * mul : null;
+      const value = v * mul;
+      return Number.isFinite(value) && value > 0 ? value : null;
     }
     /* 100 / 100R / 100Ω / 4.7k / 10 kohm */
-    m = /^([0-9]+(?:[.,][0-9]+)?)\s*(R|Ω|OHM|K|KΩ|KOHM|M|MΩ|MOHM)?$/i.exec(t);
+    m = /^([0-9]+(?:[.,][0-9]+)?)\s*([RrKkMm]?)(?:Ω|[Oo][Hh][Mm])?$/.exec(t);
     if (!m) return null;
-    const v = Number(m[1].replace(',', '.'));
-    if (!isFinite(v) || v <= 0) return null;
-    const u = (m[2] || '').toUpperCase();
-    if (u === 'K' || u === 'KΩ' || u === 'KOHM') return v * 1e3;
-    if (u === 'M' || u === 'MΩ' || u === 'MOHM') return v * 1e6;
-    return v;
+    const multipliers = { k: 1e3, K: 1e3, m: 1e-3, M: 1e6 };
+    const value = Number(m[1].replace(',', '.')) * (multipliers[m[2]] || 1);
+    return Number.isFinite(value) && value > 0 ? value : null;
   }
 
   /* Yüzde işareti tek başına açıktır; ama metinde BİRDEN ÇOK yüzde geçiyorsa
@@ -995,18 +1079,28 @@
   function readTolFromText(txt) {
     const t = String(txt == null ? '' : txt).trim();
     if (!t) return null;
-    const all = t.match(/(?:±\s*)?(?:%\s*[0-9]+(?:[.,][0-9]+)?|[0-9]+(?:[.,][0-9]+)?\s*%)/g);
-    if (!all || all.length !== 1) return null;
-    const m = /([0-9]+(?:[.,][0-9]+)?)/.exec(all[0]);
-    const v = m ? Number(m[1].replace(',', '.')) : NaN;
-    return (isFinite(v) && v > 0 && v <= 100) ? v : null;
+    if ((t.match(/%/g) || []).length !== 1) return null;
+    const found = /(?:^|\s)(?:±\s*)?(?:%\s*([0-9]+(?:[.,][0-9]+)?)|([0-9]+(?:[.,][0-9]+)?)\s*%)(?=\s|$)/.exec(t);
+    if (!found) return null;
+    const v = num(found[1] || found[2]);
+    return (v !== null && v > 0 && v <= 100) ? v : null;
   }
 
-  function componentTests(state, netList) {
+  function topologyOf(legs, known, netData, type) {
+    if (!legs.some((l) => l.wired)) return 'unwired';
+    if (!netData || !known) return 'unknown';
+    const required = type === 'relay'
+      ? [['A1', 'A2'], ['COM', 'NO'], ['COM', 'NC']].map((pins) => pins.map((num) => legs.find((l) => l.num === num)))
+      : [legs.slice(0, 2)];
+    if (required.some((pair) => pair.length < 2 || pair.some((l) => !l || !l.accessPoints.length))) return 'unreachable';
+    return required.some((pair) => pair[0].netId === pair[1].netId) ? 'bypassed' : 'reachable';
+  }
+
+  function componentTests(state, netList, fixture) {
     const out = {
       rows: [], issues: [],
       fields: COMPONENT_TEST_FIELDS,
-      summary: { total: 0, ready: 0, blocking: 0, advisory: 0, unwired: 0 }
+      summary: { total: 0, ready: 0, blocking: 0, advisory: 0, unwired: 0, executionBlocking: 0 }
     };
     const comps = (Array.isArray(state && state.components) ? state.components : [])
       .filter((c) => c && typeof c === 'object' && c.id);
@@ -1019,19 +1113,19 @@
     if (!nets && typeof HDrc !== 'undefined' && HDrc.nets) {
       try { nets = HDrc.nets(state); } catch (e) { nets = null; }
     }
+    const wiredPins = connectedPinKeys(state, 'component');
     (nets || []).forEach((n) => {
-      let acc = [];
-      try { acc = HDrc.netAccess(n).access.map((e) => e.label); } catch (e) { acc = []; }
+      const acc = HDrc.netAccess(n).access.map((e) => endInfo(e, fixture));
       (n.ends || []).forEach((e) => {
         if (!e || e.kind !== 'component' || !e.refId || !e.pin) return;
-        legNet.set(e.refId + ':' + e.pin.id, { netLabel: n.label || '', access: acc });
+        legNet.set(e.refId + ':' + e.pin.id, { netId: n.id, netLabel: n.label || '', access: acc });
       });
     });
 
     comps.forEach((comp) => {
       const def = componentTypeDef(comp.type);
       const prof = componentProfile(comp.type);
-      const mode = COMPONENT_TEST_MODES[prof.mode] || COMPONENT_TEST_MODES.open;
+      const mode = COMPONENT_TEST_MODES[prof.mode];
       const test = readComponentTest(comp);
       const dir = componentDirection(comp);
 
@@ -1044,7 +1138,10 @@
           else if (prof.asks.indexOf(k) >= 0) advisory.push(k);
           return;
         }
-        if (fd && fd.numeric && num(raw) === null) invalid.push(k);
+        if (!fd || !fd.numeric) return;
+        const value = num(raw);
+        const minimum = k === 'tolerancePct' ? 0 : Number.MIN_VALUE;
+        if (value === null || value < minimum || (k === 'tolerancePct' && value > 100)) invalid.push(k);
       });
 
       const legs = (Array.isArray(comp.pins) ? comp.pins : []).filter((p) => p && p.id).map((p) => {
@@ -1053,12 +1150,22 @@
           pinId: p.id,
           num: p.num || '',
           signal: p.signal || '',
+          netId: info ? info.netId : null,
           netLabel: info ? info.netLabel : '',
-          accessPoints: info ? info.access : [],
-          wired: !!info
+          accessPoints: info ? info.access.map((e) => e.label) : [],
+          accessRefs: info ? info.access : [],
+          wired: wiredPins.has(comp.id + ':' + p.id)
         };
       });
       const wiredLegs = legs.filter((l) => l.wired).length;
+      const known = !!def && hasOwn(COMPONENT_TEST_PROFILES, comp.type);
+      const reachability = topologyOf(legs, known, nets, comp.type);
+      const requiresCondition = ['switch', 'relay', 'thermistor'].includes(comp.type);
+      const ready = reachability === 'reachable' && !missing.length && !invalid.length &&
+        (!requiresCondition || !!test.note);
+      const fixtureMapped = reachability === 'reachable' && legs.filter((l) => l.wired)
+        .every((l) => l.accessRefs.some((e) => e.fixtureStatus === 'entered'));
+      const executionBlocking = wiredLegs > 0 && (!ready || (!!fixture && !fixtureMapped));
 
       const notes = [];
       if (missing.length) {
@@ -1070,11 +1177,13 @@
         notes.push('Girilmesi beklenen alan boş: ' +
           advisory.map((k) => (COMPONENT_TEST_FIELDS.find((f) => f.key === k) || {}).tr || k).join(', ') + '.');
       }
-      if (invalid.length) notes.push('Sayı beklenen alanda sayı olmayan değer var.');
-      if (!wiredLegs) notes.push('Elemanın hiçbir bacağı kabloya bağlı değil; cihazdan görülmez.');
+      if (invalid.length) notes.push('Girilen sayısal değerler izin verilen aralıkta olmalıdır.');
+      if (reachability === 'unwired') notes.push('Elemanın hiçbir bacağı kabloya bağlı değil.');
+      if (reachability === 'unreachable') notes.push('Gerekli bacakların her birine erişilebilir bir model ucu bulunmalı.');
+      if (reachability === 'bypassed') notes.push('Ölçüm çifti aynı iletken ağına bağlı; elemanın tepkisi bu ağ üzerinden ayrı ölçülemez.');
       if (prof.mode === 'open') {
-        notes.push('Bu elemanın üzerinden süreklilik BEKLENMEZ; cihazda iki bacak arası ' +
-          'açık devre olarak tanımlanmalıdır, aksi hâlde her koşumda kopuk hatası verir.');
+        notes.push('Normal çalışma koşulunda sürekli düşük gerilimli DC iletim BEKLENMEZ. ' +
+          'Şarj, kaçak ve koruma eşiği eleman verisine göre değerlendirilir.');
       }
 
       /* Öneriler: yalnız KESİN biçimlerden, ASLA kendiliğinden yazılmaz. */
@@ -1094,7 +1203,7 @@
         refDes: comp.refDes || '?',
         type: comp.type || '',
         typeTr: (def && def.tr) || comp.type || 'Bilinmeyen tip',
-        known: !!def && !!COMPONENT_TEST_PROFILES[comp.type],
+        known: known,
         value: comp.value || '',
         rating: comp.rating || '',
         partNumber: comp.partNumber || '',
@@ -1114,7 +1223,10 @@
         invalid: invalid,
         suggestions: suggestions,
         blocking: missing.length > 0 || invalid.length > 0,
-        ready: missing.length === 0 && invalid.length === 0,
+        ready: ready,
+        reachability: reachability,
+        fixtureMapped: fixtureMapped,
+        executionBlocking: executionBlocking,
         notes: notes
       };
       out.rows.push(row);
@@ -1137,6 +1249,20 @@
             ' boş; test koşulu belirsiz kalır.'
         });
       }
+      if (wiredLegs && reachability !== 'reachable') {
+        out.issues.push({
+          id: 'bilesen-erisim-yok', severity: 'error', refDes: row.refDes,
+          tr: 'Eleman ölçüm yolu çözülemedi',
+          message: row.refDes + ' için ayrı ve erişilebilir ölçüm uçları doğrulanmalı.'
+        });
+      }
+      if (wiredLegs && reachability === 'reachable' && fixture && !fixtureMapped) {
+        out.issues.push({
+          id: 'bilesen-fikstur-eksik', severity: 'warning', refDes: row.refDes,
+          tr: 'Eleman fikstür eşlemesi eksik',
+          message: row.refDes + ' için gerekli bacaklardan bazıları fiziksel test noktasına eşlenmemiş.'
+        });
+      }
       if (!row.known) {
         out.issues.push({
           id: 'bilesen-tip-taninmadi', severity: 'info', refDes: row.refDes,
@@ -1152,7 +1278,8 @@
     out.summary.ready = out.rows.filter((r) => r.ready).length;
     out.summary.blocking = out.rows.filter((r) => r.blocking).length;
     out.summary.advisory = out.rows.filter((r) => !r.blocking && r.advisory.length).length;
-    out.summary.unwired = out.rows.filter((r) => !r.wiredLegs).length;
+    out.summary.unwired = out.rows.filter((r) => r.reachability === 'unwired').length;
+    out.summary.executionBlocking = out.rows.filter((r) => r.executionBlocking).length;
     return out;
   }
 
@@ -1160,63 +1287,82 @@
 
   function analyze(state, params) {
     const p = normalizeParams(params);
-    /* Adaptör haritası ve bileşen tablosu ağ çözümlemesinden BAĞIMSIZDIR:
-     * ağ kurulamayan (ya da hiç kablosu olmayan) bir projede bile konektör
-     * pinleri numaralanabilir ve elemanlar tanımlanabilir. Bu yüzden erken
-     * çıkışlarda da doldurulurlar. */
-    const safe = (fn, fallback) => { try { return fn(); } catch (e) { return fallback; } };
-    const emptyAdapters = { rows: [], adapters: [], issues: [], capacity: p.adapterPoints,
-      summary: { connectorCount: 0, adapterCount: 0, pointCount: 0, manualCount: 0, autoCount: 0,
-        errorCount: 0, warningCount: 0, storedCount: 0 } };
-    const emptyComponents = { rows: [], issues: [], fields: COMPONENT_TEST_FIELDS,
-      summary: { total: 0, ready: 0, blocking: 0, advisory: 0, unwired: 0 } };
-    const empty = {
-      params: p, nets: [],
-      summary: { netCount: 0, measurable: 0, withLimit: 0, withComponent: 0, unresolved: 0 },
-      tempApplied: p.tempC !== null,
-      adapters: emptyAdapters, components: emptyComponents
-    };
-    if (!state || typeof state !== 'object') return empty;
-    empty.adapters = safe(() => adapterMap(state, p), emptyAdapters);
-    empty.components = safe(() => componentTests(state, null), emptyComponents);
-    if (typeof HDrc === 'undefined' || !HDrc.nets) return empty;
-
-    let nets;
-    try { nets = HDrc.nets(state); } catch (e) { return empty; }
+    const measurement = measurementInfo(p, params);
+    const adapters = adapterMap(state, p);
+    const fixture = new Map(adapters.rows.map((r) => [r.connId + ':' + r.pinId, r]));
+    const singlePoints = adapters.rows.filter((r) => !r.wired && (!r.isShell || r.mappingStatus !== 'unmapped'))
+      .map((r) => ({
+        label: r.label, refDes: r.refDes, connId: r.connId, pinId: r.pinId,
+        logicalAddress: r.logicalAddress, pointStatus: r.pointStatus, fixtureStatus: r.mappingStatus,
+        physicalPoint: r.mappingStatus === 'entered' ? r.physicalPoint : null,
+        expected: 'unconnected'
+      }));
+    const coverageIssues = [];
+    let nets = null;
+    if (state && typeof state === 'object' && typeof HDrc !== 'undefined' && HDrc.nets) {
+      try { nets = HDrc.nets(state); } catch (e) {
+        coverageIssues.push({ code: 'topology-error', severity: 'error', message: 'Projenin elektriksel ağları çözülemedi.' });
+      }
+    }
 
     const cableById = new Map();
-    (Array.isArray(state.cables) ? state.cables : []).forEach((c) => {
+    (Array.isArray(state && state.cables) ? state.cables : []).forEach((c) => {
       if (c && c.id) cableById.set(c.id, c);
     });
 
-    const rows = nets.map((n) => analyzeNet(n, cableById, p));
+    const rows = (nets || []).map((n) => analyzeNet(n, cableById, p, state, fixture));
     rows.sort((a, b) => {
       const la = (a.pathFrom && a.pathFrom.label) || a.label || '';
       const lb = (b.pathFrom && b.pathFrom.label) || b.label || '';
       return la < lb ? -1 : (la > lb ? 1 : 0);
     });
 
+    rows.forEach((r) => {
+      const add = (code, severity, message) => coverageIssues.push({
+        code: code, severity: severity, message: message, netId: r.id, label: r.label
+      });
+      if (r.breakoutCount) {
+        add('breakout-pairing-unknown', 'warning', 'Dallanma noktasında fiziksel kablo devamı eşlenmemiş.');
+      }
+      if (r.pathOhm === null && !r.hasComponent) {
+        add('continuity-' + r.limitReason, 'warning', 'Bu ağ için uçtan uca süreklilik yolu hesaplanamadı.');
+      }
+      const unmapped = r.accessPoints.filter((e) => e.fixtureStatus !== 'entered');
+      if (unmapped.length) {
+        add('fixture-endpoint-unmapped', 'warning', 'Fiziksel fikstür kapsamı eksik: ' + unmapped.map((e) => e.label).join(', ') + '.');
+      }
+    });
+
+    const calculable = rows.filter((r) => r.pathOhm !== null).length;
+    if (!calculable) {
+      coverageIssues.push({ code: 'no-continuity-nets', severity: 'warning', message: 'Hesaplanabilir süreklilik ağı bulunamadı.' });
+    }
     const summary = {
       netCount: rows.length,
       measurable: rows.filter((r) => r.accessPoints.length >= 2).length,
+      calculable: calculable,
+      insufficient: rows.length - calculable,
       withLimit: rows.filter((r) => r.limitOhm !== null).length,
+      withFixtureEstimate: rows.filter((r) => r.fixtureAdjustedOhm !== null).length,
+      fixtureMapped: rows.filter((r) => r.fixtureMapped).length,
       withComponent: rows.filter((r) => r.hasComponent).length,
-      unresolved: rows.filter((r) => r.pathUnknown).length
+      unresolved: rows.filter((r) => r.pathUnknown).length,
+      singlePointCount: singlePoints.length
     };
 
     return {
       params: p, nets: rows, summary: summary, tempApplied: p.tempC !== null,
-      adapters: empty.adapters,
-      components: safe(() => componentTests(state, nets), emptyComponents)
+      measurement: measurement, adapters: adapters, singlePoints: singlePoints, coverageIssues: coverageIssues,
+      components: componentTests(state, nets || [], fixture)
     };
   }
 
   window.HCirris = {
-    DEFAULTS, PARAM_DEFS, ADAPTER_PARAM_DEFS, ALL_PARAM_DEFS, COPPER_ALPHA,
+    DEFAULTS, PARAM_DEFS, ADAPTER_PARAM_DEFS, MEASUREMENT_PARAM_DEFS, ALL_PARAM_DEFS, COPPER_ALPHA,
     normalizeParams, wireOhm, tempFactor, analyze,
     /* Adaptör / test noktası haritası */
     ADAPTER_ISSUE_TR, adapterMap, readTestAdapter, ensureAdapter,
-    setAdapterId, setPoint, pointNo, defaultAdapterId, orderedPins,
+    setAdapterId, setPoint, setPhysicalPoint, pointNo, defaultAdapterId, orderedPins,
     /* Gömülü bileşen test parametreleri */
     COMPONENT_TEST_MODES, COMPONENT_TEST_PROFILES, COMPONENT_TEST_FIELDS,
     componentTests, componentProfile, componentDirection,

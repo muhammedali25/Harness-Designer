@@ -343,9 +343,9 @@ const pageMenu = (() => {
 })();
 const pageTabs = (pageMenu.match(/data-tab="([a-z]+)"/g) || []).map((m) => m.match(/"([a-z]+)"/)[1]);
 
-t('on sayfanın HEPSİ listede ve sırası belli', () => {
-  eq(pageTabs.length, 10, 'listedeki sayfa sayısı');
-  ['diagram', 'assembly', 'wiring', 'faces', 'crimp', 'drc', 'notes', 'bom', 'testplan', 'cirris']
+t('mevcut on sayfa sırasını korur, Tezgâh Modu son sırada listelenir', () => {
+  eq(pageTabs.length, 11, 'listedeki sayfa sayısı');
+  ['diagram', 'assembly', 'wiring', 'faces', 'crimp', 'drc', 'notes', 'bom', 'testplan', 'cirris', 'bench']
     .forEach((tab, i) => eq(pageTabs[i], tab, i + '. sayfa'));
 });
 

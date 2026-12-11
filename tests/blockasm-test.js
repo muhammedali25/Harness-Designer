@@ -590,7 +590,7 @@ t('yıldız: kenar sayısı kadar parça, derece kadar dal', () => {
   ok(bc.stubbed, 'HUB hattın ortasında olduğu için sapa alınmalıydı');
   eq(bc.n, 11, 'HUB 10 dal + 1 sap vermeli');
   const hubSym = r.dw.syms.find((x) => x.ref === 'HUB');
-  eq(hubSym.axis, 'v', 'gövde üstündeki ara konektör dik durmalı');
+  eq(hubSym.axis, 'h', 'ara konektör yatay kalmalı');
 });
 
 t('zincir: her ara konektör sapa alınır, uçlar serbest kalır', () => {

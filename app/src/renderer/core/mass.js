@@ -81,7 +81,6 @@
 
   /* --- Yardımcılar --- */
 
-  const keyOf = (end) => end.kind + ':' + end.refId;
 
   const r2 = (v) => (v == null || !isFinite(v)) ? null : Math.round(v * 100) / 100;
 
@@ -395,7 +394,7 @@
   /* Aynı hesabın gerekçeli hâli:
    *   { odMm, coreMm, method, packing, coverMm, count } */
   function bundleODInfo(ods, opts) {
-    const list = (ods || []).filter((d) => Number(d) > 0).map(Number);
+    const list = (ods || []).filter((d) => Number.isFinite(Number(d)) && Number(d) > 0).map(Number);
     const cover = coverGrowth(opts && opts.cover);
     const out = { odMm: 0, coreMm: 0, method: 'boş', packing: packingOf(opts), coverMm: cover, count: list.length };
     if (!list.length) return out;
@@ -414,7 +413,14 @@
         const area = list.reduce((a, d) => a + Math.PI * d * d / 4, 0);
         const eff = area / out.packing;
         out.coreMm = 2 * Math.sqrt(eff / Math.PI);
+        /* Her iki dairenin çap toplamı, onları içeren çemberin alt sınırıdır.
+           Alan yaklaşımı az sayıda / farklı çapta bu sınırın altına inebilir. */
+        const sorted = list.slice().sort((a, b) => b - a);
         out.method = 'alan / doluluk faktörü (k=' + out.packing + ')';
+        if (out.coreMm < sorted[0] + sorted[1]) {
+          out.coreMm = sorted[0] + sorted[1];
+          out.method += ' · iki en büyük kablonun geometrik alt sınırı';
+        }
       }
     }
     out.coreMm = r2(out.coreMm);
@@ -422,25 +428,58 @@
     return out;
   }
 
-  /* Bir kablo listesinden demet çapı */
-  function bundleOD(state, wires, opts) {
-    return bundleODFromDiameters((wires || []).map((w) => wireOd(state, w).od), opts);
+  function positiveMm(value) {
+    if (typeof value !== 'number' && typeof value !== 'string') return null;
+    const mm = Number(value);
+    return Number.isFinite(mm) && mm > 0 ? mm : null;
   }
 
-  /* Demet çapı + hangi kabloların çapının varsayıldığı:
-   *   { odMm, coreMm, method, packing, coverMm, count, assumedCount, unknownCount } */
+  function cableBodyOd(body) {
+    if (!body) return null;
+    const entered = positiveMm(body.odMm);
+    if (entered !== null) return entered;
+    return positiveMm(window.HCables?.findById(body.catalogId)?.odMm);
+  }
+
+  /* Bir kablonun bağlantı modeli damar başına kayıt tutar. Ortak kılıfın
+     altında ise kablo kendi dış çapıyla tek bir fiziksel elemandır. */
   function bundleODReport(state, wires, opts) {
-    const list = (wires || []).map((w) => wireOd(state, w));
-    const info = bundleODInfo(list.map((x) => x.od), opts);
-    info.assumedCount = list.filter((x) => x.assumed).length;
-    info.unknownCount = list.filter((x) => !x.known).length;
+    const items = [];
+    const bodies = new Map();
+    const cableById = new Map(arr(state, 'cables').filter(Boolean).map(body => [body.id, body]));
+    (wires || []).filter(Boolean).forEach(wire => {
+      if (wire.cableId) {
+        if (!bodies.has(wire.cableId)) {
+          bodies.set(wire.cableId, cableBodyOd(cableById.get(wire.cableId)));
+        }
+      } else {
+        const spec = wireOd(state, wire);
+        items.push({ ...spec, od: spec.od + (opts?.individualCovers ? coverGrowth(wire.sleeveType) : 0) });
+      }
+    });
+    bodies.forEach(od => items.push({ od, known: od !== null, assumed: false }));
+    const unknownCount = items.filter(item => !item.known).length;
+    const info = bundleODInfo(items.filter(item => item.known).map(item => item.od), opts);
+    if (unknownCount) {
+      info.odMm = null;
+      info.coreMm = null;
+      info.method = 'Fiziksel elemanın dış çapı bilinmiyor';
+    }
+    info.count = items.length;
+    info.assumedCount = items.filter(item => item.assumed).length;
+    info.unknownCount = unknownCount;
     return info;
+  }
+
+  function bundleOD(state, wires, opts) {
+    return bundleODReport(state, wires, opts).odMm;
   }
 
   /* Hesaplanan çapa uyan standart kılıf ölçüsü (çaptan küçük öneri verilmez).
    * %15 montaj payı bir şartname değeri değil, geçirme kolaylığı için
    * kullanılan pratik paydır; opts.margin ile değiştirilebilir. */
   function sleeveSizeFor(od, opts) {
+    if (positiveMm(od) === null) return null;
     const SIZES = [3, 4, 6, 8, 10, 12, 16, 20, 25, 32, 40, 50];
     const margin = (opts && Number(opts.margin) > 0) ? Number(opts.margin) : 1.15;
     const need = od * margin;
@@ -453,105 +492,123 @@
   function wireMass(state, wire) {
     const m = wireMassPerM(state, wire);
     if (!m.known) return { grams: 0, known: false, assumed: false, source: m.source };
-    const lenM = (Number(wire.lengthMm) || 0) / 1000;
-    return { grams: r2(m.gPerM * lenM), known: true, assumed: !!m.assumed, source: m.source };
+    const length = physicalLength(state, wire);
+    if (length === null) return { grams: 0, known: false, assumed: false, source: 'Kablo boyu eksik veya geçersiz' };
+    const lenM = length / 1000;
+    return { grams: m.gPerM * lenM, known: true, assumed: !!m.assumed, source: m.source };
   }
 
-  /* Demet parçasının kaplaması: önce state.segments içinde aynı iki ucu
-   * birleştiren parça kaydına, yoksa gruptaki kabloların ORTAK kılıf tipine
-   * bakılır (hepsi aynı değilse kaplama yok sayılır). */
-  function segmentCover(state, a, b, wires) {
-    const segs = arr(state, 'segments');
-    for (let i = 0; i < segs.length; i++) {
-      const s = segs[i];
-      if (!s || !s.fromRef || !s.toRef) continue;
-      const ks = keyOf(s.fromRef), kt = keyOf(s.toRef);
-      if ((ks === a && kt === b) || (ks === b && kt === a)) {
-        return { type: s.sleeveType && s.sleeveType !== 'none' ? s.sleeveType : null, from: 'parça' };
-      }
-    }
-    const types = (wires || []).map((w) => w.sleeveType || 'none');
-    if (types.length && types.every((t) => t === types[0]) && types[0] !== 'none') {
-      return { type: types[0], from: 'kablo' };
-    }
-    return { type: null, from: '' };
+  function physicalLength(state, wire) {
+    return HSchema.effectiveWireLength(state, wire);
   }
 
-  /* Demet parçaları: aynı iki varlık arasındaki kablolar tek parça sayılır. */
+  function sleeveRate(type, coreMm) {
+    if (!type || type === 'none') return 0;
+    if (!(coreMm > 0)) return null;
+    return window.HWireSpec?.sleeveMassPerMeter?.(type, coreMm) ?? null;
+  }
+
+  function isSleeved(item) {
+    return Boolean(item?.sleeveType && item.sleeveType !== 'none');
+  }
+
+  /* Her telin uçları ve ara noktaları fiziksel parçaları belirler. Ölçülen
+     parça boyu, o parça üzerindeki kılıf için tek uzunluk kaynağıdır. */
   function segmentSummary(state, opts) {
     if (!state || typeof state !== 'object') return [];
-    const groups = {};
-    (Array.isArray(state.wires) ? state.wires : []).forEach((w) => {
-      if (!w || !w.endA || !w.endB || !w.endA.refId || !w.endB.refId) return;
-      const ka = keyOf(w.endA), kb = keyOf(w.endB);
-      if (ka === kb) return;
-      const id = ka < kb ? ka + '|' + kb : kb + '|' + ka;
-      if (!groups[id]) groups[id] = { id, a: ka < kb ? ka : kb, b: ka < kb ? kb : ka, wires: [], lengthMm: 0 };
-      groups[id].wires.push(w);
-      groups[id].lengthMm = Math.max(groups[id].lengthMm, Number(w.lengthMm) || 0);
+    const groups = new Map();
+    const seenSegments = new Set();
+    arr(state, 'wires').forEach(wire => {
+      const path = HSchema.wireSegmentPath(state, wire);
+      path.forEach(step => {
+        if (!step.key || step.duplicate) return;
+        const group = groups.get(step.key) || { ...step, wires: new Set(), directLengths: new Set() };
+        group.wires.add(wire);
+        if (path.length === 1) group.directLengths.add(physicalLength(state, wire));
+        if (step.segment) seenSegments.add(step.segment);
+        groups.set(step.key, group);
+      });
     });
 
-    return Object.values(groups).map((g) => {
-      const cover = segmentCover(state, g.a, g.b, g.wires);
-      const info = bundleODReport(state, g.wires, Object.assign({}, opts || {}, { cover: cover.type }));
-      const od = info.odMm;
-      const lenM = (g.lengthMm || 0) / 1000;
+    /* Üzerinden tel çözülemeyen fiziksel kılıfın ölçüsü BOM'da bulunabilir.
+       Çekirdek çapı olmadığında kütlesi belirsiz olarak listelenir. */
+    const rows = [...groups.values()];
+    arr(state, 'segments').forEach((segment, index) => {
+      if (isSleeved(segment) && !seenSegments.has(segment)) {
+        rows.push({ key: segment.id || 'segment:' + index, segment, fromRef: segment.fromRef,
+          toRef: segment.toRef, wires: new Set(), directLengths: new Set() });
+      }
+    });
 
-      let gPerM = 0, unknownMass = 0, assumedMass = 0;
-      g.wires.forEach((w) => {
-        const m = wireMassPerM(state, w);
-        if (!m.known) { unknownMass++; return; }
-        if (m.assumed) assumedMass++;
-        gPerM += m.gPerM;
+    return rows.map(group => {
+      const wires = [...group.wires];
+      const seg = group.segment;
+      const sole = wires.length === 1 ? wires[0] : null;
+      const localCover = !seg && sole && !sole.cableId && isSleeved(sole);
+      const cover = isSleeved(seg) ? seg.sleeveType : localCover ? sole.sleeveType : null;
+      const coverSource = isSleeved(seg) ? 'parça' : localCover ? 'kablo' : '';
+      const info = bundleODReport(state, wires, { ...opts, cover, individualCovers: !localCover });
+      const lengthMm = seg
+        ? positiveMm(seg.lengthMm)
+        : group.directLengths.size === 1 ? [...group.directLengths][0] : null;
+
+      let gPerM = 0, ownSleeveGPerM = 0, unknownMass = 0, assumedMass = 0;
+      wires.forEach(wire => {
+        const m = wireMassPerM(state, wire);
+        if (!m.known) unknownMass++;
+        else {
+          if (m.assumed) assumedMass++;
+          gPerM += m.gPerM;
+        }
+        if (!localCover && !wire.cableId && isSleeved(wire)) {
+          const spec = wireOd(state, wire);
+          ownSleeveGPerM += sleeveRate(wire.sleeveType, spec.known ? spec.od : null) ?? 0;
+        }
       });
 
-      /* Kaplama kütlesi demet ÇEKİRDEK çapına göre hesaplanır. */
-      let coverGPerM = 0;
-      if (cover.type && window.HWireSpec && HWireSpec.sleeveMassPerMeter) {
-        try {
-          const cg = HWireSpec.sleeveMassPerMeter(cover.type, info.coreMm);
-          if (cg != null) coverGPerM = cg;
-        } catch (e) { /* yoksay */ }
-      }
-
-      const refA = HSchema.findEntity(state, g.a.split(':')[0], g.a.slice(g.a.indexOf(':') + 1));
-      const refB = HSchema.findEntity(state, g.b.split(':')[0], g.b.slice(g.b.indexOf(':') + 1));
+      const coverGPerM = sleeveRate(cover, info.coreMm);
+      const perMeter = wires.length > unknownMass || cover && coverGPerM !== null
+        ? gPerM + ownSleeveGPerM + (coverGPerM ?? 0) : null;
+      const ref = ep => ep && HSchema.findEntity(state, ep.kind, ep.refId)?.refDes || '?';
       return {
-        id: g.id,
-        from: refA ? refA.refDes : '?',
-        to: refB ? refB.refDes : '?',
-        count: g.wires.length,
-        lengthMm: g.lengthMm,
-        odMm: od,
-        coreOdMm: info.coreMm,
+        id: seg?.id || group.key,
+        from: ref(group.fromRef),
+        to: ref(group.toRef),
+        count: wires.length,
+        lengthMm,
+        odMm: info.odMm || null,
+        coreOdMm: info.coreMm || null,
         odMethod: info.method,
         packing: info.packing,
-        coverType: cover.type,
-        coverSource: cover.from,
+        coverType: cover,
+        coverSource,
         coverGrowthMm: info.coverMm,
         assumedOdCount: info.assumedCount,
         unknownOdCount: info.unknownCount,
         unknownMassCount: unknownMass,
         assumedMassCount: assumedMass,
-        sleeveSize: sleeveSizeFor(od),
-        massPerMeter: r2(gPerM + coverGPerM),
-        wireMassPerMeter: r2(gPerM),
+        sleeveSize: sleeveSizeFor(info.odMm),
+        massPerMeter: r2(perMeter),
+        wireMassPerMeter: wires.length > unknownMass ? r2(gPerM) : null,
         coverMassPerMeter: r2(coverGPerM),
-        massGrams: r2((gPerM + coverGPerM) * lenM)
+        massGrams: lengthMm !== null && perMeter !== null ? r2(perMeter * lengthMm / 1000) : null,
+        coverMassGrams: coverGPerM !== null && lengthMm !== null ? coverGPerM * lengthMm / 1000 : null
       };
     }).sort((a, b) => b.count - a.count);
   }
 
   /* Aksesuarların kütlesi: her aksesuar ayrı bir kalemdir. */
   const ACC_TR = {
-    boot: 'boot', backshell: 'backshell', dustCover: 'toz kapağı', sealingPlug: 'sızdırmazlık tıpası'
+    boot: 'boot', backshell: 'backshell', dustCover: 'toz kapağı', sealingPlug: 'sızdırmazlık tıpası',
+    lockRing: 'kilit halkası', jamNut: 'panel somunu', grommet: 'sızdırmazlık lastiği', label: 'etiket'
   };
 
-  function accessoryItems(conn) {
+  function accessoryItems(conn, state) {
     const acc = (conn && conn.accessories) || {};
     const out = [];
     Object.keys(ACC_TR).forEach((k) => {
-      const a = acc[k];
+      const a = k === 'sealingPlug' && state ? Object.assign({}, acc[k], { qty: HSchema.sealingPlugStatus(state, conn).qty }) : acc[k];
+      if (k === 'sealingPlug' && !(Number(a && a.qty) > 0)) return;
       if (!a || typeof a !== 'object') return;
       /* Tanımsız aksesuar kalem sayılmaz: type 'none'/boş ve present false ise yok. */
       const present = a.present === true || (a.type && a.type !== 'none') ||
@@ -574,12 +631,12 @@
    *   assumedWireCount : kablo tipi çözülemediği için varsayılan tiple
    *                      hesaplanan kablo adedi (bilinen sayılır ama ayrı gösterilir)
    */
-  function projectMass(state, opts) {
+  function projectMass(state, opts, segments = segmentSummary(state, opts)) {
     const out = {
       total: 0,
       unknown: [], unknownItems: [], unknownCount: 0,
       wireCount: 0, knownWireCount: 0, assumedWireCount: 0, unknownWireCount: 0,
-      itemCount: 0, knownItemCount: 0
+      itemCount: 0, knownItemCount: 0, estimatedSharedSleeveCount: 0
     };
     BUCKETS.forEach((b) => { out[b] = 0; });
     if (!state || typeof state !== 'object') return out;
@@ -611,26 +668,51 @@
     });
     Object.keys(unknownWireLabels).forEach((k) => addUnknown('wire', k, unknownWireLabels[k]));
 
-    /* --- Kılıf / koruma ---
-     * Kablo düzeyindeki kılıf o kablonun KENDİ çapına, demet parçası
-     * düzeyindeki kılıf parçanın çekirdek çapına göre hesaplanır. İkisi ayrı
-     * kalemdir; aynı kılıf iki kez sayılmaz çünkü parça kılıfı yalnızca
-     * state.segments kaydından ya da kabloların ortak kılıfından gelir. */
-    if (window.HWireSpec && HWireSpec.sleeveMassPerMeter) {
-      arr(state, 'wires').forEach((w) => {
-        if (!w || !w.sleeveType || w.sleeveType === 'none') return;
-        try {
-          const g = HWireSpec.sleeveMassPerMeter(w.sleeveType, wireOd(state, w).od);
-          if (g != null) out.sleeving += g * ((Number(w.lengthMm) || 0) / 1000);
-        } catch (e) { /* yoksay */ }
-      });
-      /* Demet parçasının kendi kılıfı — yalnızca state.segments kaydından
-       * gelenler; 'kablo' kaynaklı kaplama yukarıda zaten sayıldı. */
-      segmentSummary(state, opts).forEach((s) => {
-        if (s.coverSource !== 'parça' || !s.coverMassPerMeter) return;
-        out.sleeving += s.coverMassPerMeter * ((s.lengthMm || 0) / 1000);
-      });
-    }
+    /* Tel kılıfı tel boyundan, fiziksel parça kılıfı kendi ölçüsünden gelir. */
+    const addSleeve = (grams, label) => {
+      out.itemCount++;
+      if (grams === null) {
+        addUnknown('sleeving', 'Kılıf kütlesi veya ölçüsü bilinmiyor: ' + label);
+        return;
+      }
+      out.sleeving += grams;
+      out.knownItemCount++;
+    };
+    arr(state, 'wires').filter(isSleeved).forEach(wire => {
+      const od = wireOd(state, wire);
+      const rate = sleeveRate(wire.sleeveType, od.known ? od.od : null);
+      const length = physicalLength(state, wire);
+      addSleeve(rate !== null && length !== null ? rate * length / 1000 : null, wire.label || wire.id);
+    });
+    segments.filter(segment => segment.coverSource === 'parça').forEach(segment => {
+      addSleeve(segment.coverMassGrams, segment.from + ' → ' + segment.to);
+    });
+
+    /* Ortak kılıf demetin üyelerinin etrafındadır. Aynı güzergâhı kullanan
+       başka teller bu çap hesabına girmez. */
+    arr(state, 'wireGroups').forEach((bundle) => {
+      if (!bundle?.sleeveType || bundle.sleeveType === 'none') return;
+      const cover = HSchema.groupCovering(state, bundle);
+      const label = bundle.refDes || bundle.id;
+      out.itemCount++;
+      if (cover.lengthMm === null) {
+        addUnknown('sleeving', 'Ortak kaplamanın güzergâhı veya boyu eksik: ' + label);
+        return;
+      }
+
+      const wireIds = new Set(bundle.wireIds);
+      const members = arr(state, 'wires').filter(wire => wire && wireIds.has(wire.id));
+      const { coreMm } = bundleODReport(state, members, { ...opts, individualCovers: true });
+      const gramsPerMeter = sleeveRate(bundle.sleeveType, coreMm);
+      if (gramsPerMeter == null) {
+        addUnknown('sleeving', 'Ortak kaplama kütlesi hesaplanamadı: ' + label);
+        return;
+      }
+
+      out.sleeving += gramsPerMeter * cover.lengthMm / 1000;
+      out.knownItemCount++;
+      out.estimatedSharedSleeveCount++;
+    });
 
     /* --- Konektör gövdeleri --- */
     const unknownConn = {};
@@ -655,8 +737,8 @@
       pins.forEach((p) => {
         if (!p) return;
         let loaded = false;
-        try { loaded = HSchema.wiresAtPin(state, 'connector', c.id, p.id).length > 0; } catch (e) { loaded = false; }
-        if (!loaded) return;
+        try { loaded = HContacts.isInstalled(state, c, p); } catch (e) { loaded = false; }
+        if (!loaded || !HSchema.hasSeparateContact(c, p)) return;
         out.itemCount++;
         const g = massGOf(p);
         if (g != null) { out.contacts += g; out.knownItemCount++; }
@@ -668,7 +750,7 @@
     /* --- Aksesuarlar --- */
     let accUnknown = 0;
     arr(state, 'connectors').forEach((c) => {
-      accessoryItems(c).forEach((a) => {
+      accessoryItems(c, state).forEach((a) => {
         out.itemCount += a.qty;
         if (a.massG != null) { out.accessories += a.massG * a.qty; out.knownItemCount += a.qty; }
         else accUnknown += a.qty;
@@ -684,6 +766,8 @@
       let miss = 0;
       arr(state, key).forEach((o) => {
         if (!o) return;
+        if (key === 'terminals' && !HSchema.isPhysicalTerminal(o)) return;
+        if (key === 'nodes' && !HSchema.isPhysicalNode(o)) return;
         out.itemCount++;
         const g = massGOf(o);
         if (g != null) { out[bucket] += g; out.knownItemCount++; }
@@ -714,13 +798,14 @@
 
   /* Arayüzün tek çağrıda kullanabileceği birleşik rapor. */
   function report(state, opts) {
-    const mass = projectMass(state, opts);
     const segments = segmentSummary(state, opts);
+    const mass = projectMass(state, opts, segments);
     return {
       mass: mass,
       segments: segments,
       buckets: BUCKETS.map((b) => ({ id: b, tr: BUCKET_TR[b], grams: mass[b] })),
       maxOdMm: segments.reduce((a, s) => Math.max(a, s.odMm || 0), 0),
+      unknownOdSegments: segments.filter(segment => segment.odMm === null).length,
       summary: summaryText(mass),
       packing: packingOf(opts),
       note: 'Bilinmeyen kütleler toplama SIFIR katkı vermez; ayrıca sayılır. ' +

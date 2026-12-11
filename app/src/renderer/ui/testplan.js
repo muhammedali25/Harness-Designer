@@ -30,7 +30,7 @@
       'ui.test.csvDone': 'Test planı, CSV olarak indirildi.',
       'ui.test.hint': 'Testler kablo tipine göre otomatik önerilir: koaksiyel hatlar için VSWR/empedans, ekranlı kablolar için ekran sürekliliği, ' +
         'bükümlü çiftler için büküm adımı, ek noktaları için çekme testi, kutuplu elemanlar için yön doğrulama. ' +
-        'Kilitli satırlar senkronizasyondan etkilenmez.',
+        'Otomatik bir satır düzenlendiğinde değişikliklerin korunması için satır kilitlenir. Mevcut kurum şablonundaki gerilim ve direnç limitlerinin bu projeye uygunluğu ayrıca onaylanmalıdır; öneri listesi ürün kalifikasyonu değildir.',
       'ui.test.col.no': '#',
       'ui.test.col.net': 'Bağlantı / Ağ',
       'ui.test.col.name': 'Test Adı',
@@ -39,7 +39,7 @@
       'ui.test.col.expected': 'Beklenen Sonuç',
       'ui.test.col.status': 'Durum',
       'ui.test.locked': 'Kilitli',
-      'ui.test.auto': 'Oto',
+      'ui.test.auto': 'Otomatik',
       'ui.test.manual': 'Manuel',
       'ui.test.lockHint': 'Kilit durumunu değiştirmek için tıklayın',
       'ui.test.empty': 'Test planı boş. "Diyagramdan Öner" ile kablo tipine göre test önerileri oluşturabilirsiniz.'
@@ -53,7 +53,7 @@
       'ui.test.csvDone': 'Test plan downloaded as CSV.',
       'ui.test.hint': 'Tests are suggested automatically by cable type: VSWR/impedance for coaxial lines, shield continuity for shielded cables, ' +
         'twist rate for twisted pairs, pull test for splices, polarity verification for polarised components. ' +
-        'Locked rows are not affected by synchronisation.',
+        'Editing an automatic row locks it to preserve the changes. Voltage and resistance limits in the existing organisation template require project-specific approval; suggested tests do not constitute product qualification.',
       'ui.test.col.no': '#',
       'ui.test.col.net': 'Connection / Net',
       'ui.test.col.name': 'Test Name',
@@ -114,7 +114,13 @@
     const i = document.createElement(big ? 'textarea' : 'input');
     if (!big) i.type = 'text';
     i.value = value || '';
-    i.addEventListener('input', () => onInput(i.value));
+      const resize = () => { if (big) { i.style.height = 'auto'; i.style.height = Math.max(48, i.scrollHeight + 2) + 'px'; } };
+      i.addEventListener('input', () => { resize(); onInput(i.value); });
+      if (big && window.requestAnimationFrame) window.requestAnimationFrame(() => {
+        resize();
+        /* Tablo/scrollbar yerleşimi ilk yükseklikten sonra genişliği değiştirebilir. */
+        window.requestAnimationFrame(resize);
+      });
     td.appendChild(i);
     return td;
   }
@@ -189,18 +195,35 @@
       const tr = document.createElement('tr');
       const tdIdx = document.createElement('td'); tdIdx.textContent = idx + 1;
       tr.appendChild(tdIdx);
-      /* Aşağıdaki altı alanın tamamı KULLANICI VERİSİDİR; olduğu gibi gösterilir. */
-      tr.appendChild(cell(r.netLabel, (v) => { r.netLabel = v; onEdit('test'); }));
-      tr.appendChild(cell(r.testName, (v) => { r.testName = v; onEdit('test'); }));
-      tr.appendChild(cell(r.procedure, (v) => { r.procedure = v; onEdit('test'); }, true));
-      tr.appendChild(cell(r.equipment, (v) => { r.equipment = v; onEdit('test'); }));
-      tr.appendChild(cell(r.expectedResult, (v) => { r.expectedResult = v; onEdit('test'); }, true));
+      const chip = h('button', 'lock-chip');
+      chip.type = 'button';
+      chip.title = T('ui.test.lockHint');
+      function updateLock() {
+        chip.classList.toggle('locked', Boolean(r.locked));
+        chip.setAttribute('aria-pressed', String(Boolean(r.locked)));
+        chip.textContent = r.locked ? T('ui.test.locked') : (r.auto ? T('ui.test.auto') : T('ui.test.manual'));
+      }
+      updateLock();
+      chip.addEventListener('click', () => { r.locked = !r.locked; onChange('test-kilit'); });
+
+      function edit(field) {
+        return (value) => {
+          if ((r[field] || '') === value) return;
+          r[field] = value;
+          if (r.autoKey && !r.locked) {
+            r.locked = true;
+            updateLock();
+          }
+          onEdit('test');
+        };
+      }
+      tr.appendChild(cell(r.netLabel, edit('netLabel')));
+      tr.appendChild(cell(r.testName, edit('testName')));
+      tr.appendChild(cell(r.procedure, edit('procedure'), true));
+      tr.appendChild(cell(r.equipment, edit('equipment')));
+      tr.appendChild(cell(r.expectedResult, edit('expectedResult'), true));
 
       const tdStatus = document.createElement('td');
-      const chip = h('span', 'lock-chip' + (r.locked ? ' locked' : ''),
-        r.locked ? T('ui.test.locked') : (r.auto ? T('ui.test.auto') : T('ui.test.manual')));
-      chip.title = T('ui.test.lockHint');
-      chip.addEventListener('click', () => { r.locked = !r.locked; onChange('test-kilit'); });
       tdStatus.appendChild(chip);
       tr.appendChild(tdStatus);
 

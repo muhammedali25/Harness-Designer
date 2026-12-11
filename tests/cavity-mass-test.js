@@ -1,9 +1,9 @@
-/* Kavite ↔ kontak boyutu ve kütle / demet çapı testleri
+/* Pin ↔ kontak boyutu ve kütle / demet çapı testleri
  *
  * Kapsam
- *   data/inserts.js  — kavite boyutu sorguları (bilinen / bilinmeyen ayrımı)
+ *   data/inserts.js  — pin boyutu sorguları (bilinen / bilinmeyen ayrımı)
  *   core/drc.js      — cavity-contact-size-mismatch, cavity-size-capacity
- *   ui/faces.js      — yüz diyagramına işlenen kavite boyutu katmanı
+ *   ui/faces.js      — yüz diyagramına işlenen pin boyutu katmanı
  *   core/mass.js     — kütle dökümü, demet çapı, kaplama
  *
  * Bu paketin ASIL amacı iki yanlışı birden önlemektir: uyumsuz kontağın
@@ -23,27 +23,35 @@ const R = path.resolve(__dirname, '..', 'app', 'src', 'renderer');
 
 function matches(node, sel) {
   /* Desteklenen biçimler: 'tag', '.cls', '.cls[attr]', 'tag.cls' */
-  const m = /^([a-zA-Z]*)(?:\.([\w-]+))?(?:\[([\w-]+)\])?$/.exec(sel.trim());
+  const m = /^([a-zA-Z]*)((?:\.[\w-]+)*)(?:\[([\w-]+)\])?$/.exec(sel.trim());
   if (!m) return false;
-  const [, tag, cls, attr] = m;
+  const [, tag, classes, attr] = m;
   if (tag && node.tagName !== tag) return false;
-  if (cls && String(node.attrs['class'] || '').split(/\s+/).indexOf(cls) < 0) return false;
+  const classesOnNode = new Set(String(node.attrs['class'] || '').split(/\s+/));
+  if (classes.split('.').filter(Boolean).some(cls => !classesOnNode.has(cls))) return false;
   if (attr && node.attrs[attr] == null) return false;
   return true;
 }
 
 function makeNode(tag) {
+  const listeners = new Map();
   const node = {
     tagName: tag,
     children: [],
     attrs: {},
-    style: {},
+    style: { setProperty(key, value) { this[key] = value; } },
     textContent: '',
     parentNode: null,
     setAttribute(k, v) { this.attrs[k] = String(v); },
     getAttribute(k) { return this.attrs[k] == null ? null : this.attrs[k]; },
     appendChild(c) { this.children.push(c); c.parentNode = this; return c; },
-    addEventListener() { },
+    append(...children) { children.forEach(child => this.appendChild(child)); },
+    addEventListener(event, listener) {
+      const callbacks = listeners.get(event) || [];
+      callbacks.push(listener);
+      listeners.set(event, callbacks);
+    },
+    click() { for (const callback of listeners.get('click') || []) callback({ target: this }); },
     removeEventListener() { },
     all() {
       const out = [];
@@ -53,10 +61,27 @@ function makeNode(tag) {
     querySelectorAll(sel) { return this.all().filter((n) => matches(n, sel)); },
     querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
   };
+  Object.defineProperty(node, 'dataset', {
+    get() {
+      return Object.fromEntries(Object.entries(this.attrs)
+        .filter(([key]) => key.startsWith('data-'))
+        .map(([key, value]) => [key.slice(5).replace(/-([a-z])/g, (_, char) => char.toUpperCase()), value]));
+    }
+  });
   Object.defineProperty(node, 'className', {
     get() { return this.attrs['class'] || ''; },
     set(v) { this.attrs['class'] = String(v); }
   });
+  node.classList = {
+    add(...values) {
+      node.className = [...new Set([...node.className.split(/\s+/).filter(Boolean), ...values])].join(' ');
+    },
+    toggle(value, enabled) {
+      if (enabled ?? !node.className.split(/\s+/).includes(value)) { this.add(value); return true; }
+      node.className = node.className.split(/\s+/).filter(item => item && item !== value).join(' ');
+      return false;
+    }
+  };
   Object.defineProperty(node, 'innerHTML', {
     get() { return this._html || ''; },
     set(v) { this._html = String(v); this.children = parseMarkup(String(v), this); }
@@ -159,9 +184,9 @@ function mkConn(libId, pinCount, shellSize) {
 }
 
 /* ==================================================================== */
-console.log('\n=== Kavite boyutu: bilinen durumlar ===');
+console.log('\n=== Pin boyutu: bilinen durumlar ===');
 
-t('tek boyutlu düzende her kavite o boyutu kabul eder', () => {
+t('tek boyutlu düzende her pin o boyutu kabul eder', () => {
   const r = HInserts.cavitySize('38999', '15-35', 'A');
   ok(r.known, 'karar verilemedi: ' + r.reason);
   eq(r.size, '22D');
@@ -176,11 +201,11 @@ t('Micro-D ve D-Sub tek boyutlu düzenleri de çözülür', () => {
   eq(HInserts.cavitySize('dsub', 'DE-15HD', '1').size, '22');
 });
 
-t('kavite haritası olan düzende kavite bazında boyut döner', () => {
+t('pin haritası olan düzende pin bazında boyut döner', () => {
   const sig = HInserts.cavitySize('dsub', 'DB-13W3', '4');
   ok(sig.known, sig.reason);
   eq(sig.size, '20');
-  eq(sig.source, 'kavite haritası');
+  eq(sig.source, 'pin haritası');
 });
 
 t('kontak boyutu yazımı normalleştirilir', () => {
@@ -196,7 +221,7 @@ t('düzendeki boyut adedi sorgulanabilir', () => {
 });
 
 /* ==================================================================== */
-console.log('\n=== Kavite boyutu: BİLİNMEYEN durumlar (karar verilmez) ===');
+console.log('\n=== Pin boyutu: BİLİNMEYEN durumlar (karar verilmez) ===');
 
 t('boyut dağılımı tanımsız düzende karar verilmez', () => {
   const r = HInserts.cavitySize('nanod', '25', '1');     // sizes: null
@@ -213,16 +238,16 @@ t('doğrulanmamış düzende karar verilmez', () => {
   ok(/doğrulanmam/.test(r.reason), 'gerekçe doğrulama demiyor: ' + r.reason);
 });
 
-t('karışık düzende haritada olmayan kavite bilinmiyor kalır', () => {
+t('karışık düzende haritada olmayan pin bilinmiyor kalır', () => {
   const r = HInserts.cavitySize('dsub', 'DB-13W3', '12');  // haritada yok
   eq(r.known, false);
   ok(r.size === null);
 });
 
-t('özel (koaksiyel / güç) kavitede boyut kararı verilmez', () => {
+t('özel (koaksiyel / güç) pinde boyut kararı verilmez', () => {
   const r = HInserts.cavitySize('dsub', 'DB-13W3', 'A2');
   eq(r.known, false);
-  ok(/özel kavite/.test(r.reason), r.reason);
+  ok(/özel pin/.test(r.reason), r.reason);
 });
 
 t('bilinmeyen aile / kod çökmez, bilinmiyor döner', () => {
@@ -238,7 +263,7 @@ t('repertuvar sorgusu üç durumlu (evet / hayır / bilinmiyor)', () => {
   eq(HInserts.acceptsSize('38999', '15-35', '16'), false);
   eq(HInserts.acceptsSize('nanod', '25', '23'), null);      // sizes yok
   eq(HInserts.acceptsSize('38999', '17-26', '20'), null);   // doğrulanmamış
-  /* 'özel' kavitesi olan düzende bilinmeyen boyut için karar verilmez */
+  /* 'özel' pinsi olan düzende bilinmeyen boyut için karar verilmez */
   eq(HInserts.acceptsSize('dsub', 'DB-13W3', '8'), null);
 });
 
@@ -246,7 +271,7 @@ t('repertuvar sorgusu üç durumlu (evet / hayır / bilinmiyor)', () => {
 console.log('\n=== Düzen eşleştirme (yanlış eşleşme koruması) ===');
 
 t('kabuk boyutu tutmayan düzen tek aday olsa bile seçilmez', () => {
-  /* Kabuk 13, 6 kavite: 6 kaviteli tek kayıt 9-35 (kabuk 9) — eşleşmemeli.
+  /* Kabuk 13, 6 pin: 6 pinli tek kayıt 9-35 (kabuk 9) — eşleşmemeli.
    * Bu koruma olmasaydı W-2201 kablajı yanlış düzene bağlanırdı. */
   const { c } = mkConn('d38999-3-recep', 6, '13');
   eq(HInserts.forConnector(c), null);
@@ -266,7 +291,7 @@ t('insert ailesi tanımsız konektörde düzen çözülmez', () => {
 });
 
 /* ==================================================================== */
-console.log('\n=== DRC: kavite ↔ kontak boyutu ===');
+console.log('\n=== DRC: pin ↔ kontak boyutu ===');
 
 function mixedD38999() {
   const { s, c } = mkConn('d38999-3-recep', 13, '11');   // 11-35 -> 13 × 22D
@@ -299,8 +324,8 @@ t('düzende hiç bulunmayan boyut ayrı iletiyle yakalanır', () => {
   ok(/8/.test(f[0].message), f[0].message);
 });
 
-t('kavite boyutu bilinmeyen konektörde HİÇ bulgu üretilmez', () => {
-  /* Nano-D: kavite sayısı bilinir, kontak boyutu bilinmez */
+t('pin boyutu bilinmeyen konektörde HİÇ bulgu üretilmez', () => {
+  /* Nano-D: pin sayısı bilinir, kontak boyutu bilinmez */
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { refDes: 'J5', pinCount: 25 });
   c.insertFamily = 'nanod';
@@ -328,7 +353,7 @@ t('kontak boyutu boş pinlerde bulgu üretilmez', () => {
 });
 
 t('kapasite aşımı uyarı olarak raporlanır', () => {
-  /* Kombine-D: 10 adet #20 kavite var, 12 pine #20 yazılırsa aşım. */
+  /* Kombine-D: 10 adet #20 pin var, 12 pine #20 yazılırsa aşım. */
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { refDes: 'J7', pinCount: 13 });
   c.insertFamily = 'dsub';
@@ -394,7 +419,7 @@ t('W-2201 test kablajı 0/0/0 kalıyor', () => {
 });
 
 /* ==================================================================== */
-console.log('\n=== Yüz diyagramı kavite boyutu katmanı ===');
+console.log('\n=== Yüz diyagramı pin boyutu katmanı ===');
 
 function renderFaces(state) {
   const container = makeNode('div');
@@ -403,27 +428,45 @@ function renderFaces(state) {
   return container;
 }
 
-t('tek boyutlu düzende kaviteler yazıyla kalabalıklaştırılmaz', () => {
-  /* Boyut kartın altında bir kez verilir; her kaviteye aynı yazı basılmaz. */
+t('Yüz geçişi seçili pin kimliğini ve takılı yedek kontak durumunu korur', () => {
+  const state = HSchema.createEmpty();
+  const connector = HSchema.addConnector(state, { refDes: 'J1', pinCount: 7 });
+  const pin = HSchema.signalPins(connector)[2];
+  pin.contactInstalled = true;
+  pin.signal = 'QA-SIGNAL';
+  const box = renderFaces(state);
+  const findPin = () => box.querySelectorAll('.fc-cav[data-pin]').find(group => group.dataset.pin === String(pin.id));
+  findPin().click();
+  eq(findPin().getAttribute('aria-pressed'), 'true');
+  ok(findPin().querySelector('.fc-installed'));
+  ok(box.querySelector('.face-pin-details').querySelector('span').textContent.includes('QA-SIGNAL'));
+  connector.faceView = 'rear';
+  HFaces.render();
+  eq(findPin().getAttribute('aria-pressed'), 'true');
+  ok(findPin().classList && findPin().className.includes('face-pin-flip'));
+});
+
+t('tek boyutlu düzende pinler yazıyla kalabalıklaştırılmaz', () => {
+  /* Boyut kartın altında bir kez verilir; her pine aynı yazı basılmaz. */
   const { s } = mixedD38999();
   const box = renderFaces(s);
   eq(box.querySelectorAll('.fc-cav-size').length, 0, 'gereksiz boyut yazısı basıldı');
   eq(box.querySelectorAll('.fc-cav-bad').length, 0);
 });
 
-t('karışık boyutlu düzende her bilinen kaviteye boyut yazılır', () => {
-  /* Kombine-D: 1–10 kavitesi #20, A1–A3 özel (bilinmiyor) */
+t('karışık boyutlu düzende her bilinen pine boyut yazılır', () => {
+  /* Kombine-D: 1–10 pinsi #20, A1–A3 özel (bilinmiyor) */
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 13 });
   c.insertFamily = 'dsub';
   c.insertCode = 'DB-13W3';
   const box = renderFaces(s);
   const labels = box.querySelectorAll('.fc-cav-size');
-  eq(labels.length, 10, 'boyut yazısı adedi (yalnız haritada olan kaviteler)');
+  eq(labels.length, 10, 'boyut yazısı adedi (yalnız haritada olan pinler)');
   ok(labels.every((n) => n.textContent === '20'), 'boyut yazısı yanlış');
 });
 
-t('boyut yazısı kavitenin İÇİNE konur (komşu kaviteye binmez)', () => {
+t('boyut yazısı pinin İÇİNE konur (komşu pine binmez)', () => {
   const { s, c } = mixedD38999();
   HSchema.signalPins(c)[0].contactSize = '16';
   const box = renderFaces(s);
@@ -433,17 +476,17 @@ t('boyut yazısı kavitenin İÇİNE konur (komşu kaviteye binmez)', () => {
   const cy = parseFloat(circle.getAttribute('cy'));
   const r = parseFloat(circle.getAttribute('r'));
   const y = parseFloat(txt.getAttribute('y'));
-  ok(y > cy && y < cy + r, 'boyut yazısı kavitenin dışına düştü: y=' + y + ' cy=' + cy + ' r=' + r);
+  ok(y > cy && y < cy + r, 'boyut yazısı pinin dışına düştü: y=' + y + ' cy=' + cy + ' r=' + r);
 });
 
-t('uyumsuz kavite göze çarpacak biçimde işaretlenir', () => {
+t('uyumsuz pin göze çarpacak biçimde işaretlenir', () => {
   const { s, c } = mixedD38999();
   HSchema.signalPins(c)[0].contactSize = '16';
   const box = renderFaces(s);
-  eq(box.querySelectorAll('.fc-cav-bad').length, 1, 'kırmızı işaretlenen kavite sayısı');
-  /* Uyumsuz kavitede PİNDE YAZILI boyut gösterilir */
+  eq(box.querySelectorAll('.fc-cav-bad').length, 1, 'kırmızı işaretlenen pin sayısı');
+  /* Uyumsuz pinde PİNDE YAZILI boyut gösterilir */
   const labels = box.querySelectorAll('.fc-cav-size');
-  eq(labels.length, 1, 'yalnız uyumsuz kavitede yazı olmalı');
+  eq(labels.length, 1, 'yalnız uyumsuz pinde yazı olmalı');
   eq(labels[0].textContent, '16');
 });
 
@@ -454,10 +497,10 @@ t('boyut bilinmiyorsa diyagrama hiçbir şey yazılmaz', () => {
   HSchema.signalPins(c).forEach((p) => { p.contactSize = '16'; });
   const box = renderFaces(s);
   eq(box.querySelectorAll('.fc-cav-size').length, 0, 'bilinmeyen boyut yazılmış');
-  eq(box.querySelectorAll('.fc-cav-bad').length, 0, 'bilinmeyen boyutta kavite kırmızı');
+  eq(box.querySelectorAll('.fc-cav-bad').length, 0, 'bilinmeyen boyutta pin kırmızı');
 });
 
-t('örnek proje yüz sayfası uyumsuz kavite göstermiyor', () => {
+t('örnek proje yüz sayfası uyumsuz pin göstermiyor', () => {
   const box = renderFaces(HDemo.build());
   eq(box.querySelectorAll('.fc-cav-bad').length, 0);
 });
@@ -1067,9 +1110,9 @@ t('karışık çaplarda alan / doluluk yöntemi kullanılır', () => {
   const info = HMass.bundleODInfo([1.14, 1.75, 2.64]);
   ok(/doluluk faktörü/.test(info.method), info.method);
   eq(info.packing, HMass.PACKING);
-  /* Σ alan / k -> çap;  elle: alanlar 1.0207+2.4053+5.4739=8.8999 mm²
-   * 8.8999 / 0.65 = 13.6922 mm² -> d = 2√(A/π) = 4.18 mm */
-  near(info.odMm, 4.18, 0.02);
+    /* Alan kestirimi 4.18 mm olsa da 2.64 + 1.75 = 4.39 mm olan iki
+       daireyi daha küçük çembere sığdırmak geometrik olarak olanaksızdır. */
+    near(info.odMm, 4.39, 0.01);
 });
 
 t('doluluk faktörü ayarlanabilir ve çapı değiştirir', () => {
@@ -1146,6 +1189,48 @@ t('kablo kılıfı proje kütlesine giriyor (önceden hep sıfırdı)', () => {
   eq(HMass.projectMass(s).sleeving, 0);
   w.sleeveType = 'convoluted';
   ok(HMass.projectMass(s).sleeving > 0, 'kılıf kütlesi sıfır kaldı');
+});
+
+t('Ø8 mm dört damarlı gövde ölçüsü bir kez sayılır; veri yoksa kılıf önerilmez', () => {
+  const s = HSchema.createEmpty();
+  const a = HSchema.addConnector(s, { pinCount: 4 });
+  const b = HSchema.addConnector(s, { pinCount: 4 });
+  const body = HSchema.addCable(s, { conductorCount: 4, type: 'multicore', odMm: 8 });
+  body.conductors.forEach((cond, i) => HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: a.id, pinId: HSchema.signalPins(a)[i].id },
+    endB: { kind: 'connector', refId: b.id, pinId: HSchema.signalPins(b)[i].id },
+    cableId: body.id, conductorId: cond.id, lengthMm: 1000
+  }));
+  const row = () => HMass.segmentSummary(s)[0];
+  eq(row().count, 4);
+  eq(row().coreOdMm, 8);
+  eq(row().sleeveSize, 10);
+  eq(HMass.bundleODReport(s, s.wires).count, 1);
+  body.odMm = 0;
+  eq(row().coreOdMm, null);
+  eq(row().odMm, null);
+  eq(row().sleeveSize, null);
+  eq(row().unknownOdCount, 1);
+  eq(HMass.report(s).unknownOdSegments, 1);
+});
+
+t('100 mm doğrudan ve ara güzergâh kılıfı kendi fiziksel boyuyla bir kez hesaplanır', () => {
+  [false, true].forEach(indirect => {
+    const { s, w } = oneWire();
+    w.lengthMm = 500;
+    if (indirect) w.route = [HSchema.addNode(s, { type: 'breakout' }).id];
+    HSchema.syncSegments(s);
+    const path = HSchema.wireSegmentPath(s, w);
+    Object.assign(path[0].segment, { sleeveType: 'braid', sleevePartNumber: 'QA-BRAID', lengthMm: 100 });
+    if (indirect) path[1].segment.lengthMm = 400;
+    const row = HMass.segmentSummary(s).find(segment => segment.coverType === 'braid');
+    eq(row.lengthMm, 100);
+    const expected = HWireSpec.sleeveMassPerMeter('braid', HMass.wireOd(s, w).od) * 0.1;
+    eq(HMass.projectMass(s).sleeving, Math.round(expected * 100) / 100);
+    path[0].segment.lengthMm = 0;
+    eq(HMass.projectMass(s).sleeving, 0);
+    ok(HMass.projectMass(s).unknownItems.some(item => item.kind === 'sleeving'));
+  });
 });
 
 t('birleşik rapor arayüzün ihtiyacı olan alanları veriyor', () => {

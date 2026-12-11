@@ -5,7 +5,7 @@
  *     kutuya düşmesin), sembol ailesiyle uyumlu mu
  *   - Her faceLayout HFace tarafından destekleniyor mu
  *   - Yeni semboller NaN'sız SVG üretiyor mu, dolu şekil içeriyor mu
- *   - Aile bazlı yüz yerleşimleri (RJ45 8 kavite, USB-A 4 kavite, USB-C A/B
+ *   - Aile bazlı yüz yerleşimleri (RJ45 8 pin, USB-A 4 pin, USB-C A/B
  *     sıraları, header 1. pim kare, koaksiyel merkez kontak + ekran halkası)
  *   - SF1D terminal kaydında uydurma değer yok (doğrulanmayanlar null)
  *   - Büyük projede yüz çizimi makul sürede bitiyor
@@ -56,7 +56,7 @@ function mkFromLibrary(id, pinCount) {
   return { s, c, e };
 }
 
-/* Yüz SVG'sindeki kavite etiketleri (çizim sırasına göre) */
+/* Yüz SVG'sindeki pin etiketleri (çizim sırasına göre) */
 function cavityLabels(svg) {
   return (svg.match(/class="fc-label"[^>]*>([^<]*)</g) || []).map((m) => m.replace(/.*>/, '').replace(/</, ''));
 }
@@ -184,14 +184,14 @@ t('her kütüphane kaydı hatasız gövde sembolü üretir', () => {
 });
 
 console.log('\n=== Modüler jak yüzü (RJ45 / RJ11) ===');
-t('RJ45 tam 8 kavite üretir', () => {
+t('RJ45 tam 8 pin üretir', () => {
   const { s, c } = mkFromLibrary('rj45');
   const L = HFace.computeLayout(c);
-  eq(L.items.length, 8, 'kavite sayısı:');
+  eq(L.items.length, 8, 'pin sayısı:');
   const svg = HFace.buildSvg(c, { state: s });
-  eq(cavityLabels(svg).length, 8, 'çizilen kavite:');
+  eq(cavityLabels(svg).length, 8, 'çizilen pin:');
 });
-t('RJ45 kaviteleri tek sırada, 1 → 8 soldan sağa', () => {
+t('RJ45 pinleri tek sırada, 1 → 8 soldan sağa', () => {
   const { c } = mkFromLibrary('rj45');
   const L = HFace.computeLayout(c);
   L.items.forEach((it) => near(it.y, 0, 0.01, 'tek sıra değil'));
@@ -205,24 +205,24 @@ t('RJ45 kilit dili AŞAĞIDA', () => {
   ok(m, 'kilit dili çizilmemiş');
   ok(Number(m[2]) > 0, 'kilit dili yukarıda çıkmış: y=' + m[2]);
 });
-t('RJ11 kavite sayısı kayda uyar', () => {
+t('RJ11 pin sayısı kayda uyar', () => {
   const { c } = mkFromLibrary('rj11', 6);
   eq(HFace.computeLayout(c).items.length, 6);
 });
 
 console.log('\n=== USB yüzleri ===');
-t('USB Tip A tam 4 kavite, tek sıra', () => {
+t('USB Tip A tam 4 pin, tek sıra', () => {
   const { s, c } = mkFromLibrary('usb-a');
   const L = HFace.computeLayout(c);
-  eq(L.items.length, 4, 'kavite sayısı:');
+  eq(L.items.length, 4, 'pin sayısı:');
   L.items.forEach((it) => near(it.y, 0, 0.01, 'tek sıra değil'));
   eq(L.items.slice().sort((a, b) => a.x - b.x).map((it) => String(it.pin.num)).join(','), '1,2,3,4');
   eq(cavityLabels(HFace.buildSvg(c, { state: s })).length, 4);
 });
-t('USB Mini-B / Micro-B 5 kavite', () => {
+t('USB Mini-B / Micro-B 5 pin', () => {
   ['usb-mini-b', 'usb-micro-b'].forEach((id) => {
     const { c } = mkFromLibrary(id);
-    eq(HFace.computeLayout(c).items.length, 5, id + ' kavite:');
+    eq(HFace.computeLayout(c).items.length, 5, id + ' pin:');
   });
 });
 t('USB Tip B 2×2 yerleşim (1-2 altta, 3-4 üstte)', () => {
@@ -236,10 +236,10 @@ t('USB Tip B 2×2 yerleşim (1-2 altta, 3-4 üstte)', () => {
   ok(by['1'].x < by['2'].x, 'alt sıra soldan sağa değil');
   ok(by['4'].x < by['3'].x, 'üst sıra sağdan sola değil');
 });
-t('USB Tip C 24 kavite: A sırası üstte, B sırası altta ve ters yönde', () => {
+t('USB Tip C 24 pin: A sırası üstte, B sırası altta ve ters yönde', () => {
   const { s, c } = mkFromLibrary('usb-c');
   const L = HFace.computeLayout(c);
-  eq(L.items.length, 24, 'kavite sayısı:');
+  eq(L.items.length, 24, 'pin sayısı:');
   const by = {};
   L.items.forEach((it) => { by[String(it.pin.num)] = it; });
   ok(by.A1 && by.B1, 'A1 / B1 etiketleri yok (customLabels uygulanmamış)');
@@ -275,7 +275,7 @@ t('header 1 numaralı pim KARE pad ile çizilir', () => {
   const squares = (svg.match(/<rect[^>]*class="fc-contact[^"]*"/g) || []).length;
   eq(squares, 1, 'kare pad sayısı:');
   const circles = (svg.match(/<circle[^>]*class="fc-contact[^"]*"/g) || []).length;
-  eq(circles, 9, 'yuvarlak kavite sayısı:');
+  eq(circles, 9, 'yuvarlak pin sayısı:');
 });
 t('header kutuplama çentiği çizilir', () => {
   const { s, c } = mkFromLibrary('header-2x5', 10);
@@ -308,12 +308,12 @@ t('ekran bağlıysa halka dolu görünür', () => {
 });
 
 console.log('\n=== Halka yerleşimi (XLR / M12 / M8) ===');
-t('XLR 3 kavite tek halkada, 1 numara saat 12 yönünde', () => {
+t('XLR 3 pin tek halkada, 1 numara saat 12 yönünde', () => {
   const { c } = mkFromLibrary('xlr3');
   const L = HFace.computeLayout(c);
   eq(L.items.length, 3);
   const rs = L.items.map((it) => Math.hypot(it.x, it.y));
-  rs.forEach((r) => near(r, rs[0], 0.01, 'kaviteler aynı halkada değil'));
+  rs.forEach((r) => near(r, rs[0], 0.01, 'pinler aynı halkada değil'));
   const p1 = L.items.find((it) => String(it.pin.num) === '1');
   near(p1.x, 0, 0.01, '1 numara saat 12 yönünde değil');
   ok(p1.y < 0, '1 numara üstte değil');
@@ -331,7 +331,7 @@ t('M12 A-kodlu 4 kontakta merkez kontak YOK', () => {
   const L = HFace.computeLayout(c);
   eq(L.items.filter((it) => Math.hypot(it.x, it.y) < 1).length, 0, 'merkeze kontak konmuş');
 });
-t('halka yerleşiminde kaviteler çakışmıyor', () => {
+t('halka yerleşiminde pinler çakışmıyor', () => {
   [3, 4, 5, 8].forEach((n) => {
     const { c } = mkFromLibrary('m12-a', n);
     const L = HFace.computeLayout(c);
@@ -352,8 +352,8 @@ t('halka kabuğu MIL dairesel kabuğundan ayrılır (tek kilit çentiği)', () =
   eq((milSvg.match(/class="fc-keyway/g) || []).length, 5, 'MIL kama yuvası sayısı:');
 });
 
-console.log('\n=== Tek kavite (faston / geçmeli) ===');
-t('single yerleşimi tek kavite çizer', () => {
+console.log('\n=== Tek pin (faston / geçmeli) ===');
+t('single yerleşimi tek pin çizer', () => {
   const s = HSchema.createEmpty();
   const c = HSchema.addConnector(s, { pinCount: 1 });
   c.faceLayout = 'single';
@@ -362,13 +362,13 @@ t('single yerleşimi tek kavite çizer', () => {
   eq(L.kind, 'grid', 'koaksiyel gövdeye düşmüş');
   ok(!/NaN/.test(HFace.buildSvg(c, { state: s })));
 });
-t('tek kavite dikdörtgen ailede koaksiyel gövdeye düşmez', () => {
+t('tek pin dikdörtgen ailede koaksiyel gövdeye düşmez', () => {
   ['row', 'grid', 'usb', 'rj', 'header'].forEach((layout) => {
     const s = HSchema.createEmpty();
     const c = HSchema.addConnector(s, { pinCount: 1 });
     c.faceLayout = layout;
     const L = HFace.computeLayout(c);
-    eq(L.items.length, 1, layout + ' kavite:');
+    eq(L.items.length, 1, layout + ' pin:');
     ok(L.kind !== 'coax', layout + ' koaksiyel gövdeye düşmüş');
   });
 });
@@ -382,7 +382,7 @@ t('yuvarlak ailede tek kontak koaksiyel gövdeye düşer (eski davranış)', () 
 });
 
 console.log('\n=== Tüm yerleşimler dayanıklı ===');
-t('her yerleşim her kavite sayısında tüm pinleri konumlandırır', () => {
+t('her yerleşim her pin sayısında tüm pinleri konumlandırır', () => {
   HFace.LAYOUTS.forEach((l) => {
     [1, 2, 4, 5, 8, 15, 24, 37].forEach((n) => {
       const s = HSchema.createEmpty();
@@ -390,7 +390,7 @@ t('her yerleşim her kavite sayısında tüm pinleri konumlandırır', () => {
       c.faceLayout = l.id;
       const L = HFace.computeLayout(c);
       const beklenen = (l.id === 'coax' || (n === 1)) && L.kind === 'coax' ? 1 : n;
-      eq(L.items.length, beklenen, l.id + '/' + n + ' kavite:');
+      eq(L.items.length, beklenen, l.id + '/' + n + ' pin:');
       L.items.forEach((it, i) => ok(it.pin, l.id + '/' + n + ' pin ' + i + ' eksik'));
       const svg = HFace.buildSvg(c, { state: s });
       ok(!/NaN|undefined/.test(svg), l.id + '/' + n + ' çiziminde NaN');

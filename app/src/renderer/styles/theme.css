@@ -7,12 +7,17 @@
 :root,
 :root[data-theme="light"] {
   /* Yüzeyler */
-  --bg-app: #eef1f5;
+  --bg-app: #edf2f7;
   --bg-panel: #ffffff;
   --bg-panel-alt: #f6f8fa;
   --bg-sunken: #e8edf2;
   --bg-canvas: #ffffff;
-  --bg-topbar: #16222f;
+  --bg-topbar: #152638;
+  --shell-tint: #223d56;
+  --shell-action: #1e6e58;
+  --shell-action-hover: #277f68;
+  --shell-focus: #91bef9;
+  --shell-selected: #174f95;
   --bg-input: #ffffff;
   --bg-hover: #f0f5fa;
 
@@ -31,7 +36,7 @@
   --grid-major: #dbe2e9;
 
   /* Vurgu renkleri */
-  --accent: #2f7fd8;
+  --accent: #276cca;
   --accent-hover: #4093ea;
   --accent-soft: #e8f1fc;
   --success: #1e8a45;
@@ -48,6 +53,7 @@
   --node-stroke: #33475c;
   --node-title: #2b3e52;
   --wire-default: #46566a;
+  --wire-contrast: #536275;
   --pin-fill: #ffffff;
   --pin-stroke: #3b4d60;
   --shell-color: #1e8a45;
@@ -56,19 +62,29 @@
   --shadow-md: 0 4px 14px rgba(16, 26, 36, 0.12);
   --shadow-lg: 0 14px 46px rgba(16, 26, 36, 0.26);
 
-  --radius: 6px;
-  --radius-sm: 4px;
-  --speed: 160ms;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-sm: 6px;
+  --speed: 120ms;
+  --motion-menu: 100ms;
+  --motion-surface: 140ms;
+  --motion-exit: 90ms;
+  --motion-wire: 320ms;
   --ease: cubic-bezier(0.34, 0.9, 0.35, 1);
 }
 
 :root[data-theme="dark"] {
-  --bg-app: #12181f;
-  --bg-panel: #1a222c;
+  --bg-app: #101820;
+  --bg-panel: #192632;
   --bg-panel-alt: #202a36;
   --bg-sunken: #151c24;
   --bg-canvas: #131a22;
-  --bg-topbar: #0e141b;
+  --bg-topbar: #101c29;
+  --shell-tint: #1f3147;
+  --shell-action: #1b6a56;
+  --shell-action-hover: #267d66;
+  --shell-focus: #94c7ff;
+  --shell-selected: #a9d1ff;
   --bg-input: #222d3a;
   --bg-hover: #26323f;
 
@@ -77,16 +93,16 @@
   --fg-faint: #6b7c8c;
   --fg-invert: #10161d;
   --fg-topbar: #eef3f8;
-  --fg-topbar-muted: #7f93a6;
+  --fg-topbar-muted: #a0b3c6;
 
   --border: #2c3947;
   --border-strong: #3d4d5e;
   --grid-minor: #1b232c;
   --grid-major: #232e3a;
 
-  --accent: #4a9cf0;
+  --accent: #79b6fa;
   --accent-hover: #66aefa;
-  --accent-soft: #1d2c3c;
+  --accent-soft: #20374f;
   --success: #35b467;
   --success-hover: #45c777;
   --warn: #e0a233;
@@ -100,6 +116,7 @@
   --node-stroke: #52687e;
   --node-title: #33465b;
   --wire-default: #8397ab;
+  --wire-contrast: #8a9caf;
   --pin-fill: #2b3846;
   --pin-stroke: #7089a0;
   --shell-color: #47c47c;

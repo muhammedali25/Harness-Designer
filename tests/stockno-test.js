@@ -54,7 +54,7 @@ function newState() {
   const s = HSchema.createEmpty();
   const j1 = HSchema.addConnector(s, { refDes: 'J1', pinCount: 4, partNumber: 'D38999/26FB35SN' });
   const j2 = HSchema.addConnector(s, { refDes: 'J2', pinCount: 4 });
-  const e1 = HSchema.addTerminal(s, { refDes: 'E1', partNumber: '320561' });
+  const e1 = HSchema.addTerminal(s, { refDes: 'E1', type: 'ring', partNumber: '320561' });
   const sp = HSchema.addNode(s, { refDes: 'SP1', type: 'splice', partNumber: 'D-436-36' });
   const d1 = HSchema.addComponent(s, { refDes: 'D1', type: 'diode', partNumber: '1N4007' });
   const cab = HSchema.addCable(s, { refDes: 'W1', conductorCount: 2, partNumber: 'M27500-22TG2T14' });
@@ -160,7 +160,7 @@ t('alanı olmayan v2 dosyası taşınınca alan "" olur', () => {
   const s = HMigrate.migrate(raw);
   eq(s.connectors[0].ehsimStockNo, '', 'konektör:');
   eq(s.connectors[0].accessories.boot.ehsimStockNo, '', 'buşon:');
-  eq(s.connectors[0].accessories.sealingPlug.ehsimStockNo, '', 'kavite tıpası:');
+  eq(s.connectors[0].accessories.sealingPlug.ehsimStockNo, '', 'pin tıpası:');
   eq(s.terminals[0].ehsimStockNo, '', 'terminal:');
   eq(s.nodes[0].ehsimStockNo, '', 'demet noktası:');
   eq(s.components[0].ehsimStockNo, '', 'eleman:');
@@ -236,7 +236,7 @@ t('aksesuar satırları kendi stok numarasını alır', () => {
   j1.accessories.sealingPlug.ehsimStockNo = 'EHS-TIP-9';
   HDerive.syncBom(s);
   const bus = s.bom.find((r) => r.item === 'Buşon');
-  const tip = s.bom.find((r) => r.item === 'Kavite Tıpası');
+  const tip = s.bom.find((r) => r.item === 'Pin Tıpası');
   ok(bus, 'buşon satırı yok'); ok(tip, 'tıpa satırı yok');
   eq(bus.ehsimStockNo, 'EHS-BUS-9', 'buşon:');
   eq(tip.ehsimStockNo, 'EHS-TIP-9', 'tıpa:');
@@ -257,7 +257,7 @@ t('damar kendi numarasını taşımıyorsa kablo kaydından gelir', () => {
   w.cableId = cab.id;
   w.conductorId = cab.conductors[0].id;
   HDerive.syncBom(s);
-  const row = s.bom.find((r) => r.item === 'Kablo');
+  const row = s.bom.find((r) => r.item === 'Çok Damarlı Kablo');
   eq(row.ehsimStockNo, 'EHS-KABLO-KAYDI', 'kablo satırı:');
 });
 

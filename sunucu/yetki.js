@@ -60,8 +60,7 @@ function projeyiDuzenle(kullanici, proje, kilit, simdi) {
 function projeyiSil(kullanici, proje) {
   if (!proje) return hayir('Proje bulunamadı.');
   if (kullanici.admin) return evet();
-  if (proje.sahip_uid === kullanici.uid) return evet();
-  return hayir('Yalnızca projenin sahibi (' + proje.sahip_uid + ') veya yönetici silebilir.');
+  return hayir('Projeleri yalnızca admin veya yönetici silebilir.');
 }
 
 /* ================= Kütüphane ================= */

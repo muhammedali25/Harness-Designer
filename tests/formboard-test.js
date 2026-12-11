@@ -350,6 +350,25 @@ t('çağıranın proje nesnesi değiştirilmiyor', () => {
   eq(Object.keys(s).length, 1, 'proje nesnesine alan eklenmiş:');
 });
 
+t('resmi güzergâh ara noktası ve demet parça ölçüleri 1:1 şablona aynen geçer', () => {
+  const s = iki(999);
+  const w = s.wires[0];
+  const bp = HSchema.addNode(s, { type: 'breakout', refDes: 'BP1' });
+  const mid = { kind: 'node', refId: bp.id };
+  w.route = [bp.id];
+  HSchema.addSegment(s, { fromRef: w.endA, toRef: mid, lengthMm: 75 });
+  const second = HSchema.addSegment(s, { fromRef: mid, toRef: w.endB, lengthMm: 120 });
+  const layout = HFormboard.build(s, { production: true }).layout;
+  eq(layout.segments.length, 2, 'ara nokta çizilen fiziksel güzergâhta yok');
+  eq(layout.segments[0].routedMm, 75, 'ilk parça boyu');
+  eq(layout.segments[1].routedMm, 120, 'ikinci parça boyu');
+  eq(w.lengthMm, 999, 'telin kayıtlı kesim boyu değişti');
+
+  second.lengthMm = 0;
+  const fail = HFormboard.build(s, { production: true }).failure;
+  eq(fail.reason, 'geometry', 'eksik parça boyu üretim şablonunu durdurmadı');
+});
+
 t('aynı proje aynı çizimi üretir (deterministik)', () => {
   const s = HDemo.build();
   const a = HFormboard.build(s).sheets.map((x) => x.svg).join('');
@@ -363,6 +382,46 @@ t('CSS 1:1 kilidini bozan genişlik kuralı içermiyor', () => {
   ok(kural, '.fb-svg kuralı bulunamadı');
   ok(kural.indexOf('width') < 0 && kural.indexOf('height') < 0,
     '.fb-svg kuralına ölçü verilmiş, şablon 1:1 olmaktan çıkar: ' + kural);
+});
+
+t('çakışan kısa kol uçları ve çizgileri 1:1 üretim çıktısını durdurur', () => {
+  for (const length of [12, 100]) {
+    const state = HSchema.createEmpty();
+    const source = HSchema.addConnector(state, { refDes: 'J1', pinCount: 5 });
+    HSchema.signalPins(source).forEach((pin, index) => {
+      const terminal = HSchema.addTerminal(state, { refDes: 'E' + (index + 1), type: 'ring' });
+      HSchema.addWire(state, {
+        endA: { kind: 'connector', refId: source.id, pinId: pin.id },
+        endB: { kind: 'terminal', refId: terminal.id },
+        lengthMm: length
+      });
+    });
+    // Belirtilen boylar geçerli, fakat aynı fikstür noktası çakışıyor.
+    const preview = HFormboard.build(state);
+    preview.layout.segments.forEach(seg => near(seg.routedMm, length, 0.01));
+    ok(preview.warnings.some(message => message.includes('aynı koordinatta') && /E[1-5]/.test(message)));
+    ok(preview.warnings.some(message => message.includes('aynı çizgi üzerinde')));
+    const production = HFormboard.build(state, { production: true, lang: 'en' });
+    eq(production.failure.reason, 'geometry');
+    ok(production.failure.details.some(message => message.includes('share a location')));
+    eq(production.sheets, undefined, 'çakışan şablonun üretim yaprakları olmamalı');
+  }
+});
+
+t('iki damar aynı fiziksel yolu paylaştığında 1:1 üretim geçerlidir', () => {
+  const state = iki(200);
+  const pinsA = HSchema.signalPins(state.connectors[0]);
+  const pinsB = HSchema.signalPins(state.connectors[1]);
+  HSchema.addWire(state, {
+    endA: { kind: 'connector', refId: state.connectors[0].id, pinId: pinsA[1].id },
+    endB: { kind: 'connector', refId: state.connectors[1].id, pinId: pinsB[1].id },
+    lengthMm: 200
+  });
+  const production = HFormboard.build(state, { production: true });
+  eq(production.failure, undefined);
+  eq(production.layout.segments.length, 1);
+  eq(production.layout.segments[0].count, 2);
+  near(production.layout.segments[0].routedMm, 200, 0.01);
 });
 
 console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + ' başarılı, ' + fail + ' başarısız\n');

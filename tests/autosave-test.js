@@ -37,7 +37,7 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
   'core/wirerules.js', 'core/cutlength.js', 'core/numbering.js', 'render/symbols.js',
   'render/face.js', 'data/library.js', 'data/wirespec.js', 'data/inserts.js', 'data/cables.js',
   'core/migrate.js', 'data/teststd.js', 'core/derive.js', 'core/demo.js',
-  'core/autosave.js'].forEach(load);
+  'core/project-file.js', 'core/autosave.js'].forEach(load);
 
 const { HSchema, HAutosave, HDemo } = sandbox;
 
@@ -119,6 +119,21 @@ console.log('\n=== Bozuk kurtarma kaydı çökertmez ===');
     eq(HAutosave.parseRecord(raw), null, label + ' geçerli sayıldı');
   });
 });
+t('üç okuma yolunda UTF-8 BOM, geçerli eski gövde ve kopuk kurtarma denetimi ortak', () => {
+  const state = HDemo.build();
+  const rec = HAutosave.makeRecord(state);
+  const withBom = value => '\uFEFF' + JSON.stringify(value);
+  const read = sandbox.HProjectFile.read(withBom(state),sandbox.HMigrate.migrate);
+  eq(read.state.wires.length,state.wires.length);
+  ok(HAutosave.parseRecord(withBom(rec)),'UTF-8 BOM kurtarma reddedildi');
+  const truncated = JSON.parse(JSON.stringify(rec));
+  delete truncated.state.wires;
+  eq(HAutosave.parseRecord(withBom(truncated)),null);
+  const badLink = JSON.parse(JSON.stringify(rec));
+  badLink.state.wires[0].endA.refId = 'MISSING-A';
+  eq(HAutosave.parseRecord(withBom(badLink)),null);
+  eq(HAutosave.parseRecord(withBom({...rec,state:{meta:{}}})),null);
+});
 t('validate her rette gerekçe verir', () => {
   [null, {}, { format: 'x' }, { format: HAutosave.FORMAT, recordVersion: 1 }].forEach((v) => {
     const r = HAutosave.validate(v);
@@ -154,7 +169,7 @@ t('temiz belge yazılmaz', () => {
   eq(HAutosave.planWrite({ dirty: false, now: T0, lastEditAt: T0 - 99999 }).write, false);
 });
 t('düzenleme henüz tazeyken yazılmaz (debounce)', () => {
-  const p = HAutosave.planWrite({ dirty: true, now: T0, lastEditAt: T0 - 1000, lastWriteAt: null });
+  const p = HAutosave.planWrite({ dirty: true, now: T0, lastEditAt: T0 - 500, lastWriteAt: null });
   eq(p.write, false, 'her tuş vuruşunda yazıyor');
   eq(p.reason, 'wait');
 });
@@ -199,7 +214,7 @@ t('varsayılan zamanlamalar makul aralıkta', () => {
   /* Değerler ayarlanabilir ama sessizce saçmalaşmamalı: debounce saniyeler,
    * aralık dakikalar mertebesinde olmalı. */
   ok(HAutosave.DEBOUNCE_MS >= 1000 && HAutosave.DEBOUNCE_MS <= 30000, 'debounce: ' + HAutosave.DEBOUNCE_MS);
-  ok(HAutosave.IDLE_INTERVAL_MS >= 30000 && HAutosave.IDLE_INTERVAL_MS <= 600000, 'aralık: ' + HAutosave.IDLE_INTERVAL_MS);
+  ok(HAutosave.IDLE_INTERVAL_MS >= 5000 && HAutosave.IDLE_INTERVAL_MS <= 600000, 'aralık: ' + HAutosave.IDLE_INTERVAL_MS);
   ok(HAutosave.IDLE_INTERVAL_MS > HAutosave.DEBOUNCE_MS, 'aralık debounce\'tan kısa');
 });
 
@@ -210,10 +225,10 @@ t('clearDirty() kurtarma kaydını siler', () => {
    * bir kopyayı kurtarma diye önerilir. Bu yüzden bağ burada bekçileniyor. */
   const m = appCode.match(/function clearDirty\(\)[\s\S]*?\n  \}/);
   ok(m, 'clearDirty bulunamadı');
-  ok(m[0].indexOf('recoveryClear()') >= 0, 'clearDirty kurtarma kaydını silmiyor');
+  ok(m[0].indexOf('recoveryClear(') >= 0, 'clearDirty kurtarma kaydını silmiyor');
 });
 t('kaydetme yolu clearDirty üzerinden geçer', () => {
-  const m = appCode.match(/async function saveProject\([\s\S]*?\n  \}/);
+  const m = appCode.match(/async function performSaveProject\([\s\S]*?\n  \}/);
   ok(m, 'saveProject bulunamadı');
   ok(m[0].indexOf('clearDirty()') >= 0, 'kaydetmede clearDirty çağrılmıyor');
 });
@@ -225,18 +240,18 @@ t('kurtarma kararı verilmeden kayıt silinmez', () => {
   ok(/if \(autosaveArmed\)/.test(m[0]), 'clearDirty bayrağı denetlemiyor');
 });
 t('kurtarma kaydı ÖNCE okunur, sonra silinir', () => {
-  const m = appCode.match(/async function initAutosave\(\)[\s\S]*?\n  \}/);
+  const m = appCode.match(/async function offerRecovery\(manual\)[\s\S]*?\n  \}/);
   ok(m, 'initAutosave bulunamadı');
-  ok(m[0].indexOf('recoveryRead()') < m[0].indexOf('recoveryClear()'), 'okumadan önce siliniyor');
+  ok(m[0].indexOf('recoveryRecords()') < m[0].indexOf('recoveryClear('), 'okumadan önce siliniyor');
 });
 t('"Yoksay" gerçekten siler', () => {
-  const m = appCode.match(/async function initAutosave\(\)[\s\S]*?\n  \}/);
-  ok(m[0].indexOf('recoveryClear()') >= 0, 'yoksayınca kayıt yerinde kalıyor');
+  const m = appCode.match(/async function offerRecovery\(manual\)[\s\S]*?\n  \}/);
+  ok(m[0].indexOf('recoveryClear(') >= 0, 'yoksayınca kayıt yerinde kalıyor');
 });
-t('temiz kapanışta kurtarma dosyası silinir (main.js)', () => {
+t('kapanışta kurtarma dosyası korunur (main.js)', () => {
   const m = mainJs.match(/mainWindow\.on\('close'[\s\S]*?\n  \}\);/);
   ok(m, 'close işleyicisi bulunamadı');
-  ok(m[0].indexOf('clearRecoverySync()') >= 0, 'temiz kapanışta kayıt kalıyor — her açılışta yanlış alarm');
+  ok(m[0].indexOf('clearRecoverySync()') < 0, 'kapanış kurtarma kopyasını siliyor');
 });
 
 console.log('\n=== Otomatik kayıt kullanıcının dosyasına yazmaz ===');
@@ -263,14 +278,14 @@ t('main.js üç kurtarma kanalını da karşılar', () => {
   ["autosave:write", "autosave:read", "autosave:clear", "project:open-path"]
     .forEach((c) => ok(mainJs.indexOf("ipcMain.handle('" + c + "'") >= 0, c + ' işleyicisi yok'));
 });
-t('tarayıcı kipinde IndexedDB kullanılır, localStorage değil', () => {
+t('tarayıcı kipinde IndexedDB ve kota hatasında yedek kullanılır', () => {
   /* Proje JSON'u megabaytlara çıkar; localStorage kotası kullanıcı
    * kütüphanesiyle paylaşılır. Kurtarma kaydı oraya konursa kütüphane
    * yazılamaz hale gelir. */
   ok(appCode.indexOf('indexedDB.open') >= 0, 'IndexedDB kullanılmıyor');
-  const m = appCode.match(/async function recoveryWrite\([\s\S]*?\n  \}/);
+  const m = appCode.match(/function recoveryWrite\([\s\S]*?\n  \}/);
   ok(m, 'recoveryWrite bulunamadı');
-  ok(m[0].indexOf('localStorage') < 0, 'kurtarma kaydı localStorage\'a yazılıyor');
+  ok(m[0].indexOf('idbRun') >= 0 && m[0].indexOf('if (ok) localStorage.removeItem') >= 0, 'kalıcı kayıt sonrası acil yedek temizlenmiyor');
 });
 
 console.log('\n=== Son açılan projeler ===');

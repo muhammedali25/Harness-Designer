@@ -5,12 +5,18 @@ Askerî kablo demeti (harness) tasarımı için masaüstü ve iç ağ uygulamas�
 kadar tek bir proje dosyası üzerinden ilerler; çıktı olarak antetli, sayfalanmış
 teknik resim üretir.
 
-Arayüzün, çizim notlarının ve PDF çıktısının tamamı Türkçedir. Uygulama
+Arayüz ve belge dili Türkçe/İngilizce olarak ayrı seçilir; kullanıcı notları ve mevcut test prosedürleri otomatik çevrilmez. Uygulama
 Electron ile masaüstünde, ya da `sunucu/` üzerinden iç ağda tarayıcıda çalışır.
 
-**Sürüm:** 2.18.0 · **Testler:** 46 paket, 1549 sınama
+**Sürüm** 3.0.0a.1 · Paket sürümü `3.0.0-alpha.1`
+
+[3.0.0a Montaj etkisi ve Tezgâh Modu](dokumanlar/DEGISIKLIKLER-3.0.0-alpha.md) · [2.31.8 Kural Denetimi ve Cirris](dokumanlar/DEGISIKLIKLER-2.31.8.md) · [2.31.7 Kütüphane düzeni ve genişletme](dokumanlar/DEGISIKLIKLER-2.31.7.md) · [2.31.6 Konektör yüzü düzenleme](dokumanlar/DEGISIKLIKLER-2.31.6.md)
+
+[2.25.0 kütüphane denetimi](dokumanlar/KUTUPHANE-DENETIM-2.25.0.md) · [Çevrimdışı kayıt raporu](dokumanlar/KUTUPHANE-DENETIM-2.25.0.html) · [2.31.5 Bağlantı İzi ve hareket](dokumanlar/DEGISIKLIKLER-2.31.5.md) · [2.31.4 P2 iyileştirmeleri](dokumanlar/DEGISIKLIKLER-2.31.4.md) · [2.31.3 Üretim, veri ve arayüz düzeltmeleri](dokumanlar/DEGISIKLIKLER-2.31.3.md) · [2.31.2 Beş kritik düzeltme](dokumanlar/DEGISIKLIKLER-2.31.2.md) · [2.31.1 Kütüphane seçimi ve mavi şeritli logo](dokumanlar/DEGISIKLIKLER-2.31.1.md) · [2.31.0 Montaj ve Blok Şema yerleşimi](dokumanlar/DEGISIKLIKLER-2.31.0.md) · [2.30.0 Montaj’da elle yerleşim](dokumanlar/DEGISIKLIKLER-2.30.0.md) · [2.29.0 ortak kaplama ve soyma](dokumanlar/DEGISIKLIKLER-2.29.0.md) · [Bağlantı İzi oynatma](dokumanlar/BAGLANTI-IZI-2.28.0.gif) · [İş akışı denetimi](dokumanlar/IS-AKISI-DENETIMI-2.27.0.md) · [Aramalı konektör seçimi](dokumanlar/KONEKTOR-SECICI-2.23.0.md) · [XML kütüphanesi](dokumanlar/KUTUPHANE-XML.md) · [Yerel proje dosyaları](dokumanlar/MAH-PROJE-DOSYASI.md)
 
 ---
+
+[Eleştirel denetim ve kalan sınırlar](dokumanlar/DENETIM-RAPORU-2.22.0.md) · [Uygulanan denetim promptu](dokumanlar/DENETIM-PROMPTU-2.22.0.md)
 
 ## Özellikler
 
@@ -19,11 +25,11 @@ Uygulama on sayfadan oluşur; her biri aynı proje modelinin farklı bir görün
 | Sayfa | Ne yapar |
 |---|---|
 | **Blok Şema** | Konektörleri ve kabloları kanvasta çizme, pinden pine bağlama, demet noktaları, otomatik yerleşim (Ctrl+L) |
-| **Montaj Çizimi** | Demetin fiziksel çizimi. Demet bir graftır; çevrim kapatan kenarlar geri dönüş şeritlerinde çizilir |
-| **Wiring Diagram** | Her kablo tam olarak bir satır; numaralar blok şema ve PDF'teki bağlantı listesiyle aynı |
-| **Konektör Yüzleri** | Eşleşme yüzünden pin yerleşimi, kütüphane insert tablolarından |
+| **Montaj Çizimi** | Demetin fiziksel çizimi. Elle ve otomatik yerleşim. Bağlantı İzi, seçili telin uçlarını, kayıtlı güzergâhını ve boy hesabını gösterir |
+| **Bağlantı Şeması** | Her kablo tam olarak bir satır; numaralar blok şema ve PDF'teki bağlantı listesiyle aynı |
+| **Konektör Yüzleri** | Şematik pin görünümü; üreticinin gerçek pin konum haritası değildir |
 | **Kıvırma Çizelgesi** | Kontak, alet ve kıvırma değerleri |
-| **Kural Denetimi (DRC)** | Elektriksel ve mekanik kurallar — besleme↔toprak kısa devresi, gerilim çakışması, yalıtım gerilimi aşımı, kesit farkı, ek noktası akım dengesi, toprak döngüsü, kavite↔kontak boyutu uyumu |
+| **Kural Denetimi (DRC)** | Elektriksel ve mekanik kurallar — besleme↔toprak kısa devresi, gerilim çakışması, yalıtım gerilimi aşımı, kesit farkı, ek noktası akım dengesi, toprak döngüsü, pin↔kontak boyutu uyumu |
 | **Montaj Notları** | Numaralı imalat notları; teknik resim dilinde, koşullu notlar sona eklenir |
 | **Malzeme Listesi** | BOM; karşılık (mating) konektör tedarik kalemi dahil |
 | **Test Planı** | MIL-STD-202G standart kabul testleri; kapsam dışı olanlar gerekçesiyle listelenir |
@@ -36,11 +42,13 @@ Ctrl+F arama ve açılıp kapanabilir görünüm anahtarları.
 
 ### Veri konusundaki kural
 
-**Uydurma değer yoktur.** Emin olunmayan parça numarası veya sayısal değer `null`
-bırakılır ve öyle raporlanır. Referans tabloların başında "üretici veri
-sayfasından doğrulanmalıdır" uyarısı bulunur. Kütüphaneye kullanıcı tarafından
-eklenen kayıtlar, yönetici onaylayana kadar **DOĞRULANMAMIŞ** rozetiyle taşınır
-ve bu rozet malzeme listesine kadar gider.
+Katalog yapısal kontrolden geçirilmiştir; bütün teknik değerleri üretici onaylı değildir.
+2.25.0 denetimi 768 kaydın tamamında veri sözleşmesini, 2.993 pin seçeneğinde
+pin sayısını ve benzersiz konumları kontrol eder. 124 kayıtta belirtilen alanlar
+üretici kaynaklarıyla karşılaştırılmıştır; bu sayı tam parça doğrulaması değildir.
+Eksik ve yanlış bulunan genel kontak değerleri kaldırılmıştır. Açıkça onaylanmamış
+yerleşik kayıtlar da **DOĞRULANMAMIŞ** olarak gösterilir. Kesin sipariş P/N,
+anahtarlama, eş parça, akım ve gerçek pin konumları tam ürün bağlamında doğrulanmalıdır.
 
 ---
 
@@ -200,7 +208,7 @@ npm run dist:win
 | Tarayıcıda "Kaydet" hiçbir şey yapmıyor | Sayfa çapraz kaynaklı `<iframe>` içinde; File System Access API orada engellidir. Yeni sekmede veya aynı kaynaktan açın |
 | File System Access API hiç çalışmıyor | Güvenli bağlam şartı — HTTP üzerinden çalışmaz, HTTPS gerekir |
 | Sunucu açılışta uyarı basıyor | `--host` ile 127.0.0.1 dışına çıkılmış; ters vekil olmadan kimlik doğrulama sahte olur (bkz. Güvenlik) |
-| Kütüphane kaydı "DOĞRULANMAMIŞ" görünüyor | Yönetici olmayan biri eklemiş; onaya kadar bu rozetle taşınır. Beklenen davranıştır |
+| Kütüphane kaydı "DOĞRULANMAMIŞ" görünüyor | Yerleşik veya kullanıcı kaydında açık onay yoktur. Alan bazlı kaynak incelemesi bütün parçanın onayı sayılmaz |
 
 ---
 

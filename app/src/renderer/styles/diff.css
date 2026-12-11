@@ -85,3 +85,20 @@
   font-size: 11px; color: var(--fg-muted); font-style: italic;
   padding: 8px 10px; border-top: 1px dashed var(--border);
 }
+.revision-curtain { margin: 8px 0; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); }
+.revision-curtain summary { cursor: pointer; }
+.revision-curtain-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; }
+.revision-curtain-controls input[type="range"] { flex: 1; min-width: 104px; }
+.revision-curtain-svg { display: block; width: 100%; max-height: 300px; background: var(--bg-panel); }
+.revision-curtain-svg :is(line, rect, path, circle) { vector-effect: non-scaling-stroke; }
+.revision-wire { fill: none; stroke: var(--fg-muted); stroke-width: 1.6; }
+.revision-part { stroke: var(--fg-muted); fill: var(--bg-panel); }
+.revision-old .revision-part { stroke: var(--warn); }
+.revision-new .revision-part { stroke: var(--accent); }
+.revision-ref { fill: var(--fg); font-size: 12px; }
+.revision-guide, .revision-moves line, .revision-origin { stroke: var(--accent); stroke-dasharray: 4 3; fill: none; }
+.revision-moves circle { fill: var(--accent); }
+.revision-pin-change { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+.revision-pin-marks :is(.revision-pin-old, .revision-pin-new) { paint-order: stroke; stroke: var(--bg-panel); stroke-width: 2px; font: 600 12px system-ui; }
+.revision-pin-old { fill: var(--warn); }
+.revision-pin-new { fill: var(--accent); }

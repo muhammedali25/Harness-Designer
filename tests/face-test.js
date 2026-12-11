@@ -42,11 +42,11 @@ function mkConn(n, layout, opts) {
 }
 
 console.log('\n=== Altıgen kafes (dairesel insert) ===');
-t('1 kavite merkezde', () => {
+t('1 pin merkezde', () => {
   const p = HFace.hexPositions(1);
   eq(p.length, 1); near(p[0].x, 0); near(p[0].y, 0);
 });
-t('7 kavite = merkez + 6 halka (merkezli altıgen sayı)', () => {
+t('7 pin = merkez + 6 halka (merkezli altıgen sayı)', () => {
   const p = HFace.hexPositions(7);
   eq(p.length, 7);
   const center = p.filter((q) => Math.hypot(q.x, q.y) < 1).length;
@@ -54,7 +54,7 @@ t('7 kavite = merkez + 6 halka (merkezli altıgen sayı)', () => {
   const ring = p.filter((q) => Math.abs(Math.hypot(q.x, q.y) - HFace.PITCH) < 1).length;
   eq(ring, 6, 'ilk halka 6 değil');
 });
-t('19 kavite = 1 + 6 + 12', () => {
+t('19 pin = 1 + 6 + 12', () => {
   const p = HFace.hexPositions(19);
   eq(p.length, 19);
   const rings = {};
@@ -64,7 +64,7 @@ t('19 kavite = 1 + 6 + 12', () => {
   });
   eq(rings[0], 1); eq(rings[1], 6); eq(rings[2], 12);
 });
-t('37 kavite = 1 + 6 + 12 + 18', () => {
+t('37 pin = 1 + 6 + 12 + 18', () => {
   const p = HFace.hexPositions(37);
   const rings = {};
   p.forEach((q) => {
@@ -76,11 +76,11 @@ t('37 kavite = 1 + 6 + 12 + 18', () => {
 t('konumlar benzersiz ve çakışmıyor', () => {
   [3, 8, 13, 26, 55].forEach((n) => {
     const p = HFace.hexPositions(n);
-    eq(p.length, n, n + ' kavite');
+    eq(p.length, n, n + ' pin');
     for (let i = 0; i < p.length; i++) {
       for (let j = i + 1; j < p.length; j++) {
         const d = Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y);
-        ok(d > HFace.PITCH * 0.9, n + ' kavitede çakışma (' + i + ',' + j + ') d=' + d.toFixed(1));
+        ok(d > HFace.PITCH * 0.9, n + ' pinde çakışma (' + i + ',' + j + ') d=' + d.toFixed(1));
       }
     }
   });
@@ -91,12 +91,12 @@ t('saat yönü: içten dışa, 12 yönünden başlar', () => {
   const pts = HFace.hexPositions(7);
   const order = HFace.ringOrder(pts, 1);
   eq(order.length, 7);
-  /* ilk kavite merkez olmalı */
+  /* ilk pin merkez olmalı */
   const first = pts[order[0]];
-  near(Math.hypot(first.x, first.y), 0, 0.01, 'ilk kavite merkez değil');
-  /* ikinci kavite üst noktaya en yakın olmalı */
+  near(Math.hypot(first.x, first.y), 0, 0.01, 'ilk pin merkez değil');
+  /* ikinci pin üst noktaya en yakın olmalı */
   const second = pts[order[1]];
-  ok(second.y < 0, 'ikinci kavite üst yarıda değil');
+  ok(second.y < 0, 'ikinci pin üst yarıda değil');
   /* saat yönü: x artarak ilerlemeli (ilk yarıda) */
   const third = pts[order[2]];
   ok(third.x > second.x - 0.01, 'saat yönünde ilerlemiyor');
@@ -109,11 +109,11 @@ t('saat yönünün tersi ayna sıralaması üretir', () => {
   const secondCw = pts[cw[1]], secondCcw = pts[ccw[1]];
   ok(secondCw.x !== secondCcw.x || secondCw.y !== secondCcw.y, 'iki yön aynı sırayı verdi');
 });
-t('tüm kaviteler tam bir kez numaralanır', () => {
+t('tüm pinler tam bir kez numaralanır', () => {
   [6, 13, 19, 37].forEach((n) => {
     const pts = HFace.hexPositions(n);
     const order = HFace.ringOrder(pts, 1);
-    eq(new Set(order).size, n, n + ' kavitede tekrar/eksik var');
+    eq(new Set(order).size, n, n + ' pinde tekrar/eksik var');
   });
 });
 
@@ -153,7 +153,7 @@ t('her yerleşim tüm pinleri konumlandırır', () => {
     [1, 2, 5, 9, 15, 25, 37].forEach((n) => {
       const { c } = mkConn(n, layout);
       const L = HFace.computeLayout(c);
-      eq(L.items.length, n, layout + '/' + n + ' kavite');
+      eq(L.items.length, n, layout + '/' + n + ' pin');
       L.items.forEach((it, i) => ok(it.pin, layout + '/' + n + ' pin ' + i + ' eksik'));
       eq(new Set(L.items.map((it) => it.pin.id)).size, n, layout + '/' + n + ' pin tekrarı');
       ok(L.w > 0 && L.h > 0, layout + ' boyut sıfır');
@@ -170,7 +170,7 @@ t('gövde pini yüz yerleşimine dahil edilmez', () => {
   const { c } = mkConn(6, 'circular');
   ok(HSchema.shellPin(c), 'shell yok');
   const L = HFace.computeLayout(c);
-  eq(L.items.length, 6, 'shell kavite olarak sayılmış');
+  eq(L.items.length, 6, 'shell pin olarak sayılmış');
   ok(!L.items.some((it) => it.pin.isShell), 'shell yerleşime girmiş');
 });
 
@@ -204,16 +204,16 @@ t('aynalama x koordinatlarını tersine çevirir', () => {
   const a = xs(HFace.buildSvg(c, { state: s, view: 'mating' }));
   const b = xs(HFace.buildSvg(c, { state: s, view: 'rear' }));
   eq(a.length, b.length);
-  a.forEach((v, i) => near(v, -b[i], 0.05, 'kavite ' + i + ' aynalanmamış'));
+  a.forEach((v, i) => near(v, -b[i], 0.05, 'pin ' + i + ' aynalanmamış'));
 });
-t('bağlı kaviteler dolu işaretlenir', () => {
+t('bağlı pinler dolu işaretlenir', () => {
   const demo = HDemo.build();
   const j1 = demo.connectors.find((x) => x.refDes === 'J1');
   const svg = HFace.buildSvg(j1, { state: demo, view: 'mating' });
   const used = (svg.match(/fc-used/g) || []).length;
-  ok(used >= 4, 'dolu kavite işaretlenmemiş (' + used + ')');
+  ok(used >= 4, 'dolu pin işaretlenmemiş (' + used + ')');
 });
-t('boş kaviteler serbest işaretlenir', () => {
+t('boş pinler serbest işaretlenir', () => {
   const { s, c } = mkConn(6, 'circular');
   const svg = HFace.buildSvg(c, { state: s });
   eq((svg.match(/fc-free/g) || []).length, 6);
@@ -228,7 +228,7 @@ t('pim / soket görsel ayrımı (numarayı kapatmadan)', () => {
   ok(/fc-socket/.test(sockSvg), 'soket sınıfı yok');
   ok(/fc-bore/.test(sockSvg), 'soket yuva ağzı yok');
   ok(!/fc-bore/.test(pinSvg), 'pimde yuva ağzı çizilmemeli');
-  /* Asıl hata: kavite ortasındaki işaret numarayı kapatıyordu. */
+  /* Asıl hata: pin ortasındaki işaret numarayı kapatıyordu. */
   ok(!/fc-pin-dot/.test(pinSvg), 'numarayı kapatan merkez nokta geri gelmiş');
 });
 t('gövde rozeti dairesel konektörde var', () => {
@@ -246,7 +246,7 @@ t('keying işareti dairesel kabukta çizilir', () => {
   c.shell.keying = 'C';
   ok(/fc-key/.test(HFace.buildSvg(c, { state: s })), 'keying işareti yok');
 });
-t('kavite bilgisi tooltip olarak yazılır', () => {
+t('pin bilgisi tooltip olarak yazılır', () => {
   const { s, c } = mkConn(3, 'circular');
   HSchema.signalPins(c)[0].signal = 'TEST_SIG';
   HSchema.signalPins(c)[0].contactSize = '20';
@@ -254,11 +254,11 @@ t('kavite bilgisi tooltip olarak yazılır', () => {
   ok(/TEST_SIG/.test(svg), 'sinyal tooltip yok');
   ok(/kontak 20/.test(svg), 'kontak tooltip yok');
 });
-t('alt bilgi satırı kavite / gövde / keying gösterir', () => {
+t('alt bilgi satırı pin / gövde / keying gösterir', () => {
   const { s, c } = mkConn(6, 'circular');
   c.shell.size = '13'; c.shell.keying = 'A';
   const svg = HFace.buildSvg(c, { state: s });
-  ok(/6 kavite/.test(svg));
+  ok(/6 pin/.test(svg));
   ok(/gövde 13/.test(svg));
   ok(/kama A/.test(svg));
 });
@@ -281,7 +281,7 @@ t('tüm kütüphane kayıtları çizilebiliyor', () => {
     ok(!/NaN|undefined/.test(svg), e.id + ' çiziminde NaN/undefined var');
   });
 });
-t('büyük konektör (128 kavite) çizilebiliyor', () => {
+t('büyük konektör (128 pin) çizilebiliyor', () => {
   const { s, c } = mkConn(128, 'circular');
   const svg = HFace.buildSvg(c, { state: s });
   ok(!/NaN/.test(svg), 'NaN üretildi');
@@ -294,11 +294,120 @@ t('buildAll tüm konektörleri üretir', () => {
   all.forEach((a) => ok(a.svg.indexOf('<svg') === 0));
 });
 
+console.log('\n=== Elle düzenlenen dairesel pin yerleşimi ===');
+t('1 + 6 + 7 iki tam halka üretir ve saat 12 konumunu korur', () => {
+  const { c } = mkConn(14, 'circular');
+  for (const order of ['ring-cw', 'ring-ccw']) {
+    c.numbering.order = order;
+    const points = HFace.ringPinPositions(c, [1, 6, 7]);
+    eq(points.length, 14);
+    eq(HFace.pinPositionsProblem(c, points), null);
+    near(Math.hypot(points[0].x, points[0].y), 0);
+    [[1, 6, 32], [7, 7, 64]].forEach(([start, count, radius]) => {
+      const ring = points.slice(start, start + count);
+      near(ring[0].x, 0);
+      near(ring[0].y, -radius);
+      ring.forEach((point, index) => {
+        const next = ring[(index + 1) % count];
+        near(Math.hypot(point.x, point.y), radius);
+        near(Math.hypot(next.x - point.x, next.y - point.y), 2 * radius * Math.sin(Math.PI / count));
+      });
+      eq(Math.sign(ring[1].x), order === 'ring-ccw' ? -1 : 1);
+    });
+  }
+  eq(HFace.ringPinPositions(c, [0, 6, 8]).length, 14);
+  eq(HFace.ringPinPositions(c, [1, 6, 8]), null);
+  eq(HFace.ringPinPositions(c, [2, 6, 6]), null);
+});
+t('Halka açısı, yarıçap ve boş konumlar aynı pin kimliğiyle çizimde görünür', () => {
+  const { c } = mkConn(14, 'circular');
+  const points = HFace.ringPinPositions(c, [1, 6, 7], [
+    { startDeg: 15, radius: 34 },
+    { startDeg: 5, radius: 74, slotCount: 8, skipped: [4] }
+  ]);
+  eq(points.length, 14);
+  near(points[1].x, 34 * Math.sin(Math.PI / 12));
+  near(points[1].y, -34 * Math.cos(Math.PI / 12));
+  near(Math.hypot(points[7].x, points[7].y), 74);
+  const clockwise = p => Math.atan2(p.x, -p.y) * 180 / Math.PI;
+  near(clockwise(points[10]), -175);
+  eq(points[10].pinId, HSchema.signalPins(c)[10].id);
+  eq(HFace.ringPinPositions(c, [1, 6, 7], [
+    {}, { slotCount: 8, skipped: [9] }
+  ]), null);
+});
+t('Sabit çerçeve korunur ve eski geçersiz dizilim inceleme için kalır', () => {
+  const { c } = mkConn(14, 'circular');
+  const points = HFace.ringPinPositions(c, [1, 6, 7]);
+  eq(HFace.applyPinPositions(c, points, { referenceRadius: 100 }), true);
+  const outer = HFace.computeLayout(c).outerR;
+  points[8].y += 5;
+  eq(HFace.applyPinPositions(c, points), true);
+  eq(HFace.computeLayout(c).outerR, outer);
+  points[8].x = 110;
+  eq(HFace.pinPositionsProblem(c, points), 'boundary');
+  eq(HFace.applyPinPositions(c, points), false);
+  c.partNumber = 'replacement-for-test';
+  const pending = HFace.pinPositionsStatus(c);
+  eq(pending.status, 'context');
+  eq(pending.recoverable, true);
+  eq(pending.points.length, 14);
+  eq(HFace.faceReferenceRadius(c), null);
+});
+t('özel konum kimlik, sinyal ve tel uçlarıyla birlikte eski dosya turunda korunur', () => {
+  const { s, c } = mkConn(14, 'circular');
+  const pin = HSchema.signalPins(c)[1];
+  pin.id = 227;
+  pin.signal = 'SYNTHETIC';
+  const terminal = HSchema.addTerminal(s, { type: 'loose' });
+  const wire = HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: c.id, pinId: pin.id },
+    endB: { kind: 'terminal', refId: terminal.id }, lengthMm: 345
+  });
+  const automatic = HFace.editablePinPositions(c);
+  const points = HFace.ringPinPositions(c, [1, 6, 7]);
+  points[1].x = 4;
+  eq(HFace.applyPinPositions(c, points), true);
+  eq(HFace.applyPinPositions(c, points), false);
+  const restored = sandbox.HMigrate.migrate(JSON.parse(JSON.stringify(s)));
+  const next = restored.connectors[0];
+  eq(restored.wires[0].id, wire.id);
+  eq(restored.wires[0].endA.pinId, 227);
+  eq(HSchema.signalPins(next)[1].signal, 'SYNTHETIC');
+  eq(HFace.editablePinPositions(next).find((point) => point.pinId === 227).x, 4);
+  ok(HFace.buildSvg(next, { view: 'mating' }).includes('data-pin="227"><circle cx="4.0"'));
+  ok(HFace.buildSvg(next, { view: 'rear' }).includes('data-pin="227"><circle cx="-4.0"'));
+  eq(HFace.applyPinPositions(next, null), true);
+  eq(JSON.stringify(HFace.editablePinPositions(next)), JSON.stringify(automatic));
+});
+t('çakışan, eksik ve sayısal olmayan konumlar kaydedilmez', () => {
+  const { c } = mkConn(7, 'circular');
+  const points = HFace.ringPinPositions(c, [1, 6]);
+  const before = JSON.stringify(c);
+  const overlapped = points.map((point, index) => index === 1 ? { ...point, x: 0, y: 0 } : point);
+  const invalid = points.map((point, index) => index === 1 ? { ...point, x: Infinity } : point);
+  eq(HFace.pinPositionsProblem(c, overlapped), 'overlap');
+  eq(HFace.pinPositionsProblem(c, invalid), 'invalid');
+  [overlapped, invalid, points.slice(1)].forEach((draft) => eq(HFace.applyPinPositions(c, draft), false));
+  eq(JSON.stringify(c), before);
+});
+t('parça ve pin sayısı değişince aynı özel harita başka konnektöre uygulanmaz', () => {
+  const { c } = mkConn(14, 'circular', { partNumber: 'SYNTH-A' });
+  eq(HFace.applyPinPositions(c, HFace.ringPinPositions(c, [1, 6, 7])), true);
+  c.partNumber = 'SYNTH-B';
+  eq(HFace.hasPinPositions(c), false);
+  c.partNumber = 'SYNTH-A';
+  eq(HFace.hasPinPositions(c), true);
+  HSchema.resizeConnectorPins(c, 15);
+  eq(HFace.hasPinPositions(c), false);
+  eq(HFace.editablePinPositions(c).length, 15);
+});
+
 console.log('\n=== Regresyon: diğer çizimler bozulmadı ===');
 const demo = HDemo.build();
 t('montaj çizimi hâlâ üretiliyor', () => ok(sandbox.HAssembly.build(demo).svg.indexOf('<svg') === 0));
 t('wiring diagram hâlâ üretiliyor', () => ok(sandbox.HWireDrawing.buildSvg(demo).indexOf('<svg') === 0));
-t('demo yüz diyagramları dolu kavite gösteriyor', () => {
+t('demo yüz diyagramları dolu pin gösteriyor', () => {
   demo.connectors.forEach((c) => {
     const svg = HFace.buildSvg(c, { state: demo, view: c.faceView });
     ok(svg.indexOf('<svg') === 0, c.refDes + ' çizilemedi');

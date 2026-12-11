@@ -69,10 +69,6 @@
       why: 'Rev.No kutusu boş kalır; hangi sürümün imal edileceği belirsizdir.' },
     { key: 'date', tr: 'Tarih', elId: 'metaDate2',
       why: 'TARİH kutusu boş kalır; belgenin ne zaman yayımlandığı bilinmez.' },
-    { key: 'sheetSize', tr: 'Sayfa Boyutu', elId: 'metaSheetSize',
-      why: 'Syf. Boyutu kutusu boş kalır; çıktının hangi kâğıda basılacağı belirsizdir.' },
-    { key: 'scale', tr: 'Ölçek', elId: 'metaScale',
-      why: 'Ölçek kutusu boş kalır; resimden ölçü alınıp alınamayacağı belirsizdir.' },
     { key: 'classification', tr: 'Gizlilik Derecesi', elId: 'metaClassification',
       why: 'Gizlilik derecesi basılmaz; işaretsiz belge askerî dolaşıma giremez.' },
     { key: 'drawnBy', tr: 'Çizen', elId: 'metaDrawnBy',
@@ -132,6 +128,20 @@
 
   function item(code, kind, message, hint, focus) {
     return { code: code, kind: kind, message: message, hint: hint || '', focus: focus || null };
+  }
+
+  function reportCoverage(res, blockers, kind) {
+    for (const rule of Array.isArray(res?.checks) ? res.checks : []) {
+      if (!rule.required || (rule.status !== 'failed' && rule.status !== 'unevaluated' && !rule.unevaluated)) continue;
+      const label = window.HDrc?.ruleLabel?.(rule.ruleId, 'tr') || rule.ruleId;
+      blockers.push(item('drc-coverage:' + rule.ruleId, kind,
+        label + ' · ' + (rule.status === 'failed' ? 'Denetim çalıştırılamadı.' : 'Zorunlu değerlendirmede veri eksik.'),
+        rule.reason || 'Kural Denetimi sayfasından ilgili kural için eksik veriyi girin.', drcFocus()));
+    }
+  }
+
+  function drcOutputOpts(opts, profile) {
+    return { lang: opts?.lang, bundled: opts?.bundled, profile };
   }
 
   /* Antet kipini açıp ilgili kutuya odaklanma hedefi. */
@@ -221,7 +231,13 @@
     } else {
       let res = null;
       try {
-        res = window.HDrc.check(state, opts.drcOpts || {});
+        res = window.HDrc.check(state, drcOutputOpts(opts.drcOpts, 'production'));
+        if (!res || !Array.isArray(res.findings)) {
+          blockers.push(item('drc-invalid-result', 'drc',
+            'Üretim denetiminden okunabilir sonuç alınamadı.',
+            'Kural Denetimi sayfasını açıp denetimi yeniden çalıştırın.', drcFocus()));
+          res = null;
+        }
       } catch (e) {
         blockers.push(item('drc-crashed', 'drc',
           'Kural denetimi çalıştırılamadı: ' + ((e && e.message) || e),
@@ -233,6 +249,18 @@
         drcErrors = res.findings.filter((f) => f.severity === 'error');
 
         groupByRule(drcErrors, 'drc-error:', 'drc', blockers);
+        reportCoverage(res, blockers, 'drc');
+
+        // Boy, üretim belgesindeki ölçü ve miktarlar için zorunludur.
+        // Genel DRC uyarı seviyesi çizim sırasında değişmez.
+        const missingLengths = (state.wires || []).filter((wire) =>
+          HSchema.effectiveWireLength(state, wire) === null);
+        if (missingLengths.length) {
+          const labels = missingLengths.map((wire) => HSchema.computeWireLabel(state, wire));
+          blockers.push(item('physical-length:length-missing', 'drc',
+            'Fiziksel boyu belirlenemeyen kablolar: ' + labels.join(', '),
+            'Kablo güzergâhını kontrol edin ve eksik ölçüleri girin.', drcFocus()));
+        }
 
         if (res.summary.warning > 0) {
           warnings.push(item('drc-warning', 'drc',
@@ -297,81 +325,106 @@
     };
   }
 
-  /* ================= Cirris test çıktısı kapısı =================
+  /* ================= Cirris tezgâh taslağı kapısı =================
    *
-   * NEDEN AYRI BİR KAPI VAR, VE NEDEN AYNI DOSYADA
-   *
-   * Cirris çıktısı PDF'ten DAHA RİSKLİDİR. PDF'i İNSAN okur: yanlış bir çizim
-   * gözden geçirmede, imalatta, montajda birilerine tuhaf gelir ve durur.
-   * Cirris dosyasını MAKİNE okur ve UYGULAR — kimse ona bakmaz. Hatalı bir
-   * netlist'ten üretilmiş test programı, hatalı kablajı GEÇTİ diye onaylar:
-   * yani kusuru yakalaması gereken adımın kendisi kusuru ONAYLAR. Bundan
-   * sonra demet "test edilmiş" damgasıyla yürür ve hata sahada çıkar.
-   *
-   * Kapı mantığı bilinçli olarak PDF kapısıyla AYNI DOSYADA durur: iki ayrı
-   * modül olsaydı zamanla ayrışırlardı (birine eklenen kural diğerine
-   * eklenmez, gruplama biçimleri kayar, "fail closed" ilkesi birinde unutulur).
-   * Ortak parçalar — bulgu biçimi, kural gruplama, yer tutucu listesi, hata
-   * durumunda kapalı kalma — tek yerde yazılır.
-   *
-   * ============ İKİ KAPI NEDEN AYNI ŞEYLERİ İSTEMİYOR? ============
-   *
-   * Bu farkı biri gelip "tutarlılık olsun" diye EŞİTLEMEYE KALKMASIN:
-   *
-   *   PDF kapısı ÇİZİM ister. Tanım, Ölçek, Sayfa Boyutu, Gizlilik Derecesi,
-   *   Çizen… hepsinin gerekçesi ANTETTE BASTIĞI HÜCREDİR: hücre boş kalırsa
-   *   belge o bilgiyi taşımaz, imzasız/işaretsiz belge dolaşıma giremez.
-   *
-   *   Cirris kapısı MAKİNE DOSYASI ister. Bu dosyanın anteti yoktur, basılmaz,
-   *   imzalanmaz. "Ölçek" bir test programı için anlamsızdır; "Gizlilik
-   *   Derecesi" basılacak bir yaprak olmadığı için oraya işlenemez; "Çizen"
-   *   alanı boşken de test programı doğru ölçer. Bu alanları burada zorunlu
-   *   yapmak, kullanıcıyı çıktıyla ilgisi olmayan işleri yapmaya zorlamak
-   *   olurdu — ve gereksiz kapı, atlanacak kapıdır.
-   *
-   * Cirris kapısının istediği ÜÇ ŞEY, üçü de doğrudan bu çıktıyla ilgilidir:
-   *   (a) tasarım doğru mu          → kritik DRC hataları
-   *   (b) tasarım ÖLÇÜLEBİLİR mi    → test edilebilirlik bulguları
-   *   (c) dosya kime ait            → doküman no + revizyon
-   *
-   * ============ (b) NİÇİN BU KADAR ÖNE ALINDI ============
-   *
-   * Test edilebilirlik bulguları bu kapının ASIL konusudur; kip içinde de
-   * ayrı ve ÖNCE gösterilirler. Ölçülemeyen bir ağ için üretilen satır,
-   * cihazda ya hiç koşmaz ya da yanlış koşar.
-   *
-   * `net-single-access-point` DRC'de UYARI seviyesindedir ve orada doğrudur:
-   * çizim geçerlidir, tek uçlu bir ağ (ör. tek uçtan beslenen bir ekran) pekâlâ
-   * tasarlanmış olabilir. Ama SÜREKLİLİK ÖLÇÜMÜ iki uç ister — cihaz akımı bir
-   * noktadan verip başka bir noktadan okur. Tek erişim noktası olan ağ Cirris
-   * için ölçülemez; o ağ test programında ya hiç görünmez (sessizce atlanır,
-   * yani o tel HİÇ SINANMAZ) ya da ölçülemeyen bir satır üretir. Bu yüzden
-   * burada ENGEL'e yükseltilir. Yükseltme yalnız BU kapıda geçerlidir; DRC'nin
-   * kendi seviyesine dokunulmaz, PDF kapısında uyarı olarak kalır.
-   *
-   * ============ HATA DURUMUNDA KAPALI KALIR ============
-   * PDF kapısıyla aynı: denetim yoksa ya da çökerse CSV üretilmez.
-   */
+   * Çıktı çizime ve revizyona bağlı bir çalışma kâğıdıdır. Kritik topoloji
+   * hataları ile izlenebilirlik eksikleri dışa aktarımı durdurur. Hesap,
+   * nokta haritası ve bileşen tanımı eksikleri taslakta gerekçeleriyle taşınır.
+   * Fiziksel cihaz ve fikstür doğrulaması ayrı bir kabul adımıdır. */
 
-  /* Cirris çıktısının izlenebilirlik alanları. PDF'in META_REQUIRED listesinin
-   * ALT KÜMESİ DEĞİL, ayrı bir listedir: gerekçeleri de farklıdır (aşağıdaki
-   * `why` metinleri antetteki hücreye değil, DOSYANIN KENDİSİNE atıf yapar). */
   const CIRRIS_META_REQUIRED = [
     { key: 'drawingNumber', tr: 'Doküman No', elId: 'metaDrawingNumber2',
-      why: 'Test programı hangi çizime ait olduğunu söylemez; arşivde eşleştirilemez. ' +
-        'CSV dosyasının adı da bu numaradan üretilir.' },
+      why: 'Tezgâh taslağını çizimle eşleştirmek için doküman numarasını yazın.' },
     { key: 'revision', tr: 'Revizyon No', elId: 'metaRevision2',
-      why: 'Test programı hangi revizyonu sınadığını söylemez. Kablaj revize edilince ' +
-        'eski program yeni demete uygulanır ve değişen teller sınanmadan geçer.' }
+      why: 'Tezgâh taslağını doğru çizim revizyonuyla eşleştirmek için revizyonu yazın.' }
   ];
 
   /* DRC'de uyarı, Cirris kapısında ENGEL olan kurallar. Gerekçe yukarıda. */
   const CIRRIS_ESCALATED = ['net-single-access-point'];
 
+  function addCirrisDraftIssues(issues, section, warnings) {
+    const groups = new Map();
+    for (const finding of issues) {
+      if (!finding || (finding.severity !== 'warning' && finding.severity !== 'error')) continue;
+      const id = finding.id || finding.code || 'issue';
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(finding);
+    }
+    groups.forEach((group, id) => {
+      const first = group[0];
+      const scope = { adapter: 'Adaptör haritası', component: 'Bileşen tanımı', coverage: 'Ölçüm kapsamı' };
+      const label = first.tr || scope[section];
+      warnings.push(item('cirris-' + section + ':' + id, 'testability',
+        label + ' · ' + group.length + ' bulgu',
+        (first.message || '') + (group.length > 1 ? ' Ayrıntıların tamamı Cirris sayfasında ve taslaktadır.' : '')));
+    });
+  }
+
+  function assessCirrisDraft(state, analysis, blockers, warnings) {
+    if (!analysis || !Array.isArray(analysis.nets) || !analysis.params ||
+        !analysis.adapters || !Array.isArray(analysis.adapters.rows) || !Array.isArray(analysis.adapters.issues) ||
+        !analysis.components || !Array.isArray(analysis.components.rows) || !Array.isArray(analysis.components.issues) ||
+        ((state.wires || []).length > 0 && analysis.nets.length === 0)) {
+      blockers.push(item('cirris-analysis-unavailable', 'project',
+        'Cirris hesap sonucu okunamadı.',
+        'Projeyi ve bağlantıları kontrol edip Cirris sayfasını yeniden açın.'));
+      return null;
+    }
+
+    const pins = analysis.adapters.rows;
+    const draft = {
+      format: 'worksheet',
+      deviceValidated: false,
+      netCount: analysis.nets.length,
+      limitCount: analysis.nets.filter(n => n && Number.isFinite(n.limitOhm)).length,
+      pointCount: pins.length,
+      suggestedPointCount: pins.filter(row => row && (row.source === 'auto' || row.adapterAuto)).length,
+      mappedPointCount: pins.filter(row => row && row.mappingStatus === 'entered').length,
+      adapterCapacityKnown: Number.isFinite(analysis.adapters.capacity) && analysis.adapters.capacity > 0,
+      blockingComponentCount: analysis.components.rows.filter(row => row && (row.blocking || row.executionBlocking)).length
+    };
+
+    warnings.push(item('cirris-hardware-unvalidated', 'testability',
+      'Cihaz modeli, yazılım sürümü ve fikstür doğrulanmadı. Fiziksel test yapılmadı.',
+      'Tezgâha aktarmadan önce cihaz modelini, yazılım sürümünü, fikstürü ve pin eşlemesini sorumlu mühendisle doğrulayın.'));
+
+    if (!draft.netCount) {
+      warnings.push(item('cirris-networks-empty', 'testability',
+        'Taslakta ölçülecek elektriksel ağ bulunmuyor.',
+        'Kablo uçlarını tanımlayın. Taslak varsa adaptör ve bileşen listesini içerir.'));
+    } else if (draft.limitCount < draft.netCount) {
+      const hint = analysis.params.contactMilliOhm == null
+        ? 'Kontak direnci payını doğrulayarak girin ve ağ satırlarındaki diğer eksiklere bakın.'
+        : 'Ağ tablosundaki erişim, güzergâh ve paralel yol açıklamalarını inceleyin.';
+      warnings.push(item('cirris-limits-incomplete', 'testability',
+        draft.limitCount + '/' + draft.netCount + ' ağ için tasarım tahmini hesaplandı.', hint));
+    }
+    if (draft.suggestedPointCount) {
+      warnings.push(item('cirris-adapter-points-suggested', 'testability',
+        draft.suggestedPointCount + ' satırda yerel numara önerisi bulunuyor.',
+        'Gerçek cihaz noktalarını fiziksel fikstür haritasından ayrı olarak girin.'));
+    }
+    if (draft.pointCount && !draft.adapterCapacityKnown) {
+      warnings.push(item('cirris-adapter-capacity-missing', 'testability',
+        'Adaptör kapasite denetimi yapılmadı.',
+        'Kullanılacak adaptörün nokta kapasitesini Tezgâh Donanımı bölümünde girin.'));
+    }
+    if (draft.mappedPointCount < draft.pointCount) {
+      warnings.push(item('cirris-physical-points-incomplete', 'testability',
+        draft.mappedPointCount + '/' + draft.pointCount + ' konektör pini için fiziksel cihaz noktası girildi.',
+        'Çakışmaları ve fiziksel fikstür eşlemelerini Cirris sayfasında inceleyin.'));
+    }
+    addCirrisDraftIssues(analysis.adapters.issues, 'adapter', warnings);
+    addCirrisDraftIssues(analysis.components.issues, 'component', warnings);
+    addCirrisDraftIssues((analysis.coverageIssues || []).filter(issue => issue.code !== 'fixture-endpoint-unmapped'), 'coverage', warnings);
+    return draft;
+  }
+
   /* opts:
    *   drcOpts      : HDrc.check'e olduğu gibi aktarılır
-   *   tempApplied  : sıcaklık düzeltmesinin uygulanıp uygulanmadığı (arayüzden;
-   *                  false ise uyarı üretilir). Bilinmiyorsa geçilmez.
+   *   analysis     : dışa aktarılacak HCirris.analyze sonucu. Arayüz bir kez
+   *                  hesaplar. Açıkça gönderilen okunamaz sonuç engeldir.
+   *   tempApplied  : analiz göndermeyen çağıranlar için sıcaklık bilgisi.
    *
    * Döner: check() ile AYNI sözleşme — { ok, blockers, warnings, drc, drcErrors }.
    * Bulgular aynı biçimdedir; tek fark, test edilebilirlik bulgularının
@@ -387,7 +440,7 @@
       blockers.push(item('project-invalid', 'project',
         'Proje verisi okunamadı.',
         'Dosya bozuk olabilir; projeyi yeniden açın.'));
-      return { ok: false, blockers: blockers, warnings: warnings, drc: null, drcErrors: [] };
+      return { ok: false, blockers: blockers, warnings: warnings, drc: null, drcErrors: [], draft: null };
     }
 
     /* --- 1. Kritik tasarım hataları + test edilebilirlik (DRC) ---
@@ -402,7 +455,13 @@
     } else {
       let res = null;
       try {
-        res = window.HDrc.check(state, opts.drcOpts || {});
+        res = window.HDrc.check(state, drcOutputOpts(opts.drcOpts, 'test'));
+        if (!res || !Array.isArray(res.findings)) {
+          blockers.push(item('drc-invalid-result', 'drc',
+            'Kural denetiminden okunabilir bir sonuç alınamadı.',
+            'Kural Denetimi sayfasını açıp denetimi yeniden çalıştırın.', drcFocus()));
+          res = null;
+        }
       } catch (e) {
         blockers.push(item('drc-crashed', 'drc',
           'Kural denetimi çalıştırılamadı: ' + ((e && e.message) || e),
@@ -413,6 +472,7 @@
         drc = res.summary;
         const findings = res.findings || [];
         drcErrors = findings.filter((f) => f.severity === 'error');
+        reportCoverage(res, blockers, 'testability');
 
         const isTest = (f) => {
           const rule = window.HDrc.ruleById ? window.HDrc.ruleById(f.ruleId) : null;
@@ -460,7 +520,7 @@
     if (entityCount === 0 && (state.wires || []).length === 0) {
       blockers.push(item('project-empty', 'project',
         'Proje boş — hiç konektör, terminal veya kablo yok.',
-        'Sınanacak bir şey yok; boş bir test programının cihazda karşılığı olmaz.'));
+        'Bir tezgâh taslağı oluşturmak için projeye bağlantı veya parça ekleyin.'));
     }
 
     /* --- 3. İzlenebilirlik: doküman no + revizyon --- */
@@ -489,7 +549,10 @@
      * Arayüzden gelir; core burada HCirris'e bağlanmaz (kapı, hesap modülünü
      * çağırmadan da çalışabilmelidir). Bilinmiyorsa hiç söylenmez — bilinmeyen
      * bir şey hakkında uyarı üretmek gürültüdür. */
-    if (opts.tempApplied === false) {
+    const supplied = Object.prototype.hasOwnProperty.call(opts, 'analysis');
+    const draft = supplied ? assessCirrisDraft(state, opts.analysis, blockers, warnings) : null;
+    const tempApplied = draft ? opts.analysis.tempApplied : opts.tempApplied;
+    if (tempApplied === false) {
       warnings.push(item('cirris-temp-uncorrected', 'meta',
         'Sıcaklık düzeltmesi uygulanmadı; direnç tablosu 20 °C içindir.',
         'Ölçümü belirgin farklı bir sıcaklıkta yapıyorsanız Cirris sayfasındaki ' +
@@ -501,7 +564,8 @@
       blockers: blockers,
       warnings: warnings,
       drc: drc,
-      drcErrors: drcErrors
+      drcErrors: drcErrors,
+      draft: draft
     };
   }
 

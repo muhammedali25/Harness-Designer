@@ -30,7 +30,7 @@
  * ÖLÇÜ SÖZLEŞMESİ (çift sayma buradan doğar, bu yüzden açıkça yazılıdır):
  * güzergâh boyu, telin uç VARLIKLARI arasındaki DEMET GÖVDESİNİN boyudur;
  * referans nokta konektörün ARKA yüzü / demete giriş noktasıdır. Konektörün
- * arkasından kontak kavitesine kadarki mesafe güzergâha DAHİL DEĞİLDİR; o
+ * arkasından kontak pinsine kadarki mesafe güzergâha DAHİL DEĞİLDİR; o
  * mesafe uç payı olarak ayrıca eklenir. Montaj çizimi de (render/assembly.js)
  * konektörü demete arkasındaki kısa bir sapla bağlar — aynı sözleşme.
  *
@@ -126,11 +126,11 @@
         'satırlarda "uygulanmadı" yazar. Tel başına BİR kez eklenir.'
     },
     {
-      key: 'terminalMm', tr: 'Halka / çatal / yüksük uç payı', unit: 'mm',
+      key: 'terminalMm', tr: 'Terminal uç payı', unit: 'mm',
       min: 0, max: 500, step: 1, allowEmpty: true,
       placeholder: 'boş — bu uçlu tellerde kesim boyu hesaplanmaz',
-      hint: 'Pabucun namlusunda tüketilen boy. Varsayılanı YOKTUR ve uydurulmaz: ' +
-        'kullandığınız terminalin veri sayfasındaki namlu boyundan girin. Terminalin ' +
+      hint: 'Terminalin bağlantısında tüketilen kablo boyu. Değeri, kullandığınız ' +
+        'ucun veri sayfasındaki montaj ve soyma ölçüsüne göre girin. Terminalin ' +
         'kendi "Soyma Boyu" alanı doluysa ONA öncelik verilir. Topraklama ve ekran bağı ' +
         'noktaları da bu payı kullanır.'
     },
@@ -161,7 +161,7 @@
   const END_KINDS = [
     {
       id: 'connector', tr: 'Konektör kontağı', paramKey: null,
-      source: 'Konektör kaydı: Dal Mesafesi (breakoutMm) + Soyma Boyu (stripLengthMm)'
+      source: 'Konektör dal mesafesi + uç için çözülen soyma boyu'
     },
     {
       id: 'terminal', tr: 'Halka / çatal / yüksük uç', paramKey: 'terminalMm',
@@ -249,9 +249,48 @@
     return 'unknown';
   }
 
+  function acceptsStripLength(state, end, entity) {
+    if (!entity) return false;
+    if (end.kind === 'connector') {
+      const pin = HSchema.findPin(state, 'connector', end.refId, end.pinId);
+      return !!pin && !pin.isShell;
+    }
+    return end.kind === 'terminal' && entity.type !== 'loose' && !entity.temporaryCableEnd;
+  }
+
+  /* Soyma boyunun kaynağı ve değeri kesim, denetçi ve kıvırmada aynıdır. */
+  function wireStripInfo(state, wire, side, params, end = wire?.[side]) {
+    const entity = findEntity(state, end);
+    const applicable = acceptsStripLength(state, end, entity);
+    if (!applicable) return { applicable, inheritedMm: null, overrideMm: null, effectiveMm: null, invalid: false, source: '' };
+
+    let inheritedMm = num(entity.stripLengthMm);
+    let source = end.kind === 'connector' ? 'Konektörün soyma boyu' : 'Terminal kaydındaki soyma boyu';
+    if (end.kind === 'connector') {
+      const pin = HSchema.findPin(state, 'connector', end.refId, end.pinId);
+      const contactMm = num(pin.contactStripLengthMm);
+      if (contactMm !== null) {
+        inheritedMm = contactMm;
+        source = 'Pindeki kontağın soyma boyu';
+      }
+    } else if (inheritedMm === null) {
+      inheritedMm = (params || paramsOf(state)).terminalMm;
+      source = 'Projedeki terminal uç payı';
+    }
+
+    const overrideMm = HSchema.wireStripLengthMm(wire, side);
+    const rawMm = overrideMm ?? inheritedMm;
+    const invalid = rawMm !== null && rawMm < 0;
+    return {
+      applicable, inheritedMm, overrideMm,
+      effectiveMm: invalid ? null : rawMm, invalid,
+      source: overrideMm === null ? source : 'Tel ucunda girilen soyma boyu'
+    };
+  }
+
   /* Tek ucun payı.
      Dönen: { kindId, kindTr, refDes, mm, parts:[{tr,mm}], source, missing } */
-  function endAllowance(state, end, params) {
+  function endAllowance(state, end, params, wire, side) {
     const p = params || paramsOf(state);
     const kindId = endKindOf(state, end);
     const def = endKindDef(kindId);
@@ -264,41 +303,37 @@
       return out;
     }
 
+    const strip = wireStripInfo(state, wire, side, p, end);
     if (kindId === 'connector') {
-      /* Eski projelerde alanlar eksik olabilir; savunmacı okunur. */
       const br = num(e.breakoutMm);
-      const st = num(e.stripLengthMm);
-      if (br === null && st === null) {
+      const st = strip.applicable ? strip.effectiveMm : num(e.stripLengthMm);
+      if (strip.invalid || (br !== null && br < 0) || (st !== null && st < 0)) {
+        out.missing = refDes + ' konektöründe uç payları negatif olamaz.';
+        return out;
+      }
+      if (br === null || st === null) {
         out.missing = refDes + ' konektöründe dal mesafesi ve soyma boyu tanımsız.';
         return out;
       }
-      const brv = br === null ? 0 : br;
-      const stv = st === null ? 0 : st;
-      out.parts.push({ tr: 'dal mesafesi', mm: brv });
-      out.parts.push({ tr: 'soyma boyu', mm: stv });
-      out.mm = brv + stv;
-      if (br === null) out.missing = refDes + ' konektöründe dal mesafesi tanımsız, 0 sayıldı.';
-      else if (st === null) out.missing = refDes + ' konektöründe soyma boyu tanımsız, 0 sayıldı.';
+      out.parts.push({ tr: 'dal mesafesi', mm: br }, { tr: 'soyma boyu', mm: st });
+      out.mm = br + st;
+      if (strip.source) out.source = 'Konektör dal mesafesi + ' + strip.source;
       return out;
     }
 
     if (kindId === 'terminal') {
-      /* Terminalin KENDİ soyma boyu varsa proje parametresini ezer: parça
-         bazlı veri her zaman genel paydan daha doğrudur. */
-      const own = (end.kind === 'terminal') ? num(e.stripLengthMm) : null;
-      if (own !== null) {
-        out.parts.push({ tr: refDes + ' soyma boyu', mm: own });
-        out.mm = own;
-        out.source = 'Terminal kaydındaki Soyma Boyu';
+      if (strip.invalid) {
+        out.missing = refDes + ' terminalinde soyma boyu negatif olamaz.';
         return out;
       }
-      const v = p.terminalMm;
+      const v = strip.applicable ? strip.effectiveMm : p.terminalMm;
       if (v === null) {
-        out.missing = 'Halka / çatal uç payı girilmemiş (' + refDes + ').';
+        out.missing = refDes + ' için terminal uç payı girilmemiş. Kablo ucunun veya terminalin soyma boyunu tanımlayın.';
         return out;
       }
-      out.parts.push({ tr: 'uç payı', mm: v });
+      out.parts.push({ tr: strip.applicable ? refDes + ' soyma boyu' : 'uç payı', mm: v });
       out.mm = v;
+      if (strip.source) out.source = strip.source;
       return out;
     }
 
@@ -315,15 +350,8 @@
 
   /* ================= Tel bazında kesim satırı ================= */
 
-  /* Güzergâh boyu: parça kipinde türetilen toplam, elle kipte girilen değer.
-     HSchema eski bir sürümse ham alana düşülür (çökme yok). */
   function routeLengthMm(state, wire) {
-    if (window.HSchema && HSchema.effectiveWireLength) {
-      const v = num(HSchema.effectiveWireLength(state, wire));
-      if (v !== null) return v;
-    }
-    const raw = num(wire && wire.lengthMm);
-    return raw === null ? 0 : raw;
+    return HSchema.effectiveWireLength(state, wire);
   }
 
   function wireLabel(state, wire) {
@@ -335,11 +363,16 @@
 
   function forWire(state, wire, params) {
     const p = params || paramsOf(state);
+    const body = state && Array.isArray(state.cables) && wire &&
+      state.cables.find(c => c && c.id === wire.cableId &&
+        (c.conductors || []).some(d => d.id === wire.conductorId));
+    const fixedCutMm = body && num(body.lengthMm) > 0 ? rnd1(Number(body.lengthMm)) : null;
     const missing = [];
-    const routeMm = rnd1(routeLengthMm(state, wire));
+    const measured = routeLengthMm(state, wire);
+    const routeMm = measured === null ? null : rnd1(measured);
 
-    const a = endAllowance(state, wire && wire.endA, p);
-    const b = endAllowance(state, wire && wire.endB, p);
+    const a = endAllowance(state, wire && wire.endA, p, wire, 'endA');
+    const b = endAllowance(state, wire && wire.endB, p, wire, 'endB');
     if (a.missing) missing.push('Uç A: ' + a.missing);
     if (b.missing) missing.push('Uç B: ' + b.missing);
     if (!(routeMm > 0)) missing.push('Güzergâh boyu girilmemiş.');
@@ -371,17 +404,21 @@
       endALabel: endInfo(wire && wire.endA),
       endBLabel: endInfo(wire && wire.endB),
       lengthMode: (wire && wire.lengthMode) || 'manual',
-      routeMm: routeMm,
-      ends: [a, b],
-      allowanceMm: allowanceMm,
-      serviceMm: serviceMm,
-      serviceApplied: serviceApplied,
-      cutMm: cutMm,
+      fixedCut: fixedCutMm !== null,
+      cableId: body?.id || null,
+      stripA: wireStripInfo(state, wire, 'endA', p).effectiveMm,
+      stripB: wireStripInfo(state, wire, 'endB', p).effectiveMm,
+      routeMm: fixedCutMm !== null ? null : routeMm,
+      ends: fixedCutMm !== null ? [a, b].map((e) => Object.assign({}, e, {mm:null, missing:'', source:'Kablo kesim boyuna dahil'})) : [a, b],
+      allowanceMm: fixedCutMm !== null ? null : allowanceMm,
+      serviceMm: fixedCutMm !== null ? null : serviceMm,
+      serviceApplied: fixedCutMm !== null ? false : serviceApplied,
+      cutMm: fixedCutMm !== null ? fixedCutMm : cutMm,
       awg: awg || '',
       colorCode: colorCode || '',
       colorTr: colorTr || '',
       markerText: (wire && wire.markerText) || '',
-      missing: missing
+      missing: fixedCutMm !== null ? [] : missing
     };
   }
 
@@ -393,24 +430,44 @@
     const rows = wires.map((w) => forWire(state, w, p));
     rows.sort((x, y) => String(x.label).localeCompare(String(y.label), 'tr'));
 
-    let computed = 0, totalCutMm = 0, totalRouteMm = 0;
-    rows.forEach((r) => {
-      totalRouteMm += Number(r.routeMm) || 0;
-      if (r.cutMm !== null) { computed++; totalCutMm += r.cutMm; }
+    const rowsByCable = new Map();
+    const standalones = [];
+    rows.forEach(row => {
+      if (!row.cableId) { standalones.push(row); return; }
+      if (!rowsByCable.has(row.cableId)) rowsByCable.set(row.cableId, []);
+      rowsByCable.get(row.cableId).push(row);
     });
+    const bodies = [];
+    for (const cable of state?.cables || []) {
+      const preparation = rowsByCable.get(cable.id) || [];
+      const { fixedMm, routeMm, purchase } = HSchema.cableBodyMeasurement(state, cable);
+      if (!preparation.length && fixedMm === null) continue;
+      bodies.push({
+        cableId: cable.id, label: cable.refDes || cable.id, partNumber: cable.partNumber || '',
+        routeMm: routeMm === null ? null : rnd1(routeMm),
+        purchaseMm: purchase.mm === null ? null : rnd1(purchase.mm),
+        cutMm: fixedMm === null ? null : rnd1(fixedMm), preparation
+      });
+    }
 
+    const knownSum = (items, key) => {
+      const values = items.map(row => row[key]).filter(value => value !== null);
+      return values.length ? rnd1(values.reduce((total, value) => total + value, 0)) : null;
+    };
+    const jobs = [...standalones, ...bodies];
+    const computed = jobs.filter(row => row.cutMm !== null).length;
     return {
-      params: p,
-      rows: rows,
+      params: p, rows, standalones, bodies,
       summary: {
         wireCount: rows.length,
-        computed: computed,
-        missing: rows.length - computed,
-        totalRouteMm: rnd1(totalRouteMm),
-        /* Bir tek satır bile hesaplanamıyorsa toplam EKSİKTİR; yine de
-           hesaplananların toplamı verilir, `missing` sayısıyla birlikte
-           okunmalıdır. */
-        totalCutMm: computed ? rnd1(totalCutMm) : null,
+        jobCount: jobs.length,
+        computed,
+        missing: jobs.length - computed,
+        totalRouteMm: knownSum(standalones, 'routeMm') ?? 0,
+        totalCutMm: knownSum(jobs, 'cutMm'),
+        standaloneCutMm: knownSum(standalones, 'cutMm'),
+        bodyCutMm: knownSum(bodies, 'cutMm'),
+        bodyPurchaseMm: knownSum(bodies, 'purchaseMm'),
         serviceApplied: p.serviceLoopMm !== null
       }
     };
@@ -418,7 +475,7 @@
 
   window.HCutLength = {
     DEFAULTS, PARAM_DEFS, END_KINDS,
-    normalizeParams, paramsOf, endKindDef, endKindOf, endAllowance,
+    normalizeParams, paramsOf, endKindDef, endKindOf, endAllowance, wireStripInfo,
     routeLengthMm, forWire, analyze
   };
 })();

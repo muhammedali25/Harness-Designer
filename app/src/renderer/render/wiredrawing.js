@@ -62,6 +62,29 @@
   const CW_SPEC = 5.5;        /* 9px kalın */
   const CW_NET = 4.3;         /* 7.5px */
 
+  const TEXT = {
+    tr: {
+      title: 'WIRING DIAGRAM / ELEKTRİKSEL BAĞLANTI ŞEMASI',
+      empty: 'Bağlantı tanımlanmadı — önce Blok Şema sayfasında kablo çizin.',
+      subtitle: (wires, groups) => 'Projedeki tüm bağlantılar — ' + wires + ' kablo, ' + groups + ' arayüz',
+      note: (n) => 'Her satır bir kabloyu gösterir; projedeki ' + n +
+        ' kablonun tamamı bu şemada çizilmiştir. Balon numarası bağlantı listesindeki sıra numarasıdır.',
+      shielding: 'Kesikli çift çizgi ekranlı kabloyu; iki karşıt fazlı iplikten oluşan örgü hat ' +
+        'bükümlü damarı gösterir. Balonların sağındaki köşeli parantez ve etiket (TP1 …) ' +
+        'aynı bükümlü grubun damarlarını birleştirir. Ekran, belirtilen topraklama noktasına sonlandırılacaktır.',
+      continued: 'devam'
+    },
+    en: {
+      title: 'WIRING DIAGRAM',
+      empty: 'No connections defined. Draw wires in the block diagram first.',
+      subtitle: (wires, groups) => 'All project connections — ' + wires + ' wires, ' + groups + ' interfaces',
+      note: (n) => 'Each row shows one wire. All ' + n + ' project wires are shown. Balloon numbers refer to the connection list.',
+      shielding: 'The dashed double line identifies shielding. The two crossing traces identify twisted conductors. ' +
+        'A bracket and tag (TP1 …) group the conductors of the same twist group. Terminate the shield at the specified ground point.',
+      continued: 'continued'
+    }
+  };
+
   function esc(v) {
     return String(v == null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -113,19 +136,19 @@
     return e && e.refDes ? String(e.refDes) : '?';
   }
 
-  function entDesc(state, end) {
+  function entDesc(state, end, lang) {
     const e = entityOf(state, end);
     if (!e || !end) return '';
     if (end.kind === 'connector') return e.name || '';
-    if (end.kind === 'terminal') return e.signal || HSchema.labelOf(HSchema.TERMINAL_TYPES, e.type, '');
-    if (end.kind === 'node') return HSchema.labelOf(HSchema.NODE_TYPES, e.type, '');
-    if (end.kind === 'component') return e.value || HSchema.labelOf(HSchema.COMPONENT_TYPES, e.type, '');
+    if (end.kind === 'terminal') return e.signal || HSchema.labelIn(HSchema.TERMINAL_TYPES, e.type, lang, '');
+    if (end.kind === 'node') return HSchema.labelIn(HSchema.NODE_TYPES, e.type, lang, '');
+    if (end.kind === 'component') return e.value || HSchema.labelIn(HSchema.COMPONENT_TYPES, e.type, lang, '');
     return '';
   }
 
-  function endCaption(state, end) {
+  function endCaption(state, end, lang) {
     const t = entTitle(state, end);
-    const d = entDesc(state, end);
+    const d = entDesc(state, end, lang);
     return d ? (t + ' · ' + d) : t;
   }
 
@@ -288,21 +311,23 @@
 
   /* ================= Boş çizim ================= */
 
-  function emptySvg(msg) {
+  function emptySvg(t) {
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" class="wd-svg" preserveAspectRatio="xMidYMid meet">' +
       '<text x="450" y="96" text-anchor="middle" class="wd-title">' +
-      'WIRING DIAGRAM / ELEKTRİKSEL BAĞLANTI ŞEMASI</text>' +
-      '<text x="450" y="132" text-anchor="middle" class="wd-empty">' + esc(msg) + '</text></svg>';
+      esc(t.title) + '</text>' +
+      '<text x="450" y="132" text-anchor="middle" class="wd-empty">' + esc(t.empty) + '</text></svg>';
   }
 
   /* ================= Ana çizim ================= */
 
-  function buildSvg(state) {
+  function buildSvg(state, opts) {
+    const lang = opts && opts.lang === 'en' ? 'en' : 'tr';
+    const t = TEXT[lang];
     state = state || {};
     const all = Array.isArray(state.wires) ? state.wires : [];
     const wires = all.filter((w) => !!w);
     if (!wires.length) {
-      return emptySvg('Bağlantı tanımlanmadı — önce Blok Şema sayfasında kablo çizin.');
+      return emptySvg(t);
     }
 
     /* --- 1) Kabloları varlık çiftine göre bloklara ayır --- */
@@ -368,12 +393,12 @@
     /* --- 4) Çizim --- */
     let out = '';
     out += '<text x="' + (totalW / 2) + '" y="30" text-anchor="middle" class="wd-title">' +
-      'WIRING DIAGRAM / ELEKTRİKSEL BAĞLANTI ŞEMASI</text>';
+      esc(t.title) + '</text>';
     out += '<text x="' + (totalW / 2) + '" y="46" text-anchor="middle" class="wd-subtitle">' +
-      esc('Projedeki tüm bağlantılar — ' + wires.length + ' kablo, ' + groups.length + ' arayüz') + '</text>';
+      esc(t.subtitle(wires.length, groups.length)) + '</text>';
 
     const rowGeom = {};
-    blocks.forEach((b) => { out += drawBlock(state, b, rowGeom); });
+    blocks.forEach((b) => { out += drawBlock(state, b, rowGeom, lang); });
     out += drawGroupMarks(state, rowGeom);
 
     /* --- 5) Alt notlar --- */
@@ -384,20 +409,27 @@
     bottom += 26;
     out += '<line x1="' + noteX + '" y1="' + (bottom - 12) + '" x2="' + (totalW - MARGIN) + '" y2="' + (bottom - 12) +
       '" class="wd-rule" />';
-    out += '<text x="' + noteX + '" y="' + bottom + '" class="wd-note">' +
-      esc('Her satır bir kabloyu gösterir; projedeki ' + wires.length +
-        ' kablonun tamamı bu şemada çizilmiştir. Balon numarası bağlantı listesindeki sıra numarasıdır.') +
-      '</text>';
+    function noteLines(x, text) {
+      const max = Math.floor((totalW - MARGIN - x) / 4.9);
+      let line = '';
+      const lines = [];
+      text.split(' ').forEach((word) => {
+        if (line && line.length + word.length + 1 > max) { lines.push(line); line = ''; }
+        line += (line ? ' ' : '') + word;
+      });
+      if (line) lines.push(line);
+      lines.forEach((value, index) => {
+        out += '<text x="' + x + '" y="' + (bottom + index * 13) + '" class="wd-note">' + esc(value) + '</text>';
+      });
+      bottom += Math.max(0, lines.length - 1) * 13;
+    }
+    noteLines(noteX, t.note(wires.length));
     if (anyShield || anyTwist) {
       bottom += 26;
       out += '<path d="M ' + (noteX + 8) + ' ' + (bottom - 10) + ' L ' + (noteX + 19) + ' ' + (bottom + 2) +
         ' L ' + (noteX - 3) + ' ' + (bottom + 2) + ' Z" class="wd-warn" />';
       out += '<text x="' + (noteX + 8) + '" y="' + bottom + '" text-anchor="middle" class="wd-warn-text">!</text>';
-      out += '<text x="' + (noteX + 28) + '" y="' + (bottom + 1) + '" class="wd-note">' +
-        esc('Kesikli çift çizgi ekranlı kabloyu; iki karşıt fazlı iplikten oluşan örgü hat ' +
-          'bükümlü damarı gösterir. Balonların sağındaki köşeli parantez ve etiket (TP1 …) ' +
-          'aynı bükümlü grubun damarlarını birleştirir. Ekran, belirtilen topraklama noktasına ' +
-          'sonlandırılacaktır.') + '</text>';
+      noteLines(noteX + 28, t.shielding);
     }
     bottom += 18;
 
@@ -442,7 +474,7 @@
   }
 
   /* Bir arayüz bloğu: başlık + pin kolonları + kablo satırları */
-  function drawBlock(state, b, rowGeom) {
+  function drawBlock(state, b, rowGeom, lang) {
     const x0 = b.x0;
     const cellX = x0 + SYM_W;
     const x1 = cellX + CELL_W;
@@ -452,7 +484,8 @@
     let out = '';
 
     /* başlık: KAYNAK → HEDEF */
-    const head = endCaption(state, b.left) + '  →  ' + endCaption(state, b.right) + (b.cont ? '  (devam)' : '');
+    const head = endCaption(state, b.left, lang) + '  →  ' + endCaption(state, b.right, lang) +
+      (b.cont ? '  (' + TEXT[lang].continued + ')' : '');
     out += '<text x="' + x0 + '" y="' + (b.y + 12) + '" class="wd-block-head">' +
       esc(fit(head, COL_W - 24, CW_HEAD)) + '</text>';
 
@@ -530,7 +563,8 @@
 
       /* --- net adı + uzunluk (hattın altında) --- */
       const net = HSchema.computeWireLabel(state, w) || '';
-      const sub = net + (num(w.lengthMm) ? '  ·  ' + num(w.lengthMm) + ' mm' : '');
+      const mm = HSchema.effectiveWireLength(state, w);
+      const sub = net + (mm === null ? '' : '  ·  ' + mm + ' mm');
       out += '<text x="' + mx + '" y="' + (y + 11) + '" text-anchor="middle" class="wd-net">' +
         esc(fit(sub, LINE_W - 8, CW_NET)) + '</text>';
 

@@ -63,60 +63,64 @@
    * ------------------------------------------------------------------- */
   const CONTACTS = [
     {
-      size: '23', awgMin: 28, awgMax: 24, currentA: 3,
-      pinPN: 'M39029/58-359', socketPN: 'M39029/56-347',
-      tool: 'M22520/2-01', positioner: 'M22520/2-06',
+      size: '23', awgMin: null, awgMax: null, currentA: null,
+      pinPN: null, socketPN: null,
+      tool: null, positioner: null,
       style: 'crimp-removable', plating: null, tempClass: null, verified: false,
-      note: 'Yüksek yoğunluklu Micro-D / minyatür dairesel'
+      note: '#23 için evrensel M39029 pim/soket ve alet çifti yoktur. Micro-D ve minyatür dairesel kontaklar aynı değildir; üretici parçası seçilmelidir.'
     },
     {
       size: '22D', awgMin: 28, awgMax: 22, currentA: 5,
       pinPN: 'M39029/58-360', socketPN: 'M39029/56-348',
-      tool: 'M22520/2-01', positioner: 'M22520/2-08',
+      tool: 'M22520/2-01', positioner: null, positionerByType: { pin: 'M22520/2-09', socket: 'M22520/2-07' },
       style: 'crimp-removable', plating: null, tempClass: null, verified: true,
-      note: 'D38999 standart sinyal kontağı'
+      source: 'https://www.astrotool.com/wp-content/uploads/2020/11/Astro-Catalog.pdf',
+      note: 'D38999 Seri I/III/IV standart sinyal referansı; Seri II soketi ve konumlandırıcısı farklıdır.'
     },
     {
       size: '20', awgMin: 24, awgMax: 20, currentA: 7.5,
       pinPN: 'M39029/58-363', socketPN: 'M39029/56-351',
-      tool: 'M22520/1-01', positioner: 'M22520/1-02',
+      tool: 'M22520/1-01', positioner: 'M22520/1-04',
       style: 'crimp-removable', plating: null, tempClass: null, verified: true,
-      note: 'Genel amaçlı sinyal / düşük güç'
+      source: 'https://www.amphenol-aerospace.com/resources/literature/download/38999-catalog',
+      note: 'M39029 sinyal/güç kontağı referansı; her konektör ailesine uygulanmaz.'
     },
     {
       size: '16', awgMin: 20, awgMax: 16, currentA: 13,
       pinPN: 'M39029/58-364', socketPN: 'M39029/56-352',
       tool: 'M22520/1-01', positioner: 'M22520/1-04',
       style: 'crimp-removable', plating: null, tempClass: null, verified: true,
-      note: 'Güç hattı'
+      source: 'https://www.astrotool.com/wp-content/uploads/2020/11/Astro-Catalog.pdf',
+      note: 'Standart M39029 #16 referansı; alet ve tel aralığı parça bağlamında kontrol edilmiştir.'
     },
     {
       size: '12', awgMin: 14, awgMax: 12, currentA: 23,
       pinPN: 'M39029/58-365', socketPN: 'M39029/56-353',
-      tool: 'M22520/1-01', positioner: 'M22520/1-05',
+      tool: 'M22520/1-01', positioner: 'M22520/1-04',
       style: 'crimp-removable', plating: null, tempClass: null, verified: true,
-      note: 'Yüksek akım'
+      source: 'https://www.astrotool.com/wp-content/uploads/2020/11/Astro-Catalog.pdf',
+      note: 'Standart M39029 #12 referansı; akım demet ve sıcaklık koşullarında ayrıca değerlendirilir.'
     },
     {
-      size: '8', awgMin: 10, awgMax: 8, currentA: 46,
-      pinPN: 'M39029/58-366', socketPN: 'M39029/56-354',
-      tool: 'M22520/23-01', positioner: 'M22520/23-02',
-      style: 'crimp-removable', plating: null, tempClass: null, verified: true,
-      note: 'Ana güç besleme'
-    },
-    {
-      size: '4', awgMin: 6, awgMax: 4, currentA: 80,
-      pinPN: 'M39029/90-529', socketPN: 'M39029/90-530',
-      tool: 'M22520/23-01', positioner: 'M22520/23-04',
+      size: '8', awgMin: null, awgMax: null, currentA: null,
+      pinPN: null, socketPN: null,
+      tool: null, positioner: null,
       style: 'crimp-removable', plating: null, tempClass: null, verified: false,
-      note: 'Ağır güç'
+      note: 'Güç, koaksiyel ve twinaks #8 kontaklar farklıdır. Evrensel güç kontağı P/N ve alet önerisi kaldırıldı; üretici parçası seçilmelidir.'
     },
     {
-      size: '0', awgMin: 2, awgMax: 0, currentA: 150,
-      pinPN: '—', socketPN: '—',
-      tool: 'Hidrolik / pnömatik pres', positioner: '—',
+      size: '4', awgMin: null, awgMax: null, currentA: null,
+      pinPN: null, socketPN: null,
+      tool: null, positioner: null,
       style: 'crimp-removable', plating: null, tempClass: null, verified: false,
-      note: 'Baraya yakın kesitler; üretici verisi zorunlu'
+      note: 'M39029/90-529 bir #8 twinaks pimidir; #4 güç kontağı değildir. Güç kontağı ve aleti üretici parçasından seçilmelidir.'
+    },
+    {
+      size: '0', awgMin: null, awgMax: null, currentA: null,
+      pinPN: null, socketPN: null,
+      tool: null, positioner: null,
+      style: 'crimp-removable', plating: null, tempClass: null, verified: false,
+      note: 'Üreticiye özgü güç kontağı; evrensel akım, tel aralığı veya alet önerisi verilmez.'
     }
   ];
 
@@ -150,7 +154,7 @@
     },
     {
       size: '10',
-      family: 'MIL-DTL-38999 / MIL-DTL-5015 güç kaviteleri',
+      family: 'MIL-DTL-38999 / MIL-DTL-5015 güç pinleri',
       unknown: ['awgMin', 'awgMax', 'currentA', 'pinPN', 'socketPN', 'tool', 'positioner'],
       note: '#12 ile #8 arasında yer alan bir güç boyutudur. Anma akımı için dolaşımda ' +
         'farklı değerler var; MIL-STD-1560 tablosundan doğrulanmadan yazılmadı.'
@@ -161,8 +165,8 @@
    * '20HD', '12HD' (yüksek yoğunluk) ve '6', '2', '1/0' boyutları MIL-DTL-38999 /
    * MIL-DTL-26482 / MIL-DTL-5015 ailelerinde STANDART kontak boyutu adı olarak
    * doğrulanamadı. Bu ailelerde yüksek yoğunluk, ayrı bir kontak boyutu değil
-   * daha sık kavite yerleşimi ile (çoğunlukla #22D kontakla) sağlanır. Yanlış bir
-   * boyut adı, kavite/kontak uyum denetimini (cavity-contact-size-mismatch)
+   * daha sık pin yerleşimi ile (çoğunlukla #22D kontakla) sağlanır. Yanlış bir
+   * boyut adı, pin/kontak uyum denetimini (cavity-contact-size-mismatch)
    * sessizce bozacağı için tabloya HİÇ yazılmadı. Kullanıcı bu adların hangi
    * konektör ailesinden geldiğini söylerse doğrulanıp eklenebilir. */
 
@@ -195,9 +199,9 @@
    * KONTAK YAPILARI (TÜRLERİ)
    *
    * CONTACTS tablosundaki her kayıt 'crimp-removable' yapısındadır. Aşağıdaki
-   * liste, aynı kavitede kullanılabilen DİĞER yapıları adlandırır; sayısal
+   * liste, aynı pinde kullanılabilen DİĞER yapıları adlandırır; sayısal
    * iddia içermez (bu yüzden güvenlidir) ve hiçbir denetimi beslemez.
-   * Amacı, tezgâhın "bu kavitede lehim kuyruklu kontak da olabilir" bilgisini
+   * Amacı, tezgâhın "bu pinde lehim kuyruklu kontak da olabilir" bilgisini
    * kaybetmemesidir. Parça numarası ailesi emin olunmadığı için null'dır.
    * ------------------------------------------------------------------- */
   const CONTACT_STYLES = [
@@ -216,11 +220,11 @@
         '(uyumsuz alaşım parazit termo-gerilim üretir). Alaşım/parça numarası doğrulanmalı.' },
     { id: 'coaxial', tr: 'Koaksiyel kontak',
       pnFamily: null, cavitySizes: ['8'], verified: false,
-      note: 'D38999 kombine (combination-D) düzenlerinde koaksiyel kontaklar tipik olarak #8 kaviteye oturur; ' +
-        'kavite boyutu düzen sayfasından doğrulanmalı. Kıvırma değil, koaksiyel sonlandırma aleti gerekir.' },
+      note: 'D38999 kombine (combination-D) düzenlerinde koaksiyel kontaklar tipik olarak #8 pine oturur; ' +
+        'pin boyutu düzen sayfasından doğrulanmalı. Kıvırma değil, koaksiyel sonlandırma aleti gerekir.' },
     { id: 'twinax-quadrax', tr: 'Twinax / Quadrax kontak',
       pnFamily: null, cavitySizes: null, verified: false,
-      note: 'Veri yolu (ör. 1553 / Ethernet) için; kavite boyutu ve alet takımı doğrulanmalı.' },
+      note: 'Veri yolu (ör. 1553 / Ethernet) için; pin boyutu ve alet takımı doğrulanmalı.' },
     { id: 'power', tr: 'Güç kontağı',
       pnFamily: 'M39029', cavitySizes: ['8', '4', '0'], verified: false,
       note: 'Tablodaki #8/#4/#0 kayıtları bu amaçla kullanılır; ayrı bir parça ailesi değildir.' }
@@ -263,6 +267,7 @@
 
   /* AWG değerinde küçük sayı = kalın kablo. awgMin kalın uçtur. */
   function fitsAwg(contact, awg) {
+    if (awg == null || String(awg).trim() === '') return false;
     const n = Number(awg);
     if (!isFinite(n)) return false;
     if (!hasAwgRange(contact)) return false;   // aralık bilinmiyor -> öneri üretme
@@ -307,10 +312,22 @@
     return v || '';
   }
 
-  function toolFor(size) {
+  function toolFor(size, contactType) {
     const c = info(size);
     if (!c) return { tool: '', positioner: '' };
-    return { tool: c.tool || '', positioner: c.positioner || '' };
+    return { tool: c.tool || '', positioner: (c.positionerByType ? c.positionerByType[contactType] : c.positioner) || '' };
+  }
+
+  // Size alone does not establish a contact system. Never put M39029
+  // contacts into a JST, USB, soldered or unknown connector automatically.
+  function referenceAllowed(conn) {
+    if (!conn) return false;
+    if (window.HSchema?.connectorTermination && HSchema.connectorTermination(conn) !== 'crimp') return false;
+    const text=[conn.family,conn.partNumber,conn.libraryId,conn.shell && conn.shell.style].join(' ');
+    if (!/38999|MS2746[678]/i.test(text)) return false;
+    if (/38999-2-|(?:Seri|Series)\s*II\b|38999\s+II\b|D38999\/(?:21|23|25|27)\b/i.test(text)) return false;
+    const entry=conn.libraryId && window.HLibrary && HLibrary.findById(conn.libraryId);
+    return !entry || !/hermetik|hermetic/i.test([entry.name,entry.note].join(' '));
   }
 
   /* Akım sınırı. undefined ASLA dönmez: core/drc.js 'current-over-contact'
@@ -365,10 +382,172 @@
     return miss;
   }
 
+  /* Boyut referansı ile sipariş edilebilir kullanıcı kontağı ayrı kayıtlardır.
+     Liste her açılışta okunur: sunucu/XML ile eklenen kontak da seçilebilir. */
+  function catalogParts() {
+    return window.HLibrary && HLibrary.getCustomParts ? HLibrary.getCustomParts('contact') : [];
+  }
+
+  // Öneri, pine kaydedilmiş P/N ve katalog bağı farklı bilgilerdir.
+  function pinContact(conn, pin, awg, catalog) {
+    const type = (pin.contactType || conn.gender) === 'socket' ? 'socket' : 'pin';
+    const linked = !!pin.contactCatalogId;
+    const number = String(pin.contactPN || '').trim();
+    const separateCrimp = !window.HSchema?.connectorTermination || HSchema.connectorTermination(conn, pin) === 'crimp';
+    const reference = !linked && !number && separateCrimp && referenceAllowed(conn);
+    const size = pin.contactSize || (reference && awg ? suggestSize(awg) : '') || '';
+    if (!number) {
+      const suggested = reference && size ? partNumberFor(size, type) : '';
+      return { type, size, kind: suggested ? 'suggested' : 'missing', pn: suggested || '', assigned: false, reference };
+    }
+    if (!linked) return { type, size, kind: 'entered', pn: number, assigned: true };
+    const record = catalog ? catalog.get(pin.contactCatalogId) : catalogParts().find(r => r.id === pin.contactCatalogId);
+    const catalogPn = record && String((type === 'socket' ? record.socketPN : record.pinPN) || '').trim();
+    const checked = record && catalogPn === number &&
+      (window.HLibrary && HLibrary.isUnverified ? !HLibrary.isUnverified(record) : record.verified === true);
+    return {
+      type, size, pn: number, assigned: true,
+      kind: !record ? 'saved' : checked ? 'catalog' : 'review'
+    };
+  }
+
+  /* Katalogdan yazılan değerin anlık kopyası projede saklanır. null alanın
+   * elden geldiğini veya bilinmediğini belirtir. Doğrudan model düzenlemeleri
+   * de eski katalog kopyasından ayrıştıkları sürece el girdisi sayılır. */
+  function mergeCatalogFields(target, fields, next, snapshot, legacy, uncertain) {
+    const sources = {};
+    for (const [field, empty] of Object.entries(fields)) {
+      if (Object.hasOwn(next, field)) {
+        target[field] = next[field];
+        sources[field] = next[field];
+        continue;
+      }
+      const recorded = Object.hasOwn(snapshot || {}, field);
+      const catalogValue = recorded ? snapshot[field] : (legacy ? legacy[field] : target[field]);
+      if (catalogValue != null && String(target[field]).trim() === String(catalogValue).trim()) {
+        if (!recorded && !legacy && String(catalogValue).trim() !== '') uncertain.push(field);
+        target[field] = empty;
+      }
+      sources[field] = null;
+    }
+    return sources;
+  }
+
+  function markManualField(target, field, provenanceKey) {
+    target[provenanceKey] = { ...target[provenanceKey], [field]: null };
+  }
+
+  function setManualField(target, field, value, provenanceKey, linked) {
+    target[field] = value;
+    if (linked) markManualField(target, field, provenanceKey);
+  }
+
+  const CONTACT_FIELDS = {
+    contactSize: '', crimpTool: '', contactPositioner: '', contactStockNo: '',
+    contactManufacturer: '', contactStripLengthMm: null
+  };
+  const CONTACT_SPEC_FIELDS = { awgMin: null, awgMax: null, currentA: null };
+
+  function contactFields(record, gender) {
+    const filled = value => value != null && String(value).trim() !== '';
+    const values = {};
+    const stock = window.HLibrary?.currentStock ? HLibrary.currentStock(record) : record.ehsimStockNo;
+    for (const [field, value] of [
+      ['contactSize', record.size], ['crimpTool', record.tool],
+      ['contactPositioner', record.positionerByType?.[gender] || record.positioner],
+      ['contactStockNo', stock], ['contactManufacturer', record.manufacturer]
+    ]) {
+      if (filled(value)) values[field] = String(value).trim();
+    }
+    const strip = Number(record.stripLengthMm);
+    if (filled(record.stripLengthMm) && Number.isFinite(strip) && strip >= 0) values.contactStripLengthMm = strip;
+    const spec = {};
+    for (const field of Object.keys(CONTACT_SPEC_FIELDS)) {
+      if (filled(record[field])) spec[field] = record[field];
+    }
+    return { values, spec };
+  }
+
+  function applyContactFields(pin, next) {
+    const previous = pin.contactCatalogId && catalogParts().find(record => record.id === pin.contactCatalogId);
+    /* Kaydedilmiş eski projede eşleşen alanlar katalogdan gelmiştir.
+     * Önceki kayıt yoksa işaretlenmemiş değerler yeni parçaya devredilmez. */
+    const legacy = previous ? contactFields(previous, pin.contactType)
+      : pin.contactCatalogId ? { values: null, spec: null }
+      : { values: {}, spec: {} };
+    const snapshot = pin.contactCatalogFields;
+    const spec = { ...pin.contactSpec };
+    const uncertain = [];
+    pin.contactCatalogFields = mergeCatalogFields(pin, CONTACT_FIELDS, next.values, snapshot, legacy.values, uncertain);
+    const specSources = mergeCatalogFields(spec, CONTACT_SPEC_FIELDS, next.spec, snapshot, legacy.spec, uncertain);
+    Object.assign(pin.contactCatalogFields, specSources);
+    pin.contactSpec = { ...CONTACT_SPEC_FIELDS, ...spec };
+    return uncertain;
+  }
+
+  function setManualPartNumber(pin, value, onUncertain) {
+    const pn = String(value || '').trim();
+    if (pn === String(pin.contactPN || '').trim()) return false;
+    if (pin.contactCatalogId) {
+      const uncertain = applyContactFields(pin, { values: {}, spec: {} });
+      delete pin.contactCatalogId;
+      delete pin.contactCatalogFields;
+      if (uncertain.length) onUncertain?.(uncertain);
+    }
+    pin.contactPN = pn;
+    pin.contactInstalled = !!pn;
+    pin.contactUnverified = !!pn;
+    return true;
+  }
+
+  function assignPart(pin, record, type) {
+    if (!pin || pin.isShell || !record) return { ok: false, reason: 'Geçerli bir sinyal pini ve kontak seçin.' };
+    const gender = (type || pin.contactType) === 'socket' ? 'socket' : 'pin';
+    const pn = String((gender === 'socket' ? record.socketPN : record.pinPN) ?? '').trim();
+    if (!pn) return { ok: false, reason: 'Seçilen kontak için bu cinsiyette parça numarası tanımlı değil.' };
+    const uncertain = applyContactFields(pin, contactFields(record, gender));
+    pin.contactCatalogId = record.id;
+    pin.contactPN = pn;
+    pin.contactType = gender;
+    pin.contactUnverified = window.HLibrary && HLibrary.isUnverified ? HLibrary.isUnverified(record) : record.verified !== true;
+    pin.contactInstalled = true;
+    return { ok: true, uncertain };
+  }
+
+  function clearPart(pin) {
+    ['contactCatalogId', 'contactCatalogFields', 'contactPositioner', 'contactStockNo', 'contactManufacturer',
+      'contactStripLengthMm', 'contactSpec', 'contactUnverified', 'contactInstalled'].forEach(k => { delete pin[k]; });
+    pin.contactPN = '';
+    pin.crimpTool = '';
+  }
+
+  function isInstalled(state, connector, pin) {
+    return !pin.isShell && (pin.contactInstalled === true || HSchema.wiresAtPin(state, 'connector', connector.id, pin.id).length > 0);
+  }
+
+  function pinCompatible(pin, awg) {
+    if (!pin.contactCatalogId) return isCompatible(pin.contactSize, awg);
+    return hasAwgRange(pin.contactSpec) ? fitsAwg(pin.contactSpec, awg) : null;
+  }
+
+  function pinCurrent(pin) {
+    if (!pin.contactCatalogId) return currentFor(pin.contactSize);
+    const value = pin.contactSpec && pin.contactSpec.currentA;
+    return value != null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+  }
+
+  function pinRangeLabel(pin) {
+    if (!pin.contactCatalogId) return awgRangeLabel(pin.contactSize);
+    const s = pin.contactSpec;
+    return hasAwgRange(s) ? 'AWG ' + s.awgMax + '–' + s.awgMin : '';
+  }
+
   window.HContacts = {
+    mergeCatalogFields, markManualField, setManualField,
+    catalogParts, pinContact, setManualPartNumber, assignPart, clearPart, isInstalled, pinCompatible, pinCurrent, pinRangeLabel,
     CONTACTS, SIZES, PENDING_SIZES, M39029_SLASH, CONTACT_STYLES, TOOL_FAMILIES,
     info, sizesForAwg, suggestSize, isCompatible,
     awgRangeLabel, partNumberFor, toolFor, currentFor, fitsAwg, hasAwgRange,
-    slashInfo, slashOfPartNumber, styleInfo, toolFamily, unverifiedFields
+    slashInfo, slashOfPartNumber, styleInfo, toolFamily, unverifiedFields, referenceAllowed
   };
 })();

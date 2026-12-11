@@ -6,35 +6,56 @@
  *
  * İKİ İŞ YAPAR
  *   1. Statik dosya servisi  — uygulamanın kendisi
- *   2. /api/*                — projeler, kütüphane, stok numaraları
+ *   2. /api/*                — giriş, projeler, kütüphane, stok no, PDF
  *
- * KİMLİK BİR BAŞLIKTAN GELİR (X-Remote-User).
- * Bunu ters vekil (nginx/Caddy) ayarlar. Nextcloud SSO'ya geçildiğinde
- * UYGULAMA KODU DEĞİŞMEZ — yalnızca vekilin başlığı nereden doldurduğu
- * değişir. Bu yüzden parola, oturum, çerez yönetimi burada yok.
+ * KİMLİK — İKİ KAYNAK (bkz. kimlik())
+ *   1. YEREL HESAP: uygulamanın giriş ekranı → imzalı çerez. kullanici
+ *      tablosunda sifre_hash. LDAP kurulana kadar EHSİM'in kullandığı yol.
+ *   2. TERS VEKİL: X-Remote-User başlığı (LDAP/SSO). Vekil başlığı
+ *      doldurursa yerel parolaya bakılmaz. LDAP gelince kod DEĞİŞMEZ.
  *
  * ============================ GÜVENLİK ============================
- * Başlık tabanlı kimliğin TEK şartı vardır ve atlanırsa kimlik doğrulama
- * tamamen sahtedir:
+ *   Bu süreç YALNIZCA 127.0.0.1 üzerinde dinlemeli ve dışarıya yalnızca
+ *   ters vekil üzerinden açılmalıdır. Vekil, istemciden gelen X-Remote-User
+ *   / X-Remote-Groups başlıklarını SİLMELİDİR — aksi halde herkes o başlığı
+ *   kendi gönderip yönetici olur. Çerez yolu bundan etkilenmez (HMAC imzalı)
+ *   ama başlık yolu tamamen vekile güvenir.
  *
- *   Bu süreç YALNIZCA 127.0.0.1 üzerinde dinlemeli ve dışarıya
- *   yalnızca ters vekil üzerinden açılmalıdır. Vekil de istemciden
- *   gelen X-Remote-User başlığını SİLMELİDİR.
- *
- * Aksi halde herkes başlığı kendi elleriyle gönderip yönetici olur.
- * Varsayılan dinleme adresi bu yüzden 127.0.0.1'dir; değiştirmek için
- * bilerek --host vermek gerekir ve program uyarı basar.
+ *   Varsayılan dinleme adresi bu yüzden 127.0.0.1'dir; --host ile değiştirmek
+ *   bilinçli bir eylemdir ve program uyarı basar.
  * ==================================================================
  */
 'use strict';
 
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const { execFile } = require('child_process');
 
 const VT = require('./veritabani.js');
 const Y = require('./yetki.js');
+const AUTH = require('./auth.js');
+
+/* ================= .env (küçük ayrıştırıcı) =================
+ * Bağımlılık sıfır kuralı → dotenv paketi yok. systemd EnvironmentFile= ile
+ * de yüklenebilir; bu ayrıştırıcı elle/servis dışı çalıştırmayı kolaylaştırır.
+ * process.env'de ZATEN olan bir anahtarın üzerine YAZMAZ. */
+function envYukle(dosya) {
+  let metin;
+  try { metin = fs.readFileSync(dosya, 'utf8'); } catch (e) { return; }
+  metin.split(/\r?\n/).forEach((satir) => {
+    const s = satir.trim();
+    if (!s || s[0] === '#') return;
+    const i = s.indexOf('=');
+    if (i < 1) return;
+    const k = s.slice(0, i).trim();
+    let v = s.slice(i + 1).trim();
+    if ((v[0] === '"' && v.slice(-1) === '"') || (v[0] === "'" && v.slice(-1) === "'")) v = v.slice(1, -1);
+    if (process.env[k] === undefined) process.env[k] = v;
+  });
+}
 
 /* ================= Ayarlar ================= */
 
@@ -58,7 +79,34 @@ function ayarlar() {
      * görünmesi demektir ve sebebi kolay bulunmaz. */
     basUser: 'x-remote-user',
     basAd: 'x-remote-name',
-    basGrup: 'x-remote-groups'
+    basGrup: 'x-remote-groups',
+    /* Başsız Chrome/Chromium ikilisi — doğrudan PDF indirme için. Boşsa
+       otomatik aranır (bkz. chromeBul). Yoksa PDF ucu 501 döner ve istemci
+       eski "yeni sekmede aç + yazdır" yoluna düşer. */
+    chrome: '',
+    /* .env yolu — bootstrap root parolası ve isteğe bağlı ayarlar için. */
+    env: path.join(__dirname, '.env'),
+    /* Kendi kendine kayıt. 'acik' (varsayılan): herkes giriş ekranından hesap
+       açar, hemen girer, rol='kullanici'. 'onay': hesap açılır ama pasif,
+       yönetici etkinleştirene kadar giriş yapamaz. 'kapali': hesabı yalnız
+       yönetici açar. .env'den KAYIT=... ile de verilebilir. */
+    kayit: 'acik',
+    /* Kimlik kaynağı:
+     *   'yerel' (VARSAYILAN) — yalnızca uygulamanın giriş ekranı (sifre_hash).
+     *            X-Remote-User başlığı YOK SAYILIR; yanlış yapılandırılmış bir
+     *            vekil kimlik uyduramaz. LDAP gelene kadar güvenli varsayılan.
+     *   'ldap'  — giriş ekranındaki kullanıcı adı+parola LDAP'a bind edilir.
+     *            Parola sunucuya HTTPS üzerinden düz gelir, bind için kullanılır,
+     *            SAKLANMAZ. malzeme_talep/app/auth.py ldap_auth ile aynı desen.
+     *            Kendi kendine kayıt kapanır; yönetici = LDAP admin grubu.
+     *   'karma' — önce yerel parola denenir, tutmazsa LDAP. Geçiş dönemi için.
+     * .env'den KIMLIK=... ile de verilebilir. */
+    kimlik: 'yerel',
+    /* LDAP bind'i yapan komut. Argümanları boşlukla ayrılır; STDIN'e
+     * {"kullanici","parola"} JSON'u yazılır, STDOUT'tan {"ok","ad","gruplar"}
+     * JSON'u beklenir. Örnek betik: sunucu-ornekleri/ldap/ldap-dogrula.py
+     * .env: LDAP_KOMUT=/usr/bin/python3 /opt/harness/sunucu/ldap-dogrula.py */
+    ldapKomut: ''
   };
   const arg = process.argv.slice(2);
   for (let i = 0; i < arg.length; i++) {
@@ -74,11 +122,17 @@ function ayarlar() {
     else if (k === '--bas-user') a.basUser = String(v).toLowerCase();
     else if (k === '--bas-ad') a.basAd = String(v).toLowerCase();
     else if (k === '--bas-grup') a.basGrup = String(v).toLowerCase();
+    else if (k === '--chrome') a.chrome = String(v);
+    else if (k === '--env') a.env = path.resolve(v);
+    else if (k === '--kayit') a.kayit = String(v).trim().toLowerCase();
+    else if (k === '--kimlik') a.kimlik = String(v).trim().toLowerCase();
+    else if (k === '--ldap-komut') a.ldapKomut = String(v);
   }
   return a;
 }
 
 const A = ayarlar();
+const Kutuphane = require('./kutuphane.js').service(A.kok,VT,Y);
 
 /* ================= Kimlik ================= */
 
@@ -121,12 +175,112 @@ function grupEslesir(gruplar, aranan) {
   });
 }
 
-function kimlik(req) {
-  let uid = req.headers[A.basUser];
-  let ad = req.headers[A.basAd] || '';
-  /* Vekiller grubu virgülle ya da noktalı virgülle ayırır; ikisi de kabul. */
-  let gruplar = String(req.headers[A.basGrup] || '').split(/[,;]/).map((s) => s.trim());
+/* ================= Oturum çerezi ================= */
 
+/* İmzalı, DURUM TUTMAYAN çerez: sunucuda oturum tablosu yok. Biçim:
+ *   base64url(JSON{uid,iat}) . base64url(HMAC-SHA256(payload, gizli))
+ * Doğrulama: HMAC'i yeniden hesapla (sabit zamanlı), iat yaşını kontrol et. */
+const CEREZ_AD = 'harness_oturum';
+const OTURUM_OMUR_MS = 7 * 24 * 60 * 60 * 1000;
+
+function b64url(buf) {
+  return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlCoz(s) {
+  s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  return Buffer.from(s, 'base64');
+}
+
+function oturumUret(uid) {
+  const govde = b64url(JSON.stringify({ uid: uid, iat: Date.now() }));
+  const imza = b64url(crypto.createHmac('sha256', VT.oturumGizli()).update(govde).digest());
+  return govde + '.' + imza;
+}
+
+function oturumCoz(token) {
+  if (!token || token.indexOf('.') === -1) return null;
+  const [govde, imza] = token.split('.');
+  const beklenen = b64url(crypto.createHmac('sha256', VT.oturumGizli()).update(govde).digest());
+  if (!AUTH.esitZamanGuvenli(imza, beklenen)) return null;
+  let j;
+  try { j = JSON.parse(b64urlCoz(govde).toString('utf8')); } catch (e) { return null; }
+  if (!j || !j.uid || !j.iat) return null;
+  if (Date.now() - j.iat > OTURUM_OMUR_MS) return null;
+  return j.uid;
+}
+
+function cerezOku(req, ad) {
+  const ham = req.headers.cookie || '';
+  const parcalar = ham.split(';');
+  for (let i = 0; i < parcalar.length; i++) {
+    const es = parcalar[i].indexOf('=');
+    if (es === -1) continue;
+    if (parcalar[i].slice(0, es).trim() === ad) {
+      return decodeURIComponent(parcalar[i].slice(es + 1).trim());
+    }
+  }
+  return null;
+}
+
+function cerezYaz(req, res, token) {
+  const guvenli = req.headers['x-forwarded-proto'] === 'https' ||
+    (req.socket && req.socket.encrypted);
+  const parcalar = [
+    CEREZ_AD + '=' + encodeURIComponent(token),
+    'Path=/', 'HttpOnly', 'SameSite=Lax',
+    'Max-Age=' + Math.floor(OTURUM_OMUR_MS / 1000)
+  ];
+  if (guvenli) parcalar.push('Secure');
+  res.setHeader('Set-Cookie', parcalar.join('; '));
+}
+
+function cerezSil(res) {
+  res.setHeader('Set-Cookie', CEREZ_AD + '=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+}
+
+/* ================= Kimlik ================= */
+
+/* İKİ KAYNAK, tek sonuç. Sıra: çerez → başlık → geliştirme kullanıcısı.
+ *
+ *   ÇEREZ    — uygulamanın giriş ekranından gelen yerel hesap. kullanici
+ *              tablosundan rol ve aktif okunur; yönetici = rol ∈ {root,yonetici}.
+ *   BAŞLIK   — X-Remote-User (LDAP/SSO, ters vekil). LDAP kurulunca bu yol
+ *              devreye girer; yönetici = X-Remote-Groups'ta admin grubu.
+ *   GELİŞTİRME — --gelistirme <kullanici> ile, başlıksız denemeler için.
+ *
+ * Hiçbiri yoksa null → istemci giriş ekranını gösterir. */
+function kimlik(req) {
+  /* 1) Çerez — her kimlik kipinde geçerli (LDAP/yerel girişten sonra çerez
+     kurulur; kimlik() bir daha LDAP'a gitmez). */
+  const uidC = oturumCoz(cerezOku(req, CEREZ_AD));
+  if (uidC) {
+    const u = VT.kullanici(uidC);
+    if (u && u.aktif) {
+      return {
+        uid: u.uid,
+        ad: u.ad || u.uid,
+        /* admin: LDAP grubundan türetilen bayrak (u.admin) VEYA elle atanan rol. */
+        admin: !!u.admin || AUTH.yoneticiRol(u.rol),
+        rol: u.rol,
+        kaynak: 'cerez'
+      };
+    }
+    /* Çerez geçerli ama hesap silinmiş/pasif → çerezi yok say. */
+  }
+
+  /* 2) Başlık (ters vekil) — YALNIZCA kimlik kipi başlığa güveniyorsa.
+     'yerel' kipte X-Remote-User TAMAMEN yok sayılır: yanlış yapılandırılmış
+     bir vekil ya da doğrudan erişen biri kimlik uyduramaz. */
+  let uid = '';
+  let ad = '';
+  let gruplar = [];
+  if (A.kimlik !== 'yerel') {
+    uid = req.headers[A.basUser] || '';
+    ad = req.headers[A.basAd] || '';
+    gruplar = String(req.headers[A.basGrup] || '').split(/[,;]/).map((s) => s.trim());
+  }
+
+  /* 3) Geliştirme kullanıcısı */
   if (!uid && A.gelistirmeKullanicisi) {
     uid = A.gelistirmeKullanicisi;
     ad = A.gelistirmeKullanicisi;
@@ -136,7 +290,7 @@ function kimlik(req) {
 
   uid = String(uid).slice(0, 128);
   const admin = A.adminler.includes(uid) || grupEslesir(gruplar, A.adminGrup);
-  return { uid: uid, ad: String(ad || uid).slice(0, 200), admin: admin, gruplar: gruplar };
+  return { uid: uid, ad: String(ad || uid).slice(0, 200), admin: admin, gruplar: gruplar, kaynak: 'baslik' };
 }
 
 /* ================= HTTP yardımcıları ================= */
@@ -249,6 +403,121 @@ function kunyeCikar(icerik) {
   } catch (e) { return { ad: '', dokNo: '', revizyon: '' }; }
 }
 
+/* ================= LDAP ================= */
+
+/* LDAP bind'i dış komuta yaptırır (Node çekirdeğinde LDAP istemcisi yok →
+ * bağımlılık sıfır kuralı). Komut STDIN'den {"kullanici","parola"} okur,
+ * STDOUT'a {"ok","ad","gruplar"} yazar. Örnek: sunucu-ornekleri/ldap/ldap-dogrula.py
+ * -> Promise<{ ok, ad?, gruplar?, sebep? }> */
+function ldapGiris(kullanici, parola) {
+  return new Promise((coz) => {
+    if (!A.ldapKomut) return coz({ ok: false, sebep: 'LDAP yapılandırılmadı' });
+    const parcalar = A.ldapKomut.split(/\s+/).filter(Boolean);
+    let cocuk;
+    try {
+      cocuk = execFile(parcalar[0], parcalar.slice(1),
+        { timeout: 15000, maxBuffer: 256 * 1024 }, (err, stdout) => {
+          const metin = String(stdout || '').trim();
+          if (!metin) return coz({ ok: false, sebep: 'LDAP doğrulaması yapılamadı' });
+          let j;
+          try { j = JSON.parse(metin); } catch (e) { return coz({ ok: false, sebep: 'LDAP yanıtı okunamadı' }); }
+          if (!j || !j.ok) return coz({ ok: false, sebep: (j && j.sebep) || 'kullanıcı adı veya parola hatalı' });
+          coz({
+            ok: true,
+            ad: String(j.ad || kullanici).slice(0, 200),
+            gruplar: Array.isArray(j.gruplar) ? j.gruplar.map(String) : []
+          });
+        });
+    } catch (e) {
+      return coz({ ok: false, sebep: 'LDAP komutu çalıştırılamadı' });
+    }
+    try {
+      cocuk.stdin.write(JSON.stringify({ kullanici: kullanici, parola: String(parola) }));
+      cocuk.stdin.end();
+    } catch (e) { /* execFile geri çağrısı hatayı zaten ele alır */ }
+  });
+}
+
+/* Kimlik gerektirmeyen uçlar — istek işleyicisinden ÖNCE ele alınır. */
+async function apiGiris(req, res) {
+  const g = await govdeOku(req, 4).catch(() => null);
+  const kadi = String((g && g.kullanici) || '').trim().toLowerCase().slice(0, 128);
+  if (!kadi) return hata(res, 400, 'kullanıcı adı gerekli');
+
+  /* 1) YEREL PAROLA — kimlik 'yerel' veya 'karma' ise. */
+  if (A.kimlik === 'yerel' || A.kimlik === 'karma') {
+    const hash = AUTH.hashNormalize(g && g.sifreHash);
+    const u = VT.kullanici(kadi);
+    if (hash && AUTH.parolaDogru(u, hash)) {
+      const admin = !!u.admin || AUTH.yoneticiRol(u.rol);
+      VT.kullaniciYaz(u.uid, u.ad, admin);
+      cerezYaz(req, res, oturumUret(u.uid));
+      VT.denetimYaz(u.uid, 'giris', 'kullanici', u.uid, null, null, null);
+      return json(res, 200, { uid: u.uid, ad: u.ad, admin: admin, rol: u.rol });
+    }
+    /* 'yerel'de LDAP yok. 'karma'da yalnız düz parola gönderilmişse LDAP'a
+       düşülür (yalnız sifreHash gönderen istek = yerel istemci → burada biter). */
+    if (A.kimlik === 'yerel' || (A.kimlik === 'karma' && !(g && g.parola))) {
+      return hata(res, 401, 'kullanıcı adı veya parola hatalı');
+    }
+  }
+
+  /* 2) LDAP — kimlik 'ldap' veya (karma + düz parola var). */
+  if (A.kimlik === 'ldap' || A.kimlik === 'karma') {
+    const parola = g && g.parola;
+    if (!parola) return hata(res, 400, 'parola gerekli');
+    const y = await ldapGiris(kadi, parola);
+    if (!y.ok) return hata(res, 401, y.sebep || 'kullanıcı adı veya parola hatalı');
+
+    const ldapAdmin = A.adminler.includes(kadi) || grupEslesir(y.gruplar, A.adminGrup);
+    VT.kullaniciYaz(kadi, y.ad, ldapAdmin);        // yeni kullanıcıyı da açar
+    const u = VT.kullanici(kadi);
+    if (!u.aktif) return hata(res, 403, 'hesabınız pasif — yöneticiye başvurun');
+    const admin = !!ldapAdmin || AUTH.yoneticiRol(u.rol);
+    cerezYaz(req, res, oturumUret(u.uid));
+    VT.denetimYaz(u.uid, 'giris-ldap', 'kullanici', u.uid, null, null, null);
+    return json(res, 200, { uid: u.uid, ad: u.ad, admin: admin, rol: u.rol });
+  }
+
+  return hata(res, 401, 'kullanıcı adı veya parola hatalı');
+}
+
+/* Kendi kendine kayıt. --kayit / KAYIT ayarına göre davranır:
+ *   'acik'   -> hesap açılır, HEMEN girer (çerez), rol='kullanici'
+ *   'onay'   -> hesap açılır ama PASİF; yönetici etkinleştirene kadar giremez
+ *   'kapali' -> uç reddedilir; hesabı yalnız yönetici açar
+ * Yönetici yükseltmesi her zaman ayrı bir iştir (Yönetim → Kullanıcılar). */
+async function apiKayit(req, res) {
+  if (A.kimlik === 'ldap') {
+    return hata(res, 403, 'LDAP kipinde hesaplar LDAP üzerinden gelir — kayıt kapalı');
+  }
+  if (A.kayit === 'kapali') {
+    return hata(res, 403, 'kendi kendine kayıt kapalı — yöneticiye başvurun');
+  }
+  const g = await govdeOku(req, 4).catch(() => null);
+  const kadi = String((g && g.kullanici) || '').trim().toLowerCase();
+  const ad = String((g && g.ad) || '').trim().slice(0, 200) || kadi;
+  const hash = AUTH.hashNormalize(g && g.sifreHash);
+  if (!/^[a-z0-9._-]{3,32}$/.test(kadi)) {
+    return hata(res, 400, 'kullanıcı adı: 3-32 karakter, küçük harf/rakam/. _ -');
+  }
+  if (!hash) return hata(res, 400, 'parola gerekli');
+  if (VT.kullanici(kadi)) return hata(res, 409, 'bu kullanıcı adı zaten alınmış');
+
+  const onaySiz = A.kayit === 'onay';
+  const u = VT.kullaniciEkle(kadi, ad, hash, 'kullanici', '');
+  if (onaySiz) VT.kullaniciGuncelle(kadi, { aktif: false });
+  VT.denetimYaz(kadi, 'kayit', 'kullanici', kadi, null,
+    { ad: ad, aktif: onaySiz ? 0 : 1 }, onaySiz ? 'yönetici onayı bekliyor' : null);
+
+  if (onaySiz) {
+    return json(res, 202, { uid: u.uid, onayBekliyor: true });
+  }
+  VT.kullaniciYaz(u.uid, u.ad, false);
+  cerezYaz(req, res, oturumUret(u.uid));
+  return json(res, 201, { uid: u.uid, ad: u.ad, admin: false, rol: 'kullanici' });
+}
+
 async function api(req, res, yol, k) {
   const parca = yol.split('/').filter(Boolean);   // ['api', ...]
   const bolum = parca[1];
@@ -256,21 +525,134 @@ async function api(req, res, yol, k) {
 
   /* ---- kim ---- */
   if (bolum === 'ben' && M === 'GET') {
+    /* Çerez oturumunu her ben çağrısında tazele (kayan ömür). */
+    if (k.kaynak === 'cerez') cerezYaz(req, res, oturumUret(k.uid));
     return json(res, 200, {
-      uid: k.uid, ad: k.ad, admin: k.admin,
+      uid: k.uid, ad: k.ad, admin: k.admin, rol: k.rol || null, kaynak: k.kaynak,
+      pdfSunucu: !!chromeYolu,
       duzeltmeSuresiDk: Y.DUZELTME_SURESI_DK,
       kilitZamanAsimiDk: Y.KILIT_ZAMAN_ASIMI_DK
     });
   }
 
+  /* ---- çıkış: kimlik gerektirmez, istek işleyicisinde ele alınır ---- */
+
+  /* ---- kendi parolanı değiştir ---- */
+  if (bolum === 'parola' && M === 'POST') {
+    if (k.kaynak !== 'cerez') return hata(res, 400, 'parola yalnızca yerel hesaplarda değiştirilir');
+    const g = await govdeOku(req, 4);
+    const yeni = AUTH.hashNormalize(g && g.yeniSifreHash);
+    if (!yeni) return hata(res, 400, 'yeni parola gerekli');
+    const u = VT.kullanici(k.uid);
+    if (u && u.sifre_hash && !AUTH.parolaDogru(u, AUTH.hashNormalize(g && g.eskiSifreHash))) {
+      return hata(res, 403, 'mevcut parola hatalı');
+    }
+    VT.kullaniciGuncelle(k.uid, { sifre_hash: yeni });
+    VT.denetimYaz(k.uid, 'parola-degistir', 'kullanici', k.uid, null, null, null);
+    return json(res, 200, { ok: true });
+  }
+
+  /* ---- kullanıcı yönetimi (yalnız yönetici) ---- */
+  if (bolum === 'kullanicilar') {
+    const karar = Y.yonetici(k);
+    if (!karar.izin) return hata(res, 403, karar.sebep);
+    const uid = parca[2] ? decodeURIComponent(parca[2]) : null;
+
+    if (!uid && M === 'GET') return json(res, 200, { kullanicilar: VT.kullaniciListe() });
+
+    if (!uid && M === 'POST') {
+      const g = await govdeOku(req, 4);
+      const yeni = String((g && g.uid) || '').trim().toLowerCase().slice(0, 128);
+      if (!/^[a-z0-9._-]{2,}$/.test(yeni)) {
+        return hata(res, 400, 'geçersiz kullanıcı adı — küçük harf, rakam ve . _ - kullanın');
+      }
+      if (VT.kullanici(yeni)) return hata(res, 409, 'bu kullanıcı adı zaten var');
+      const rol = (AUTH.rolGecerli(g.rol) && g.rol !== 'root') ? g.rol : 'kullanici';
+      const hash = g.sifreHash ? AUTH.hashNormalize(g.sifreHash) : null;
+      const u = VT.kullaniciEkle(yeni, String(g.ad || yeni).slice(0, 200), hash, rol,
+        String(g.sicil || '').slice(0, 40));
+      VT.denetimYaz(k.uid, 'kullanici-ekle', 'kullanici', yeni, null, { ad: u.ad, rol: u.rol }, null);
+      return json(res, 201, { uid: u.uid, rol: u.rol });
+    }
+
+    if (!uid) return hata(res, 405, 'yöntem desteklenmiyor');
+    const hedef = VT.kullanici(uid);
+    if (!hedef) return hata(res, 404, 'kullanıcı bulunamadı');
+
+    if (M === 'PUT') {
+      const g = await govdeOku(req, 4);
+      const alanlar = {};
+      if (g.ad !== undefined) alanlar.ad = String(g.ad).slice(0, 200);
+      if (g.sicil !== undefined) alanlar.sicil = String(g.sicil).slice(0, 40);
+      if (g.sifreHash) {
+        const h = AUTH.hashNormalize(g.sifreHash);
+        if (!h) return hata(res, 400, 'geçersiz parola');
+        alanlar.sifre_hash = h;
+      }
+      if (g.rol !== undefined) {
+        if (hedef.rol === 'root') return hata(res, 403, 'root hesabının rolü değiştirilemez');
+        if (!AUTH.rolGecerli(g.rol) || g.rol === 'root') return hata(res, 400, 'geçersiz rol');
+        alanlar.rol = g.rol;
+      }
+      if (g.aktif !== undefined) {
+        if (hedef.rol === 'root') return hata(res, 403, 'root hesabı pasifleştirilemez');
+        alanlar.aktif = !!g.aktif;
+      }
+      const u = VT.kullaniciGuncelle(uid, alanlar);
+      VT.denetimYaz(k.uid, 'kullanici-guncelle', 'kullanici', uid,
+        { rol: hedef.rol, aktif: !!hedef.aktif }, { rol: u.rol, aktif: !!u.aktif }, null);
+      return json(res, 200, { uid: u.uid, rol: u.rol, aktif: !!u.aktif });
+    }
+
+    return hata(res, 404, 'bilinmeyen kullanıcı eylemi');
+  }
+
+  /* ---- doğrudan PDF (sunucuda başsız Chrome) ---- */
+  if (bolum === 'pdf' && M === 'POST') {
+    if (!chromeYolu) return hata(res, 501, 'sunucuda PDF üretimi yapılandırılmadı');
+    const g = await govdeOku(req, 64);
+    if (!g || typeof g.html !== 'string' || !g.html) return hata(res, 400, 'html gerekli');
+    try {
+      const pdf = await htmlToPdf(g.html);
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Length': pdf.length,
+        'Content-Disposition': 'attachment; filename="' +
+          encodeURIComponent(String(g.isim || 'harness') + '.pdf') + '"',
+        'Cache-Control': 'no-store'
+      });
+      return res.end(pdf);
+    } catch (e) {
+      console.error('PDF hatası: ' + (e && e.message ? e.message : e));
+      return hata(res, 500, 'PDF üretilemedi');
+    }
+  }
+
   /* ---- projeler ---- */
+  // Kurtarma kişiseldir. Taslaklar kayıtlı projenin son sürümünü değiştirmez.
+  if (bolum === 'kurtarma') {
+    const id = parca[2];
+    if (!id && M === 'GET') return json(res, 200, { kayitlar: VT.kurtarmaListe(k.uid) });
+    if (!id || !/^[a-zA-Z0-9_-]{1,100}$/.test(id)) return hata(res, 400, 'Geçersiz kurtarma kimliği.');
+    if (M === 'PUT') {
+      const g = await govdeOku(req);
+      const r = g && g.kayit;
+      if (!r || r.format !== 'harness-autosave' || r.recordVersion !== 1 || !r.state || !r.state.meta)
+        return hata(res, 400, 'Geçersiz kurtarma kaydı.');
+      VT.kurtarmaYaz(k.uid, id, Object.assign({}, r, { owner: k.uid, recoveryId: id }));
+      return json(res, 200, { ok: true });
+    }
+    if (M === 'DELETE') { VT.kurtarmaSil(k.uid, id); return json(res, 200, { ok: true }); }
+    return hata(res, 405, 'Yöntem desteklenmiyor.');
+  }
+
   if (bolum === 'proje') {
     const id = parca[2];
 
     if (!id && M === 'GET') {
       const liste = VT.projeListe(false).map((p) => ({
         id: p.id, ad: p.ad, dokNo: p.dok_no, revizyon: p.revizyon,
-        sahip: p.sahip_uid, olusturma: p.olusturma, guncelleme: p.guncelleme,
+        silinebilir: Y.projeyiSil(k, p).izin, sahip: p.sahip_uid, olusturma: p.olusturma, guncelleme: p.guncelleme,
         guncelleyen: p.guncelleyen, kayitSayisi: p.kayit_sayisi,
         kilitleyen: (p.kilit_uid && !Y.kilitOlu(
           { son_canlilik: p.kilit_canlilik }, VT.simdi())) ? p.kilit_uid : null,
@@ -294,10 +676,10 @@ async function api(req, res, yol, k) {
       const yeniId = crypto.randomUUID();
       const ku = kunyeCikar(g.icerik);
       VT.projeOlustur(yeniId, k.uid, ku);
-      VT.surumYaz(yeniId, k.uid, JSON.stringify(g.icerik), 'kayit', ku);
+      const no = VT.surumYaz(yeniId, k.uid, JSON.stringify(g.icerik), 'kayit', ku);
       VT.kilitAl(yeniId, k.uid);
       VT.denetimYaz(k.uid, 'proje-olustur', 'proje', yeniId, null, ku, null);
-      return json(res, 201, { id: yeniId, kunye: ku });
+      return json(res, 201, { id: yeniId, surumNo: no, kunye: ku });
     }
 
     if (!id) return hata(res, 405, 'yöntem desteklenmiyor');
@@ -317,6 +699,7 @@ async function api(req, res, yol, k) {
         id: id,
         icerik: JSON.parse(s.icerik),
         surumNo: s.surum_no,
+        zaman: s.zaman,
         tur: s.tur,
         yazilabilir: karar.izin,
         sebep: karar.sebep,
@@ -327,15 +710,24 @@ async function api(req, res, yol, k) {
 
     /* Kaydet / otomatik kaydet */
     if (!eylem && M === 'PUT') {
-      const karar = Y.projeyiDuzenle(k, p, kl, VT.simdi());
-      if (!karar.izin) return hata(res, 409, karar.sebep);
       const g = await govdeOku(req);
       if (!g || !g.icerik) return hata(res, 400, 'icerik gerekli');
+      const simdikiProje = VT.proje(id);
+      if (!simdikiProje || simdikiProje.silindi) return hata(res, 404, 'proje bulunamadı');
+      const karar = Y.projeyiDuzenle(k, simdikiProje, VT.kilit(id), VT.simdi());
+      if (!karar.izin) return hata(res, 409, karar.sebep);
+      if (g.beklenenSurum != null && (!Number.isSafeInteger(g.beklenenSurum) || g.beklenenSurum < 1))
+        return hata(res, 400, 'geçersiz temel sürüm numarası');
       const tur = g.tur === 'otomatik' ? 'otomatik' : 'kayit';
       const ku = kunyeCikar(g.icerik);
-      const no = VT.surumYaz(id, k.uid, JSON.stringify(g.icerik), tur, ku);
+      const no = VT.surumYaz(id, k.uid, JSON.stringify(g.icerik), tur, ku, g.beklenenSurum);
+      if (no?.conflict) return json(res, 409, {
+        hata: 'Bu proje başka bir sekmede kaydedildi. Açık değişikliklerinizi ayrı bir kopya olarak kaydedebilirsiniz.',
+        kod: 'surum-cakismasi', beklenenSurum: g.beklenenSurum,
+        surumNo: no.surumNo, zaman: no.zaman, yazan: no.yazan, revizyon: simdikiProje.revizyon
+      });
       VT.kilitAl(id, k.uid);
-      return json(res, 200, { surumNo: no, tur: tur, kunye: ku });
+      return json(res, 200, { surumNo: no, zaman: VT.sonSurum(id)?.zaman || null, tur: tur, kunye: ku });
     }
 
     if (!eylem && M === 'DELETE') {
@@ -380,6 +772,12 @@ async function api(req, res, yol, k) {
   if (bolum === 'kutuphane') {
     const id = parca[2];
 
+    if(id==='aktar' && M==='POST') {
+      const g=await govdeOku(req,16);
+      const result=Kutuphane.importRecords(k,g);
+      return json(res,200,result);
+    }
+
     if (!id && M === 'GET') {
       const kayitlar = VT.kutuphaneListe().map((r) => {
         const v = JSON.parse(r.veri);
@@ -403,6 +801,7 @@ async function api(req, res, yol, k) {
       }
       const karar = Y.kutuphaneyeEkle(k);
       const yeniId = String(g.veri.id || ('ozel-' + crypto.randomUUID().slice(0, 8)));
+      if(Kutuphane.builtin(yeniId)) return hata(res,409,'Yerleşik kayıt kimliği: güncelleme için XML aktarımını kullanın.');
       if (VT.kutuphaneKayit(yeniId)) return hata(res, 409, 'bu kimlikte bir kayıt zaten var');
       const veri = Object.assign({}, g.veri, { id: yeniId });
       VT.kutuphaneEkle(yeniId, veri, k.uid, karar.durum);
@@ -418,6 +817,9 @@ async function api(req, res, yol, k) {
       if (!karar.izin) return hata(res, 403, karar.sebep);
       const g = await govdeOku(req);
       if (!g || !g.veri) return hata(res, 400, 'veri gerekli');
+      if(!k.admin && Kutuphane.builtin(id)) return hata(res,403,'Yerleşik kayıtları yalnız yönetici güncelleyebilir.');
+      const onceki=JSON.parse(kayit.veri);
+      if((g.veri.recordType||'connector')!==(onceki.recordType||'connector')) return hata(res,400,'Kayıt türü değiştirilemez.');
       VT.kutuphaneGuncelle(id, Object.assign({}, g.veri, { id: id }), k.uid);
       return json(res, 200, { guncellendi: true });
     }
@@ -478,14 +880,107 @@ async function api(req, res, yol, k) {
   return hata(res, 404, 'bilinmeyen uç');
 }
 
+/* ================= PDF — sunucuda başsız Chrome ================= */
+
+let chromeYolu = null;
+
+function chromeBul() {
+  if (A.chrome) return fs.existsSync(A.chrome) ? A.chrome : null;
+  const adaylar = [
+    process.env.CHROME_BIN,
+    /* Linux (üretim hedefi) */
+    '/usr/bin/chromium', '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable',
+    '/snap/bin/chromium', '/opt/google/chrome/chrome',
+    '/usr/lib/chromium/chromium', '/usr/lib/chromium-browser/chromium-browser',
+    /* Windows / macOS — yerel test için. Edge de Chromium'dur, --print-to-pdf
+       aynı çalışır. */
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  ];
+  for (let i = 0; i < adaylar.length; i++) {
+    if (adaylar[i] && fs.existsSync(adaylar[i])) return adaylar[i];
+  }
+  return null;
+}
+
+/* HTML -> PDF. Geçici dosyaya yaz, Chrome'u --print-to-pdf ile çağır, baytları
+ * oku, temizle. Sayfa boyutu/yönü pdf-template.js'teki @page kuralından gelir
+ * (A4 yatay, kenar boşluğu 0) — Electron printToPDF ile aynı belge. */
+function htmlToPdf(html) {
+  return new Promise((coz, red) => {
+    const isim = 'harness-pdf-' + crypto.randomBytes(6).toString('hex');
+    const htmlDosya = path.join(os.tmpdir(), isim + '.html');
+    const pdfDosya = path.join(os.tmpdir(), isim + '.pdf');
+    const temizle = () => {
+      try { fs.unlinkSync(htmlDosya); } catch (e) { /* yoksa sorun değil */ }
+      try { fs.unlinkSync(pdfDosya); } catch (e) { /* yoksa sorun değil */ }
+    };
+    try { fs.writeFileSync(htmlDosya, html, 'utf8'); } catch (e) { return red(e); }
+
+    const args = [
+      '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run',
+      '--no-pdf-header-footer', '--print-to-pdf-no-header',
+      '--print-to-pdf=' + pdfDosya,
+      'file://' + htmlDosya
+    ];
+    execFile(chromeYolu, args, { timeout: 90000, maxBuffer: 8 * 1024 * 1024 }, (err) => {
+      if (!fs.existsSync(pdfDosya)) { temizle(); return red(err || new Error('çıktı yok')); }
+      let buf;
+      try { buf = fs.readFileSync(pdfDosya); } catch (e) { temizle(); return red(e); }
+      temizle();
+      if (!buf || !buf.length) return red(new Error('boş PDF'));
+      coz(buf);
+    });
+  });
+}
+
+/* ================= İlk kurulum ================= */
+
+/* .env'de BOOTSTRAP_ROOT_* varsa VE veritabanında hiç kullanıcı yoksa bir
+ * root hesabı oluşturur. malzeme_talep/run.py _ilk_root_hesabini_olustur ile
+ * aynı desen: parola koda gömülmez, yalnız sunucudaki .env'den okunur, tablo
+ * boş değilse hiçbir şey yapmaz. */
+function bootstrapRoot() {
+  const kadi = String(process.env.BOOTSTRAP_ROOT_KULLANICI || '').trim().toLowerCase();
+  const sifre = process.env.BOOTSTRAP_ROOT_SIFRE || '';
+  if (!kadi || !sifre) return;
+  if (VT.kullaniciSayisi() > 0) return;
+  VT.kullaniciEkle(kadi, process.env.BOOTSTRAP_ROOT_AD || kadi,
+    AUTH.duzParolaHash(sifre), 'root', '');
+  console.log('  ✓ ilk kurulum: root hesabı oluşturuldu — ' + kadi);
+}
+
 /* ================= Sunucu ================= */
 
 function baslat() {
   console.log('EHSİM Harness Designer — sunucu');
+  envYukle(A.env);
+  if (process.env.KAYIT) A.kayit = String(process.env.KAYIT).trim().toLowerCase();
+  if (['acik', 'onay', 'kapali'].indexOf(A.kayit) === -1) A.kayit = 'acik';
+  if (process.env.KIMLIK) A.kimlik = String(process.env.KIMLIK).trim().toLowerCase();
+  if (['yerel', 'ldap', 'karma'].indexOf(A.kimlik) === -1) A.kimlik = 'yerel';
+  if (!A.ldapKomut && process.env.LDAP_KOMUT) A.ldapKomut = String(process.env.LDAP_KOMUT);
+  /* 'ldap' kipinde LDAP komutu ZORUNLU: yoksa hiç kimse giremezdi → yerel'e
+     düş ve uyar. 'karma'da düşme: yerel çalışır, LDAP denemeleri sadece
+     başarısız olur (ldapGiris zaten "yapılandırılmadı" döndürür). */
+  if (A.kimlik === 'ldap' && !A.ldapKomut) {
+    console.log('  ⚠  kimlik=ldap ama LDAP_KOMUT tanımsız — yerel kipe düşülüyor');
+    A.kimlik = 'yerel';
+  }
   console.log('  kök        : ' + A.kok);
+  console.log('  kimlik     : ' + A.kimlik + (A.kimlik !== 'yerel' ? '  (LDAP: ' + A.ldapKomut + ')' : ''));
+  console.log('  kayıt      : ' + (A.kimlik === 'ldap' ? 'LDAP (kendi kendine kayıt kapalı)' : A.kayit));
   console.log('  veritabanı : ' + A.vt);
   console.log('  yönetici grubu: ' + A.adminGrup + '  (başlık: ' + A.basGrup + ')');
   VT.ac(A.vt);
+  bootstrapRoot();
+
+  chromeYolu = chromeBul();
+  console.log('  PDF (Chrome) : ' + (chromeYolu || 'YOK — istemci yeni sekmede aç + yazdır yoluna düşer'));
 
   if (A.host !== '127.0.0.1' && A.host !== 'localhost') {
     console.log('');
@@ -506,10 +1001,38 @@ function baslat() {
 
       if (!yol.startsWith('/api/')) return statik(req, res, yol);
 
+      /* Kimlik GEREKTİRMEYEN uçlar: giriş ekranının kendisi çalışabilmeli. */
+      if (yol === '/api/giris' && req.method === 'POST') {
+        return apiGiris(req, res).catch((e) => {
+          console.error('giriş hatası: ' + (e && e.message ? e.message : e));
+          if (!res.headersSent) hata(res, 500, 'giriş işlenemedi');
+        });
+      }
+      if (yol === '/api/kayit' && req.method === 'POST') {
+        return apiKayit(req, res).catch((e) => {
+          console.error('kayıt hatası: ' + (e && e.message ? e.message : e));
+          if (!res.headersSent) hata(res, 500, 'kayıt işlenemedi');
+        });
+      }
+      /* Giriş ekranı: hangi kip (LDAP mı yerel mi), "kayıt" bağlantısı görünsün
+         mü. Kimlik gerektirmez. */
+      if (yol === '/api/giris-bilgi' && req.method === 'GET') {
+        return json(res, 200, {
+          kimlik: A.kimlik,
+          kayit: A.kimlik === 'ldap' ? 'kapali' : A.kayit
+        });
+      }
+      if (yol === '/api/cikis' && req.method === 'POST') {
+        cerezSil(res);
+        return json(res, 200, { ok: true });
+      }
+
       const k = kimlik(req);
       if (!k) {
-        return hata(res, 401, 'kimlik yok. Ters vekil X-Remote-User başlığını ayarlamalı, ' +
-          'ya da geliştirme için --gelistirme <kullanici> ile başlatın.');
+        /* girisGerekli: istemci "sunucu var ama giriş lazım" ile "sunucu yok"u
+           ayırır — birincide giriş ekranı gösterilir, ikincide tek kullanıcı
+           kipine düşülür (Electron / dosyadan açılış). */
+        return json(res, 401, { hata: 'giriş gerekli', girisGerekli: true });
       }
       VT.kullaniciYaz(k.uid, k.ad, k.admin);
 

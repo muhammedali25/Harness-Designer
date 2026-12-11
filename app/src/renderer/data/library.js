@@ -8,6 +8,8 @@
 (function () {
   const LS_KEY = 'harness_connector_library_v2';
   const LS_KEY_V1 = 'harness_connector_library_v1';
+  const DOCUMENTED = window.HLibraryDocumented || {};
+  const DOCUMENTED_CONNECTORS = (DOCUMENTED.connectors || []).concat(window.HLibraryBenchCatalog || []);
 
   /* faceLayout (tamamı için bkz. HFace.LAYOUTS):
    *   circular | ring | ring-center | dsub | dsub3 | microd | row | grid
@@ -63,7 +65,7 @@
     { id: 'data', tr: 'Veri / Ağ', note: 'RJ45, RJ11, USB, HDMI, fiber' },
     { id: 'terminal-block', tr: 'Klemens ve Bağlantı Blokları', note: 'Vidalı, yaylı, baryer, fişli klemensler' },
     { id: 'junction', tr: 'Terminal Bağlantı Sistemleri', note: 'MIL junction modülleri (dağıtım / çoğullama)' },
-    { id: 'audio', tr: 'Ses / Ölçüm', note: 'XLR, jak, muz fişi, timsah klips' },
+    { id: 'audio', tr: 'Ses / Ölçüm', note: 'XLR, jak, banana fiş, krokodil klips' },
     { id: 'header', tr: 'Kart Üstü Header / IDC', note: 'Kablo ucu kıvırmalı / IDC karşılıkları' },
     /* FİBER OPTİK — sonradan eklendi.
      *
@@ -85,38 +87,42 @@
       id: 'd38999-3-plug', name: 'MIL-DTL-38999 Seri III Fiş', family: 'MIL-DTL-38999 III', category: 'circular-mil',
       manufacturer: 'Amphenol / ITT Cannon / Souriau', partPattern: 'D38999/26W__ __',
       symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
-      /* insertFamily: kavite düzeni tablosunun anahtarı (bkz. data/inserts.js).
+      /* insertFamily: pin düzeni tablosunun anahtarı (bkz. data/inserts.js).
        * D38999 Seri I–IV MIL-STD-1560 düzenlerini kullanır; bu, şartnamenin
        * kendi tanımıdır. Diğer dairesel aileler (26482 -> MIL-STD-1669,
        * 5015 -> MIL-STD-1651) BAŞKA düzen tablolarına dayandığı için onlara
        * bilerek yazılmamıştır. */
       insertFamily: '38999',
-      shell: { present: true, style: 'MIL-DTL-38999 Seri III', material: 'Alüminyum', finish: 'Kadmiyum/Nikel (W)', keying: 'N', groundable: true },
+      shell: { present: true, style: 'MIL-DTL-38999 Seri III', material: 'Alüminyum', finish: 'Zeytin yeşili kadmiyum (W)', keying: 'N', groundable: true },
       numbering: { scheme: 'alphaMil', order: 'ring-cw' },
       defaultBoot: 'straight', defaultBackshell: 'emi-band',
       commonPinCounts: [3, 6, 8, 10, 13, 19, 26, 37, 55, 66, 128],
-      note: 'Askeri dairesel, bayonet kilitli, EMI/RFI korumalı'
+      source: 'https://www.amphenol-aerospace.com/resources/literature/download/38999-catalog',
+      note: 'Seri III, üç ağızlı dişli bağlantı. Desen sipariş numarası değildir; gövde, düzen, kontak ve anahtarlama kodları tamamlanmalıdır.'
     },
     {
       id: 'd38999-3-recep', name: 'MIL-DTL-38999 Seri III Priz', family: 'MIL-DTL-38999 III', category: 'circular-mil',
       manufacturer: 'Amphenol / ITT Cannon / Souriau', partPattern: 'D38999/24W__ __',
       symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
       insertFamily: '38999',
-      shell: { present: true, style: 'MIL-DTL-38999 Seri III', material: 'Alüminyum', finish: 'Kadmiyum/Nikel (W)', keying: 'N', groundable: true },
+      shell: { present: true, style: 'MIL-DTL-38999 Seri III', material: 'Alüminyum', finish: 'Zeytin yeşili kadmiyum (W)', keying: 'N', groundable: true },
       numbering: { scheme: 'alphaMil', order: 'ring-ccw' },
       defaultBoot: 'none', defaultBackshell: 'none',
       commonPinCounts: [3, 6, 8, 10, 13, 19, 26, 37, 55, 66, 128],
-      note: 'Panel montaj, kare flanş'
+      source: 'https://www.amphenol-aerospace.com/resources/literature/download/38999-catalog',
+      note: 'D38999/24 panel somunuyla sabitlenen prizdir; kare flanşlı tip D38999/20 ailesidir. Tam sipariş kodu ayrıca belirlenmelidir.'
     },
     {
       id: 'd38999-1-plug', name: 'MIL-DTL-38999 Seri I Fiş', family: 'MIL-DTL-38999 I', category: 'circular-mil',
-      manufacturer: 'Amphenol / Glenair', partPattern: 'D38999/20W__ __',
+      manufacturer: 'Amphenol / Glenair', partPattern: 'MS27467__-__P_',
       symbol: 'circular-plug', faceLayout: 'circular', gender: 'pin', mountType: 'plug',
       insertFamily: '38999',
       shell: { present: true, style: 'MIL-DTL-38999 Seri I', material: 'Alüminyum', finish: 'Kadmiyum (W)', keying: 'N', groundable: true },
       numbering: { scheme: 'alphaMil', order: 'ring-cw' },
       defaultBoot: 'straight', defaultBackshell: 'straight',
-      commonPinCounts: [3, 6, 10, 19, 26, 37], note: 'Vidalı kilit'
+      commonPinCounts: [3, 6, 10, 19, 26, 37],
+      source: 'https://www.amphenol-aerospace.com/blog/amphenol-connector-reference-guide-volume-2',
+      note: 'Seri I bayonet bağlantılı fiş; MS27467. D38999/20, Seri III duvar prizidir ve bu fişin sipariş numarası değildir.'
     },
     {
       id: 'm26482-plug', name: 'MIL-DTL-26482 Seri 2 Fiş', family: 'MIL-DTL-26482', category: 'circular-mil',
@@ -578,7 +584,7 @@
      * sipariş ettirir — boşluk bundan iyidir. */
     {
       id: 'd38999-1-recep', name: 'MIL-DTL-38999 Seri I Priz', family: 'MIL-DTL-38999 I', category: 'circular-mil',
-      manufacturer: 'Amphenol / Glenair', partPattern: 'D38999/__ __',
+      manufacturer: 'Amphenol / Glenair', partPattern: 'MS27466__-__S_',
       symbol: 'circular-receptacle', faceLayout: 'circular', gender: 'socket', mountType: 'receptacle',
       insertFamily: '38999',
       shell: { present: true, style: 'MIL-DTL-38999 Seri I', material: 'Alüminyum', finish: 'Kadmiyum (W)', keying: 'N', groundable: true },
@@ -646,8 +652,8 @@
      *   MS3100 duvar montaj priz · MS3101 kablo bağlantı prizi
      *   MS3102 kutu montaj priz  · MS3106 düz fiş · MS3108 90° açılı fiş
      *
-     * NEDEN insertFamily YOK: 5015 kavite düzenleri MIL-STD-1651'e dayanır,
-     * data/inserts.js'teki tablolara DEĞİL. Yanlış tabloya bağlamak kavite
+     * NEDEN insertFamily YOK: 5015 pin düzenleri MIL-STD-1651'e dayanır,
+     * data/inserts.js'teki tablolara DEĞİL. Yanlış tabloya bağlamak pin
      * boyutu denetimini sessizce yanlış çalıştırırdı (bkz. dosya başındaki
      * 38999 yorumu — bu karar bilinçlidir).
      *
@@ -750,7 +756,7 @@
 
     /* ================= MIL-DTL-83723 Seri III ===============================
      * Vidalı kilitli, çevresel korumalı askeri dairesel aile. 38999 Seri III
-     * ile aynı kullanım alanını paylaşır ama AYRI bir şartnamedir ve kavite
+     * ile aynı kullanım alanını paylaşır ama AYRI bir şartnamedir ve pin
      * düzenleri farklıdır — bu yüzden insertFamily YAZILMAMIŞTIR.
      * Seri I ve II bu dosyaya EKLENMEDİ: aralarındaki gövde/kilit farkı
      * hakkında güvenilir bilgi olmadan kayıt üretmek yanlış sipariş doğurur. */
@@ -763,7 +769,7 @@
       defaultBoot: 'straight', defaultBackshell: 'emi-band',
       commonPinCounts: [3, 6, 10, 19, 26, 37],
       note: 'Vidalı kilit, çevresel koruma. Slash-sheet numarası (gövde stili), kabuk boyutu ' +
-        've insert düzeni üretici kataloğundan DOĞRULANMALIDIR. Kavite düzeni 38999 ile ' +
+        've insert düzeni üretici kataloğundan DOĞRULANMALIDIR. Pin düzeni 38999 ile ' +
         'AYNI DEĞİLDİR; insert tablosuna bilerek bağlanmamıştır.'
     },
     {
@@ -798,7 +804,7 @@
      * MIL-DTL-83513  — Micro-D, 1.27 mm adım
      * MIL-DTL-32139  — Nano-D, 0.635 mm adım
      *
-     * NEDEN insertFamily YAZILDI: bu üç ailenin kavite düzenleri data/inserts.js
+     * NEDEN insertFamily YAZILDI: bu üç ailenin pin düzenleri data/inserts.js
      * içinde 'dsub', 'microd' ve 'nanod' anahtarlarıyla ZATEN tutuluyor
      * (bkz. inserts.js FAMILIES). Yani başka bir standardın tablosuna
      * bağlanmıyor, kendi tablosuna bağlanıyor. */
@@ -974,8 +980,9 @@
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
-      commonPinCounts: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12],
-      note: '2.5 mm adım, tek sıra. Kontak (SXH-001T-P0.6 vb.) ve kart üstü header ayrı ' +
+      commonPinCounts: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20],
+      source: 'https://www.jst-mfg.com/product/pdf/eng/eXH.pdf', sourceCheckedAt: '2026-11-20',
+      checkedFields: ['commonPinCounts'], note: '2.5 mm adım, tek sıra. Kontak (SXH-001T-P0.6 vb.) ve kart üstü header ayrı ' +
         'parça numaralarıdır; kesin numaralar üretici kataloğundan DOĞRULANMALIDIR.'
     },
     {
@@ -985,18 +992,20 @@
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
-      commonPinCounts: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12],
-      note: '2.0 mm adım, tek sıra. Kontak ve header parça numaraları ayrıdır — DOĞRULANMALIDIR.'
+      commonPinCounts: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+      source: 'https://www.jst-mfg.com/product/pdf/eng/ePH.pdf', sourceCheckedAt: '2026-11-20',
+      checkedFields: ['commonPinCounts'], note: '2.0 mm adım, tek sıra. Kontak ve header parça numaraları ayrıdır — DOĞRULANMALIDIR.'
     },
     {
       id: 'jst-vh', name: 'JST VH Serisi (3.96 mm)', family: 'JST VH', category: 'rect-crimp',
-      manufacturer: 'JST', partPattern: 'VHR-__',
+      manufacturer: 'JST', partPattern: 'VHR-__N',
       symbol: 'rect-housing', faceLayout: 'row', gender: 'socket', mountType: 'inline',
       shell: { present: false, groundable: false },
       numbering: { scheme: 'numeric', order: 'row' },
       defaultBoot: 'none', defaultBackshell: 'none',
-      commonPinCounts: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12],
-      note: '3.96 mm adım — JST\'nin güç serisi. Akım kapasitesi kontak ve kablo kesitine ' +
+      commonPinCounts: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      source: 'https://www.jst-mfg.com/product/pdf/eng/eVH.pdf', sourceCheckedAt: '2026-11-20',
+      checkedFields: ['commonPinCounts'], note: '3.96 mm adım — JST\'nin güç serisi. Akım kapasitesi kontak ve kablo kesitine ' +
         'bağlıdır, burada VERİLMEMİŞTİR.'
     },
 
@@ -1035,7 +1044,7 @@
         'kıvırmalı kontak taşıyan bağlantı modülü — klemensin askeri, titreşim dayanımlı ' +
         'karşılığıdır. Modülün İKİ YÜZÜ de kablo ucuna kıvrılmış kontak kabul eder; ' +
         'kayıttaki cinsiyet yaygın kullanımdır, kural değildir ve DOĞRULANMALIDIR. ' +
-        'Slash-sheet numarası kavite sayısını, kontak boyutunu ve raya oturma biçimini ' +
+        'Slash-sheet numarası pin sayısını, kontak boyutunu ve raya oturma biçimini ' +
         'birlikte belirler. Modülün oturduğu ray / bağlantı kutusu AYRI parça numarasıdır ' +
         've malzeme listesine elle GİRİLMELİDİR.'
     },
@@ -1055,7 +1064,7 @@
       commonPinCounts: [2], fixedPinCount: 2,
       note: 'İki iletkenli ekranlı (dengeli çift) koaksiyel konektör — MIL-STD-1553 veri ' +
         'yolu ve benzeri diferansiyel hatlarda kullanılır. Ekran KABUK üzerinden ' +
-        'sonlandırılır, ayrı kavite tüketmez. Empedans sınıfı ve kilit biçimi (bayonet / ' +
+        'sonlandırılır, ayrı pin tüketmez. Empedans sınıfı ve kilit biçimi (bayonet / ' +
         'vidalı) seriye göre değişir ve burada VERİLMEMİŞTİR. Karşılık ve tam parça ' +
         'numarası üretici kataloğundan DOĞRULANMALIDIR.'
     },
@@ -1071,7 +1080,7 @@
       note: 'Merkez iletken + İÇ EKRAN + dış ekrandan oluşan üç katmanlı koaksiyel konektör; ' +
         'iç ekran sinyal dönüşü, dış ekran gövde/şase koruması olarak AYRI tutulur — ' +
         'gürültüye duyarlı ölçüm ve enstrümantasyon hatlarında bu ayrım işin özüdür. ' +
-        'Kayıtta iki kavite tanımlıdır: merkez (C) ve iç ekran (IS); dış ekran kabuk ' +
+        'Kayıtta iki pin tanımlıdır: merkez (C) ve iç ekran (IS); dış ekran kabuk ' +
         'üzerinden sonlandırılır. ÇİZİM UYARISI: yüz düzeni olarak twinax kullanılıyor — ' +
         'iki kontak eş merkezli değil YAN YANA çizilir, ölçekli çizimde temsili kalır. ' +
         'Empedans ve tam parça numarası üretici kataloğundan DOĞRULANMALIDIR.'
@@ -1295,24 +1304,21 @@
     },
     {
       id: 'm83519-solder-sleeve',
-      terminalType: 'butt',
-      name: 'MIL-S-83519 — Lehimli Manşon (Solder Sleeve)',
-      family: 'Ek Elemanı (Splice)',
+      terminalType: 'shield-term',
+      name: 'MIL-S-83519 — Ekran Sonlandırma Manşonu',
+      family: 'Ekran Sonlandırıcı (Shield Terminator)',
       manufacturer: null,
       partNumber: null,
-      symbol: 'butt-splice',
+      symbol: 'shield-terminator',
       bladeSize: null,
       awgRange: null, crossSectionMm2: null, material: null, plating: null,
       insulation: 'Isıyla daralan, çevresel sızdırmaz',
       ratedCurrentA: null, ratedVoltageV: null,
       standard: 'MIL-S-83519',
       crimpTool: null,
-      source: null,
-      note: 'Isı tabancasıyla uygulanan lehim halkalı manşon; ekran (shield) sonlandırmasında ' +
-        've kıvırma aleti kullanılamayan yerlerde tercih edilir. ÇİZİM UYARISI: ekran ' +
-        'sonlandırıcı için ayrı bir terminal tipi yoktur, kayıt "ek manşonu" tipine ' +
-        'bağlanmıştır. Kablo kesiti aralığı, sıcaklık sınıfı ve uygulama sıcaklığı ' +
-        'üretici veri sayfasından DOĞRULANMALIDIR.'
+      source: 'https://www.te.com/en/products/wire-protection-and-management/interconnect-devices/soldersleeve-shield-terminators.html',
+      note: 'Lehim halkalı ekran sonlandırma manşonu. Boyut, sıcaklık sınıfı ve uygulama koşulları ' +
+        'seçilen ürünün üretici veri sayfasından doğrulanır.'
     },
     {
       id: 'env-butt-splice-heatshrink',
@@ -1503,11 +1509,11 @@
         'aralığı, daralma oranı ve sıcaklık sınıfı üretici veri sayfasından GİRİLMELİDİR.'
     },
 
-    /* ================= MUZ FİŞ / TİMSAH KLİPS ===============================
+    /* ================= BANANA FİŞ / KROKODİL KLİPS =========================
      *
      * NEDEN KONEKTÖR DEĞİL TERMİNAL KATMANINDA
      *   Referans taksonomide "Banana and Tip" ayrı bir konektör sınıfıdır, ama
-     *   BU PROGRAMDA muz fiş ve timsah klips ZATEN terminal olarak modellenmiş:
+     *   BU PROGRAMDA banana fiş ve krokodil klips ZATEN terminal olarak modellenmiş:
      *   HSchema.TERMINAL_TYPES içinde 'banana' ve 'alligator' tipleri ve
      *   HSymbols içinde sembolleri var. Eksik olan tek şey KATALOG kaydıydı —
      *   tip tanımlıydı, seçilebilecek bir parça yoktu.
@@ -1515,12 +1521,12 @@
      *   İKİ AYRI KAYDINI gösterirdi ve hangisinin malzeme listesine düştüğü
      *   parçanın nereden seçildiğine bağlı kalırdı. Tek yer, tek kayıt.
      *
-     * İKİSİ DE TEK DAMAR SONLANDIRMASIDIR: kavitesi, kabuğu, karşılık kaydı
+     * İKİSİ DE TEK DAMAR SONLANDIRMASIDIR: pinsi, kabuğu, karşılık kaydı
      * yoktur — konektör şemasına zorlamak alanların çoğunu boş bırakırdı. */
     {
       id: 'banana-plug-4mm',
       terminalType: 'banana',
-      name: '4 mm Muz Fiş (Banana Plug)',
+      name: '4 mm Banana Fiş',
       family: 'Ölçüm Ucu',
       manufacturer: null,
       partNumber: null,
@@ -1540,7 +1546,7 @@
     {
       id: 'alligator-clip-test',
       terminalType: 'alligator',
-      name: 'Timsah Klips (Alligator Clip)',
+      name: 'Krokodil Klips',
       family: 'Ölçüm Ucu',
       manufacturer: null,
       partNumber: null,
@@ -1562,35 +1568,137 @@
   /* Terminal kayıtlarında da EHSİM stok numarası alanı GARANTİ EDİLİR;
    * gerekçesi BUILTIN döngüsündeki yorumda. Değer HER ZAMAN null: EHSİM'in
    * iç numarasını bu dosya bilemez, uydurulmaz. */
+  TERMINAL_LIBRARY.push(...(DOCUMENTED.terminals || []));
   TERMINAL_LIBRARY.forEach((e) => { if (!('ehsimStockNo' in e)) e.ehsimStockNo = null; });
 
   function findTerminal(id) {
-    return TERMINAL_LIBRARY.find((e) => e.id === id) || null;
+    return effectiveEntries('terminal', TERMINAL_LIBRARY).find((e) => e.id === id) || null;
   }
 
   /* Bir terminal tipine bağlı katalog kayıtları */
   function terminalsForType(type) {
-    return TERMINAL_LIBRARY.filter((e) => e.terminalType === type);
+    return effectiveEntries('terminal', TERMINAL_LIBRARY).filter((e) => e.terminalType === type);
   }
 
-  /* Katalog kaydını bir TERMİNAL nesnesine uygular.
-   * Yalnızca DOĞRULANMIŞ (null olmayan) alanlar yazılır; null alanlar
-   * kullanıcının elle doldurması için boş bırakılır. */
-  function applyToTerminal(term, entry) {
+  const TERMINAL_FIELDS = {
+    partNumber: '', manufacturer: '', awgRange: '', insulation: '', crimpTool: '',
+    studSize: '', ehsimStockNo: '', massG: null, stripLengthMm: null
+  };
+
+  function terminalFields(entry) {
+    const values = {};
+    for (const [key, empty] of Object.entries(TERMINAL_FIELDS)) {
+      if (!isFilled(entry[key])) continue;
+      if (empty === '') {
+        values[key] = String(entry[key]).trim();
+      } else {
+        const value = Number(entry[key]);
+        if (Number.isFinite(value) && value >= 0) values[key] = value;
+      }
+    }
+    return values;
+  }
+
+  function applyTerminalFields(term, values) {
+    const previous = term.catalogId && findTerminal(term.catalogId);
+    const legacy = previous ? terminalFields(previous) : term.catalogId ? null : {};
+    const uncertain = [];
+    term.catalogFields = HContacts.mergeCatalogFields(term, TERMINAL_FIELDS, values, term.catalogFields, legacy, uncertain);
+    return uncertain;
+  }
+
+  function applyToTerminal(term, entry, onUncertain) {
     if (!term || !entry) return term;
+    const uncertain = applyTerminalFields(term, terminalFields({ ...entry, ehsimStockNo: currentStock(entry) }));
     term.catalogId = entry.id;
-    if (entry.terminalType) term.type = entry.terminalType;
-    if (entry.partNumber) term.partNumber = entry.partNumber;
-    if (entry.manufacturer) term.manufacturer = entry.manufacturer;
-    if (entry.awgRange) term.awgRange = entry.awgRange;
-    if (entry.insulation) term.insulation = entry.insulation;
-    if (entry.crimpTool) term.crimpTool = entry.crimpTool;
-    /* EHSİM stok numarası konektördekiyle AYNI KURALA tabidir: kayıtta doluysa
-     * yazılır, BOŞSA terminaldeki mevcut değer SİLİNMEZ (elle girilmiş olabilir).
-     * Ayrıntılı gerekçe applyToConnector içindedir. */
-    if (isFilled(entry.ehsimStockNo)) term.ehsimStockNo = String(entry.ehsimStockNo).trim();
-    if (entry.note && !term.note) term.note = entry.note;
+    term.libraryUnverified = isUnverified(entry);
+    if (isFilled(entry.terminalType)) term.type = entry.terminalType;
+    if (uncertain.length) onUncertain?.(uncertain);
     return term;
+  }
+
+  function setCatalogPartNumber(item, value) {
+    const number = String(value ?? '').trim();
+    if (number === String(item.partNumber ?? '').trim()) return false;
+    if (item.catalogId) item.catalogReferenceId = item.catalogId;
+    delete item.catalogId;
+    delete item.catalogFields;
+    item.partNumber = number;
+    item.libraryUnverified = Boolean(number);
+    return true;
+  }
+
+  function setTerminalField(term, field, value, onUncertain) {
+    if (field !== 'partNumber') {
+      HContacts.setManualField(term, field, value, 'catalogFields', !!term.catalogId);
+      return true;
+    }
+    if (String(value ?? '').trim() === String(term.partNumber ?? '').trim()) return false;
+    const uncertain = term.catalogId ? applyTerminalFields(term, {}) : [];
+    setCatalogPartNumber(term, value);
+    if (uncertain.length) onUncertain?.(uncertain);
+    return true;
+  }
+
+  function catalogPartNumber(entry, kind) {
+    if (!entry) return '';
+    const pattern = String(entry.partPattern || '').trim();
+    const number = String(entry.partNumber || (kind === 'accessory' ? pattern
+      : kind === 'cable' && !entry.template && (pattern.startsWith('M17/') || entry.manufacturerExamples?.length === 1)
+        ? pattern : '') || '').trim();
+    return /_{2,}/.test(number) ? '' : number;
+  }
+
+  function accessoryType(entry, kind) {
+    if (!entry || !['boot', 'backshell', 'cover'].includes(kind)) return '';
+    if (kind === 'cover') return entry.bodyType === 'cover' || (!entry.bodyType && entry.role === 'cover') ? 'cover' : '';
+    const parts = String(entry.bodyType || '').split(':');
+    const id = entry.bodyType ? (parts.length === 2 && parts[0] === kind ? parts[1] : '')
+      : entry.role === kind ? entry.type : '';
+    const options = kind === 'boot' ? HSchema.BOOT_TYPES : HSchema.BACKSHELL_TYPES;
+    return id !== 'none' && options.some(item => item.id === id) ? id : '';
+  }
+
+  function accessoryFit(connector, entry) {
+    const normalize = value => {
+      const text = String(value ?? '').trim().toUpperCase();
+      return /^\d+$/.test(text) ? text.replace(/^0+(?=\d)/, '') : text;
+    };
+    const shell = normalize(connector?.shell?.size);
+    const sizes = Array.isArray(entry?.shellSizes) ? entry.shellSizes
+      : String(entry?.shellSize ?? '').split(/[,;/]/);
+    const supported = sizes.map(normalize).filter(Boolean);
+    if (!shell || !supported.length) return 'unknown';
+    return supported.includes(shell) ? 'fit' : 'mismatch';
+  }
+
+  function accessoryEntries(kind) {
+    const builtIn = window.HBackshells ? HBackshells.CATALOG : [];
+    return effectiveEntries('backshell', builtIn).filter(entry => accessoryType(entry, kind));
+  }
+
+  function applyToAccessory(accessory, kind, entry, connector) {
+    const type = accessoryType(entry, kind);
+    if (!accessory || !type || accessoryFit(connector, entry) === 'mismatch') return false;
+    accessory.catalogId = entry.id;
+    accessory.libraryUnverified = isUnverified(entry);
+    if (kind === 'cover') accessory.present = true;
+    else accessory.type = type;
+
+    /* Bir ölçü deseni sipariş numarası olarak kullanılamaz. */
+    const number = [entry.partNumber, entry.partPattern].find(value => isFilled(value) && !/_{2,}/.test(value));
+    if (number) accessory.partNumber = String(number).trim();
+    const stock = currentStock(entry);
+    if (stock) accessory.ehsimStockNo = stock;
+    if ((entry.custom || entry.verified) && isFilled(entry.manufacturer)) accessory.manufacturer = String(entry.manufacturer).trim();
+    const mass = Number(entry.massG);
+    if (isFilled(entry.massG) && Number.isFinite(mass) && mass >= 0) accessory.massG = mass;
+    if (kind === 'backshell') {
+      if (typeof entry.emiBand === 'boolean') accessory.emiBand = entry.emiBand;
+      if (typeof entry.strainRelief === 'boolean') accessory.strainRelief = entry.strainRelief;
+    }
+    if (kind === 'cover' && typeof entry.lanyard === 'boolean') accessory.lanyard = entry.lanyard;
+    return true;
   }
 
   /* ================= Karşılık (mating) konektör eşleşmeleri =================
@@ -1649,7 +1757,8 @@
     'deutsch-dtm': 'deutsch-dtm-recep',
     'deutsch-dtm-recep': 'deutsch-dtm',
     'deutsch-dtp-plug': 'deutsch-dtp-recep',
-    'deutsch-dtp-recep': 'deutsch-dtp-plug'
+    'deutsch-dtp-recep': 'deutsch-dtp-plug',
+    ...DOCUMENTED.matingPairs
   };
 
   /* Aynı aileden ters cinsiyetli kaydı arar. */
@@ -1660,9 +1769,24 @@
     return all().find((e) => e.id !== entry.id && e.family === entry.family && e.gender === want) || null;
   }
 
-  /* Bir kütüphane kaydının karşılığını döndürür.
-   * { libraryId, name, partPattern, gender, confirmed, note }
-   * confirmed=false ise parça numarası tarif düzeyindedir, doğrulanmalıdır. */
+  /* Yer tutucular yalnız kütüphanenin şablon alanında yorumlanır. */
+  function partNumberTemplate(entry) {
+    const pattern = String(entry && entry.partPattern || '').trim();
+    return /_{2,}/.test(pattern) ? pattern : '';
+  }
+
+  function candidateMate(entry, note) {
+    const partPattern = entry.partPattern || '';
+    const exact = String(entry.partNumber || '').trim();
+    const value = exact || String(partPattern).trim();
+    const kind = !value ? 'missing' : !exact && partNumberTemplate(entry) ? 'template' : 'candidate';
+    return {
+      libraryId: entry.id, name: entry.name, partPattern,
+      gender: entry.gender, confirmed: false, pnHint: { kind, value }, note
+    };
+  }
+
+  /* Aşağıdaki aile eşleşmeleri satın alma onayı vermez. */
   function matingFor(entry) {
     if (!entry) return null;
 
@@ -1670,30 +1794,18 @@
     if (pairId) {
       const m = findById(pairId);
       if (m) {
-        return {
-          libraryId: m.id, name: m.name, partPattern: m.partPattern || "",
-          gender: m.gender, confirmed: true,
-          note: 'Kütüphanede tanımlı karşılık kaydı'
-        };
+        return candidateMate(m, 'Tanımlı aile karşılığıdır; tam P/N, gövde, pin düzeni ve anahtarlama uyumu doğrulanmalıdır.');
       }
     }
 
     const opp = oppositeInFamily(entry);
     if (opp) {
-      return {
-        libraryId: opp.id, name: opp.name, partPattern: opp.partPattern || "",
-        gender: opp.gender, confirmed: true,
-        note: 'Aynı aileden ters cinsiyetli kayıt'
-      };
+      return candidateMate(opp, 'Aynı aileden adaydır; pin düzeni, gövde ve anahtarlama uyumu doğrulanmadı.');
     }
 
     /* Hermafrodit konektörler kendileriyle eşleşir. */
     if (entry.gender === 'herm') {
-      return {
-        libraryId: entry.id, name: entry.name, partPattern: entry.partPattern || "",
-        gender: 'herm', confirmed: true,
-        note: 'Hermafrodit — karşılığı kendisidir'
-      };
+      return candidateMate(entry, 'Aynı tipte eşleşme adayı; boyut, renk/anahtar ve kontak düzeni doğrulanmalıdır.');
     }
 
     const wantTr = entry.gender === 'socket' ? 'erkek (pim)' : 'dişi (soket)';
@@ -1711,11 +1823,7 @@
   function matingForConnector(conn) {
     if (!conn) return null;
     const entry = conn.libraryId ? findById(conn.libraryId) : null;
-    if (entry) {
-      const m = matingFor(entry);
-      if (m && !m.partPattern && conn.partNumber) m.basePartNumber = conn.partNumber;
-      return m;
-    }
+    if (entry) return matingFor(entry);
     /* Kütüphane kaydı yoksa yalnızca cinsiyetten tarif üretilir. */
     const wantTr = conn.gender === 'socket' ? 'erkek (pim)' : 'dişi (soket)';
     return {
@@ -1724,7 +1832,6 @@
       partPattern: "",
       gender: conn.gender === 'socket' ? 'pin' : 'socket',
       confirmed: false,
-      basePartNumber: conn.partNumber || "",
       note: 'Konektör kütüphane kaydına bağlı değil; karşılık parça numarası elle girilmelidir.'
     };
   }
@@ -1740,30 +1847,59 @@
     return !!(typeof window !== 'undefined' && window.HSunucu && window.HSunucu.acik());
   }
 
+  const XML_STORE = 'harness_library_xml_v1';
+  function xmlRecords() {
+    try { const rows=JSON.parse(localStorage.getItem(XML_STORE)||'[]'); return Array.isArray(rows)?rows:[]; }
+    catch(e) { return []; }
+  }
+  function mergeEntries(base,extra) {
+    const map=new Map(); (base||[]).concat(extra||[]).forEach(e=>{if(e&&e.id) map.set(e.id,e);});
+    return Array.from(map.values());
+  }
+  function xmlEntries(kind) {
+    return xmlRecords().filter(r=>r.kind===kind).map(r=>Object.assign({},r.data,{id:r.id,custom:true,xmlManaged:true,verified:false}));
+  }
+  function effectiveEntries(kind,base) {
+    const custom = kind === 'connector' ? getCustomRaw() : getCustomPartsRaw(kind);
+    return applyStockOverrides(mergeEntries(base, custom));
+  }
+  function importRecords(records,mode,expected) {
+    if(sunucuAcik()) return HSunucu.kutuphaneAktar(records,mode,expected);
+    try {
+      const plan=HLibraryXML.plan(records,HLibraryXML.collect(),{mode,canWrite:(r,old)=>
+        expected&&Object.prototype.hasOwnProperty.call(expected,r.kind+':'+r.id)&&(!old||HLibraryXML.signature(old.data)!==expected[r.kind+':'+r.id])?'Kayıt önizlemeden sonra değişti.':''});
+      if(!plan.ok) return Promise.resolve({ok:false,plan});
+      const saved=new Map(xmlRecords().map(r=>[r.kind+':'+r.id,r]));
+      plan.rows.filter(r=>r.status==='add'||r.status==='update').forEach(r=>saved.set(r.record.kind+':'+r.record.id,r.record));
+      // Tek anahtara yazılır: kota hatası mevcut kütüphanenin yarısını değiştiremez.
+      if ((plan.counts.add + plan.counts.update) && !persistLocal(XML_STORE, Array.from(saved.values()))) {
+        return Promise.resolve({ok:false, code:'storage', draftRecords:records});
+      }
+      return Promise.resolve({ok:true,plan});
+    } catch(e) { return Promise.resolve({ok:false,sebep:e.message}); }
+  }
+
   function getCustom() {
-    /* Sunucudaki kayıtlar bellekte tutulur ve bu okuma EŞZAMANLI kalır.
-       Async yapmak, async'i getCustom'ı çağıran her yere yayardı: denetçi,
-       kanvas, malzeme listesi, DRC. Bkz. core/sunucu.js başlığı. */
+    return applyStockOverrides(getCustomRaw());
+  }
+
+  function getCustomRaw() {
     if (sunucuAcik()) {
-      return window.HSunucu.kayitlar().map(function (k) {
-        const e = Object.assign({}, k, { custom: true });
-        const s = window.HSunucu.stok(k.id);
-        if (s) e.ehsimStockNo = s.deger;
-        return e;
-      });
+      return window.HSunucu.kayitlar().filter(k => !k.recordType || k.recordType === 'connector')
+        .map(k => ({ ...k, custom: true }));
     }
     try {
       const v2 = localStorage.getItem(LS_KEY);
-      if (v2) return JSON.parse(v2);
+      if (v2) return mergeEntries(JSON.parse(v2),xmlEntries('connector'));
       /* v1 kayıtlarını bir kez taşı */
       const v1 = localStorage.getItem(LS_KEY_V1);
       if (v1) {
         const migrated = JSON.parse(v1).map(upgradeV1Entry);
-        localStorage.setItem(LS_KEY, JSON.stringify(migrated));
-        return migrated;
+        persistLocal(LS_KEY, migrated);
+        return mergeEntries(migrated,xmlEntries('connector'));
       }
-      return [];
-    } catch (e) { return []; }
+      return xmlEntries('connector');
+    } catch (e) { return xmlEntries('connector'); }
   }
 
   function upgradeV1Entry(e) {
@@ -1780,8 +1916,17 @@
     };
   }
 
+  function persistLocal(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function saveCustom(list) {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(list)); } catch (e) { /* yoksay */ }
+    return persistLocal(LS_KEY, list);
   }
 
   /* Boşluktan ibaret metin DOLU sayılmaz: "   " yazılmış bir ad, listede boş
@@ -1802,11 +1947,11 @@
    * artık İKİ yolu var (kütüphane yöneticisi formu ve denetçideki "Bu
    * konektörü kütüphaneye ekle" düğmesi). Kural tek yerde durmazsa
    * yollardan biri kuralsız kalır. */
-  function addCustom(entry) {
+  function addCustom(entry, onFailure) {
     if (!entry || typeof entry !== 'object') return null;
     if (!isFilled(entry.name)) return null;
-    const list = getCustom();
-    entry.id = entry.id || ('user_' + Date.now().toString(36));
+    const list = getCustomRaw().filter(e => !e.xmlManaged);
+    entry = {...entry, id: entry.id || ('user_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8))};
     entry.custom = true;
     /* EHSİM stok numarası KULLANICI kayıtlarının asıl kullanım yeridir:
      * yerleşik kayıtlarda değer bilinmediği için null'dır, kullanıcı kendi
@@ -1816,12 +1961,14 @@
      * "boşsa mevcut değeri silme" kuralı ikisini de aynı saymalıdır. */
     entry.ehsimStockNo = isFilled(entry.ehsimStockNo) ? String(entry.ehsimStockNo).trim() : null;
     list.push(entry);
-    saveCustom(list);
-    return entry;
+    if (saveCustom(list)) return entry;
+    onFailure?.({kind:'connector', id:entry.id, data:entry});
+    return null;
   }
 
   function removeCustom(id) {
-    saveCustom(getCustom().filter((e) => e.id !== id));
+    localStorage.setItem(XML_STORE,JSON.stringify(xmlRecords().filter(r=>r.kind!=='connector'||r.id!==id)));
+    saveCustom(getCustomRaw().filter(e => e.id !== id && !e.xmlManaged));
   }
 
   /* ================= ÖZEL (KULLANICI) PARÇA KAYITLARI =======================
@@ -1889,32 +2036,38 @@
   }
 
   function writePartStore(store) {
-    try { localStorage.setItem(LS_KEY_PARTS, JSON.stringify(store)); } catch (e) { /* yoksay */ }
+    return persistLocal(LS_KEY_PARTS, store);
   }
 
   function getCustomParts(cat) {
+    return applyStockOverrides(getCustomPartsRaw(cat));
+  }
+
+  function getCustomPartsRaw(cat) {
     if (!partCategory(cat)) return [];
+    if (sunucuAcik()) {
+      return HSunucu.kayitlar().filter(k => k.recordType === cat).map(k => ({ ...k, custom: true }));
+    }
     const list = readPartStore()[String(cat)];
-    if (!Array.isArray(list)) return [];
-    return list.map((e) => Object.assign({ custom: true }, e));
+    return mergeEntries(Array.isArray(list)?list:[],xmlEntries(cat)).map((e) => Object.assign({ custom: true }, e));
   }
 
   function saveCustomParts(cat, list) {
-    if (!partCategory(cat)) return;
+    if (!partCategory(cat)) return false;
     const store = readPartStore();
     store[String(cat)] = Array.isArray(list) ? list : [];
-    writePartStore(store);
+    return writePartStore(store);
   }
 
   /* Kaydı ekler; kategori tanınmıyorsa ya da zorunlu alanlardan biri boşsa
    * null döner (bkz. addCustom gerekçesi — kural tek yerde durur). */
-  function addCustomPart(cat, entry) {
+  function addCustomPart(cat, entry, onFailure) {
     const def = partCategory(cat);
     if (!def || !entry || typeof entry !== 'object') return null;
     if (!def.required.every((k) => isFilled(entry[k]))) return null;
-    const list = getCustomParts(cat);
-    entry.id = entry.id || ('user_' + cat + '_' + Date.now().toString(36) +
-      Math.random().toString(36).slice(2, 6));
+    const list = getCustomPartsRaw(cat).filter(e => !e.xmlManaged);
+    entry = {...entry, id: entry.id || ('user_' + cat + '_' + Date.now().toString(36) +
+      Math.random().toString(36).slice(2, 6))};
     entry.custom = true;
     /* EHSİM stok numarası TÜM kategorilerde geçerlidir (terminal, kablo,
      * kontak, backshell/buşon) — hepsi malzeme listesinde ayrı sipariş
@@ -1922,111 +2075,111 @@
      * doldurur. Normalizasyon gerekçesi addCustom ile aynıdır. */
     entry.ehsimStockNo = isFilled(entry.ehsimStockNo) ? String(entry.ehsimStockNo).trim() : null;
     list.push(entry);
-    saveCustomParts(cat, list);
-    return entry;
+    if (saveCustomParts(cat, list)) return entry;
+    onFailure?.({kind:cat, id:entry.id, data:entry});
+    return null;
   }
 
   function removeCustomPart(cat, id) {
     if (!partCategory(cat)) return;
-    saveCustomParts(cat, getCustomParts(cat).filter((e) => e.id !== id));
+    localStorage.setItem(XML_STORE,JSON.stringify(xmlRecords().filter(r=>r.kind!==cat||r.id!==id)));
+    saveCustomParts(cat, getCustomPartsRaw(cat).filter(e => e.id !== id && !e.xmlManaged));
   }
 
-  /* ================= EHSİM STOK NUMARASI ÜSTYAZIMI =================
-   *
-   * SORUN: yerleşik 86 kayıt bu DOSYADAN gelir, kullanıcı onları düzenleyemez.
-   * Ama EHSİM stok numarası tam da o kayıtlara yazılması gereken KURUMA ÖZGÜ
-   * veridir — dosyada `null`dır ve `null` kalmalıdır (numara uydurulmaz).
-   * Yani kullanıcının D38999 Seri III fişine kendi stok numarasını yazacak
-   * hiçbir yolu yoktu.
-   *
-   * ÇÖZÜM: ayrı bir üstyazım haritası — { kayıtKimliği: stokNo }. Dosya
-   * değişmez, kullanıcının verisi localStorage'da yaşar ve okuma anında
-   * kaydın üstüne bindirilir.
-   *
-   * NEDEN KAYDIN KOPYASI ÇIKARILMIYOR, NESNE ÜZERİNE YAZILIYOR: `findById`
-   * ve `applyToConnector` kayıt nesnesini KİMLİĞİYLE dolaştırıyor; kopya
-   * döndürmek kimliği kıracağı için mevcut çağıranların bir kısmı sessizce
-   * eski değeri okumaya devam ederdi. Nesneler yalnızca bellekte yaşıyor,
-   * disktekiler dokunulmuyor.
-   *
-   * NEDEN AYRI ANAHTAR: kullanıcı kayıtlarıyla (LS_KEY) aynı yere konsaydı,
-   * kullanıcı kütüphanesini temizlemek yerleşik kayıtlara girilmiş stok
-   * numaralarını da silerdi — iki farklı ömrü olan veri aynı kutuda durmaz. */
+  /* Kuruma özgü değerler kayıt kimliğine göre çözülür. Kaynak kataloglar
+   * değişmez. Bu nedenle başka bir sekme üstyazımı sildiğinde eski değer
+   * bellekten geri gelmez. */
   const LS_STOCK = 'harness_stockno_v1';
 
   function readStockOverrides() {
     try {
-      const raw = localStorage.getItem(LS_STOCK);
-      if (!raw) return {};
-      const obj = JSON.parse(raw);
-      return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
-    } catch (e) { return {}; }
-  }
-
-  function writeStockOverrides(map) {
-    try { localStorage.setItem(LS_STOCK, JSON.stringify(map)); } catch (e) { /* yoksay */ }
-  }
-
-  /* Üstyazımları bellekteki kayıtlara bindirir. Her okumada çalışır: kullanıcı
-   * başka bir sekmede değer girmiş olabilir ve maliyeti tek nesne taraması. */
-  function applyStockOverrides() {
-    const map = readStockOverrides();
-    const ids = Object.keys(map);
-    if (!ids.length) return;
-    const hit = (list) => list.forEach((e) => {
-      if (Object.prototype.hasOwnProperty.call(map, e.id)) {
-        const v = map[e.id];
-        e.ehsimStockNo = (v == null || String(v).trim() === '') ? null : String(v).trim();
+      const records = JSON.parse(localStorage.getItem(LS_STOCK) || '{}');
+      if (records && typeof records === 'object' && !Array.isArray(records)) {
+        return Object.assign(Object.create(null), records);
       }
-    });
-    hit(BUILTIN);
-    hit(TERMINAL_LIBRARY);
-    /* İçe aktarılan katalog da kapsanır: kullanıcının bir MIL-PRF-28876
-       fiber konektörüne girdiği stok numarası, kaydın hangi dosyadan geldiğine
-       göre kaybolmamalı. Katalog yüklü değilse dizi boştur, döngü boşa döner. */
-    if (typeof window !== 'undefined' && Array.isArray(window.HLibraryImported)) {
-      hit(window.HLibraryImported);
-    }
+    } catch (_) { /* Boş depo ile devam et. */ }
+    return Object.create(null);
   }
 
-  /* Herhangi bir kaydın (yerleşik ya da kullanıcı) stok numarasını yazar.
-   * Boş değer üstyazımı SİLER — böylece "temizle" gerçekten dosyadaki `null`a
-   * döner, boş metin diye saklanıp kalmaz. */
-  function setStockNo(id, value) {
-    if (!id) return false;
-    const map = readStockOverrides();
-    const v = (value == null || String(value).trim() === '') ? null : String(value).trim();
-    if (v === null) delete map[id]; else map[id] = v;
-    writeStockOverrides(map);
+  function normalizeStock(value) {
+    return value == null ? null : String(value).trim() || null;
+  }
 
-    /* Kullanıcı kaydıysa kendi deposuna da yazılır: orası kaydın asıl evi,
-     * üstyazım haritası yalnızca yerleşiklerin eksiğini kapatmak için var. */
-    const custom = getCustom();
-    const c = custom.find((e) => e.id === id);
-    if (c) { c.ehsimStockNo = v; saveCustom(custom); }
+  function stockValue(entry, overrides) {
+    if (overrides === null) {
+      const stock = window.HSunucu.stok(entry.id);
+      return normalizeStock(stock ? stock.deger : entry.ehsimStockNo);
+    }
+    /* XML güncellemesi kaydın stok alanını da günceller. */
+    return normalizeStock(!entry.xmlManaged && Object.hasOwn(overrides, entry.id)
+      ? overrides[entry.id] : entry.ehsimStockNo);
+  }
 
-    /* Bellekteki kayda DOĞRUDAN yazılır — applyStockOverrides'a bırakılmaz.
-     * Sebep: o fonksiyon yalnızca haritada BULUNAN kimlikleri gezer; temizleme
-     * kimliği haritadan sildiği için bellekteki eski değere hiç uğramaz ve
-     * numara ekranda silinmiş görünmesine rağmen kayıtta yaşamaya devam ederdi
-     * (sayfa yenilenene kadar). Silmenin de bir yazma olduğu unutulmamalı. */
-    const target = BUILTIN.find((e) => e.id === id) ||
-      TERMINAL_LIBRARY.find((e) => e.id === id);
-    if (target) target.ehsimStockNo = v;
+  function applyStockOverrides(entries) {
+    const overrides = sunucuAcik() ? null : readStockOverrides();
+    return entries.map(entry => {
+      const stock = stockValue(entry, overrides);
+      return stock === normalizeStock(entry.ehsimStockNo) ? entry : { ...entry, ehsimStockNo: stock };
+    });
+  }
 
-    applyStockOverrides();
-    return true;
+  function stockSource(id) {
+    const custom = getCustomRaw().find(entry => entry.id === id);
+    if (custom) return custom;
+    for (const cat of PART_CATEGORIES) {
+      const part = getCustomPartsRaw(cat.id).find(entry => entry.id === id);
+      if (part) return part;
+    }
+    const lists = [BUILTIN, importedList(), window.HLibraryExpanded, DOCUMENTED_CONNECTORS, TERMINAL_LIBRARY,
+      window.HCables?.CATALOG, window.HBackshells?.CATALOG];
+    return lists.flatMap(entries => entries || []).find(entry => entry.id === id);
   }
 
   function getStockNo(id) {
-    /* Sunucu kipinde stok numarası ORTAK katmandan okunur. Bellekteki
-       kopyadan geldiği için bu okuma da eşzamanlı kalır. */
-    if (sunucuAcik()) {
-      const d = window.HSunucu.stokDeger(id);
-      if (d) return d;
+    const overrides = sunucuAcik() ? null : readStockOverrides();
+    return stockValue(stockSource(id) || { id }, overrides);
+  }
+
+  /* Seçici açıkken başka bir sekme değeri değiştirmiş olabilir. Uygulama
+   * anında güncel stok okunur. Yalnızca katalog dışı kayıt nesneleri kendi
+   * değerini kullanır. */
+  function currentStock(entry) {
+    const overrides = sunucuAcik() ? null : readStockOverrides();
+    const source = stockSource(entry.id) || entry;
+    return stockValue(source, overrides);
+  }
+
+  function setStockNo(id, value) {
+    if (!id) return false;
+    const stock = normalizeStock(value);
+    const xml = xmlRecords();
+    const xmlRecord = xml.find(record => record.id === id);
+    if (xmlRecord) {
+      xmlRecord.data.ehsimStockNo = stock;
+      try {
+        localStorage.setItem(XML_STORE, JSON.stringify(xml));
+        return true;
+      } catch (_) { return false; }
     }
-    const e = findById(id);
-    return e ? (e.ehsimStockNo || null) : null;
+    const overrides = readStockOverrides();
+    /* Bir özel kaydın kendi stok bilgisi varsa silme de üstyazımdır. */
+    if (stock !== null || stockSource(id)?.ehsimStockNo) overrides[id] = stock;
+    else delete overrides[id];
+    try {
+      localStorage.setItem(LS_STOCK, JSON.stringify(overrides));
+    } catch (_) {
+      return false;
+    }
+
+    /* Önceki sürümlerin özel konektör verisini okuyabilmesi için kendi
+     * deposundaki alan da güncellenir. Okuma üstyazımdan yapılır. */
+    const custom = getCustomRaw();
+    const connector = custom.find(entry => entry.id === id && !entry.xmlManaged);
+    if (connector) {
+      connector.ehsimStockNo = stock;
+      saveCustom(custom.filter(entry => !entry.xmlManaged));
+    }
+    return true;
   }
 
   /* ================= SUNUCU KİPİNDE YAZMA =================
@@ -2041,18 +2194,19 @@
    * "sunucu var mı" sorusunu her çağrı yerinde sormak zorunda kalmasın. */
 
   /* -> Promise<{ ok, kayit, durum, sebep }> */
-  function addCustomAsync(entry) {
+  function addCustomAsync(entry, kind = 'connector') {
     if (!entry || typeof entry !== 'object' || !isFilled(entry.name)) {
       return Promise.resolve({ ok: false, sebep: 'ad-yok' });
     }
     if (!sunucuAcik()) {
-      const eklenen = addCustom(entry);
-      return Promise.resolve(eklenen
-        ? { ok: true, kayit: eklenen, durum: 'yerel', sebep: '' }
-        : { ok: false, sebep: 'ad-yok' });
+      let draft;
+      const capture = value => { draft = value; };
+      const added = kind === 'connector' ? addCustom(entry, capture) : addCustomPart(kind, entry, capture);
+      return Promise.resolve(added ? { ok: true, kayit: added, durum: 'yerel', sebep: '' }
+        : { ok: false, sebep: draft ? 'storage' : 'ad-yok', draft });
     }
-    return window.HSunucu.kutuphaneyeEkle(entry).then(function (y) {
-      return { ok: true, kayit: findById(y.id), durum: y.durum, sebep: y.sebep || '' };
+    return window.HSunucu.kutuphaneyeEkle({...entry, recordType: kind}).then(function (y) {
+      return { ok: true, kayit: {...entry, id:y.id}, durum: y.durum, sebep: y.sebep || '' };
     }, function (e) {
       return { ok: false, sebep: e.message };
     });
@@ -2085,6 +2239,12 @@
     return k ? (k.sunucuDurum || null) : null;
   }
 
+  function isUnverified(entry) {
+    if (!entry) return false;
+    if (entry.sunucuDurum) return entry.sunucuDurum !== 'dogrulanmis';
+    return entry.verified !== true;
+  }
+
   /* ================= İÇE AKTARILMIŞ KATALOG =================
    *
    * data/library-imported.js dışarıda üretilip `tools/import-library.js`
@@ -2109,10 +2269,7 @@
   }
 
   function all() {
-    applyStockOverrides();
-    return BUILTIN
-      .concat(importedList())
-      .concat(getCustom().map((e) => Object.assign({ custom: true }, e)));
+    return effectiveEntries('connector', BUILTIN.concat(importedList(), window.HLibraryExpanded || [], DOCUMENTED_CONNECTORS));
   }
 
   function findById(id) {
@@ -2162,18 +2319,20 @@
   function applyToConnector(conn, entry) {
     if (!entry) { conn.libraryId = ''; return conn; }
     conn.libraryId = entry.id;
-    conn.family = entry.family || '';
+    conn.libraryUnverified = isUnverified(entry);
+    if (isFilled(entry.family)) conn.family = entry.family;
     conn.symbol = entry.symbol || conn.symbol;
     conn.faceLayout = entry.faceLayout || conn.faceLayout;
     conn.mountType = entry.mountType || conn.mountType;
     if (entry.manufacturer) conn.manufacturer = entry.manufacturer;
     if (entry.partPattern && !conn.partNumber) conn.partNumber = entry.partPattern;
+    if (entry.partNumber && !conn.partNumber) conn.partNumber = entry.partNumber;
     if (entry.gender) {
       conn.gender = entry.gender;
       conn.pins.forEach((p) => { if (!p.isShell) p.contactType = entry.gender === 'socket' ? 'socket' : 'pin'; });
     }
     if (entry.shell) {
-      Object.assign(conn.shell, entry.shell);
+      Object.assign(conn.shell, Object.fromEntries(Object.entries(entry.shell).filter(([, value]) => isFilled(value))));
       if (conn.shell.present) HSchema.attachShellPin(conn); else HSchema.detachShellPin(conn);
     }
     if (entry.defaultBoot) conn.accessories.boot.type = entry.defaultBoot;
@@ -2228,28 +2387,32 @@
      * uygulanan desenin aynısı ve aynı gerekçeyle: kullanıcı numarayı elle
      * girmiş olabilir, bilinmeyen bir kaydın onu boşaltması bilgi kaybıdır ve
      * malzeme listesinden sessizce bir sütun düşürür. */
-    if (isFilled(entry.ehsimStockNo)) conn.ehsimStockNo = String(entry.ehsimStockNo).trim();
+    const stock = currentStock(entry);
+    if (stock) conn.ehsimStockNo = stock;
 
     /* Numaralandırma şeması ailelere göre değişir (D38999 harf, D-Sub sayı...);
      * şema uygulandıktan sonra pin etiketleri yeniden üretilir. */
     if (entry.numbering) {
-      Object.assign(conn.numbering, entry.numbering);
+      Object.assign(conn.numbering, Object.fromEntries(Object.entries(entry.numbering).filter(([, value]) =>
+        isFilled(value) && (!Array.isArray(value) || value.length > 0))));
       if (window.HNumbering) HNumbering.applyToConnector(conn);
     }
     return conn;
   }
 
   window.HLibrary = {
+    effectiveEntries, importRecords, XML_STORE, isUnverified,
     BUILTIN, MATING_PAIRS, TERMINAL_LIBRARY, PART_CATEGORIES,
     /* Konektör kategorileri — arayüz gruplaması BU kimliklere bağlıdır */
     CATEGORIES, byCategory, uncategorized, isKnownCategory,
     all, findById, families, getCustom, addCustom, removeCustom, saveCustom,
-    applyToConnector, matingFor, matingForConnector,
-    findTerminal, terminalsForType, applyToTerminal,
+    applyToConnector, matingFor, matingForConnector, partNumberTemplate,
+    findTerminal, terminalsForType, applyToTerminal, setTerminalField, setCatalogPartNumber,
+    accessoryEntries, accessoryType, accessoryFit, applyToAccessory, catalogPartNumber,
     /* Konektör dışı kategorilerin kullanıcı kayıtları */
     partCategories, getCustomParts, addCustomPart, removeCustomPart, saveCustomParts,
     /* EHSİM stok numarası — YERLEŞİK kayıtlara da yazılabilir (üstyazım katmanı) */
-    setStockNo, getStockNo,
+    setStockNo, getStockNo, currentStock, applyStockOverrides, LS_STOCK,
     /* Sunucu kipi: ortak kütüphane yazma yolu (bkz. addCustomAsync başlığı) */
     addCustomAsync, setStockNoAsync, stockNoWritable, serverStatus, sunucuAcik
   };

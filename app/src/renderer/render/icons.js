@@ -19,7 +19,7 @@
     // Wiring diagram: satırlar
     wiring: P('M3 6h14') + P('M3 10h14') + P('M3 14h14') +
       '<rect x="2" y="4.6" width="2.8" height="2.8" /><rect x="2" y="8.6" width="2.8" height="2.8" /><rect x="2" y="12.6" width="2.8" height="2.8" />',
-    // Konektör yüzü: daire + kaviteler
+    // Konektör yüzü: daire + pinler
     faces: '<circle cx="10" cy="10" r="7.5" /><circle cx="10" cy="6.6" r="1.8" />' +
       '<circle cx="7.1" cy="11.4" r="1.8" /><circle cx="12.9" cy="11.4" r="1.8" />',
     // Notlar: sayfa + satırlar

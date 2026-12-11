@@ -51,6 +51,7 @@
   /* ================= Sabit listeler ================= */
 
   const CATEGORIES = [
+    { id: 'flat', tr: 'Şerit / Flat Kablo (konektörsüz)' },
     { id: 'data', tr: 'Ağ / Veri' },
     { id: 'mil', tr: 'Havacılık / Askeri' },
     { id: 'power', tr: 'Güç / Endüstriyel' }
@@ -542,6 +543,7 @@
    */
   function coax(o) {
     return {
+      template: !!o.template,
       id: o.id,
       name: o.name,
       category: 'mil',
@@ -960,11 +962,14 @@
       pair: c.pair || null
     }));
     return {
+      template: !!o.template,
       id: o.id,
       name: o.name,
       category: o.category,
       standard: o.standard || null,
       manufacturerExamples: (o.manufacturerExamples || []).slice(),
+      ...(o.manufacturer ? { manufacturer: o.manufacturer } : {}),
+      ...(o.partNumber ? { partNumber: o.partNumber } : {}),
       partPattern: o.partPattern || null,
       conductorCount: o.conductorCount,
       pairs: (o.pairs || []).map((p) => ({
@@ -982,18 +987,45 @@
       awg: o.awg || null,
       temperatureC: o.temperatureC != null ? o.temperatureC : null,
       voltageV: o.voltageV != null ? o.voltageV : null,
-      jacketColor: o.jacketColor || 'BK',
+      jacketColor: o.jacketColor ?? 'BK',
       jacketMaterial: o.jacketMaterial || null,
       schemaType: o.schemaType || 'multicore',
       wirespecTypeId: o.wirespecTypeId || null,
       conductors: conductors,
-      note: o.note || ''
+      note: o.note || '', source: o.source || null, pitchMm: o.pitchMm == null ? null : o.pitchMm,
+      ...(o.sourceCheckedAt ? { sourceCheckedAt: o.sourceCheckedAt } : {}),
+      ...(o.checkedFields ? { checkedFields: o.checkedFields.slice() } : {}),
+      ...(typeof o.verified === 'boolean' ? { verified: o.verified } : {})
     };
   }
 
+  // Marka veya ürün seçilmeden yalnızca damar sayısı bilinen tasarım şablonları.
+  const RAW_FLAT = [10, 16, 20, 26, 34, 40].map((n) => ({
+    template: true, id: 'flat-' + n, name: n + ' damarlı şerit (flat/ribbon) kablo', category: 'flat',
+    conductorCount: n, schemaType: 'ribbon', awg: null,
+    conductors: Array.from({ length: n }, (_, i) => cd(i + 1, parseColor(''), 'Damar ' + (i + 1))),
+    note: 'Konektörsüz kablo şablonu. Kesit, renk, parça numarası ve ölçüler üretici verisinden girilmelidir.'
+  }));
+
   const CATALOG = []
-    .concat(RAW_DATA, RAW_DATABUS, buildM27500(), RAW_COAX, RAW_POWER, buildControlCables())
+    .concat(RAW_FLAT, build3MFlat(), RAW_DATA, RAW_DATABUS, buildM27500(), RAW_COAX, RAW_POWER,
+      buildControlCables(), window.HLibraryDocumented?.cables || [])
     .map(normalize);
+
+  function build3MFlat() {
+    // TS-0080-B sayfa 2'de listelenen kodlar; rulonun ambalaj boyu ayrıca seçilir.
+    return [6,8,9,10,12,14,15,16,20,24,25,26,30,34,36,37,40,44,50,60,64].map(n=>({
+      id:'3m-3365-'+n,name:'3M 3365/'+String(n).padStart(2,'0')+' · '+n+' damarlı flat kablo',
+      category:'flat',schemaType:'ribbon',conductorCount:n,awg:'28',shielded:false,twisted:false,
+      manufacturerExamples:['3M'],partPattern:'3365/'+String(n).padStart(2,'0'),
+      jacketMaterial:'PVC',jacketColor:'GY',voltageV:null,odMm:null,temperatureC:null,
+      source:'https://multimedia.3m.com/mws/media/22052O/3m-round-conductor-flat-cable-050in-3365-series-ts0080.pdf',pitchMm:1.27,
+      conductors:Array.from({length:n},(_,i)=>cd(i+1,{base:'GY',stripe:i===0?'RD':''},'Damar '+(i+1))),
+      note:'3M TS-0080-B: 28 AWG, 7×36 kalaylı bakır, 1,27 mm adım; standart gri PVC, ilk damarda kırmızı kenar işareti. '+
+        'Kesilerek kullanılan konektörsüz kablo. Bölge/sertifika gerilimleri farklı olduğundan tek gerilim atanmadı; '+
+        'nihai siparişte rulo boyu ve SF/renk seçenekleri ayrıca belirlenmelidir. Kaynak kontrolü: 2026-09-09.'
+    }));
+  }
 
   const BY_ID = {};
   CATALOG.forEach((e) => { BY_ID[e.id] = e; });
@@ -1009,7 +1041,24 @@
 
   function findById(id) {
     if (!id) return null;
-    return BY_ID[String(id)] || null;
+    return all().find(e=>e.id===String(id)) || null;
+  }
+
+  function all() {
+    if(!window.HLibrary || !HLibrary.effectiveEntries) return CATALOG.slice();
+    return HLibrary.effectiveEntries('cable',CATALOG).map(e=>{
+      if(!e.custom) return e;
+      const raw=Object.assign({},e,{
+        category:e.category || 'power', partPattern:e.partPattern || e.partNumber || null,
+        schemaType:e.schemaType || (e.category==='flat'?'ribbon':'multicore'),
+        manufacturerExamples:e.manufacturerExamples || (e.manufacturer?[e.manufacturer]:[]),
+        template:e.template || !e.awg,
+        conductors:e.conductors || Array.from({length:e.conductorCount || 1},(_,i)=>({num:String(i+1),color:{base:'',stripe:''}}))
+      });
+      return Object.assign({},e,normalize(raw),{
+        catalogConstructionUnknown: !Number(e.conductorCount) || (!e.schemaType && e.category !== 'flat')
+      });
+    });
   }
 
   /* Kayıt kimliği ya da kaydın kendisi kabul edilir. */
@@ -1024,7 +1073,7 @@
     return CATEGORIES.map((c) => ({
       id: c.id,
       tr: c.tr,
-      count: CATALOG.filter((e) => e.category === c.id).length
+      count: all().filter((e) => e.category === c.id).length
     }));
   }
 
@@ -1041,15 +1090,15 @@
   function byCategory(cat) {
     const id = (cat && cat.id) ? cat.id : cat;
     if (!id || CATEGORY_IDS.indexOf(String(id)) < 0) return [];
-    return CATALOG.filter((e) => e.category === String(id));
+    return all().filter((e) => e.category === String(id));
   }
 
   /* Boş sorgu tüm kataloğu döndürür (süzgeç davranışı). */
   function search(q) {
     const s = norm(q).trim();
-    if (!s) return CATALOG.slice();
+    if (!s) return all();
     const words = s.split(/\s+/);
-    return CATALOG.filter((e) => {
+    return all().filter((e) => {
       const hay = norm([
         e.id, e.name, e.standard, e.partPattern, e.note,
         categoryLabel(e.category),
@@ -1104,9 +1153,13 @@
     const e = resolve(entry);
     if (!e) return cable;
     opts = opts || {};
-    const awg = opts.awg || e.awg || '22';
+    const awg = opts.awg || e.awg || (e.template ? '' : '22');
 
     cable.catalogId = e.id;
+    cable.libraryUnverified = !!(window.HLibrary && HLibrary.isUnverified && HLibrary.isUnverified(e));
+    const stock = window.HLibrary?.currentStock ? HLibrary.currentStock(e) : e.ehsimStockNo;
+    if (stock) cable.ehsimStockNo = stock;
+    cable.template = !!e.template;
     cable.type = e.schemaType;
     cable.shielded = !!e.shielded;
     cable.twisted = !!e.twisted;
@@ -1152,6 +1205,79 @@
     return cable;
   }
 
+  /* Kayıt değiştirilirken damar sayısı ve yapısı korunur. Eldeki kabloda
+   * bağlı damarların kimliği, sırası ve işlevi proje verisidir. */
+  function fitsReplacement(item, kind, entry) {
+    if (!item || !entry || !entry.conductorCount || entry.catalogConstructionUnknown) return false;
+    const single = Number(entry.conductorCount) === 1;
+    const type = entry.custom && single && ['multicore', 'shielded-multicore'].includes(entry.schemaType)
+      ? (entry.shielded ? 'shielded-single' : 'single') : entry.schemaType;
+    if (kind === 'wire') return !item.cableId && single && item.cableType === type;
+    if (kind !== 'cable' || !Array.isArray(item.conductors)) return false;
+    return (item.type === type || (entry.custom && item.type === entry.schemaType)) &&
+      !!item.shielded === !!entry.shielded &&
+      item.conductors.filter(d => !d.isShield).length === Number(entry.conductorCount);
+  }
+
+  function catalogReplacements(item, kind) {
+    return all().filter(entry => fitsReplacement(item, kind, entry));
+  }
+
+  function catalogAvailability(item, kind) {
+    const entries = all();
+    const matches = entries.filter(entry => fitsReplacement(item, kind, entry));
+    const unknown = entries.filter(entry => entry.catalogConstructionUnknown).length;
+    return { matches, unknown };
+  }
+
+  function applyCatalogReplacement(state, item, kind, entry) {
+    if (!fitsReplacement(item, kind, entry)) return false;
+    const filled = value => value != null && String(value).trim() !== '';
+    item.catalogId = entry.id;
+    item.libraryUnverified = !!(window.HLibrary && HLibrary.isUnverified(entry));
+
+    /* Genel şartname veya aile desenini kesin sipariş numarası olarak yazma. */
+    const number = window.HLibrary?.catalogPartNumber ? HLibrary.catalogPartNumber(entry, 'cable')
+      : String(entry.partNumber || (!entry.template &&
+        (String(entry.partPattern || '').startsWith('M17/') || entry.manufacturerExamples?.length === 1)
+        ? entry.partPattern : '') || '').trim();
+    if (number && !/_{2,}/.test(number)) item.partNumber = number;
+    const stock = window.HLibrary?.currentStock ? HLibrary.currentStock(entry) : entry.ehsimStockNo;
+    if (stock) item.ehsimStockNo = stock;
+    const maker = entry.manufacturer || (entry.manufacturerExamples?.length === 1 ? entry.manufacturerExamples[0] : '');
+    if (filled(maker)) item.manufacturer = String(maker).trim();
+
+    if (kind === 'wire') {
+      if (filled(entry.awg)) item.awg = String(entry.awg).trim();
+      const color = item.cableType === 'coax' ? parseColor(entry.jacketColor) : entry.conductors?.[0]?.color;
+      if (color?.base) item.color = { base: color.base, stripe: color.stripe || '' };
+      const mass = Number(entry.massPerMeterG);
+      if (filled(entry.massPerMeterG) && Number.isFinite(mass) && mass >= 0) item.massGPerM = mass;
+    } else {
+      if (filled(entry.odMm)) item.odMm = entry.odMm;
+      if (filled(entry.impedanceOhm)) item.impedanceOhm = entry.impedanceOhm;
+      const changes = new Map();
+      item.conductors.filter(d => !d.isShield).forEach((conductor, index) => {
+        const source = entry.conductors?.[index];
+        const awg = source?.awg || entry.awg;
+        const patch = {};
+        if (filled(awg)) patch.awg = String(awg).trim();
+        if (source?.color?.base) patch.color = { ...source.color };
+        Object.assign(conductor, patch);
+        changes.set(conductor.id, patch);
+      });
+
+      /* Yalnız uygulanan alanların bağlı damar görünümündeki kopyalarını
+       * tazele. Güzergâh, grup, ekran sonlandırma ve kimlikler korunur. */
+      state.wires.forEach(wire => {
+        const change = wire.cableId === item.id && changes.get(wire.conductorId);
+        if (change?.awg) wire.awg = change.awg;
+        if (change?.color) wire.color = { ...change.color };
+      });
+    }
+    return true;
+  }
+
   /* Katalogdan yeni kablo üretir. State yalnızca HSchema API'siyle değiştirilir.
    * opts: { refDes, awg, partNumber, manufacturer } */
   function createCable(state, entryId, opts) {
@@ -1165,13 +1291,69 @@
       conductorCount: e.conductorCount,
       shielded: e.shielded,
       twisted: e.twisted,
-      awg: opts.awg || e.awg || '22',
+      awg: opts.awg || e.awg || (e.template ? '' : '22'),
       jacketColor: e.jacketColor,
       partNumber: opts.partNumber || e.partPattern || '',
-      manufacturer: opts.manufacturer || ''
+      manufacturer: opts.manufacturer || e.manufacturer || (e.manufacturerExamples.length === 1 ? e.manufacturerExamples[0] : '')
     });
     applyToCable(cable, e, opts);
     return cable;
+  }
+
+  /* Kesilmiş, konektörsüz kablo. Her damar iki bağımsız açık uç taşır;
+   * uçlar bağlandığında geçici işaretler kaldırılır, damar kimliği korunur. */
+  function createOpenCable(state, entryId, opts) {
+    opts = opts || {};
+    const entry = resolve(entryId);
+    const length = Number(opts.lengthMm);
+    if (!entry || !Number.isFinite(length) || length <= 0) return null;
+    const cable = createCable(state, entryId, opts);
+    cable.lengthMm = length;
+    cable.openEnded = true;
+    if (entry.category === 'flat' && entry.template && !entry.awg && !opts.awg) cable.conductors.forEach((c) => { c.awg = ''; });
+    const wires = [], terminals = [], byNum = {};
+    cable.conductors.forEach((cond, i) => {
+      const ends = ['A', 'B'].map((side, j) => {
+        const t = HSchema.addTerminal(state, {
+          refDes: cable.refDes + '-' + side + cond.num, type: 'loose',
+          x: (opts.x || 120) + j * 560, y: (opts.y || 120) + i * 64
+        });
+        t.temporaryCableEnd = true;
+        terminals.push(t);
+        return { kind: 'terminal', refId: t.id };
+      });
+      const w = HSchema.addWire(state, {
+        endA: ends[0], endB: ends[1], cableId: cable.id, conductorId: cond.id,
+        cableType: cable.type, shielded: cable.shielded, lengthMm: length,
+        color: cond.color, awg: cond.awg
+      });
+      w.awg = cond.awg; // Bilinmeyen kesit varsayılan AWG22 ile doldurulmaz.
+      wires.push(w); byNum[cond.num] = w;
+    });
+    (entry.pairs || []).forEach((p) => {
+      const ids = p.conductors.map((n) => byNum[n]).filter(Boolean).map((w) => w.id);
+      if (ids.length > 1) HSchema.addWireGroup(state, { type: groupTypeForCount(ids.length), wireIds: ids });
+    });
+    return { cable, wires, terminals };
+  }
+
+  function ribbonFromWires(state, wireIds) {
+    const wires = Array.from(new Set(wireIds)).map((id) => HSchema.findWire(state, id)).filter(Boolean);
+    if (wires.length < 2) return {ok:false, reason:'En az iki bağımsız damar seçin.'};
+    if (wires.some((w) => w.cableId || w.shielded || w.twisted || w.cableType !== 'single'))
+      return {ok:false, reason:'Şerit kablo için başka kabloya ait olmayan, ekransız ve bükümsüz tek damarları seçin.'};
+    const length = Number(wires[0].lengthMm);
+    if (!(length > 0) || wires.some((w) => w.lengthMode === 'segment' || Number(w.lengthMm) !== length))
+      return {ok:false, reason:'Şerit yapılacak damarların elle girilen boyları eşit ve sıfırdan büyük olmalıdır.'};
+    if (wires.some((w) => w.awg !== wires[0].awg))
+      return {ok:false, reason:'Şerit yapılacak damarların kesitleri aynı olmalıdır.'};
+    const cable = HSchema.addCable(state, {type:'ribbon', conductorCount:wires.length});
+    cable.lengthMm = length; cable.template = true;
+    cable.conductors.forEach((c, i) => {
+      c.awg = wires[i].awg; c.color = HColors.parse(wires[i].color);
+      wires[i].cableId = cable.id; wires[i].conductorId = c.id; wires[i].cableType = 'ribbon';
+    });
+    return {ok:true, cable};
   }
 
   /* ================= 8) HAZIR KABLAJ TAKIMLARI (ready-made assemblies) =========
@@ -1193,23 +1375,23 @@
    *   (USB) karşı uç mateConnectorId ile ayrıca verilir.
    *
    * TABLOYA NE KONDU
-   *   Yalnızca damar sayısı ve kavite dizilimi GERÇEKTEN düz (straight-through)
+   *   Yalnızca damar sayısı ve pin dizilimi GERÇEKTEN düz (straight-through)
    *   örtüşen çiftler. Her satırda gerekçe vardır. Şüpheli eşleşmeler bilerek
    *   DIŞARIDA bırakılmıştır — o konektörlerde de sağ tık menüsü çalışır,
    *   kullanıcı kabloyu katalogdan kendisi seçer.
    *
    * DIŞARIDA BIRAKILANLAR (uydurma eşleşme yapılmadı)
-   *   · usb-c → usb2 : USB Tip C 24 kavitelidir (A1…B12) ve USB 2.0 damarları
-   *       kavite sırasına GÖRE GİTMEZ (D+ = A6, D− = A7, VBUS = A4/A9,
+   *   · usb-c → usb2 : USB Tip C 24 pinlidir (A1…B12) ve USB 2.0 damarları
+   *       pin sırasına GÖRE GİTMEZ (D+ = A6, D− = A7, VBUS = A4/A9,
    *       GND = A1/A12, ayrıca CC damarı gerekir). Düz pin↔pin eşleme yanlış
    *       bir kablaj üretirdi.
-   *   · xlr-multi → dmx512 : DMX'te XLR-5'in 1. kavitesi ekrandır, veri
-   *       çiftleri 2-3 ve 4-5'tir; katalog damar numaraları bu kavitelere düz
-   *       gitmez. Ayrıca kaydın kavite sayısı sabit değildir (4 veya 5).
-   *   · m12-d → cat6-* : D kodlu M12 4 kavitelidir, Cat6 8 damarlıdır; yalnızca
-   *       iki çift kullanılır ve hangi çiftin hangi kaviteye gittiği kodlama
+   *   · xlr-multi → dmx512 : DMX'te XLR-5'in 1. pinsi ekrandır, veri
+   *       çiftleri 2-3 ve 4-5'tir; katalog damar numaraları bu pinlere düz
+   *       gitmez. Ayrıca kaydın pin sayısı sabit değildir (4 veya 5).
+   *   · m12-d → cat6-* : D kodlu M12 4 pinlidir, Cat6 8 damarlıdır; yalnızca
+   *       iki çift kullanılır ve hangi çiftin hangi pine gittiği kodlama
    *       tablosuna bağlıdır — doğrulanamadığı için tabloya konmadı.
-   *   · rj11, klemensler, Deutsch/Molex/JST aileleri : kavite sayısı siparişte
+   *   · rj11, klemensler, Deutsch/Molex/JST aileleri : pin sayısı siparişte
    *       belirlenir, sabit bir hazır kablo karşılığı yoktur.
    */
   const READY_ASSEMBLIES = [
@@ -1217,24 +1399,24 @@
       connectorId: 'rj45', cableId: 'cat6-utp', mateConnectorId: 'rj45',
       note: 'Ethernet yama (patch) kablosu: 8P8C fiş — Cat6 U/UTP — 8P8C fiş. ' +
         'T568B her iki uçta AYNI sırayla sonlandırılır (düz / straight-through) ve ' +
-        'katalogdaki damar numarası doğrudan RJ45 kavite numarasıdır.'
+        'katalogdaki damar numarası doğrudan RJ45 pin numarasıdır.'
     },
     {
       connectorId: 'rj45-stp', cableId: 'cat6-ftp', mateConnectorId: 'rj45-stp',
       note: 'Ekranlı Ethernet yama kablosu: F/UTP folyo ekran + drenaj teli. Damar ' +
         'dizilimi cat6-utp ile aynıdır (T568B); ekran her iki uçta metal kaplı jak ' +
-        'gövdesine 360° sonlandırılır, bu yüzden ekran damarı gövde (SH) kavitesine bağlanır.'
+        'gövdesine 360° sonlandırılır, bu yüzden ekran damarı gövde (SH) pinsine bağlanır.'
     },
     {
       connectorId: 'usb-a', cableId: 'usb2', mateConnectorId: 'usb-b',
       note: 'USB 2.0 kablosu SİMETRİK DEĞİLDİR: bir uç Tip A (ana makine), diğer uç ' +
         'Tip B (cihaz) olmalıdır — bu yüzden karşı uç farklı bir kütüphane kaydıdır. ' +
         'Her iki gövdede de 1:VBUS, 2:D−, 3:D+, 4:GND sırası geçerli olduğundan ' +
-        'damarlar düz (kavite↔kavite) gider.'
+        'damarlar düz (pin↔pin) gider.'
     },
     {
       connectorId: 'bnc', cableId: 'rg58', mateConnectorId: 'bnc',
-      note: '50 Ω BNC — RG-58 C/U — BNC. Tek iç iletken merkez kontağa (C kavitesi), ' +
+      note: '50 Ω BNC — RG-58 C/U — BNC. Tek iç iletken merkez kontağa (C pinsi), ' +
         'örgü ekran konektör gövdesine (SH) bağlanır. RG-58 BNC gövdesi için ' +
         'standart kablodur.'
     },
@@ -1251,7 +1433,7 @@
     },
     {
       connectorId: 'iec-c13', cableId: 'mains-3core', mateConnectorId: 'iec-c13',
-      note: 'Şebeke güç kordonu. Kavite etiketleri (L, N, PE) ile katalog damar sırası ' +
+      note: 'Şebeke güç kordonu. Pin etiketleri (L, N, PE) ile katalog damar sırası ' +
         '(1 kahverengi = L, 2 mavi = N, 3 yeşil-sarı = PE) birebir örtüşür. Kütüphanedeki ' +
         'kayıt C13 ile C14\'ü birlikte tarif eder; gerçek kordonda bir uç C13 (dişi), ' +
         'diğer uç C14 (erkek) sipariş edilir — bu ayrım BOM\'daki karşılık konektör ' +
@@ -1283,8 +1465,8 @@
     return list.length ? list[0] : null;
   }
 
-  /* "BI_DA+ (10/100: TX+)" -> "BI_DA+" : kavite sinyal alanı için kısa ad.
-   * Uzun açıklama kavite etiketinin altına sığmaz, kablo adını da şişirir. */
+  /* "BI_DA+ (10/100: TX+)" -> "BI_DA+" : pin sinyal alanı için kısa ad.
+   * Uzun açıklama pin etiketinin altına sığmaz, kablo adını da şişirir. */
   function shortFn(fn) {
     const s = String(fn == null ? '' : fn).trim();
     if (!s) return '';
@@ -1293,8 +1475,8 @@
   }
 
   /* Takımın bir ucundaki konektörü üretir. Kütüphane kaydı varsa tüm
-   * özellikler (kavite sayısı, numaralandırma şeması, gövde, aksesuar)
-   * HLibrary üzerinden uygulanır; yoksa damar sayısı kadar kaviteli genel bir
+   * özellikler (pin sayısı, numaralandırma şeması, gövde, aksesuar)
+   * HLibrary üzerinden uygulanır; yoksa damar sayısı kadar pinli genel bir
    * konektör kurulur ve parça numarası BOŞ bırakılır (uydurma yok). */
   function makeAssemblyConnector(state, libraryId, entry, opts) {
     opts = opts || {};
@@ -1390,7 +1572,7 @@
     });
     createdConnectors.push(connectorB);
 
-    /* --- Damarlar: A ucundaki kavite N ↔ B ucundaki kavite N (düz kablo) --- */
+    /* --- Damarlar: A ucundaki pin N ↔ B ucundaki pin N (düz kablo) --- */
     const pinsA = HSchema.signalPins(connectorA);
     const pinsB = HSchema.signalPins(connectorB);
     const signalConductors = cable.conductors.filter((c) => !c.isShield);
@@ -1426,11 +1608,11 @@
 
     if (signalConductors.length > usable) {
       notes.push('Kabloda ' + signalConductors.length + ' damar var ama uçlarda ' + usable +
-        ' kavite kullanılabildi; ' + (signalConductors.length - usable) + ' damar bağlanmadan bırakıldı.');
+        ' pin kullanılabildi; ' + (signalConductors.length - usable) + ' damar bağlanmadan bırakıldı.');
     }
     if (busyPins) {
       notes.push(connectorA.refDes + ' üzerinde ' + busyPins +
-        ' kavitede zaten bağlantı vardı; aynı kaviteye ikinci damar çekildi, Kural Denetimi bunu bildirecektir.');
+        ' pinde zaten bağlantı vardı; aynı pine ikinci damar çekildi, Kural Denetimi bunu bildirecektir.');
     }
 
     /* --- Ekran damarı --- */
@@ -1452,10 +1634,10 @@
         sw.color = { base: shieldCond.color.base, stripe: shieldCond.color.stripe };
         wires.push(sw);
       } else {
-        /* Gövde kavitesi olmayan konektörde ekran sonlandırılamaz: damarlar
+        /* Gövde pinsi olmayan konektörde ekran sonlandırılamaz: damarlar
          * "ekranlı" işaretlenir ve durum kullanıcıya bildirilir. */
         wires.forEach((w) => { w.shielded = true; });
-        notes.push('Kablo ekranlı ama uçlarda gövde (SH) kavitesi yok; ekran bağlantısı ' +
+        notes.push('Kablo ekranlı ama uçlarda gövde (SH) pinsi yok; ekran bağlantısı ' +
           'kurulamadı, damarlar ekranlı olarak işaretlendi. Ekran sonlandırmasını elle tanımlayın.');
       }
     }
@@ -1495,16 +1677,17 @@
     if (cab) cab.lengthMm = len;
     let n = 0;
     (state.wires || []).forEach((w) => {
-      if (w.cableId === cableId) { w.lengthMm = len; n++; }
+      if (w.cableId === cableId) { w.lengthMode = 'manual'; w.lengthMm = len; n++; }
     });
     return n;
   }
 
   window.HCables = {
+    all,
     DISCLAIMER, CATALOG, CATEGORIES, SHIELD_TYPES, READY_ASSEMBLIES,
     categories, categoryLabel, shieldTypeLabel, byCategory, findById, search,
     conductorFunctions, pairConductors, odFor,
-    applyToCable, createCable,
+    applyToCable, catalogReplacements, catalogAvailability, applyCatalogReplacement, createCable, createOpenCable, ribbonFromWires,
     readyAssemblies, readyAssemblyFor, assembliesForCable, createAssembly, setAssemblyLength
   };
 })();

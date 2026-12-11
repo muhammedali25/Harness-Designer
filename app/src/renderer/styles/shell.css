@@ -91,14 +91,22 @@
 .recent-clear { font-size: 11px; color: var(--fg-muted); }
 
 /* ================= Otomatik kayıt göstergesi (alt bar) =================
- * .status-dot app.css'te tanımlı; burada yalnızca otomatik kaydın kendi üç
+ * .status-dot app.css'te tanımlı; burada yalnızca otomatik kaydın kendi
  * durumu için renk veriliyor. Varsayılan nokta yeşil (başarı) olduğundan,
  * "henüz yazılmadı" hâli nötr griye çekiliyor: yeşil bir nokta, olmayan bir
  * kurtarma kaydını varmış gibi gösterirdi. */
 .autosave-dot { background: var(--fg-faint); opacity: 0.55; }
-.autosave-dot.saved { background: var(--success); opacity: 1; }
-.autosave-dot.failed { background: var(--danger); opacity: 1; }
+.autosave-dot.ok { background: var(--accent); opacity: 1; }
+.autosave-dot.pending { background: var(--warn); opacity: 1; }
+.autosave-dot.fail { background: var(--danger); opacity: 1; }
 #autosaveText { white-space: nowrap; }
+#btnRecover {
+  padding: 2px 7px; border: 1px solid var(--fg-topbar-muted); border-radius: var(--radius);
+  background: transparent; color: var(--fg-topbar-muted);
+  font: inherit; line-height: 1.15; cursor: pointer;
+}
+#btnRecover:hover { color: var(--fg-topbar); border-color: var(--fg-topbar); }
+#btnRecover:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 
 /* ================= Kurtarma kipi =================
  * .modal-overlay / .modal-box / .modal-actions app.css'ten geliyor; burada
@@ -334,4 +342,81 @@
   background: var(--bg-input); color: var(--fg);
 }
 .lib-stock-input:focus { outline: none; border-color: var(--accent); }
+.lib-stock-input:disabled { opacity: 0.7; cursor: not-allowed; background: var(--bg-sunken); }
 .lib-stock-hint { font-size: 10.5px; color: var(--fg-muted); line-height: 1.45; margin-top: 5px; }
+.lib-stock-hint.lib-stock-locked { color: var(--warn); }
+
+/* ================= Giriş ekranı (sunucu kipi) =================
+ * baslat() 'giris' döndürünce app.js girisEkraniGoster() bunu kurar; uygulama
+ * gövdesi (#app) gizlenir, giriş başarılınca sayfa yeniden yüklenir. */
+
+body.giris-kipi #app { display: none; }
+
+.giris-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-app);
+}
+.giris-kutu {
+  width: 320px; max-width: calc(100vw - 32px);
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 28px 26px 26px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.giris-marka { font-size: 12px; letter-spacing: 0.02em; color: var(--fg-muted); }
+.giris-kutu h1 { margin: 0 0 2px; font-size: 18px; color: var(--fg); }
+.giris-kutu label {
+  display: flex; flex-direction: column; gap: 5px;
+  font-size: 12px; color: var(--fg-muted);
+}
+.giris-kutu input {
+  padding: 9px 10px; font-size: 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--fg);
+}
+.giris-kutu input:focus { outline: none; border-color: var(--accent); }
+.giris-kutu button[type="submit"] {
+  margin-top: 4px; padding: 10px; font-size: 14px; font-weight: 600;
+  border: 0; border-radius: var(--radius-sm); cursor: pointer;
+  background: var(--accent); color: var(--fg-invert);
+}
+.giris-kutu button[type="submit"]:disabled { opacity: 0.6; cursor: default; }
+.giris-hata {
+  font-size: 12px; color: var(--danger);
+  background: var(--danger-soft); border: 1px solid var(--danger);
+  border-radius: var(--radius-sm); padding: 7px 9px;
+}
+.giris-bilgi {
+  font-size: 12px; color: var(--fg);
+  background: var(--bg-panel-alt); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 7px 9px; line-height: 1.5;
+}
+.giris-link {
+  margin-top: 2px; padding: 4px; font-size: 12px;
+  background: none; border: 0; color: var(--accent); cursor: pointer;
+  text-align: center; text-decoration: underline;
+}
+
+/* ================= Üst çubuk kullanıcı menüsü ================= */
+
+.kullanici-menu { position: relative; display: inline-flex; }
+.kullanici-menu .ku-ad {
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#btnKullaniciUst { display: inline-flex; align-items: center; gap: 4px; }
+.ku-menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 50;
+  min-width: 140px; padding: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+.ku-menu button {
+  display: block; width: 100%; text-align: left;
+  padding: 7px 10px; font-size: 13px;
+  border: 0; border-radius: 4px; background: none; color: var(--fg); cursor: pointer;
+}
+.ku-menu button:hover { background: var(--bg-hover); }

@@ -26,9 +26,9 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
   'core/numbering.js', 'render/symbols.js', 'data/library.js', 'core/migrate.js', 'core/derive.js',
-  'core/demo.js'].forEach(load);
+  'data/wirespec.js', 'core/mass.js', 'ui/bom.js', 'core/demo.js'].forEach(load);
 
-const { HSchema, HMigrate, HDerive, HDemo } = sandbox;
+const { HSchema, HMigrate, HDerive, HMass, HWireSpec, HBom, HDemo } = sandbox;
 
 let pass = 0, fail = 0;
 function t(name, fn) {
@@ -324,6 +324,79 @@ t('syncWireGroups elle bozulmuş dosyayı toparlar', () => {
   eq(HSchema.validateWireGroup(s, g2).ok, true, HSchema.validateWireGroup(s, g2).errors.join(' | '));
 });
 
+console.log('\n=== Ortak kılıfın fiziksel kapsamı ===');
+t('doğrudan aynı parçadan geçen iki kablo tek ortak uzunluk verir', () => {
+  const { s, wires } = project(2);
+  wires[0].sleeveType = 'braid';
+  const g = HSchema.addWireGroup(s, { type: 'bundle', wireIds: idsOf(wires), sleeveType: 'heatshrink' });
+  const before = JSON.stringify(s);
+  const cover = HSchema.groupCovering(s, g);
+  eq(cover.spans.length, 1);
+  eq(cover.lengthMm, 300);
+  eq(g.sleeveType, 'heatshrink');
+  eq(wires[0].sleeveType, 'braid');
+  eq(wires[1].sleeveType, 'none');
+  eq(JSON.stringify(s), before, 'hesap duruma yazdı');
+});
+t('dallanan ve ters yönlü iki teli sadece ortak fiziksel parça bağlar', () => {
+  const { s, wires } = project(2);
+  const knot = HSchema.addNode(s, { type: 'breakout' });
+  const branch = HSchema.addConnector(s, { refDes: 'J3', pinCount: 1 });
+  wires[0].route = [knot.id];
+  wires[1].route = [knot.id];
+  wires[1].endB = { kind: 'connector', refId: branch.id, pinId: branch.pins[0].id };
+  HSchema.swapWireEnds(wires[1]);
+  const common = HSchema.addSegment(s, {
+    fromRef: wires[0].endA, toRef: { kind: 'node', refId: knot.id }, lengthMm: 125.5
+  });
+  const g = HSchema.addWireGroup(s, { type: 'bundle', wireIds: idsOf(wires) });
+  const actual = HSchema.groupCovering(s, g);
+  eq(actual.keys.join(','), HSchema.segmentKey(common));
+  eq(actual.lengthMm, 125.5);
+  s.segments.push({ ...common, id: 'duplicate-length' });
+  eq(HSchema.groupCovering(s, g).lengthMm, null, 'birden çok boy kaydı kabul edildi');
+});
+t('eksik veya çelişkili doğrudan boy, kablo toplamıyla doldurulmaz', () => {
+  const { s, wires } = project(2);
+  const g = HSchema.addWireGroup(s, { type: 'bundle', wireIds: idsOf(wires), sleeveType: 'heatshrink' });
+  wires[1].lengthMm = 350;
+  eq(HSchema.groupCovering(s, g).lengthMm, null);
+  const common = HSchema.addSegment(s, { fromRef: wires[0].endA, toRef: wires[0].endB, lengthMm: 230 });
+  eq(HSchema.groupCovering(s, g).lengthMm, 230);
+  common.lengthMm = 0;
+  wires[1].lengthMm = 300;
+  eq(HSchema.groupCovering(s, g).lengthMm, null, 'ölçüsüz açık parça kaydı atlandı');
+});
+t('hazır kablonun sabit kesim boyu ortak kılıf ölçüsü yerine geçmez', () => {
+  const { s, wires } = project(2);
+  s.cables.push({ id: 'precut-300', openEnded: true, lengthMm: 300 });
+  wires[0].cableId = 'precut-300';
+  const g = HSchema.addWireGroup(s, { type: 'bundle', wireIds: idsOf(wires), sleeveType: 'braid' });
+  eq(HSchema.groupCovering(s, g).spans.length, 1);
+  eq(HSchema.groupCovering(s, g).lengthMm, null);
+  HSchema.addSegment(s, { fromRef: wires[0].endA, toRef: wires[0].endB, lengthMm: 200 });
+  eq(HSchema.groupCovering(s, g).lengthMm, 200);
+});
+t('geçersiz pin veya kaybolmuş güzergâh ortak kaplama üretmez', () => {
+  const { s, wires } = project(2);
+  const g = HSchema.addWireGroup(s, { type: 'bundle', wireIds: idsOf(wires) });
+  wires[0].route = ['missing-waypoint'];
+  eq(HSchema.groupCovering(s, g).keys.length, 0);
+  wires[0].route = [];
+  wires[0].endA.pinId = 'missing-pin';
+  eq(HSchema.groupCovering(s, g).lengthMm, null);
+});
+t('eski ayrı kılıf ve yeni ortak kılıf birlikte kaydedilip açılır', () => {
+  const { s, wires } = project(2);
+  wires[0].sleeveType = 'spiral';
+  const g = HSchema.addWireGroup(s, { type: 'bundle', wireIds: idsOf(wires), sleeveType: 'braid' });
+  const loaded = HMigrate.migrate(JSON.parse(JSON.stringify(s)));
+  eq(loaded.wireGroups[0].id, g.id);
+  eq(loaded.wireGroups[0].sleeveType, 'braid');
+  eq(loaded.wires[0].sleeveType, 'spiral');
+  eq(loaded.wires[1].sleeveType, 'none');
+});
+
 console.log('\n=== Örnek proje bütünlüğü ===');
 t('HDemo.build() projesi hâlâ kurulur', () => {
   const d = HDemo.build();
@@ -348,6 +421,119 @@ t('örnek projede bükümlü çift kurulup çözülünce türev çıktılar tuta
   HDerive.syncAll(d);
   eq(d.wires[0].twisted, false, 'grup çözülünce büküm kalkmalı');
   ok(d.bom.length > 0, 'BOM bozuldu');
+});
+
+console.log('\n=== Ortak kaplama malzemesi ===');
+const sharedRows = (state) => state.bom.filter((row) => row.autoKey?.startsWith('sleeve-group:'));
+
+t('ortak makaron bir kez ve bireysel örgüden ayrı sayılır', () => {
+  const { s, wires } = project(3);
+  wires[0].sleeveType = 'braid';
+  const bundle = HSchema.addWireGroup(s, {
+    type: 'bundle', wireIds: idsOf(wires.slice(0, 2)), sleeveType: 'heatshrink'
+  });
+  HSchema.addSegment(s, { fromRef: wires[0].endA, toRef: wires[0].endB, lengthMm: 250 });
+  HDerive.syncBom(s);
+  eq(sharedRows(s).length, 1);
+  eq(sharedRows(s)[0].qty, 250, 'ölçülü ortak parça bir kez sayılır');
+  eq(sharedRows(s)[0].refDes, bundle.refDes);
+  eq(s.bom.find((row) => row.autoKey === 'sleeve:braid').qty, 300, 'bireysel kaplama korunur');
+  eq(wires[1].sleeveType, 'none', 'ortak makaron üyeye yazılmaz');
+  eq(wires[2].sleeveType, 'none', 'aynı hattın grup dışı üyesi değişmez');
+});
+
+t('ölçülmeyen ortak boy CSV ve tabloda eksik olarak bildirilir, boy girildiğinde durum temizlenir', () => {
+  const { s, wires } = project(2);
+  wires[1].lengthMm = 320;
+  HSchema.addWireGroup(s, { type: 'bundle', wireIds: idsOf(wires), sleeveType: 'braid' });
+  HDerive.syncBom(s);
+  const [row] = sharedRows(s);
+  eq(row.qty, '', 'uyuşmayan tel boyları bir ortak miktar üretmez');
+  eq(row.coverLengthIssue, 'missing-length');
+  ok(HBom.coverLengthStatus(row, 'en').includes('shared route length'));
+  ok(HBom.toCsv(s).includes('ortak güzergâh boyu eksik'));
+  HSchema.addSegment(s, { fromRef: wires[0].endA, toRef: wires[0].endB, lengthMm: 275 });
+  HDerive.syncBom(s);
+  eq(sharedRows(s)[0].id, row.id, 'otomatik satırın kimliği korunur');
+  eq(row.qty, 275);
+  eq(row.coverLengthIssue, '');
+  eq(HBom.coverLengthStatus(row, 'en'), '');
+});
+
+t('güzergâhı ayrılmış grubun kaplaması tahmini sipariş miktarı üretmez', () => {
+  const { s, wires } = project(2);
+  const bypass = HSchema.addNode(s, { refDes: 'BP1', type: 'breakout' });
+  wires[1].route = [bypass.id];
+  HSchema.addWireGroup(s, { type: 'bundle', wireIds: idsOf(wires), sleeveType: 'heatshrink' });
+  HDerive.syncBom(s);
+  const [row] = sharedRows(s);
+  eq(row.qty, '');
+  eq(row.coverLengthIssue, 'no-route');
+  ok(HBom.undefOf(row, 'tr').text.includes('ortak güzergâh tanımlı değil'));
+  const mass = HMass.projectMass(s);
+  eq(mass.sleeving, 0);
+  eq(mass.estimatedSharedSleeveCount, 0);
+  ok(mass.unknownItems.some((entry) => entry.kind === 'sleeving' && entry.label.includes(row.refDes)));
+});
+
+t('ortak kılıf kütlesi yalnız grubun kendi üyelerinin çapını kullanır', () => {
+  const { s, wires } = project(3);
+  wires[2].awg = '10';
+  const group = HSchema.addWireGroup(s, { type: 'bundle', wireIds: idsOf(wires.slice(0, 2)), sleeveType: 'braid' });
+  const diameter = HMass.bundleOD(s, wires.slice(0, 2));
+  const expected = Math.round(HWireSpec.sleeveMassPerMeter('braid', diameter) * 30) / 100;
+  const wrap = HMass.projectMass(s);
+  eq(wrap.sleeving, expected);
+  eq(wrap.estimatedSharedSleeveCount, 1);
+  HSchema.removeWireGroup(s, group.id);
+  eq(HMass.projectMass(s).sleeving, 0, 'grup silinince ortak kılıf kalmaz');
+});
+
+t('beş pinli konektörden ayrılan beş serbest uç tek grup çıkışı tarif eder', () => {
+  const s = HSchema.createEmpty();
+  const c = HSchema.addConnector(s, { refDes: 'J1', pinCount: 5 });
+  const wires = HSchema.signalPins(c).map((pin, i) => {
+    const end = HSchema.addTerminal(s, { refDes: 'E' + (i+1), type: 'loose' });
+    const source = { kind: 'connector', refId: c.id, pinId: pin.id };
+    const terminal = { kind: 'terminal', refId: end.id };
+    return HSchema.addWire(s, {
+      endA: i % 2 ? terminal : source, endB: i % 2 ? source : terminal, lengthMm: 300 + i * 15
+    });
+  });
+  const g = HSchema.addWireGroup(s, { type: 'bundle', wireIds: idsOf(wires), sleeveType: 'heatshrink' });
+  const paths = JSON.stringify(s.wires.map((w) => HSchema.wirePathRefs(s, w)));
+  const cover = HSchema.groupCovering(s, g);
+  eq(cover.spans.length, 0);
+  eq(cover.fanout.sourceKey, 'connector:' + c.id);
+  eq(cover.fanout.legs.length, 5);
+  eq(cover.lengthMm, null);
+  eq(cover.fanout.limitMm, 300);
+  HDerive.syncBom(s);
+  const row = () => s.bom.find((line) => line.autoKey === 'sleeve-group:' + g.id + ':heatshrink');
+  eq(row().qty, '');
+  eq(row().coverLengthIssue, 'missing-length');
+  row().coverLengthIssue = 'no-route';
+  const manual = { id: 'manual', auto: false, locked: true, qty: 4 };
+  s.bom.push(manual);
+  const originalRows = s.bom.slice();
+  HDerive.refreshSharedCoveringRows(s);
+  eq(row().coverLengthIssue, 'missing-length');
+  eq(s.bom.length, originalRows.length);
+  ok(s.bom.every((line, i) => line === originalRows[i]));
+  row().locked = true;
+  g.fanoutLengthMm = 110;
+  HDerive.refreshSharedCoveringRows(s);
+  eq(row().qty, '');
+  row().locked = false;
+  HDerive.syncBom(s);
+  eq(row().qty, 110);
+  eq(row().coverLengthIssue, '');
+  eq(JSON.stringify(s.wires.map((w) => HSchema.wirePathRefs(s, w))), paths);
+  g.fanoutLengthMm = 315;
+  eq(HSchema.groupCovering(s, g).lengthMm, null);
+  const first = wires[0];
+  HSchema.addWire(s, { endA: first.endA, endB: first.endB, lengthMm: 300 });
+  eq(HSchema.groupCovering(s, g).fanout, null, 'bağımsız damar demete dahil edildi');
 });
 
 console.log('\n' + (fail === 0 ? '✅ ' : '❌ ') + pass + ' başarılı, ' + fail + ' başarısız\n');

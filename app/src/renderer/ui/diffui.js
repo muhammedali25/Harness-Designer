@@ -74,7 +74,7 @@
    * (2) ÜRETİM ÖZETİ SATIRLARI (p.lines), açılma gerekçeleri (c.reasons),
    *     belge notları (c.documentation) ve kıvırma gerekçesi (r.reason) —
    *     hepsi çekirdekte HAZIR METİN olarak üretilir.
-   * (3) KULLANICI VERİSİ: Ref Des, öğe adı, kavite numarası, parça numarası,
+   * (3) KULLANICI VERİSİ: Ref Des, öğe adı, pin numarası, parça numarası,
    *     dosya adı, antet ALANLARININ DEĞERLERİ (alan ADLARI çevrilir, içindeki
    *     'HW-1042-01WW' çevrilmez), eski/yeni sütunlarındaki her şey.
    * (4) İstisna metinleri (e.message): altyapının ürettiği ham metindir,
@@ -111,7 +111,7 @@
       'ui.diff.file.migrated': ' (şema v{from} → v{to})',
       /* --- hata ekranı --- */
       'ui.diff.error.head': 'Karşılaştırma yapılamadı.',
-      'ui.diff.error.hint': 'Yalnızca bu uygulamanın kaydettiği .hwproj.json dosyaları karşılaştırılabilir. ' +
+      'ui.diff.error.hint': 'Bu uygulamanın kaydettiği .mah ve eski .hwproj.json dosyaları karşılaştırılabilir. ' +
         'Eski şema sürümleri kabul edilir, otomatik olarak taşınır.',
       /* --- giriş ekranı --- */
       'ui.diff.intro.lead': 'Açık projeyi kayıtlı başka bir proje dosyasıyla karşılaştırın.',
@@ -137,8 +137,9 @@
       'ui.diff.card.rebuilt': 'Yeniden oluşturulan',
       'ui.diff.filter.all': 'Tümü',
       /* --- gövde --- */
-      'ui.diff.same': 'İki proje arasında hiçbir fark yok.',
-      'ui.diff.designSame': 'Tasarımda fark yok: konektör, damar, kontak ve bağlantılar birebir aynı. ' +
+      'ui.diff.same': 'Karşılaştırılan proje alanlarında fark bulunmadı.',
+      'ui.diff.uncompared': 'Uzmanlık karşılaştırması dışında kalan alanlar değişti. Alanlar · {fields}',
+      'ui.diff.designSame': 'Karşılaştırılan tasarım ve üretim alanlarında fark bulunmadı. ' +
         'Aşağıdaki farklar yalnızca antet ve kanvas yerleşimindedir — tezgâhta iş değiştirmez.',
       'ui.diff.emptyFilter': 'Bu kategoride fark yok.',
       'ui.diff.footHint': 'Kanvas konumu değişiklikleri ayrı "Taşınan" kategorisindedir ve üretimi etkilemez. ' +
@@ -157,21 +158,21 @@
       'ui.diff.oldName': 'eski adı: {name}',
       'ui.diff.rebuiltHint': 'Kimliği değişmiş; Ref Des / bağlantı imzasıyla eşleştirildi — büyük ' +
         'olasılıkla yeniden oluşturulmuş öğe. Eşleştirme kesin değildir.',
-      'ui.diff.cavity': 'Kavite {num}',
-      'ui.diff.pin.added': 'kavite eklendi',
-      'ui.diff.pin.removed': 'kavite silindi',
-      'ui.diff.pin.changed': 'kavite değişti',
+      'ui.diff.cavity': 'Pin {num}',
+      'ui.diff.pin.added': 'pin eklendi',
+      'ui.diff.pin.removed': 'pin silindi',
+      'ui.diff.pin.changed': 'pin değişti',
       'ui.diff.addedNote': 'yeni revizyonda var, eskisinde yoktu',
       'ui.diff.removedNote': 'eski revizyonda vardı, yenisinde yok',
       'ui.diff.movedHint': 'Bu öğelerin yalnızca çizimdeki yeri değişti; üretimde hiçbir karşılığı yoktur.',
       /* --- üretim etkisi --- */
       'ui.diff.prod.noSummary': 'Üretim özeti üretilmedi.',
       'ui.diff.prod.open': 'Açılacak konektör / uç',
-      'ui.diff.prod.cavities': 'kaviteler: {list}',
+      'ui.diff.prod.cavities': 'pinler: {list}',
       'ui.diff.prod.shellWork': 'gövde / aksesuar işi',
       'ui.diff.prod.recrimp': 'Yeniden kıvrılacak kontak',
       'ui.diff.prod.col.refDes': 'Ref Des',
-      'ui.diff.prod.col.cavity': 'Kavite',
+      'ui.diff.prod.col.cavity': 'Pin',
       'ui.diff.prod.col.wire': 'Damar',
       'ui.diff.prod.col.reason': 'Gerekçe',
       'ui.diff.prod.docOnly': 'Yalnız belge güncellemesi (tezgâhta iş yok)',
@@ -210,7 +211,7 @@
       'ui.diff.file.default': 'selected file',
       'ui.diff.file.migrated': ' (schema v{from} → v{to})',
       'ui.diff.error.head': 'The comparison could not be made.',
-      'ui.diff.error.hint': 'Only .hwproj.json files saved by this application can be compared. ' +
+      'ui.diff.error.hint': '.mah and legacy .hwproj.json files saved by this application can be compared. ' +
         'Older schema versions are accepted and migrated automatically.',
       'ui.diff.intro.lead': 'Compare the open project with another saved project file.',
       'ui.diff.intro.note': 'The comparison DOES NOT CHANGE the open project; the selected file is only read.',
@@ -232,7 +233,8 @@
       'ui.diff.card.rebuilt': 'Rebuilt',
       'ui.diff.filter.all': 'All',
       'ui.diff.same': 'There is no difference at all between the two projects.',
-      'ui.diff.designSame': 'No difference in the design: connectors, conductors, contacts and connections are identical. ' +
+      'ui.diff.uncompared': 'Fields outside the engineering comparison also changed. Fields · {fields}',
+      'ui.diff.designSame': 'No differences were found in the compared design and manufacturing fields. ' +
         'The differences below are only in the title block and the canvas layout — they change no work on the bench.',
       'ui.diff.emptyFilter': 'No difference in this category.',
       'ui.diff.footHint': 'Canvas position changes are in the separate "Moved" category and do not affect production. ' +
@@ -375,46 +377,28 @@
    * reddetmek istiyoruz. Ölçüt aynı kalmalı ki migrate'in kabul edeceği
    * eski (v1) bir dosya burada haksız yere elenmesin. */
   function looksLikeProject(raw) {
-    const hasList = Array.isArray(raw.connectors) || Array.isArray(raw.wires) ||
-      Array.isArray(raw.looseEnds) || Array.isArray(raw.nodes) ||
-      Array.isArray(raw.terminals) || Array.isArray(raw.components);
-    if (Number(raw.schemaVersion || 0) >= 2) {
-      return hasList || !!(raw.meta && typeof raw.meta === 'object');
+    try {
+      HProjectFile.validate(raw);
+      return true;
+    } catch (error) {
+      return false;
     }
-    return hasList;
   }
 
-  /* DOM'suz, saf: metin -> { ok, state, schemaFrom, migrated } veya { ok:false, error }.
-   * Hiçbir durumda istisna fırlatmaz — bozuk dosya kipi çökertmemeli. */
+  /* Metin -> karşılaştırılabilir proje. Normal dosya açma ile aynı
+     okuma, doğrulama ve taşıma yolunu kullanır. */
   function parseProject(text) {
     if (typeof text !== 'string' || !text.trim()) {
       return { ok: false, error: T('ui.diff.parse.empty') };
     }
-    let raw;
     try {
-      raw = JSON.parse(text);
-    } catch (e) {
-      /* e.message ÇEVRİLMEZ: altyapının ham metnidir (bkz. sözlük notu, 4). */
-      return { ok: false, error: T('ui.diff.parse.badJson', { err: e.message }) };
+      const {state, schemaFrom} = HProjectFile.read(text, HMigrate.migrate);
+      return { ok: true, state, schemaFrom, migrated: schemaFrom < HSchema.SCHEMA_VERSION };
+    } catch (error) {
+      const message = error instanceof SyntaxError ? T('ui.diff.parse.badJson', { err: error.message })
+        : T('ui.diff.parse.notProject') + ' ' + error.message;
+      return { ok: false, error: message };
     }
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return { ok: false, error: T('ui.diff.parse.notObject') };
-    }
-    if (!looksLikeProject(raw)) {
-      return { ok: false, error: T('ui.diff.parse.notProject') };
-    }
-    const from = Number(raw.schemaVersion || 1);
-    let state;
-    try {
-      state = (window.HMigrate && typeof HMigrate.migrate === 'function') ? HMigrate.migrate(raw) : raw;
-    } catch (e) {
-      return { ok: false, error: T('ui.diff.parse.migrateFail', { err: e.message }) };
-    }
-    if (!state || typeof state !== 'object') {
-      return { ok: false, error: T('ui.diff.parse.migrateEmpty') };
-    }
-    const target = (window.HSchema && HSchema.SCHEMA_VERSION) || from;
-    return { ok: true, state: state, schemaFrom: from, migrated: from < target };
   }
 
   /* ================= Saf katman: fark -> gösterilecek satırlar ================= */
@@ -456,8 +440,8 @@
     }));
   }
 
-  /* Kavite (pin) farkları, ait olduğu öğenin satırının altında durur: kavite
-   * numarası tek başına anlamsızdır, hangi konektörün kavitesi olduğu görünmeli. */
+  /* Pin (pin) farkları, ait olduğu öğenin satırının altında durur: pin
+   * numarası tek başına anlamsızdır, hangi konektörün pinsi olduğu görünmeli. */
   function pinRows(pins) {
     if (!pins) return [];
     const out = [];
@@ -533,7 +517,11 @@
       counts: counts,
       designIdentical: designIdentical,
       nothingAtAll: nothingAtAll,
-      warnings: d.warnings || []
+      warnings: [
+        ...(d.warnings || []),
+        ...(d.uncomparedFields?.length
+          ? [T('ui.diff.uncompared', { fields: d.uncomparedFields.join(', ') })] : [])
+      ]
     };
   }
 
@@ -645,7 +633,7 @@
 
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json';
+    input.accept = '.mah,.json';
     input.addEventListener('change', () => {
       const file = input.files && input.files[0];
       if (!file) return;
@@ -712,6 +700,121 @@
     bodyEl.appendChild(note);
   }
 
+  function revisionCurtain(rep, oldState, newState) {
+    if (!window.HDiagram?.schematicSnapshot) return null;
+    const en = window.HI18n?.getUiLang() === 'en';
+    const section = h('details', 'revision-curtain');
+    const title = h('summary', null, en ? 'Drawing curtain' : 'Revizyon perdesi');
+    section.appendChild(title);
+    let mounted = false;
+    section.addEventListener('toggle', () => {
+      if (!section.open || mounted) return;
+      mounted = true;
+      if (oldState.wires.length + newState.wires.length > 1200) {
+        section.append(h('p', 'drc-hint', en ? 'Use the detailed list for larger projects.' : 'Büyük projeleri aşağıdaki ayrıntı listesinden inceleyin.'));
+        return;
+      }
+      const before = HDiagram.schematicSnapshot(oldState), after = HDiagram.schematicSnapshot(newState);
+      const parts = before.parts.concat(after.parts).filter(item => [item.x, item.y, item.w, item.h].every(Number.isFinite));
+      if (!parts.length) { section.append(h('p', 'drc-hint', en ? 'No placed parts.' : 'Yerleştirilmiş parça yok.')); return; }
+      const minX = Math.min(...parts.map(p => p.x)) - 32, minY = Math.min(...parts.map(p => p.y)) - 32;
+      const width = Math.max(...parts.map(p => p.x + p.w)) + 32 - minX;
+      const height = Math.max(...parts.map(p => p.y + p.h)) + 32 - minY;
+      const S = (type, attributes = {}, text) => {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', type);
+        Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, String(value)));
+        if (text != null) node.textContent = text;
+        return node;
+      };
+      const svg = S('svg', { class: 'revision-curtain-svg', viewBox: [minX, minY, width, height].join(' '),
+        role: 'img', 'aria-label': title.textContent });
+      const clip = S('clipPath', { id: 'revisionCurtainClip' });
+      const boundary = S('rect', { x: minX, y: minY, width: width / 2, height });
+      clip.append(boundary);
+      const defs = S('defs'); defs.append(clip); svg.append(defs);
+      const group = (scene, cls) => {
+        const layer = S('g', { class: cls });
+        scene.wires.forEach(wire => layer.append(S('path', { d: wire.d, class: 'revision-wire' })));
+        for (const p of scene.parts) {
+          if (![p.x, p.y, p.w, p.h].every(Number.isFinite)) continue;
+          layer.append(S('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: 3, class: 'revision-part' }));
+          if (p.ref) layer.append(S('text', { x: p.x + 4, y: p.y + 14, class: 'revision-ref' }, p.ref));
+        }
+        return layer;
+      };
+      const newDrawing = group(after, 'revision-new');
+      const oldDrawing = group(before, 'revision-old');
+      oldDrawing.setAttribute('clip-path', 'url(#revisionCurtainClip)');
+      const guide = S('line', { x1: minX + width / 2, x2: minX + width / 2, y1: minY, y2: minY + height,
+        class: 'revision-guide' });
+      const arrows = S('g', { class: 'revision-moves', display: 'none' });
+      const pinMarks = S('g', { class: 'revision-pin-marks', 'pointer-events': 'none' });
+      const now = new Map(after.parts.map(part => [part.id, part]));
+      const prior = new Map(before.parts.map(part => [part.id, part]));
+      for (const move of rep.diff.moved) {
+        const a = prior.get(move.id), b = now.get(move.id);
+        if (!a || !b) continue;
+        const from = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, to = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+        if (![from.x, from.y, to.x, to.y].every(Number.isFinite)) continue;
+        arrows.append(S('rect', { x: a.x, y: a.y, width: a.w, height: a.h, rx: 3, class: 'revision-origin' }),
+          S('line', { x1: from.x, y1: from.y, x2: to.x, y2: to.y }),
+          S('circle', { cx: to.x, cy: to.y, r: 4 }));
+      }
+      svg.append(newDrawing, oldDrawing, guide, arrows, pinMarks);
+      const controls = h('div', 'revision-curtain-controls');
+      const range = h('input');
+      Object.assign(range, { type: 'range', min: '0', max: '100', value: '50' });
+      range.setAttribute('aria-label', title.textContent);
+      const labels = h('span', null, en ? 'Old → New' : 'Eski → Yeni');
+      range.addEventListener('input', () => {
+        boundary.setAttribute('width', Number(range.value) / 100 * width);
+        guide.setAttribute('x1', minX + Number(range.value) / 100 * width);
+        guide.setAttribute('x2', minX + Number(range.value) / 100 * width);
+      });
+      controls.append(labels, range);
+      if (arrows.childNodes.length) {
+        const label = h('label');
+        const input = h('input'); input.type = 'checkbox';
+        input.addEventListener('change', () => {
+          arrows.setAttribute('display', input.checked ? 'inline' : 'none');
+          if (input.checked) window.HMotion?.reveal(arrows);
+        });
+        label.append(input, document.createTextNode(en ? ' Show moved parts' : ' Taşınan parçaları göster'));
+        controls.append(label);
+      }
+      section.append(controls, svg);
+      for (const item of rep.diff.changed.filter(row => row.kind === 'wire')) {
+        const fields = item.fields.filter(field => field.field === 'endA' || field.field === 'endB');
+        if (!fields.length) continue;
+        const row = h('div', 'revision-pin-change');
+        const focus = h('button', 'tbtn', item.name);
+        focus.type = 'button';
+        focus.addEventListener('click', () => {
+          pinMarks.replaceChildren();
+          const oldWire = before.wires.find(w => w.id === item.oldId);
+          const newWire = after.wires.find(w => w.id === item.id);
+          for (const field of fields) {
+            const side = field.field === 'endA' ? 'a' : 'b';
+            for (const [point, value, className, offset] of [
+              [oldWire?.[side], field.from, 'revision-pin-old', -10],
+              [newWire?.[side], field.to, 'revision-pin-new', 18]
+            ]) {
+              if (!point || ![point.x, point.y].every(Number.isFinite)) continue;
+              pinMarks.append(S('circle', { cx: point.x, cy: point.y, r: 5, class: className }),
+                S('text', { x: point.x + 9, y: point.y + offset, class: className }, shown(value)));
+            }
+          }
+          window.HMotion?.reveal(pinMarks);
+        });
+        row.append(focus);
+        for (const field of fields) row.append(h('span', 'diff-old', shown(field.from)), h('span', null, ' → '), h('span', 'diff-new', shown(field.to)));
+        section.appendChild(row);
+      }
+      window.HMotion?.reveal(svg);
+    });
+    return section;
+  }
+
   function render() {
     const rep = report;
     if (!rep || !rep.ok) return;
@@ -759,6 +862,11 @@
 
     /* --- Gövde --- */
     clear(bodyEl);
+    const mine = currentState();
+    if (mine && loadedState) {
+      const preview = revisionCurtain(rep, reversed ? mine : loadedState, reversed ? loadedState : mine);
+      if (preview) bodyEl.appendChild(preview);
+    }
 
     (rep.warnings || []).forEach((w) => bodyEl.appendChild(h('div', 'warn-banner', w)));
 
@@ -1005,7 +1113,7 @@
         const item = h('div', 'drc-item');
         const msg = h('div', 'drc-msg');
         msg.appendChild(h('span', 'drc-ref', c.refDes));
-        /* Kavite numaraları KULLANICI VERİSİDİR; yalnız önündeki söz çevrilir. */
+        /* Pin numaraları KULLANICI VERİSİDİR; yalnız önündeki söz çevrilir. */
         msg.appendChild(document.createTextNode(c.cavities.length
           ? T('ui.diff.prod.cavities', { list: c.cavities.join(', ') })
           : T('ui.diff.prod.shellWork')));

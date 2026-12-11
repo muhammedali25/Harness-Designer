@@ -66,7 +66,7 @@ t('her kaydın zorunlu alanları var', () => {
   HCables.CATALOG.forEach((e) => {
     ok(e.id && e.name, 'kimlik/ad eksik: ' + e.id);
     ok(cats.indexOf(e.category) >= 0, e.id + ' geçersiz kategori: ' + e.category);
-    ok(typeof e.standard === 'string' && e.standard.length > 3, e.id + ' standart eksik');
+    ok(e.template && e.standard === null || typeof e.standard === 'string' && e.standard.length > 3 || /^https:\/\//.test(e.source || ''), e.id + ' standart veya üretici kaynağı eksik');
     ok(Array.isArray(e.manufacturerExamples), e.id + ' manufacturerExamples dizi değil');
     ok('partPattern' in e, e.id + ' partPattern alanı yok');
     ok(typeof e.conductorCount === 'number' && e.conductorCount >= 1, e.id + ' conductorCount geçersiz');
@@ -85,7 +85,7 @@ t('conductors.length === conductorCount', () => {
 t('her damarın rengi geçerli bir HColors kodu', () => {
   HCables.CATALOG.forEach((e) => {
     e.conductors.forEach((c) => {
-      ok(HColors.info(c.color.base), e.id + ' damar ' + c.num + ' geçersiz renk: ' + c.color.base);
+      ok(e.template && !c.color.base || HColors.info(c.color.base), e.id + ' damar ' + c.num + ' geçersiz renk: ' + c.color.base);
       if (c.color.stripe) ok(HColors.info(c.color.stripe), e.id + ' damar ' + c.num + ' geçersiz şerit: ' + c.color.stripe);
     });
   });
@@ -100,7 +100,7 @@ t('damar numaraları benzersiz ve işlevleri tanımlı', () => {
 t('damar kesitleri AWG tablosunda tanımlı', () => {
   HCables.CATALOG.forEach((e) => {
     e.conductors.forEach((c) => {
-      ok(HWireSpec.byAwg(c.awg), e.id + ' damar ' + c.num + ' AWG tabloda yok: ' + c.awg);
+      ok(e.template && c.awg === null || HWireSpec.byAwg(c.awg), e.id + ' damar ' + c.num + ' AWG tabloda yok: ' + c.awg);
     });
   });
 });
@@ -377,7 +377,7 @@ t('tüm katalog kayıtları hatasız kabloya dönüşür', () => {
     const sh = c.conductors.filter((x) => x.isShield);
     if (sig.length !== e.conductorCount) bad.push(e.id + ' (damar ' + sig.length + '/' + e.conductorCount + ')');
     if (sh.length !== (e.shielded ? 1 : 0)) bad.push(e.id + ' (ekran ' + sh.length + ')');
-    if (c.conductors.some((x) => !HColors.info(x.color.base) && !x.isShield)) bad.push(e.id + ' (renk)');
+    if (!e.template && c.conductors.some((x) => !HColors.info(x.color.base) && !x.isShield)) bad.push(e.id + ' (renk)');
     if (new Set(c.conductors.map((x) => x.id)).size !== c.conductors.length) bad.push(e.id + ' (damar kimliği)');
   });
   eq(bad.length, 0, 'sorunlu kayıtlar: ' + bad.join(', '));

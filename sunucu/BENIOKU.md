@@ -17,12 +17,90 @@ Varsayılan: `127.0.0.1:8099`, veritabanı `sunucu/veri/harness.db`.
 | `--kok` | Uygulama dosyalarının kökü | `app/src/renderer` |
 | `--vt` | Veritabanı dosyası | `sunucu/veri/harness.db` |
 | `--gelistirme <kullanici>` | Başlık yoksa bu kullanıcı varsayılır | (kapalı) |
-| `--admin a,b` | Yönetici kullanıcı listesi | (boş) |
+| `--admin a,b` | Yönetici kullanıcı listesi (başlık yolu) | (boş) |
+| `--chrome <yol>` | Başsız Chrome ikilisi (doğrudan PDF) | otomatik ara |
+| `--env <yol>` | Ortam dosyası (bootstrap root, sırlar) | `sunucu/.env` |
 
 Deneme için:
 ```bash
 node sunucu/sunucu.js --gelistirme ahmet --admin ahmet
 ```
+
+## Kimlik — iki kaynak (v2.19.0)
+
+**1. Yerel hesap (giriş ekranı).** Kullanıcı uygulamadan girer, imzalı bir
+çerez alır. `kullanici` tablosunda `sifre_hash` (SHA-256, istemcide üretilir).
+Oturum çerezi HMAC ile imzalı, sunucuda oturum tablosu yok.
+
+İlk `root` hesabı `sunucu/.env`'den oluşturulur (yalnız tablo boşken):
+
+```
+BOOTSTRAP_ROOT_KULLANICI=admin
+BOOTSTRAP_ROOT_SIFRE=...
+```
+
+Sonraki hesaplar üç yoldan açılır:
+
+1. **Kullanıcının kendisi** — giriş ekranındaki "Kayıt ol" bağlantısı.
+   `--kayit` / `.env KAYIT=`:
+   - `acik` (varsayılan): hemen giriş yapılır, rol `kullanici`
+   - `onay`: hesap açılır ama pasif; yönetici etkinleştirir
+   - `kapali`: kayıt bağlantısı gizlenir
+2. **Yönetici** — Yönetim → Kullanıcılar ekranı (ekle / rol / pasifleştir /
+   parola sıfırla).
+3. **Komut satırı:**
+   ```bash
+   node sunucu/kullanici.js liste
+   node sunucu/kullanici.js ekle ahmet "Ahmet Yılmaz" kullanici
+   node sunucu/kullanici.js parola ahmet          # gizli sorar
+   node sunucu/kullanici.js rol   ahmet yonetici
+   node sunucu/kullanici.js pasif ahmet
+   ```
+
+Roller: `root` (silinemez/değiştirilemez) · `yonetici` · `kullanici`.
+
+**2. LDAP (şirket içi Active Directory).** `--kimlik` / `.env KIMLIK=`:
+
+| Kip | Ne yapar |
+|---|---|
+| `yerel` (varsayılan) | Yalnız uygulamanın giriş ekranı. `X-Remote-User` başlığı **yok sayılır**. |
+| `ldap` | Giriş ekranındaki kullanıcı adı + parola LDAP'a **bind** edilir. Kendi kendine kayıt kapanır. Yönetici = LDAP admin grubu üyeliği. |
+| `karma` | Önce yerel parola, tutmazsa LDAP (geçiş). |
+
+Parola HTTPS üzerinden sunucuya düz gelir, **yalnız bind için** kullanılır,
+saklanmaz — `malzeme_talep/app/auth.py ldap_auth` ile aynı desen.
+
+### LDAP'a bağlama (nginx DEĞİŞMEZ)
+
+1. `pip install ldap3` (EHSİM `offline_packages` içinde var).
+2. `sunucu/ldap-dogrula.py` yerinde (pakette geliyor).
+3. `sunucu/.env`:
+   ```
+   KIMLIK=ldap
+   LDAP_KOMUT=/usr/bin/python3 /opt/harness/sunucu/ldap-dogrula.py
+   LDAP_URL=ldap://dc.ehsim.local:389
+   LDAP_DOMAIN=EHSIM
+   LDAP_BASE=DC=ehsim,DC=local
+   LDAP_USER_FORMAT={domain}\{user}
+   ```
+4. `--admin-grup harness-admin` (varsayılan) — bu AD grubunun üyeleri yönetici olur.
+5. `sudo systemctl restart harness`
+
+Elle sınama:
+```bash
+echo '{"kullanici":"ahmet","parola":"..."}' | \
+  LDAP_URL=ldap://dc.ehsim.local:389 LDAP_DOMAIN=EHSIM LDAP_BASE=DC=ehsim,DC=local \
+  python3 /opt/harness/sunucu/ldap-dogrula.py
+# -> {"ok": true, "ad": "Ahmet Yılmaz", "gruplar": ["CN=harness-admin,OU=..."]}
+```
+
+Ayrıntı: `ldap-dogrula.py` dosya başlığı.
+
+### 3. Ters vekil başlığı (SSO — ileride)
+
+`--kimlik ldap` veya `karma`'da `X-Remote-User` başlığı da kabul edilir
+(Nextcloud SSO / Authelia gibi bir vekil doldurursa). `--kimlik yerel`'de
+yok sayılır. Vekil kullanılıyorsa istemciden gelen başlığı **silmelidir**.
 
 ## Gereksinimler
 
@@ -69,7 +147,8 @@ location / {
 | `kutuphane_kayit` | Sunucuya eklenen konektörler + doğrulama durumu |
 | `stok_no` | EHSİM stok numaraları (ortak katman) |
 | `denetim` | Kim, ne zaman, neyi değiştirdi — **yalnızca eklenir** |
-| `kullanici` | Nextcloud kimliğinin yerel karşılığı; **parola yok** |
+| `kullanici` | Yerel hesaplar: `sifre_hash`, `rol`, `aktif` (v2.19.0) |
+| `ayar` | Anahtar/değer — çerez imza anahtarı (v2.19.0) |
 
 Yerleşik 555 konektör veritabanına **girmez** — `data/library.js` ve
 `data/library-imported.js` içinde kodla gelmeye devam eder. Kimlik

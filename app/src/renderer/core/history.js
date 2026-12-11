@@ -1,101 +1,102 @@
-/* Harness Designer - Geri Al / Yinele (Undo / Redo)
- *
- * Anlık görüntü (snapshot) tabanlı. Her düzenleme sonrası projenin tam bir
- * kopyası yığına alınır. Aynı etiketli ardışık düzenlemeler (ör. bir metin
- * kutusuna yazarken) COALESCE_MS içinde birleştirilir; böylece yazarken her
- * harf ayrı bir geri alma adımı olmaz.
- */
+/* Harness Designer - Geri Al / Yinele. Her adım projenin bir kopyasıdır. */
 (function () {
   const MAX_DEPTH = 80;
   const COALESCE_MS = 700;
 
   let stack = [];
   let index = -1;
-  let lastLabel = null;
+  let lastGroup = null;
   let lastTime = 0;
   let getState = null;
   let applyState = null;
-  let onUpdate = null;
-  let suspended = false;
+  let onUpdate = () => {};
+  let suspended = 0;
 
-  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const clone = (value) => JSON.parse(JSON.stringify(value));
 
   function init(opts) {
     getState = opts.getState;
     applyState = opts.applyState;
-    onUpdate = opts.onUpdate || function () {};
+    onUpdate = opts.onUpdate || (() => {});
     reset();
   }
 
-  /* Yeni proje yüklendiğinde geçmişi sıfırlar. */
+  function breakGroup() {
+    lastGroup = null;
+    lastTime = 0;
+  }
+
   function reset() {
     stack = getState ? [clone(getState())] : [];
     index = stack.length - 1;
-    lastLabel = null;
-    lastTime = 0;
+    breakGroup();
     onUpdate(status());
   }
 
-  /* Bir düzenleme tamamlandıktan SONRA çağrılır. */
-  function commit(label) {
+  /* Yalnız çağıranın kimliğini verdiği metin alanı birleştirilir. Komut
+     etiketleri bilgi amaçlıdır ve aynı etiketteki iki komut ayrı kalır. */
+  function commit(label, options) {
     if (suspended || !getState) return;
+    const group = options && options.group;
     const now = Date.now();
-    const snap = clone(getState());
-
-    const coalesce = label && label === lastLabel && (now - lastTime) < COALESCE_MS && index >= 0;
-    if (coalesce) {
-      stack[index] = snap;
-      lastTime = now;
-      onUpdate(status());
-      return;
+    const snapshot = clone(getState());
+    if (group && group === lastGroup && index === stack.length - 1 && index > 0 &&
+        now - lastTime < COALESCE_MS) {
+      stack[index] = snapshot;
+    } else {
+      stack = stack.slice(0, index + 1);
+      stack.push(snapshot);
+      if (stack.length > MAX_DEPTH) stack.shift();
+      index = stack.length - 1;
     }
-
-    /* Yinele kuyruğunu at */
-    if (index < stack.length - 1) stack = stack.slice(0, index + 1);
-
-    stack.push(snap);
-    if (stack.length > MAX_DEPTH) stack.shift();
-    index = stack.length - 1;
-    lastLabel = label || null;
+    lastGroup = group || null;
     lastTime = now;
     onUpdate(status());
   }
 
-  function canUndo() { return index > 0; }
-  function canRedo() { return index >= 0 && index < stack.length - 1; }
+  function canUndo() { return !suspended && index > 0; }
+  function canRedo() { return !suspended && index >= 0 && index < stack.length - 1; }
 
-  function undo() {
-    if (!canUndo()) return false;
-    index--;
-    lastLabel = null;
-    suspended = true;
-    applyState(clone(stack[index]));
-    suspended = false;
+  function restore(snapshot) {
+    suspended++;
+    try { applyState(clone(snapshot)); }
+    finally { suspended--; }
+  }
+
+  function go(next) {
+    restore(stack[next]);
+    index = next;
+    breakGroup();
     onUpdate(status());
     return true;
   }
 
-  function redo() {
-    if (!canRedo()) return false;
-    index++;
-    lastLabel = null;
-    suspended = true;
-    applyState(clone(stack[index]));
-    suspended = false;
-    onUpdate(status());
-    return true;
-  }
+  function undo() { return canUndo() && go(index - 1); }
+  function redo() { return canRedo() && go(index + 1); }
 
-  /* Toplu işlemler sırasında ara anlık görüntüleri engellemek için. */
+  /* Dış çağrı tek adım oluşturur. Hata dışarı çıkarsa proje işlem
+     öncesindeki haline döner ve yineleme kuyruğu kullanılabilir kalır. */
   function batch(label, fn) {
-    suspended = true;
-    try { fn(); } finally { suspended = false; }
+    if (suspended || !getState) return fn();
+    const before = clone(getState());
+    let result;
+    suspended++;
+    try {
+      result = fn();
+    } catch (error) {
+      restore(before);
+      breakGroup();
+      throw error;
+    } finally {
+      suspended--;
+    }
     commit(label);
+    return result;
   }
 
   function status() {
     return { canUndo: canUndo(), canRedo: canRedo(), depth: stack.length, index };
   }
 
-  window.HHistory = { init, reset, commit, undo, redo, canUndo, canRedo, batch, status };
+  window.HHistory = { init, reset, commit, undo, redo, canUndo, canRedo, batch, breakGroup, status };
 })();

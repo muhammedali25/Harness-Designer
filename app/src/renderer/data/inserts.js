@@ -1,52 +1,52 @@
-/* Harness Designer - Insert (kavite düzeni) tablosu
+/* Harness Designer - Insert (pin düzeni) tablosu
  *
  * ==================== UYARI ====================
- * BU TABLO TASARIM KOLAYLIĞI İÇİNDİR. Nihai kavite düzeni, kontak boyutu,
- * kavite konumu ve parça numarası HER ZAMAN konektör üreticisinin ilgili
+ * BU TABLO TASARIM KOLAYLIĞI İÇİNDİR. Nihai pin düzeni, kontak boyutu,
+ * pin konumu ve parça numarası HER ZAMAN konektör üreticisinin ilgili
  * veri sayfasından (ve MIL-STD-1560 / ilgili standardın düzen sayfasından)
  * DOĞRULANMALIDIR. Buradaki değerler imalat için tek başına yeterli değildir.
  * ===============================================
  *
  * VERİ GÜVENİLİRLİĞİ
  *   Her kaydın `verified` alanı vardır:
- *     true  -> kabuk boyutu / kavite sayısı ilişkisi yaygın olarak yayımlanmış
+ *     true  -> kabuk boyutu / pin sayısı ilişkisi yaygın olarak yayımlanmış
  *              ve birbirini doğrulayan kaynaklarda aynı; güvenle kullanılabilir.
- *     false -> kavite sayısı düzen kodundan türetilmiştir veya kontak boyutu
+ *     false -> pin sayısı düzen kodundan türetilmiştir veya kontak boyutu
  *              dağılımı kesin değildir; üretici verisiyle doğrulanmadan
  *              imalata girmemelidir.
  *   Emin olunmayan düzenler tabloya HİÇ eklenmemiştir; tablo bilinçli olarak
  *   eksiktir (uydurma kayıt yerine boşluk tercih edilmiştir).
  *
  * KAYIT ALANLARI
- *   contacts  kavite (kontak) sayısı
+ *   contacts  pin (kontak) sayısı
  *   sizes     { kontakBoyutu: adet }  — bilinmiyorsa null
- *   cavities  { kaviteEtiketi: kontakBoyutu } — KAVİTE BAZINDA boyut haritası;
+ *   cavities  { pinEtiketi: kontakBoyutu } — KAVİTE BAZINDA boyut haritası;
  *             yalnızca üretici/standart gösteriminden BİREBİR bilinen düzenlerde
  *             doldurulur, aksi halde alan hiç bulunmaz (bkz. aşağıdaki not)
  *   rows      sıra dağılımı (sıra tabanlı yerleşimlerde), yoksa null
  *   source    kaydın dayandığı kaynak
  *   note      ek açıklama / doğrulama uyarısı
- *   sizesVerified  (isteğe bağlı) kavite BOYUTU dağılımı ayrıca doğrulanmış mı?
+ *   sizesVerified  (isteğe bağlı) pin BOYUTU dağılımı ayrıca doğrulanmış mı?
  *             Yazılmamışsa `verified` alanı geçerlidir.
  *
  * KAVİTE BOYUTU — NE ZAMAN KARAR VERİLİR, NE ZAMAN VERİLMEZ
  *   MIL-DTL-38999 gibi ailelerde tek bir insert düzeninde FARKLI boyutlarda
- *   kaviteler karışık bulunabilir (ör. 4 adet #16 + 12 adet #22D). Bu tabloda
- *   bir kavitenin hangi boyutu kabul ettiği ANCAK şu iki durumda bilinir:
+ *   pinler karışık bulunabilir (ör. 4 adet #16 + 12 adet #22D). Bu tabloda
+ *   bir pinin hangi boyutu kabul ettiği ANCAK şu iki durumda bilinir:
  *
- *     1) Düzen TEK BOYUTLUDUR (sizes tek anahtarlı ve adedi kavite sayısına
- *        eşittir) -> her kavite o boyutu kabul eder. Bu bir çıkarımdır, veri
+ *     1) Düzen TEK BOYUTLUDUR (sizes tek anahtarlı ve adedi pin sayısına
+ *        eşittir) -> her pin o boyutu kabul eder. Bu bir çıkarımdır, veri
  *        uydurması değildir: düzende başka boyut yoktur.
  *     2) Kayıtta `cavities` haritası vardır -> o etiketin boyutu haritadan
  *        okunur.
  *
  *   Bunların dışında (karışık boyutlu ama haritası olmayan düzen, sizes null,
- *   doğrulanmamış boyut dağılımı) kavite boyutu BİLİNMİYOR sayılır; sorgular
+ *   doğrulanmamış boyut dağılımı) pin boyutu BİLİNMİYOR sayılır; sorgular
  *   `known: false` ve Türkçe bir gerekçe döndürür. Denetim (core/drc.js) bu
  *   durumda BULGU ÜRETMEZ — eksik veriden karar çıkarılmaz.
  *
- *   `sizes` anahtarı 'özel' olan kaviteler (kombine-D koaksiyel / güç yuvası)
- *   bir MIL kontak boyutu belirtmez; bu kaviteler de "bilinmiyor" sayılır.
+ *   `sizes` anahtarı 'özel' olan pinler (kombine-D koaksiyel / güç yuvası)
+ *   bir MIL kontak boyutu belirtmez; bu pinler de "bilinmiyor" sayılır.
  */
 (function () {
   /* ================= Aileler ================= */
@@ -58,7 +58,7 @@
         'kabuk boyutu kodu D38999 parça numarasında A=9, B=11, C=13, D=15, E=17, ' +
         'F=19, G=21, H=23, J=25 harfleriyle gösterilir.'
     },
-    { id: 'microd', tr: 'Micro-D (MIL-DTL-83513)', note: '1.27 mm adım, 2 sıra, #23 kontak.' },
+    { id: 'microd', tr: 'Micro-D (MIL-DTL-83513)', note: '1.27 mm adım; pin sayısına göre 2, 3 veya 4 sıra. Kesin varyant üretici çiziminden doğrulanmalıdır.' },
     { id: 'nanod', tr: 'Nano-D (MIL-DTL-32139)', note: '0.635 mm adım, 2 sıra.' },
     { id: 'dsub', tr: 'D-Sub (DE/DA/DB/DC/DD, HD ve kombine-D)', note: 'Standart yoğunluk 2-3 sıra.' }
   ];
@@ -69,13 +69,13 @@
    *   MIL-DTL-26482 (MIL-STD-1669 düzenleri)  — 10-6, 14-19, 20-41, 24-61 …
    *
    * Bu iki ailenin düzen kodları da kabuk-düzen çifti biçimindedir ve bazı
-   * kodlarda ikinci sayı kavite sayısıyla çakışır. Çakışmayı KURAL sanıp tablo
+   * kodlarda ikinci sayı pin sayısıyla çakışır. Çakışmayı KURAL sanıp tablo
    * doldurmak, D38999'da olduğu gibi (bkz. aşağıdaki NOT) uydurma veridir.
    * Elimde bu ailelerin düzen sayfaları olmadığı için HİÇ kayıt girilmemiştir.
    *
    * Sonuç davranışı bilinçlidir: data/library.js'teki 'm5015-plug' ve
    * 'm26482-plug' kayıtlarında `insertFamily` yazmaz, dolayısıyla familyOf()
-   * null döner, forConnector() null döner ve DRC bu konektörler için kavite
+   * null döner, forConnector() null döner ve DRC bu konektörler için pin
    * boyutu bulgusu ÜRETMEZ. Veri yoksa denetim susar — yanlış alarm vermez. */
 
   /* Aile adının serbest yazımlarını tek anahtara indirger. */
@@ -92,19 +92,19 @@
   /* ================= Düzen tabloları ================= */
 
   /* Kaynak kısaltmaları (kayıtların `source` alanında kullanılır) */
-  const S1560 = 'MIL-STD-1560 / D38999 kabuk boyutuna göre azami #22D kavite sayısı ' +
+  const S1560 = 'MIL-STD-1560 / D38999 kabuk boyutuna göre azami #22D pin sayısı ' +
     '(Amphenol, ITT Cannon ve Souriau D38999 kataloglarında aynı değerler yayımlanır)';
-  const S1560_DERIVED = 'D38999 düzen kodu (kavite sayısı düzen numarasından okunur); ' +
+  const S1560_DERIVED = 'D38999 düzen kodu (pin sayısı düzen numarasından okunur); ' +
     'kontak boyutu dağılımı üretici veri sayfasından doğrulanmalıdır';
-  const S83513 = 'MIL-DTL-83513 standart Micro-D kavite sayıları; 2 sıra, ' +
-    'üst sıra bir fazla kavite içerir';
-  const S32139 = 'MIL-DTL-32139 standart Nano-D kavite sayıları (Micro-D ile aynı ' +
-    'kavite sayısı ailesi, 0.635 mm adım)';
+  const S83513 = 'MIL-DTL-83513 standart Micro-D pin sayıları; 2 sıra, ' +
+    'üst sıra bir fazla pin içerir';
+  const S32139 = 'MIL-DTL-32139 standart Nano-D pin sayıları (Micro-D ile aynı ' +
+    'pin sayısı ailesi, 0.635 mm adım)';
   const SDSUB = 'D-subminyatür standart kabuk/sıra düzenleri (DE/DA/DB/DC/DD kabukları)';
   const SDSUB_HD = 'D-subminyatür yüksek yoğunluk (HD) düzenleri; 3 sıra, ' +
-    'standart kabuklara daha fazla kavite sığdırır';
-  const SCOMBO = 'Kombine-D (combo-D) gösterimi: W harfinden önceki sayı toplam kavite, ' +
-    'sonraki sayı özel (güç / koaksiyel) kavite adedidir';
+    'standart kabuklara daha fazla pin sığdırır';
+  const SCOMBO = 'Kombine-D (combo-D) gösterimi: W harfinden önceki sayı toplam pin, ' +
+    'sonraki sayı özel (güç / koaksiyel) pin adedidir';
 
   const ARRANGEMENTS = {
     /* ---------------- MIL-DTL-38999 ---------------- */
@@ -122,8 +122,8 @@
       '23-35': { contacts: 100, sizes: { '22D': 100 }, rows: null, verified: true, source: S1560, note: 'Kabuk 23, azami yoğunluk' },
       '25-35': { contacts: 128, sizes: { '22D': 128 }, rows: null, verified: true, source: S1560, note: 'Kabuk 25, azami yoğunluk' },
 
-      /* Aşağıdaki düzenlerde -35 ailesinin aksine düzen numarası kavite sayısını
-       * verir (11-5 -> 5 kavite gibi). Kontak boyutu dağılımı sık kullanılan
+      /* Aşağıdaki düzenlerde -35 ailesinin aksine düzen numarası pin sayısını
+       * verir (11-5 -> 5 pin gibi). Kontak boyutu dağılımı sık kullanılan
        * karşılıklarıdır ancak DOĞRULANMALIDIR -> verified: false. */
       '11-2': {
         contacts: 2, sizes: { '16': 2 }, rows: null, verified: false, source: S1560_DERIVED,
@@ -146,23 +146,23 @@
         note: 'Kontak boyutu (#20) doğrulanmalıdır'
       }
       /* NOT: 9-98, 11-98, 13-4, 15-19, 19-32, 23-53 gibi diğer MIL-STD-1560
-       * düzenleri, kavite sayısı veya kontak boyutu kesin doğrulanamadığı için
+       * düzenleri, pin sayısı veya kontak boyutu kesin doğrulanamadığı için
        * bilinçli olarak eklenmemiştir. Gerekirse üretici kataloğundan eklenmelidir.
        *
        * BU KARAR GÖZDEN GEÇİRİLDİ VE KORUNDU. Cazip ama YANLIŞ olan akıl yürütme
        * şudur: yukarıdaki 11-5 / 17-26 / 21-41 / 25-61 kayıtlarında düzen kodunun
-       * ikinci parçası kavite sayısını verdiği için, aynı kuralın 13-4 -> 4 veya
+       * ikinci parçası pin sayısını verdiği için, aynı kuralın 13-4 -> 4 veya
        * 23-53 -> 53 diye her koda uygulanabileceği sanılır. MIL-STD-1560 düzen
-       * numaraları bir SIRA NUMARASIDIR, kavite sayısı değildir; -35 ailesinin
-       * kendisi bunun kanıtıdır (15-35 düzeninde 35 değil 37 kavite vardır).
+       * numaraları bir SIRA NUMARASIDIR, pin sayısı değildir; -35 ailesinin
+       * kendisi bunun kanıtıdır (15-35 düzeninde 35 değil 37 pin vardır).
        * Kural bazı kodlarda tutuyor olması bir tesadüftür, tanım değil.
-       * Kavite haritası uydurmanın bedeli yanlış kaviteye kıvrılmış kontaktır;
+       * Pin haritası uydurmanın bedeli yanlış pine kıvrılmış kontaktır;
        * bu tezgâhta fark edilmez. Yeni D38999 düzeni ancak üreticinin düzen
        * sayfası elde tutularak eklenmelidir. */
     },
 
     /* ---------------- Micro-D (MIL-DTL-83513) ---------------- */
-    /* Kavite sayıları standart Micro-D ailesidir; 2 sıra, üst sıra bir fazla. */
+    /* Pin sayıları standart Micro-D ailesidir; 2 sıra, üst sıra bir fazla. */
     'microd': {
       '9': { contacts: 9, sizes: { '23': 9 }, rows: [5, 4], verified: true, source: S83513, note: '' },
       '15': { contacts: 15, sizes: { '23': 15 }, rows: [8, 7], verified: true, source: S83513, note: '' },
@@ -170,12 +170,12 @@
       '25': { contacts: 25, sizes: { '23': 25 }, rows: [13, 12], verified: true, source: S83513, note: '' },
       '31': { contacts: 31, sizes: { '23': 31 }, rows: [16, 15], verified: true, source: S83513, note: '' },
       '37': { contacts: 37, sizes: { '23': 37 }, rows: [19, 18], verified: true, source: S83513, note: '' },
-      '51': { contacts: 51, sizes: { '23': 51 }, rows: [26, 25], verified: true, source: S83513, note: '' },
-      '100': { contacts: 100, sizes: { '23': 100 }, rows: [50, 50], verified: true, source: S83513, note: 'Eşit iki sıra' }
+      '51': { contacts: 51, sizes: { '23': 51 }, rows: [18, 17, 16], verified: true, source: 'https://www.glenair.com/micro-d/pdf/micro-d-contact-arrangements.pdf', note: 'Standart üç sıra; özel iki sıralı 51-pin varyantı ayrı çizim gerektirir.' },
+      '100': { contacts: 100, sizes: { '23': 100 }, rows: [26, 25, 24, 25], verified: true, source: 'https://www.glenair.com/micro-d/pdf/micro-d-contact-arrangements.pdf', note: 'Dört sıra; Glenair A-16 ön yüz çizimi.' }
     },
 
     /* ---------------- Nano-D (MIL-DTL-32139) ---------------- */
-    /* Kavite sayıları Micro-D ile aynı ailedendir; kontak boyutu MIL kontak
+    /* Pin sayıları Micro-D ile aynı ailedendir; kontak boyutu MIL kontak
      * boyut sistemine göre adlandırılmadığı için sizes bilinçli olarak null. */
     'nanod': {
       '9': { contacts: 9, sizes: null, rows: [5, 4], verified: true, source: S32139, note: 'Kontak AWG 30-32 arası; boyut kodu üreticiye göre değişir' },
@@ -200,101 +200,101 @@
       'DA-26HD': { contacts: 26, sizes: { '22': 26 }, rows: [9, 9, 8], verified: true, source: SDSUB_HD, note: 'DA kabuk' },
       'DB-44HD': { contacts: 44, sizes: { '22': 44 }, rows: [15, 15, 14], verified: true, source: SDSUB_HD, note: 'DB kabuk' },
       'DC-62HD': { contacts: 62, sizes: { '22': 62 }, rows: [21, 21, 20], verified: true, source: SDSUB_HD, note: 'DC kabuk' },
-      /* HD ailesinin son üyesi. Kavite sayısı (78) ve kabuk (DD) yaygın olarak
+      /* HD ailesinin son üyesi. Pin sayısı (78) ve kabuk (DD) yaygın olarak
        * yayımlanmıştır; HD ailesinin TAMAMI #22 kontak kullandığı için boyut da
        * kesindir. SIRA DAĞILIMI ise doğrulanamadı: diğer HD düzenlerinde sıralar
        * n/3 çevresinde eşitsiz dağılıyor (26 -> 9/9/8) ve 78 için hangi bölünme
        * olduğu kaynaktan okunamadı -> rows: null. Sıra sayısı uydurmak, yüz
        * diyagramını yanlış çizmek demektir; boş bırakmak çizimi kısıtlar ama
        * yanıltmaz. */
-      'DD-78HD': { contacts: 78, sizes: { '22': 78 }, rows: null, verified: true, source: SDSUB_HD, note: 'DD kabuk, 3 sıra; sıra başına kavite dağılımı doğrulanmadı' },
-      /* Kombine (combo-D): sinyal + güç / koaksiyel kaviteler bir arada */
+      'DD-78HD': { contacts: 78, sizes: { '22': 78 }, rows: [20,19,20,19], verified: true, source: 'https://www.glenair.com/catalogs/hiper-d-connectors-and-accessories.pdf', note: 'DD gövde, dört sıra; eşit 26 kontaklı üç sıra değildir.' },
+      /* Kombine (combo-D): sinyal + güç / koaksiyel pinler bir arada */
       'DB-13W3': {
         contacts: 13, sizes: { '20': 10, 'özel': 3 }, rows: null, verified: true, source: SCOMBO,
         /* KAVİTE HARİTASI — kaynak: kombine-D gösteriminin kendisi. 13W3'te
-         * sinyal kaviteleri 1…10 diye NUMARALANIR, özel (koaksiyel/güç)
-         * kaviteleri ise A1, A2, A3 diye HARFLENİR; bu ayrım gösterimin
-         * tanımıdır ve tüm üreticilerde aynıdır. Özel kavitenin kontağı
+         * sinyal pinleri 1…10 diye NUMARALANIR, özel (koaksiyel/güç)
+         * pinleri ise A1, A2, A3 diye HARFLENİR; bu ayrım gösterimin
+         * tanımıdır ve tüm üreticilerde aynıdır. Özel pinin kontağı
          * (koaksiyel ya da #8 güç) uygulamaya göre değiştiği için 'özel'
-         * bırakılmıştır — o kavitelerde boyut kararı VERİLMEZ. */
+         * bırakılmıştır — o pinlerde boyut kararı VERİLMEZ. */
         cavities: {
           '1': '20', '2': '20', '3': '20', '4': '20', '5': '20',
           '6': '20', '7': '20', '8': '20', '9': '20', '10': '20',
           'A1': 'özel', 'A2': 'özel', 'A3': 'özel'
         },
-        note: '10 sinyal + 3 koaksiyel/güç kavitesi; DB kabuk. Özel kavite kontağı (koaksiyel veya #8 güç) uygulamaya göre seçilir'
+        note: '10 sinyal + 3 koaksiyel/güç pinsi; DB kabuk. Özel pin kontağı (koaksiyel veya #8 güç) uygulamaya göre seçilir'
       },
       '24W7': {
         contacts: 24, sizes: { '20': 17, 'özel': 7 }, rows: null, verified: false, source: SCOMBO,
-        note: '17 sinyal + 7 güç kavitesi. Kabuk boyutu ve güç kontağı boyutu üretici kataloğundan doğrulanmalıdır'
+        note: '17 sinyal + 7 güç pinsi. Kabuk boyutu ve güç kontağı boyutu üretici kataloğundan doğrulanmalıdır'
       },
 
       /* --- Diğer kombine-D düzenleri ---
        *
-       * NEDEN verified: false — Kavite sayısı ve sinyal/özel ayrımı gösterimin
+       * NEDEN verified: false — Pin sayısı ve sinyal/özel ayrımı gösterimin
        * TANIMINDAN gelir (nWm -> n toplam, m özel), yani uydurma değildir. Buna
        * karşılık bu düzenlerin hangi D kabuğuna (DE/DA/DB/DC/DD) oturduğunu ve
-       * özel kavitenin ne olduğunu (koaksiyel / #8 / #12 güç) kaynaktan birebir
+       * özel pinin ne olduğunu (koaksiyel / #8 / #12 güç) kaynaktan birebir
        * doğrulayamadım. Kabuk yanlışsa yüz diyagramı yanlış çizilir; bu yüzden
        * kod ŞEKİL BELİRTMEDEN (kabuk öneki olmadan) yazıldı — tıpkı yukarıdaki
        * 24W7 gibi.
        *
        * NEDEN yine de tabloda — verified:false olduğu için sorgular known:false
-       * döner, DRC bulgu ÜRETMEZ; kayıt yalnızca kavite SAYISI ve "burada özel
-       * kavite var" bilgisini taşır. Bu iki bilgi doğru, geri kalanı susuyor.
+       * döner, DRC bulgu ÜRETMEZ; kayıt yalnızca pin SAYISI ve "burada özel
+       * pin var" bilgisini taşır. Bu iki bilgi doğru, geri kalanı susuyor.
        *
        * NEDEN `cavities` haritası yok — 13W3'te harita yazılabildi çünkü orada
        * sinyal 1…10 / özel A1…A3 numaralandırması kaynakta gösteriliyor. Diğer
-       * düzenlerde aynı kuralın geçerli olduğunu VARSAYMAK, kavite etiketini
+       * düzenlerde aynı kuralın geçerli olduğunu VARSAYMAK, pin etiketini
        * uydurmak olurdu; harita yoksa sorgu "bilinmiyor" der ve kimse yanlış
-       * kaviteye kontak kıvırmaz. */
+       * pine kontak kıvırmaz. */
       '3W3': {
         contacts: 3, sizes: { 'özel': 3 }, rows: null, verified: false, source: SCOMBO,
-        note: 'Tamamı özel (koaksiyel / güç) kavite; sinyal kavitesi yok. Kabuk ve kontak tipi doğrulanmalıdır'
+        note: 'Tamamı özel (koaksiyel / güç) pin; sinyal pinsi yok. Kabuk ve kontak tipi doğrulanmalıdır'
       },
       '5W5': {
         contacts: 5, sizes: { 'özel': 5 }, rows: null, verified: false, source: SCOMBO,
-        note: 'Tamamı özel (güç / koaksiyel) kavite. Kabuk ve kontak tipi doğrulanmalıdır'
+        note: 'Tamamı özel (güç / koaksiyel) pin. Kabuk ve kontak tipi doğrulanmalıdır'
       },
       '7W2': {
         contacts: 7, sizes: { '20': 5, 'özel': 2 }, rows: null, verified: false, source: SCOMBO,
-        note: '5 sinyal + 2 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+        note: '5 sinyal + 2 özel pin. Kabuk ve özel kontak tipi doğrulanmalıdır'
       },
       '8W8': {
         contacts: 8, sizes: { 'özel': 8 }, rows: null, verified: false, source: SCOMBO,
-        note: 'Tamamı özel (güç) kavite; sinyal kavitesi yok. Kabuk ve kontak tipi doğrulanmalıdır'
+        note: 'Tamamı özel (güç) pin; sinyal pinsi yok. Kabuk ve kontak tipi doğrulanmalıdır'
       },
       '9W4': {
         contacts: 9, sizes: { '20': 5, 'özel': 4 }, rows: null, verified: false, source: SCOMBO,
-        note: '5 sinyal + 4 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+        note: '5 sinyal + 4 özel pin. Kabuk ve özel kontak tipi doğrulanmalıdır'
       },
       '11W1': {
         contacts: 11, sizes: { '20': 10, 'özel': 1 }, rows: null, verified: false, source: SCOMBO,
-        note: '10 sinyal + 1 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+        note: '10 sinyal + 1 özel pin. Kabuk ve özel kontak tipi doğrulanmalıdır'
       },
       '17W2': {
         contacts: 17, sizes: { '20': 15, 'özel': 2 }, rows: null, verified: false, source: SCOMBO,
-        note: '15 sinyal + 2 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+        note: '15 sinyal + 2 özel pin. Kabuk ve özel kontak tipi doğrulanmalıdır'
       },
       '21W1': {
         contacts: 21, sizes: { '20': 20, 'özel': 1 }, rows: null, verified: false, source: SCOMBO,
-        note: '20 sinyal + 1 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+        note: '20 sinyal + 1 özel pin. Kabuk ve özel kontak tipi doğrulanmalıdır'
       },
       '25W3': {
         contacts: 25, sizes: { '20': 22, 'özel': 3 }, rows: null, verified: false, source: SCOMBO,
-        note: '22 sinyal + 3 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+        note: '22 sinyal + 3 özel pin. Kabuk ve özel kontak tipi doğrulanmalıdır'
       },
       '36W4': {
         contacts: 36, sizes: { '20': 32, 'özel': 4 }, rows: null, verified: false, source: SCOMBO,
-        note: '32 sinyal + 4 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+        note: '32 sinyal + 4 özel pin. Kabuk ve özel kontak tipi doğrulanmalıdır'
       },
       '43W2': {
         contacts: 43, sizes: { '20': 41, 'özel': 2 }, rows: null, verified: false, source: SCOMBO,
-        note: '41 sinyal + 2 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+        note: '41 sinyal + 2 özel pin. Kabuk ve özel kontak tipi doğrulanmalıdır'
       },
       '47W1': {
         contacts: 47, sizes: { '20': 46, 'özel': 1 }, rows: null, verified: false, source: SCOMBO,
-        note: '46 sinyal + 1 özel kavite. Kabuk ve özel kontak tipi doğrulanmalıdır'
+        note: '46 sinyal + 1 özel pin. Kabuk ve özel kontak tipi doğrulanmalıdır'
       }
     }
   };
@@ -395,14 +395,14 @@
     return Object.keys(rec.sizes).map((k) => ({ size: k, count: rec.sizes[k] }));
   }
 
-  /* ================= Kavite boyutu =================
+  /* ================= Pin boyutu =================
    *
    * Karar kuralları için dosya başındaki "KAVİTE BOYUTU" notuna bakınız.
    * Buradaki fonksiyonların TAMAMI, bilgi kesin değilse `known: false` döner;
    * hiçbiri eksik veriden boyut TÜRETMEZ.
    */
 
-  /* MIL kontak boyutu belirtmeyen kavite (kombine-D koaksiyel / güç yuvası) */
+  /* MIL kontak boyutu belirtmeyen pin (kombine-D koaksiyel / güç yuvası) */
   const SPECIAL_SIZE = 'özel';
 
   /* '#22D', ' 22d ', 'Size 20' -> '22D' / '20'. Karşılaştırma bunun üstünden. */
@@ -414,7 +414,7 @@
     return s.toUpperCase();
   }
 
-  /* Kavite etiketi karşılaştırması ('a1' ile 'A1' aynı kavitedir). */
+  /* Pin etiketi karşılaştırması ('a1' ile 'A1' aynı pindir). */
   function normCavityLabel(v) {
     return v == null ? '' : String(v).trim().toUpperCase();
   }
@@ -427,8 +427,8 @@
   }
 
   /* Düzen tek boyutlu mu? Öyleyse o boyut, değilse null.
-   * Tek anahtar VE adedi kavite sayısına eşit olmalıdır; aksi halde tabloda
-   * sayılmamış başka boyutta kaviteler olabilir. */
+   * Tek anahtar VE adedi pin sayısına eşit olmalıdır; aksi halde tabloda
+   * sayılmamış başka boyutta pinler olabilir. */
   function uniformSizeOf(rec) {
     if (!rec || !rec.sizes) return null;
     const keys = Object.keys(rec.sizes);
@@ -438,14 +438,14 @@
     return s === SPECIAL_SIZE ? null : s;
   }
 
-  /* Bir kavitenin kabul ettiği kontak boyutu.
+  /* Bir pinin kabul ettiği kontak boyutu.
    *   { size, known, reason, source }
    * known=false ise `size` null'dır ve `reason` Türkçe gerekçedir. */
   function cavitySizeIn(rec, label) {
     if (!rec) return { size: null, known: false, reason: 'insert düzeni çözülemedi', source: '' };
     if (!rec.sizes) {
       return { size: null, known: false, source: '',
-        reason: 'bu düzen için kavite boyutu tanımlı değil' };
+        reason: 'bu düzen için pin boyutu tanımlı değil' };
     }
     if (!sizesVerifiedOf(rec)) {
       return { size: null, known: false, source: '',
@@ -458,24 +458,24 @@
         if (normCavityLabel(keys[i]) !== lbl) continue;
         const s = normSize(rec.cavities[keys[i]]);
         if (s === SPECIAL_SIZE) {
-          return { size: null, known: false, source: 'kavite haritası',
-            reason: 'özel kavite (koaksiyel / güç); kontak boyutu uygulamaya göre seçilir' };
+          return { size: null, known: false, source: 'pin haritası',
+            reason: 'özel pin (koaksiyel / güç); kontak boyutu uygulamaya göre seçilir' };
         }
-        return { size: s, known: true, reason: '', source: 'kavite haritası' };
+        return { size: s, known: true, reason: '', source: 'pin haritası' };
       }
     }
     const uni = uniformSizeOf(rec);
     if (uni) return { size: uni, known: true, reason: '', source: 'tek boyutlu düzen' };
     if (rec.cavities) {
       return { size: null, known: false, source: '',
-        reason: 'kavite ' + (label || '?') + ' düzenin kavite haritasında yok' };
+        reason: 'pin ' + (label || '?') + ' düzenin pin haritasında yok' };
     }
     return { size: null, known: false, source: '',
-      reason: 'karışık boyutlu düzen (' + rec.code + '); kavite haritası tanımlı değil' };
+      reason: 'karışık boyutlu düzen (' + rec.code + '); pin haritası tanımlı değil' };
   }
 
   /* Düzen bu kontak boyutunu HİÇ içeriyor mu?  true | false | null(bilinmiyor)
-   * Kavite bazında karar veremesek bile "bu boyut bu insertte yok" kararı
+   * Pin bazında karar veremesek bile "bu boyut bu insertte yok" kararı
    * yalnızca `sizes` ile verilebilir. */
   function acceptsSizeIn(rec, size) {
     if (!rec || !rec.sizes || !sizesVerifiedOf(rec)) return null;
@@ -483,12 +483,12 @@
     if (!want) return null;
     const keys = Object.keys(rec.sizes).map(normSize);
     if (keys.indexOf(want) >= 0) return true;
-    /* 'özel' kavitenin kontağı bilinmiyor; onun boyutu olabilir -> karar yok. */
+    /* 'özel' pinin kontağı bilinmiyor; onun boyutu olabilir -> karar yok. */
     if (keys.indexOf(SPECIAL_SIZE) >= 0) return null;
     return false;
   }
 
-  /* Düzende bu boyuttan kaç kavite var? Bilinmiyorsa null. */
+  /* Düzende bu boyuttan kaç pin var? Bilinmiyorsa null. */
   function sizeCapacityIn(rec, size) {
     if (!rec || !rec.sizes || !sizesVerifiedOf(rec)) return null;
     const want = normSize(size);
@@ -504,7 +504,7 @@
   function acceptsSize(family, code, size) { return acceptsSizeIn(lookup(family, code), size); }
   function sizeCapacity(family, code, size) { return sizeCapacityIn(lookup(family, code), size); }
 
-  /* Konektörün BİR pini için kavite boyutu. rec verilmezse forConnector ile
+  /* Konektörün BİR pini için pin boyutu. rec verilmezse forConnector ile
    * çözülür (döngüde her pin için yeniden çözmemek için dışarıdan verilebilir). */
   function pinCavitySize(conn, pin, rec) {
     const r = rec !== undefined ? rec : forConnector(conn);
@@ -512,7 +512,7 @@
     return cavitySizeIn(r, label);
   }
 
-  /* Konektörün tamamı için kavite boyutu raporu — hem denetim (core/drc.js)
+  /* Konektörün tamamı için pin boyutu raporu — hem denetim (core/drc.js)
    * hem yüz diyagramı (ui/faces.js) bu tek girişi kullanır.
    *
    *   arrangement   çözülen düzen kaydı (yoksa null)
@@ -537,7 +537,7 @@
     if (rec) {
       out.family = rec.family;
       out.code = rec.code;
-      if (!rec.sizes) out.reason = 'bu düzen için kavite boyutu tanımlı değil';
+      if (!rec.sizes) out.reason = 'bu düzen için pin boyutu tanımlı değil';
       else if (!sizesVerifiedOf(rec)) out.reason = 'düzenin kontak boyutu dağılımı doğrulanmamış';
       else { out.decidable = true; out.reason = ''; }
     }
@@ -564,8 +564,8 @@
       if (actual) usedBySize[actual] = (usedBySize[actual] || 0) + 1;
     });
 
-    /* Kapasite: karışık düzende "bu boyuttan insertte olduğundan fazla kavite
-     * kullanılmış" durumu, kavite haritası olmasa bile yakalanabilir. */
+    /* Kapasite: karışık düzende "bu boyuttan insertte olduğundan fazla pin
+     * kullanılmış" durumu, pin haritası olmasa bile yakalanabilir. */
     Object.keys(usedBySize).forEach((size) => {
       const have = sizeCapacityIn(rec, size);
       if (have == null) return;
@@ -576,7 +576,7 @@
     return out;
   }
 
-  /* Verilen kavite sayısına uyan düzen kodları */
+  /* Verilen pin sayısına uyan düzen kodları */
   function byContactCount(family, n) {
     const fam = normFamily(family);
     if (!fam) return [];
@@ -624,13 +624,13 @@
 
   /* Konektöre karşılık gelen düzen kaydı.
    *   1) Konektörde düzen kodu yazılıysa doğrudan onunla,
-   *   2) yoksa kabuk boyutu + kavite sayısıyla eşleştirerek bulunur.
+   *   2) yoksa kabuk boyutu + pin sayısıyla eşleştirerek bulunur.
    * Tek bir aday kalmıyorsa null döner (yanlış eşleşme yerine boş sonuç).
    *
    * KABUK BOYUTU ELEMESİ ADAY SAYISINDAN BAĞIMSIZDIR: eskiden bu süzgeç
    * yalnızca birden çok aday varken uygulanıyordu ve kabuk 13'lük 6 pinli bir
    * D38999, tek aday olduğu için kabuk 9'un '9-35' düzenine eşleşiyordu.
-   * Yanlış düzen, yanlış kavite boyutu ve yanlış alarm demektir. */
+   * Yanlış düzen, yanlış pin boyutu ve yanlış alarm demektir. */
   function forConnector(conn, family) {
     const fam = normFamily(family) || familyOf(conn);
     if (!fam || !conn) return null;
@@ -664,11 +664,11 @@
     return lookup(fam, cands[0]);
   }
 
-  /* '15-35 · 37 kavite · 22D×37' */
+  /* '15-35 · 37 pin · 22D×37' */
   function label(family, code) {
     const r = lookup(family, code);
     if (!r) return '';
-    const parts = [r.code, r.contacts + ' kavite'];
+    const parts = [r.code, r.contacts + ' pin'];
     const g = r.sizeGroups.map((x) => x.size + '×' + x.count).join(' + ');
     if (g) parts.push(g);
     if (!r.verified) parts.push('doğrulanmalı');
@@ -679,7 +679,7 @@
     ARRANGEMENTS, FAMILIES, FAMILY_ALIASES, CODE_ALIASES, LAYOUT_FAMILY, SPECIAL_SIZE,
     lookup, list, entries, families, contactsOf, sizeGroups, byContactCount,
     familyOf, codeOf, forConnector, label, normFamily, normCode,
-    /* Kavite boyutu */
+    /* Pin boyutu */
     normSize, uniformSizeOf, sizesVerifiedOf,
     cavitySize, cavitySizeIn, acceptsSize, acceptsSizeIn,
     sizeCapacity, sizeCapacityIn, pinCavitySize, connectorSizeReport

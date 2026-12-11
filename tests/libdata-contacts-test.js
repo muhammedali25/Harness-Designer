@@ -52,17 +52,19 @@ function ok(v, m) { if (!v) throw new Error(m || 'false'); }
  * malzeme listesinde ve tezgâh çizelgesinde zaten kullanılıyor; birinin değişmesi
  * yayımlanmış bir çizimle sahadaki demeti birbirinden ayırır.
  * ===================================================================== */
-console.log('\n=== 1. Mevcut 8 kontak boyutu: mühür ===');
+console.log('\n=== 1. Üretici kaynağına göre düzeltilmiş kontak referansı ===');
 
+// Kaynaklar: Amphenol 38999 kontakt tablosu; Astro Tool M39029 seçim çizelgesi.
+// Eski test bu değerlerdeki yapay zekâ hatalarını da kilitliyordu; bilinmeyenler null.
 const SEALED = [
-  { size: '23', awgMin: 28, awgMax: 24, currentA: 3, pinPN: 'M39029/58-359', socketPN: 'M39029/56-347', tool: 'M22520/2-01', positioner: 'M22520/2-06' },
-  { size: '22D', awgMin: 28, awgMax: 22, currentA: 5, pinPN: 'M39029/58-360', socketPN: 'M39029/56-348', tool: 'M22520/2-01', positioner: 'M22520/2-08' },
-  { size: '20', awgMin: 24, awgMax: 20, currentA: 7.5, pinPN: 'M39029/58-363', socketPN: 'M39029/56-351', tool: 'M22520/1-01', positioner: 'M22520/1-02' },
+  { size: '23', awgMin: null, awgMax: null, currentA: null, pinPN: null, socketPN: null, tool: null, positioner: null },
+  { size: '22D', awgMin: 28, awgMax: 22, currentA: 5, pinPN: 'M39029/58-360', socketPN: 'M39029/56-348', tool: 'M22520/2-01', positioner: null },
+  { size: '20', awgMin: 24, awgMax: 20, currentA: 7.5, pinPN: 'M39029/58-363', socketPN: 'M39029/56-351', tool: 'M22520/1-01', positioner: 'M22520/1-04' },
   { size: '16', awgMin: 20, awgMax: 16, currentA: 13, pinPN: 'M39029/58-364', socketPN: 'M39029/56-352', tool: 'M22520/1-01', positioner: 'M22520/1-04' },
-  { size: '12', awgMin: 14, awgMax: 12, currentA: 23, pinPN: 'M39029/58-365', socketPN: 'M39029/56-353', tool: 'M22520/1-01', positioner: 'M22520/1-05' },
-  { size: '8', awgMin: 10, awgMax: 8, currentA: 46, pinPN: 'M39029/58-366', socketPN: 'M39029/56-354', tool: 'M22520/23-01', positioner: 'M22520/23-02' },
-  { size: '4', awgMin: 6, awgMax: 4, currentA: 80, pinPN: 'M39029/90-529', socketPN: 'M39029/90-530', tool: 'M22520/23-01', positioner: 'M22520/23-04' },
-  { size: '0', awgMin: 2, awgMax: 0, currentA: 150, pinPN: '—', socketPN: '—', tool: 'Hidrolik / pnömatik pres', positioner: '—' }
+  { size: '12', awgMin: 14, awgMax: 12, currentA: 23, pinPN: 'M39029/58-365', socketPN: 'M39029/56-353', tool: 'M22520/1-01', positioner: 'M22520/1-04' },
+  { size: '8', awgMin: null, awgMax: null, currentA: null, pinPN: null, socketPN: null, tool: null, positioner: null },
+  { size: '4', awgMin: null, awgMax: null, currentA: null, pinPN: null, socketPN: null, tool: null, positioner: null },
+  { size: '0', awgMin: null, awgMax: null, currentA: null, pinPN: null, socketPN: null, tool: null, positioner: null }
 ];
 
 t('sekiz kurucu boyutun hiçbiri kaybolmamış', () => {
@@ -70,7 +72,7 @@ t('sekiz kurucu boyutun hiçbiri kaybolmamış', () => {
 });
 
 SEALED.forEach((s) => {
-  t('#' + s.size + ' değerleri birebir aynı', () => {
+  t('#' + s.size + ' üretici denetiminden sonraki referansla aynı', () => {
     const c = HContacts.info(s.size);
     Object.keys(s).forEach((k) => {
       eq(c[k], s[k], '#' + s.size + '.' + k + ' DEĞİŞMİŞ —');
@@ -89,7 +91,7 @@ t('mevcut boyut önerileri değişmemiş (suggestSize regresyonu)', () => {
   eq(HContacts.suggestSize(20), '20');
   eq(HContacts.suggestSize(16), '16');
   eq(HContacts.suggestSize(12), '12');
-  eq(HContacts.suggestSize(24), '23');
+  eq(HContacts.suggestSize(24), '22D');
 });
 
 t('mevcut uyum kararları değişmemiş (isCompatible regresyonu)', () => {

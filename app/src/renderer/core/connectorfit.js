@@ -29,11 +29,11 @@
  *   EKSİK VERİDEN OLUMSUZ KARAR ÇIKARILMAZ.
  *
  * data/contacts.js isCompatible() bilinmeyen AWG aralığı için `false` değil
- * `null` döndürür; data/inserts.js kavite boyutu bilinmiyorsa `known: false`
+ * `null` döndürür; data/inserts.js pin boyutu bilinmiyorsa `known: false`
  * der ve DRC bulgu ÜRETMEZ. Aynı çizgi burada da geçerlidir:
  *
  *   'mismatch' = kayıt bu pin sayısını AÇIKÇA desteklemediğini söylüyor
- *                (sabit kaviteli parça, ya da ailenin bilinen aralığının dışı).
+ *                (sabit pinli parça, ya da ailenin bilinen aralığının dışı).
  *                Bu POZİTİF bir bilgidir; kayıt konuşmuştur.
  *   'unknown'  = kayıtta pin sayısı bilgisi YOK. Kayıt hiçbir şey söylememiştir.
  *                Susan kayıt "hayır" demiş sayılmaz.
@@ -52,7 +52,7 @@
  *   dokunuşunda koparırdı. Yani veri eksikliği, kullanıcının kaydını silen bir
  *   cezaya dönüşürdü. Yukarıdaki duruşun tam tersi.
  *
- *   Reddedilen alternatif — "range de kopsun": 'range', ailenin o kavite
+ *   Reddedilen alternatif — "range de kopsun": 'range', ailenin o pin
  *   sayısını ürettiğini ama kayıtta tipik diye yazmadığını söyler (D38999'un
  *   MIL-STD-1560 düzenleri, kayıttaki 11 tipik sayıdan çok daha fazladır).
  *   Aile kaydı hâlâ doğru ailedir; koparmak bilgi kaybıdır.
@@ -137,7 +137,7 @@
     return conn.pins.filter((p) => !p.isShell);
   }
 
-  /* Kavite düzeni tablosu (data/inserts.js) bu aile için bu kavite sayısında
+  /* Pin düzeni tablosu (data/inserts.js) bu aile için bu pin sayısında
    * BİR DÜZEN TANIYOR MU? Tanıyorsa "aile bunu üretiyor" kanıtlıdır ve karar
    * tabloya dayanır, aradeğerlemeye değil.
    *
@@ -162,10 +162,10 @@
    *                      reason: kullanıcıya gösterilebilir Türkçe gerekçe
    *
    * KARAR SIRASI (ilk eşleşen kazanır):
-   *   1. fixedPinCount   — kayıt "ben tam bu kadar kaviteliyim" diyor. Bu, tek
+   *   1. fixedPinCount   — kayıt "ben tam bu kadar pinliyim" diyor. Bu, tek
    *                        bir parça numarasını tanımlayan en kesin bilgidir;
    *                        commonPinCounts ile çelişirse o değil bu geçerlidir.
-   *   2. commonPinCounts — tipik kavite sayıları listesi.
+   *   2. commonPinCounts — tipik pin sayıları listesi.
    *   3. hiçbiri         — 'unknown'. Dosya başındaki duruş.
    */
   function fitFor(entry, pinCount) {
@@ -180,9 +180,9 @@
     const fixed = fixedOf(entry);
     if (fixed != null) {
       if (fixed === n) {
-        return R('exact', 'Kayıt tam ' + fixed + ' kaviteli parçayı tanımlıyor.');
+        return R('exact', 'Kayıt tam ' + fixed + ' pinli parçayı tanımlıyor.');
       }
-      return R('mismatch', 'Kayıt sabit ' + fixed + ' kaviteli; ' + n +
+      return R('mismatch', 'Kayıt sabit ' + fixed + ' pinli; ' + n +
         ' pinli hâli bu parça numarası değildir.');
     }
 
@@ -202,27 +202,27 @@
       return R('exact', 'Kayıt yalnızca ' + n + ' pinli hâl için yazılmış.');
     }
     if (common.indexOf(n) >= 0) {
-      return R('common', n + ' pin, bu kaydın tipik kavite sayılarından biri (' +
+      return R('common', n + ' pin, bu kaydın tipik pin sayılarından biri (' +
         common.join(', ') + ').');
     }
 
-    /* Kavite düzeni tablosunda kanıt varsa karar VERİYE dayanır. */
+    /* Pin düzeni tablosunda kanıt varsa karar VERİYE dayanır. */
     if (insertProof(entry, n)) {
-      return R('range', 'Kayıtta tipik diye yazmıyor ama kavite düzeni tablosu ' +
-        'bu aile için ' + n + ' kaviteli düzen tanıyor (bkz. data/inserts.js).');
+      return R('range', 'Kayıtta tipik diye yazmıyor ama pin düzeni tablosu ' +
+        'bu aile için ' + n + ' pinli düzen tanıyor (bkz. data/inserts.js).');
     }
 
     /* Kanıt yoksa aradeğerleme: bilinen en küçük ve en büyük tipik sayının
      * ARASINDAKİ bir değer, ailenin ürettiği ama kayda yazılmamış bir düzen
      * olabilir (kayıtlardaki listeler "yaygın olanlar"dır, tam liste değil).
      * ARALIĞIN DIŞI ise kaydın söylediğiyle çelişir: 128'e kadar sayan bir
-     * kayıt 200 kaviteli üretilmiyor demektir. */
+     * kayıt 200 pinli üretilmiyor demektir. */
     const lo = common[0], hi = common[common.length - 1];
     if (n > lo && n < hi) {
       return R('range', n + ' pin, kaydın tipik listesinde yok ama bilinen ' +
         lo + '–' + hi + ' aralığının içinde; aile bu düzeni üretiyor olabilir.');
     }
-    return R('mismatch', 'Kayıt ' + lo + '–' + hi + ' kavite aralığını tanıyor; ' +
+    return R('mismatch', 'Kayıt ' + lo + '–' + hi + ' pin aralığını tanıyor; ' +
       n + ' pin bu aralığın dışında.');
   }
 
@@ -255,7 +255,7 @@
     });
   }
 
-  /* Kaydın bilinen kavite sayılarına en yakın uzaklık (sıralama için). */
+  /* Kaydın bilinen pin sayılarına en yakın uzaklık (sıralama için). */
   function distanceTo(entry, n) {
     const list = numList(entry && entry.commonPinCounts);
     const fixed = fixedOf(entry);
@@ -290,7 +290,7 @@
    *   other içinde: FIT_ORDER sırası (range -> unknown -> mismatch), yani
    *     "olabilir" > "bilinmiyor" > "hayır". 'mismatch' kayıtları kendi
    *     içinde pin sayısına YAKINLIĞA göre sıralanır: 9 pinlik bir arayışta
-   *     10 kaviteli D-Sub, 128 kaviteli D38999'dan önce görünmelidir.
+   *     10 pinli D-Sub, 128 pinli D38999'dan önce görünmelidir.
    */
   function rankLibrary(entries, pinCount) {
     const list = Array.isArray(entries) ? entries : [];
@@ -345,12 +345,12 @@
    *                 gerekçenin aynısı.
    *   ehsimStockNo  Aynı gerekçe: iç stok numarası da o parçanın numarasıdır
    *                 ve malzeme listesinde ayrı sütun olarak sipariş edilir.
-   *   shell.size    Kabuk boyutu kavite sayısıyla BİRLİKTE değişir (D38999'da
+   *   shell.size    Kabuk boyutu pin sayısıyla BİRLİKTE değişir (D38999'da
    *                 kabuk 11 ile kabuk 25 aynı düzeni almaz). Bayat kabuk
    *                 boyutu data/inserts.js forConnector()'da YANLIŞ düzene
-   *                 eşleşir ve DRC yanlış kavite boyutu bulgusu üretir.
+   *                 eşleşir ve DRC yanlış pin boyutu bulgusu üretir.
    *   insert kodu   (conn.insertCode / shell.insert / shell.arrangement /
-   *                 shell.insertCode) Düzen kodu DOĞRUDAN kavite sayısıdır;
+   *                 shell.insertCode) Düzen kodu DOĞRUDAN pin sayısıdır;
    *                 pin sayısı değiştiği anda kesinlikle bayattır.
    *
    * ============ NEDEN KOŞULLU SİLİNİYOR ============
@@ -362,7 +362,7 @@
    *
    *   massG bu listeye sonradan girdi ve gerekçesi partNumber'ınkinin aynısı:
    *   data/library.js applyToConnector kayıtta değer varsa onu konektöre yazar
-   *   (kayıtta yoksa mevcut değeri SİLMEZ). O değer 9 kaviteli parçanın
+   *   (kayıtta yoksa mevcut değeri SİLMEZ). O değer 9 pinli parçanın
    *   ağırlığıdır; 10 pinli hâlde BAYATTIR ve core/mass.js onu kütle dökümüne
    *   katarak toplamı sessizce yanlışlar. "Kayıttan mı geldi" sorusunun cevabı
    *   karşılaştırmayla bulunabildiği için koşulsuz silmeye gerek yok.
@@ -437,7 +437,7 @@
    * yoksa 9 pinli bir D-Sub kaydı seçen kullanıcı o konektörü bir daha asla
    * değiştiremez ve tek çıkışı konektörü silip yeniden çizmek olurdu.
    *
-   * snap: kaydın tipik kavite sayıları. Kanvastaki +/− düğmeleri bu sayılara
+   * snap: kaydın tipik pin sayıları. Kanvastaki +/− düğmeleri bu sayılara
    * atlayabilsin diye verilir — dairesel konektörde 10'dan 11'e değil 13'e
    * gitmek gerçek dünyada olan şeydir.
    */
@@ -454,7 +454,7 @@
     if (fixed != null) {
       return Object.assign(base, {
         min: fixed, max: fixed, snap: [fixed], fixed: true,
-        reason: 'Bu kütüphane kaydı sabit ' + fixed + ' kaviteli bir parçayı ' +
+        reason: 'Bu kütüphane kaydı sabit ' + fixed + ' pinli bir parçayı ' +
           'tanımlıyor; pin sayısı ancak kütüphane bağı koparılarak değiştirilebilir.'
       });
     }
@@ -463,16 +463,16 @@
     if (common.length) {
       return Object.assign(base, {
         min: MIN_PINS, max: MAX_PINS, snap: common,
-        reason: 'Kaydın tipik kavite sayıları: ' + common.join(', ') +
+        reason: 'Kaydın tipik pin sayıları: ' + common.join(', ') +
           '. Arada bir değer seçilebilir; kayıtta yazmadığı için "tipik değil" ' +
           'olarak işaretlenir.'
       });
     }
 
     /* Kayıt yok ya da pin sayısı bilgisi yok -> ŞEMANIN sınırları.
-     * Uydurma bir üst sınır (ör. 128) koymak, gerçekten 200 kaviteli bir
+     * Uydurma bir üst sınır (ör. 128) koymak, gerçekten 200 pinli bir
      * konektör çizen kullanıcıyı sebepsiz durdururdu; alt sınır 1'dir çünkü
-     * tek kaviteli konektör (koaksiyel) gerçek bir parçadır. */
+     * tek pinli konektör (koaksiyel) gerçek bir parçadır. */
     return Object.assign(base, {
       reason: entry
         ? 'Kayıtta pin sayısı bilgisi olmadığı için sınır konmadı; şemanın ' +
@@ -644,7 +644,7 @@
    *     needsResize  pinCount kararı mevcut sayıdan farklı mı
    *     fixed        hedef `fixedPinCount`tan mı geldi (yani tartışılmaz mı)
    *     ask          kullanıcıya SORULMALI mı (çok seçenekli kayıt)
-   *     options      sorulacaksa seçenekler (kaydın tipik kavite sayıları)
+   *     options      sorulacaksa seçenekler (kaydın tipik pin sayıları)
    *     from, to     mevcut / hedef sayı (karar yoksa to === from)
    *     lostPins     azaltmada silinecek pinler
    *     wiredLost    o pinlerden KABLOSU OLANLAR — veri kaybı kapısının girdisi
@@ -659,7 +659,7 @@
    * VERİ KAYBI KAPISI ATLANIYOR — 25 pinli, kabloları çizilmiş bir konektöre
    * D-Sub 9 uygulandığında 16 pin ve onların kabloları hiçbir şey sorulmadan
    * gidiyor. Kayıtta yalnızca `commonPinCounts` varsa ise TERSİ oluyor: hiçbir
-   * şey değişmiyor, 4 pinli konektör 9 kaviteli bir parça numarasını üstünde
+   * şey değişmiyor, 4 pinli konektör 9 pinli bir parça numarasını üstünde
    * taşıyor. İkisi de aynı sessiz yalanın iki yüzü: parça numarası ile şema
    * birbirini yalanlıyor.
    *
@@ -669,7 +669,7 @@
    * olsaydı biri "kablo var" derken öteki sessiz kalırdı.
    *
    * ============ NE ZAMAN KARAR VERİLİR, NE ZAMAN SORULUR ============
-   *   fixedPinCount           -> KARAR. Kayıt "ben tam bu kadar kaviteliyim"
+   *   fixedPinCount           -> KARAR. Kayıt "ben tam bu kadar pinliyim"
    *                              diyor; başka bir sayı zaten o parça numarası
    *                              değildir. Sormak, tek cevabı olan bir soruyu
    *                              sormaktır.
@@ -678,14 +678,14 @@
    *                              böyle kayıt üretir).
    *   commonPinCounts çok +
    *   mevcut sayı listede     -> KARAR YOK ama SORU DA YOK: kayıt konektörün
-   *                              şu anki kavite sayısını zaten tanıyor.
+   *                              şu anki pin sayısını zaten tanıyor.
    *                              Değiştirmek, kullanıcının seçmediği bir düzeni
    *                              dayatmak olurdu.
    *   commonPinCounts çok +
    *   mevcut sayı listede yok -> SORULUR. 3, 6, 8, 10, 13… arasından hangisinin
    *                              istendiğini bu modül BİLEMEZ; "en yakını" gibi
-   *                              bir tahmin, 55 kaviteli bir parça numarasını
-   *                              66 kaviteli bir şemaya yapıştırabilir.
+   *                              bir tahmin, 55 pinli bir parça numarasını
+   *                              66 pinli bir şemaya yapıştırabilir.
    *   pin sayısı bilgisi yok  -> KARAR YOK, SORU YOK. Susan kayıt hiçbir şey
    *                              istememiştir (dosya başındaki duruş).
    */
@@ -715,7 +715,7 @@
     if (fixed != null) {
       out.fixed = true;
       out.pinCount = fixed;
-      out.reason = 'Kayıt sabit ' + fixed + ' kaviteli bir parçayı tanımlıyor; ' +
+      out.reason = 'Kayıt sabit ' + fixed + ' pinli bir parçayı tanımlıyor; ' +
         'başka bir pin sayısı bu parça numarası değildir.';
     } else if (common.length === 1) {
       out.pinCount = common[0];
@@ -724,15 +724,15 @@
       if (common.indexOf(out.from) >= 0) {
         /* Kayıt mevcut sayıyı zaten tanıyor: değiştirilecek bir şey yok. */
         out.pinCount = out.from;
-        out.reason = out.from + ' pin, bu kaydın tipik kavite sayılarından biri (' +
+        out.reason = out.from + ' pin, bu kaydın tipik pin sayılarından biri (' +
           common.join(', ') + '); pin sayısı değişmiyor.';
       } else {
         out.ask = true;
         out.options = common;
-        out.reason = 'Kayıt birden çok kavite sayısı tanıyor (' + common.join(', ') +
+        out.reason = 'Kayıt birden çok pin sayısı tanıyor (' + common.join(', ') +
           '); hangisinin isteneceğine bu modül KARAR VEREMEZ, kullanıcıya sorulmalıdır.';
-        out.warning = 'Bu kayıt ' + common.join(', ') + ' kaviteli hâllerde üretiliyor. ' +
-          'Konektör şu an ' + out.from + ' pinli; hangi kavite sayısı isteniyor?';
+        out.warning = 'Bu kayıt ' + common.join(', ') + ' pinli hâllerde üretiliyor. ' +
+          'Konektör şu an ' + out.from + ' pinli; hangi pin sayısı isteniyor?';
       }
     } else {
       out.reason = 'Kayıtta pin sayısı bilgisi yok; pin sayısına DOKUNULMAZ ' +
@@ -973,7 +973,7 @@
    * raporlanır (sessizce atmak, 61 pinlik bir listeden 4 satırın kaybolduğunu
    * gizlerdi). AZSA kalan pinlere DOKUNULMAZ — boşaltılmaz.
    *
-   * Gövde (SH) pini hedef DEĞİLDİR: o bir kavite değil, gövde bağlantısıdır ve
+   * Gövde (SH) pini hedef DEĞİLDİR: o bir pin değil, gövde bağlantısıdır ve
    * pin sayısına da dahil değildir (bkz. HSchema.signalPins).
    */
   function pasteRows(text) {
@@ -1070,14 +1070,14 @@
     window.HI18n.register({
       tr: {
         'cf.fit.exact': 'Tam uyum',
-        'cf.fit.common': 'Tipik kavite sayısı',
+        'cf.fit.common': 'Tipik pin sayısı',
         'cf.fit.range': 'Aile destekliyor (tipik değil)',
         'cf.fit.unknown': 'Pin sayısı bilgisi yok',
         'cf.fit.mismatch': 'Bu pin sayısını desteklemiyor',
 
         'cf.bulk.gender': 'Cinsiyet',
         'cf.bulk.gender.hint': 'Kontak tipleri (pin / soket) de birlikte güncellenir.',
-        'cf.bulk.backshell': 'Backshell Tipi',
+        'cf.bulk.backshell': 'Arka Kapak Tipi',
         'cf.bulk.backshell.hint': 'EMI bandı ve gerilim azaltıcı bayrakları tipe göre tazelenir.',
         'cf.bulk.boot': 'Buşon (Boot) Tipi',
         'cf.bulk.mountType': 'Montaj Tipi',
@@ -1090,11 +1090,11 @@
         'cf.fld.libEntry': 'Kütüphane Kaydı',
         'cf.fld.partNo': 'Parça Numarası',
         'cf.fld.stockNo': 'EHSİM Stok No',
-        'cf.fld.shellSize': 'Gövde Boyutu (Shell Size)',
-        'cf.fld.insertCode': 'Kavite Düzen Kodu',
-        'cf.fld.insert': 'Kavite Düzeni',
+        'cf.fld.shellSize': 'Gövde Boyutu',
+        'cf.fld.insertCode': 'Pin Düzen Kodu',
+        'cf.fld.insert': 'Pin Düzeni',
         'cf.fld.shellStyle': 'Gövde Stili',
-        'cf.fld.insertFamily': 'Insert Ailesi',
+        'cf.fld.insertFamily': 'Pin Yerleşim Ailesi',
         'cf.fld.massG': 'Kütle (g)'
       },
       en: {

@@ -93,20 +93,20 @@ t('kimlikler benzersiz', () => {
 });
 t('zorunlu alanlar dolu', () => {
   HBackshells.all().forEach((e) => {
-    ['id', 'name', 'family', 'role', 'type', 'symbol', 'standard', 'source'].forEach((k) => {
+    ['id', 'name', 'family', 'role', 'type', 'symbol', 'standard', 'sourceNote'].forEach((k) => {
       ok(e[k] != null && String(e[k]).trim() !== '', e.id + ' -> ' + k + ' boş');
     });
   });
 });
 t('her kayıtta KAYNAK var (nereden geldiği yazılı)', () => {
   HBackshells.all().forEach((e) => {
-    ok(String(e.source).length > 20, e.id + ' kaynağı fazla kısa: ' + e.source);
+    ok(String(e.sourceNote).length > 20, e.id + ' kaynağı fazla kısa: ' + e.source);
   });
 });
 t('alanların tamamı şemada tanımlı (sessiz alan kayması yok)', () => {
   const ALANLAR = ['id', 'name', 'family', 'manufacturer', 'partPattern', 'role', 'type',
     'symbol', 'shellSizes', 'angle', 'emiBand', 'strainRelief', 'cableEntryMm', 'massG',
-    'ehsimStockNo', 'standard', 'verified', 'source', 'note'];
+    'ehsimStockNo', 'standard', 'verified', 'source', 'sourceNote', 'note'];
   HBackshells.all().forEach((e) => {
     ALANLAR.forEach((k) => ok(k in e, e.id + ' -> ' + k + ' alanı hiç yok'));
     Object.keys(e).forEach((k) => ok(ALANLAR.indexOf(k) >= 0, e.id + ' -> tanımsız alan: ' + k));
@@ -139,7 +139,7 @@ t('parça numarası deseni ya yok ya da boşlukları __ ile işaretli', () => {
 t('doğrulanmamış kayıtlar verified=false ile işaretli', () => {
   HBackshells.all().forEach((e) => {
     ok(typeof e.verified === 'boolean', e.id + ' verified alanı bool değil');
-    if (!e.verified) ok(/doğrulan|üretici katalo|proje girdisi/i.test(e.source + ' ' + e.note),
+    if (!e.verified) ok(/doğrulan|üretici katalo|proje girdisi/i.test(e.sourceNote + ' ' + e.note),
       e.id + ' doğrulanmamış ama notunda uyarı yok');
   });
 });
@@ -295,7 +295,7 @@ t('nanod yerleşimi insert aile kimliğiyle uyumlu (data/inserts.js)', () => {
   ok(fams.indexOf('nanod') >= 0, 'HInserts içinde nanod ailesi yok: ' + fams.join(','));
   ok(HFace.LAYOUTS.some((l) => l.id === 'nanod'), 'nanod yerleşimi yok');
 });
-t('nanod, microd düzeninden daha sık adımlı (aynı kavite sayısı, dar kabuk)', () => {
+t('nanod, microd düzeninden daha sık adımlı (aynı pin sayısı, dar kabuk)', () => {
   const mk = (layout) => {
     const s = HSchema.createEmpty();
     const c = HSchema.addConnector(s, { pinCount: 21 });
@@ -305,24 +305,24 @@ t('nanod, microd düzeninden daha sık adımlı (aynı kavite sayısı, dar kabu
   const nano = mk('nanod'), micro = mk('microd');
   ok(nano.shellW < micro.shellW, 'Nano-D kabuğu Micro-D kadar geniş: ' +
     nano.shellW.toFixed(1) + ' / ' + micro.shellW.toFixed(1));
-  ok(nano.cr < micro.cr, 'Nano-D kavitesi küçülmemiş');
+  ok(nano.cr < micro.cr, 'Nano-D pinsi küçülmemiş');
 });
-t('her yeni düzen tüm kavite sayılarında hatasız çiziyor', () => {
+t('her yeni düzen tüm pin sayılarında hatasız çiziyor', () => {
   ['nanod', 'rack-panel', 'twinax'].forEach((layout) => {
     [1, 2, 4, 8, 15, 24, 37, 51].forEach((n) => {
       const s = HSchema.createEmpty();
       const c = HSchema.addConnector(s, { pinCount: n });
       c.faceLayout = layout;
       const L = HFace.computeLayout(c);
-      eq(L.items.length, n, layout + '/' + n + ' kavite sayısı:');
+      eq(L.items.length, n, layout + '/' + n + ' pin sayısı:');
       L.items.forEach((it, i) => ok(it.pin, layout + '/' + n + ' pin ' + i + ' eksik'));
       const svg = HFace.buildSvg(c, { state: s });
       ok(svg.indexOf('<svg') === 0 && !/NaN|undefined/.test(svg), layout + '/' + n + ' çizim bozuk');
-      /* Kaviteler çakışmamalı: üst üste binen daire numarayı okunmaz yapar. */
+      /* Pinler çakışmamalı: üst üste binen daire numarayı okunmaz yapar. */
       for (let i = 0; i < L.items.length; i++) {
         for (let j = i + 1; j < L.items.length; j++) {
           const d = Math.hypot(L.items[i].x - L.items[j].x, L.items[i].y - L.items[j].y);
-          ok(d > L.cr * 1.9, layout + '/' + n + ' kavite çakışması: ' + d.toFixed(1));
+          ok(d > L.cr * 1.9, layout + '/' + n + ' pin çakışması: ' + d.toFixed(1));
         }
       }
     });
@@ -335,7 +335,7 @@ t('raf & panel yüzünde kılavuz pimleri çizili ve KAVİTE SAYILMIYOR', () => 
   const svg = HFace.buildSvg(c, { state: s });
   ok(/fc-keyway master/.test(svg), 'kılavuz pimi çizilmemiş');
   const etiket = (svg.match(/class="fc-label"/g) || []).length;
-  eq(etiket, 8, 'numaralanan kavite sayısı (pimler numaralanmamalı):');
+  eq(etiket, 8, 'numaralanan pin sayısı (pimler numaralanmamalı):');
 });
 t('twinax yüzünde merkezde İKİ kontak var', () => {
   const s = HSchema.createEmpty();

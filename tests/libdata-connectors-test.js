@@ -14,7 +14,7 @@
  *     · Olmayan sembol -> HSymbols.symbol() sessizce 'circular-plug'a düşer;
  *                      çizimde D-Sub yerine dairesel konektör basılır.
  *     · Olmayan yüz düzeni -> konektör yüzü boş/yanlış çizilir.
- *     · Olmayan insert ailesi -> kavite boyutu sorgusu "bilinmiyor" döner,
+ *     · Olmayan insert ailesi -> pin boyutu sorgusu "bilinmiyor" döner,
  *                      DRC bulgu üretmez; denetim ÇALIŞIYOR görünür ama sessizdir.
  *     · Tek yönlü mating -> karşılık üretimi bir yönde çalışıp öbür yönde
  *                      "doğrulanmamış" tarife düşer.
@@ -146,9 +146,9 @@ t('konektör sembolleri Terminal grubundan seçilmemiş', () => {
       ? 'konektör kaydına TERMİNAL sembolü verilmiş: ' + e.symbol : null);
 });
 
-console.log('\n=== 4. Insert (kavite düzeni) ailesi ===');
+console.log('\n=== 4. Insert (pin düzeni) ailesi ===');
 t('insertFamily yazılmışsa HInserts.families() içinde var', () => {
-  /* Tanınmayan aile, kavite boyutu sorgusunu "bilinmiyor"a düşürür; DRC bulgu
+  /* Tanınmayan aile, pin boyutu sorgusunu "bilinmiyor"a düşürür; DRC bulgu
    * ÜRETMEZ. Denetim çalışıyor görünür ama sessizce körleşir. */
   forEachEntry(BUILTIN, (e) =>
     (e.insertFamily && INSERT_FAMILY_IDS.indexOf(e.insertFamily) < 0)
@@ -157,7 +157,7 @@ t('insertFamily yazılmışsa HInserts.families() içinde var', () => {
 t('38999 dışı dairesel askeri aileler insert tablosuna BAĞLANMAMIŞ', () => {
   /* data/library.js\'in yazılı kararı: MIL-DTL-26482 (MIL-STD-1669) ve
    * MIL-DTL-5015 (MIL-STD-1651) BAŞKA düzen tablolarına dayanır; 38999
-   * tablosuna bağlanmaları kavite boyutu denetimini sessizce YANLIŞ çalıştırır.
+   * tablosuna bağlanmaları pin boyutu denetimini sessizce YANLIŞ çalıştırır.
    * Bu test o kararın ileride kazara bozulmasını engeller. */
   forEachEntry(BUILTIN, (e) => {
     const f = String(e.family || '');

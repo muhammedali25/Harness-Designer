@@ -130,7 +130,7 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 
 /* index.html'deki sırayla — ui/diffui.js en sonda, çünkü tükettiği modüller
    (HDiffProject, HMigrate, HSchema) önce window'a yazılmalı. */
-['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
+['core/version.js', 'core/project-file.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
   'core/numbering.js', 'render/symbols.js', 'render/face.js', 'data/library.js', 'data/inserts.js',
   'data/wirespec.js', 'data/cables.js', 'data/teststd.js', 'core/migrate.js', 'core/derive.js',
   'core/demo.js', 'core/diffproject.js', 'ui/diffui.js'].forEach(load);
@@ -385,14 +385,14 @@ t('fiziksel (tezgâh) değişiklik belge değişikliğinden ayırt ediliyor', ()
     'iki tür alan da bekleniyordu: ' + JSON.stringify(conn.rows[0].changes));
 });
 
-t('kavite (pin) farkı ait olduğu öğenin altında görünüyor', () => {
+t('pin (pin) farkı ait olduğu öğenin altında görünüyor', () => {
   const b = clone(base);
   b.connectors[0].pins[0].contactPN = 'M39029/58-360';
   b.connectors[1].pins.splice(0, 1);
   const shell = renderDiff(b, base);
-  ok(shell.querySelectorAll('.diff-pin').length >= 1, 'kavite satırı çizilmemiş');
+  ok(shell.querySelectorAll('.diff-pin').length >= 1, 'pin satırı çizilmemiş');
   const txt = deepText(shell);
-  ok(/Kavite /.test(txt), 'kavite numarası yazılmamış');
+  ok(/Pin /.test(txt), 'pin numarası yazılmamış');
   ok(txt.indexOf('M39029/58-360') >= 0, 'yeni kontak parça no ekranda yok');
 });
 
@@ -407,7 +407,7 @@ t('üretim etkisi bölümü çiziliyor (açılacak konektör / kıvrılacak kont
 
 t('fark yoksa AÇIKÇA söyleniyor', () => {
   const txt = deepText(renderDiff(base, clone(base)));
-  ok(/hiçbir fark yok/i.test(txt), 'fark yok mesajı verilmemiş: ' + txt.slice(0, 300));
+  ok(/karşılaştırılan proje alanlarında fark bulunmadı/i.test(txt), 'fark yok mesajı verilmemiş: ' + txt.slice(0, 300));
 });
 
 t('revizyon geçmişinin karşılaştırmaya girmediği YAZILI', () => {
@@ -440,6 +440,11 @@ t('yabancı JSON sessizce "boş proje"ye dönüşmüyor', () => {
   const r = HDiffUi.parseProject(JSON.stringify({ hello: 'world', items: [1, 2, 3] }));
   eq(r.ok, false, 'yabancı dosya proje sayıldı');
   ok(/Harness Designer projesi/.test(r.error), 'hata metni: ' + r.error);
+});
+
+t('karşılaştırma normal açma gibi UTF-8 BOM kabul eder ve yalnız künyeyi reddeder', () => {
+  eq(HDiffUi.parseProject('\uFEFF' + JSON.stringify(base)).ok, true);
+  eq(HDiffUi.parseProject('{"schemaVersion":2,"meta":{}}').ok, false);
 });
 
 t('geçerli proje dosyası kabul ediliyor', () => {

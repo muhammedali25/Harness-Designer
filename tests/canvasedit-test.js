@@ -705,50 +705,25 @@ t('Sarmalayıcı biçim ({entry,fit,reason}) de okunur', () => {
   eq(groups.reduce((n, g) => n + g.items.length, 0), LIB_FAKE.length, 'sarmalayıcı biçimde kayıt kaybı');
 });
 
-t('Menü DOM"unda her kayıt bir satır alır; gerekçe ve rozet yazılır', () => {
-  const c = oneConn();
-  c.select();
-  c.sb.HDiagram.openContextMenu(20, 20, { type: 'connector', id: c.conn.id });
-  const menu = c.doc.body.children[c.doc.body.children.length - 1];
-  ok(menu, 'menü açılmadı');
-  const libBtn = findAll(menu, (n) => n.tagName === 'button' && textOf(n).indexOf('Kütüphaneden Uygula') >= 0)[0];
-  ok(libBtn, 'kütüphane satırı yok');
-  libBtn.dispatch('click', {});
-  const rows = byClass(menu, 'ctx-lib');
-  eq(rows.length, c.sb.HLibrary.all().length, 'menüde kayıt sayısı tutmuyor');
-  /* İlk satır uyan gruptan gelmeli ve gerekçesini yazmalı. */
-  ok(hasClass(rows[0], 'ctx-fit-exact'), 'ilk satır tam uyum değil');
-  /* Gerekçe cümlesi MODÜLDEN gelir; burada yeniden yazılmadığı, yalnızca
-   * satıra TAŞINDIĞI doğrulanır. */
-  const first = c.sb.HDiagram.libraryMenuGroups(c.sb.HLibrary.all(), 4)[0].items[0];
-  ok(first.reason, 'modül gerekçe üretmedi');
-  ok(textOf(rows[0]).indexOf(first.entry.name) >= 0, 'ilk satır beklenen kayıt değil');
-  ok(textOf(rows[0]).indexOf(first.reason) >= 0,
-    'gerekçe satırı yazılmamış:\n  satır: ' + textOf(rows[0]) + '\n  gerekçe: ' + first.reason);
-  ok(textOf(rows[0]).indexOf('Tam uyum') >= 0, 'uyum rozeti yazılmamış');
-  /* Bilinmeyen satırlar nötr sınıf alır, uyumsuz sınıfı ALMAZ. */
-  const unknownRows = rows.filter((r) => hasClass(r, 'ctx-fit-unknown'));
-  ok(unknownRows.every((r) => !hasClass(r, 'ctx-fit-mismatch')), 'bilinmeyen satır uyumsuz da işaretlenmiş');
-  c.sb.HDiagram.closeContextMenu();
+t('Kütüphaneden Uygula uzun liste yerine ortak aramalı seçiciyi açar', () => {
+  const c = oneConn();let requested=null;
+  c.sb.HInspector={render(){},openLibraryPicker:id=>{requested=id;}};
+  c.select();c.sb.HDiagram.openContextMenu(20,20,{type:'connector',id:c.conn.id});
+  const menu=c.doc.body.children[c.doc.body.children.length-1];
+  const button=findAll(menu,n=>n.tagName==='button'&&textOf(n).includes('Kütüphaneden Uygula'))[0];
+  ok(button,'kütüphane komutu yok');button.dispatch('click',{});
+  eq(requested,c.conn.id,'yanlış konektör seçiciye gönderildi');
+  eq(byClass(menu,'ctx-lib').length,0,'yüzlerce katalog satırı menüye basılmış');
 });
 
-t('Menüde grup başlıkları uyandan uymayana doğru sıralı', () => {
-  const c = oneConn();
-  /* Gerçek kütüphanede pin sayısı bilgisi olmayan kayıt YOK; üç grubun
-   * sırasını görebilmek için sahte bir katalog konur. */
-  c.sb.HLibrary.all = () => LIB_FAKE;
-  c.select();
-  c.sb.HDiagram.openContextMenu(20, 20, { type: 'connector', id: c.conn.id });
-  const menu = c.doc.body.children[c.doc.body.children.length - 1];
-  findAll(menu, (n) => n.tagName === 'button' && textOf(n).indexOf('Kütüphaneden Uygula') >= 0)[0]
-    .dispatch('click', {});
-  const heads = byClass(menu, 'dropdown-head').map((h) => h.textContent);
-  const iFit = heads.findIndex((h) => h.indexOf('Uyan Kayıtlar') === 0);
-  const iUnk = heads.findIndex((h) => h.indexOf('Pin Sayısı Bilinmeyen') === 0);
-  const iBad = heads.findIndex((h) => h.indexOf('Farklı Pin Sayılı') === 0);
-  ok(iFit >= 0 && iUnk >= 0 && iBad >= 0, 'grup başlıkları eksik: ' + heads.join(' | '));
-  ok(iFit < iUnk && iUnk < iBad, 'grup sırası yanlış: ' + heads.join(' | '));
-  c.sb.HDiagram.closeContextMenu();
+t('Seçici katmanına geçiş menüyü kapatır; önizleme proje verisini değiştirmez', () => {
+  const c=oneConn();let opened=0;const before=JSON.stringify(c.getState());
+  c.sb.HInspector={render(){},openLibraryPicker:()=>{opened++;}};c.select();
+  c.sb.HDiagram.openContextMenu(20,20,{type:'connector',id:c.conn.id});
+  const menu=c.doc.body.children[c.doc.body.children.length-1];
+  findAll(menu,n=>n.tagName==='button'&&textOf(n).includes('Kütüphaneden Uygula'))[0].dispatch('click',{});
+  eq(opened,1);eq(JSON.stringify(c.getState()),before,'önizleme modeli değiştirdi');
+  eq(menu.parentNode,null,'eski menü açık kaldı');
 });
 
 /* ================= 5) Yerinde düzenleme ================= */
@@ -1612,6 +1587,95 @@ t('Sağ tık menüsü konektörde eski komutlarını koruyor', () => {
   eq(c.doc.body.children.indexOf(menu), -1, 'menü kapanmadı');
 });
 
+t('Pin menüsü doğru pini açar ve çizime başlamadan proje modelini korur', () => {
+  const c = oneConn();
+  const pin = c.conn.pins[1];
+  const end = { kind: 'connector', refId: c.conn.id, pinId: pin.id };
+  let sent;
+  c.sb.HInspector = {
+    render() {},
+    openConnectorPin(id, pinId) { sent = [id, pinId]; return true; }
+  };
+  const before = JSON.stringify(c.getState());
+  const hit = { type: 'connector', id: c.conn.id, end };
+  const menu = openMenu(c, hit);
+  const rows = cmdRows(menu);
+  ok(textOf(rows[0]).includes('Pini düzenle'));
+  rows[0].dispatch('click');
+  eq(sent[0], c.conn.id);
+  eq(sent[1], pin.id);
+  eq(JSON.stringify(c.getState()), before);
+  openMenu(c, hit);
+  const again = c.doc.body.children.at(-1);
+  cmdRows(again).find(b => textOf(b).includes('Bu pinden kablo çiz')).dispatch('click');
+  const pending = byClass(c.svg, 'pin-dot').find(dot => hasClass(dot, 'pending'));
+  ok(pending && pending.getAttribute('data-end').endsWith(':' + pin.id), 'yanlış kaynaktan tel çizimi başladı');
+  eq(JSON.stringify(c.getState()), before);
+});
+
+t('Telin bağlam komutu doğru tel ile Bağlantı İzi açar', () => {
+  const c = oneConn();
+  const s = c.getState();
+  const next = c.sb.HSchema.addConnector(s, { refDes: 'J2', pinCount: 2, x: 600, y: 100 });
+  const wire = c.sb.HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: c.conn.id, pinId: c.conn.pins[0].id },
+    endB: { kind: 'connector', refId: next.id, pinId: next.pins[0].id }
+  });
+  let chosen;
+  c.sb.HApp = { openConnectionTrace(id) { chosen = id; } };
+  const before = JSON.stringify(s);
+  const menu = openMenu(c, { type: 'wire', id: wire.id });
+  const button = cmdRows(menu)[0];
+  ok(textOf(button).includes('Montajda bağlantıyı izle'));
+  button.dispatch('click');
+  eq(chosen, wire.id);
+  eq(JSON.stringify(s), before);
+});
+
+t('Kanvas boşluğunda doğrudan ve alt sayfadan ekleme tıklanan ızgara noktasını kullanır', () => {
+  const c = oneConn();
+  const view = c.sb.HDiagram.getView();
+  view.panX = 108;
+  view.panY = 52;
+  view.zoom = 1.5;
+  c.sb.HDiagram.setSnap(true);
+  const pitch = view.gridSize || 10;
+  const expected = (screen, pan) => Math.round((screen - pan) / view.zoom / pitch) * pitch;
+  const open = () => {
+    c.sb.HDiagram.openContextMenu(545, 304, null);
+    return c.doc.body.children.at(-1);
+  };
+  const checkPosition = (entity) => {
+    eq(entity.x, expected(545, view.panX), 'x');
+    eq(entity.y, expected(304, view.panY), 'y');
+  };
+  const second = c.sb.HSchema.addConnector(c.getState(), { refDes: 'J2', x: 600, y: 100 });
+  c.sb.HDiagram.setSelections([c.conn, second].map(conn => ({ type: 'connector', id: conn.id })));
+  let menu = open();
+  eq(c.sb.HDiagram.getSelections().length, 2, 'boşlukta menü açınca seçim kayboldu');
+  cmdRows(menu).find(b => textOf(b).includes('Konektör Ekle (elle)')).dispatch('click');
+  checkPosition(c.getState().connectors.at(-1));
+  menu = open();
+  cmdRows(menu).find(b => textOf(b).includes('Demet Noktası Ekle')).dispatch('click');
+  findAll(menu, n => n.tagName === 'button' && !hasClass(n, 'ctx-back'))[0].dispatch('click');
+  checkPosition(c.getState().nodes.at(-1));
+});
+
+t('Hazır kablaj alt sayfası boş uzunlukla işlem yapmaz', () => {
+  const c = oneConn();
+  const menu = openMenu(c, null);
+  cmdRows(menu).find(b => textOf(b).includes('Hazır Kablaj Ekle')).dispatch('click');
+  const length = findAll(menu, n => n.tagName === 'input')[0];
+  let flagged = false;
+  length.reportValidity = () => { flagged = true; };
+  length.value = '';
+  const before = JSON.stringify(c.getState());
+  findAll(menu, n => n.tagName === 'button' && !hasClass(n, 'ctx-back'))[0].dispatch('click');
+  eq(flagged, true);
+  eq(JSON.stringify(c.getState()), before);
+  ok(menu.parentNode, 'boş alanda menü kapandı');
+});
+
 t('Kanvas boşluğunda sağ tık menüsü hâlâ açılıyor', () => {
   const c = oneConn();
   c.sb.HDiagram.openContextMenu(20, 20, null);
@@ -1637,6 +1701,172 @@ t('Pin noktasından kablo çizimi hâlâ başlıyor', () => {
   ok(target, 'karşı pin bulunamadı');
   target.dispatch('mousedown', { button: 0 });
   eq(c.getState().wires.length, 1, 'kablo kurulmadı');
+});
+
+t('Kanvas pinleri tek Tab durağında gezinir ve klavyeyle aynı tel komutunu çalıştırır', () => {
+  const c = oneConn({ pinCount: 16, shell: { present: false } });
+  const s = c.getState();
+  const second = c.sb.HSchema.addConnector(s, { refDes: 'J2', pinCount: 1, shell: { present: false } });
+  c.draw();
+  const ports = () => findAll(c.svg, node => node.getAttribute('data-keyboard-port') !== null);
+  const byLabel = name => ports().find(node => node.getAttribute('aria-label') === name);
+  const press = (key, target, repeat = false) => c.svg.dispatch('keydown', { key, target, repeat });
+
+  eq(ports().length, 17);
+  eq(ports().filter(node => node.getAttribute('tabindex') === '0').length, 1);
+  c.svg.dispatch('focusin', { target: byLabel('J1-16') });
+  eq(byLabel('J1-16').getAttribute('tabindex'), '0');
+  eq(byLabel('J1-1').getAttribute('tabindex'), '-1');
+
+  ok(press('Enter', byLabel('J1-16')).defaultPrevented);
+  eq(byLabel('J1-16').getAttribute('aria-pressed'), 'true');
+  press('Enter', byLabel('J1-16'), true);
+  eq(byLabel('J1-16').getAttribute('aria-pressed'), 'true', 'tekrar olayı bekleyen teli iptal etti');
+  press('Escape', byLabel('J2-1'));
+  eq(byLabel('J1-16').getAttribute('aria-pressed'), 'false');
+  eq(s.wires.length, 0);
+  eq(c.changes.length, 0);
+
+  press(' ', byLabel('J1-16'));
+  press('Enter', byLabel('J2-1'));
+  eq(s.wires.length, 1);
+  eq(s.wires[0].endA.pinId, c.conn.pins[15].id);
+  eq(s.wires[0].endB.refId, second.id);
+  eq(c.sb.HDiagram.getSelection().id, s.wires[0].id);
+  eq(c.changes.join(','), 'kablo-ekle');
+
+  let traced;
+  c.sb.HApp = { openConnectionTrace(id) { traced = id; } };
+  press('t', byLabel('J2-1'));
+  eq(traced, s.wires[0].id, 'klavye iz komutu başka teli açtı');
+});
+
+t('Eski dosyada pinId null olan terminalin Bağlantı İzi klavyeyle açılır', () => {
+  const c = oneConn();
+  const s = c.getState();
+  const terminal = c.sb.HSchema.addTerminal(s, { refDes: 'E1', type: 'ring' });
+  const wire = c.sb.HSchema.addWire(s, {
+    endA: { kind: 'connector', refId: c.conn.id, pinId: c.conn.pins[0].id },
+    endB: { kind: 'terminal', refId: terminal.id, pinId: null }
+  });
+  c.draw();
+  const port = findAll(c.svg, node => node.getAttribute('aria-label') === 'E1')[0];
+  let traced;
+  c.sb.HApp = { openConnectionTrace(id) { traced = id; } };
+  c.svg.dispatch('keydown', { key: 't', target: port });
+  eq(traced, wire.id);
+});
+
+function connectFreePins(c) {
+  const other = c.getState().connectors[1];
+  const schema = c.sb.HSchema;
+  const from = schema.signalPins(c.conn)[0];
+  const to = schema.signalPins(other)[1];
+  const dot = (conn, pin) => byClass(c.svg, 'pin-dot').find(
+    (n) => n.getAttribute('data-end') === 'connector:' + conn.id + ':' + pin.id);
+  c.draw();
+  click(c, dot(c.conn, from));
+  click(c, dot(other, to));
+  return c.getState().wires[c.getState().wires.length - 1];
+}
+
+function fakeMotionTimers(c) {
+  const pending = new Set();
+  c.sb.setTimeout = (callback) => { pending.add(callback); return callback; };
+  c.sb.clearTimeout = (callback) => pending.delete(callback);
+  return pending;
+}
+
+t('Yeni bağlantının vurgusu bir kez oluşur ve sürüklerken aynı SVG yolu güncellenir', () => {
+  const c = wiredLastPin();
+  const timers = fakeMotionTimers(c);
+  const trace = () => firstByClass(c.svg, 'wire-creation-trace');
+  const old = c.getState().wires[0];
+  c.sb.HDiagram.setSelection({ type: 'wire', id: old.id });
+  c.draw();
+  eq(trace(), null, 'mevcut kablo seçimde hareket etti');
+
+  const wire = connectFreePins(c);
+  eq(c.getState().wires.length, 2, 'ikinci tel kurulmadı');
+  eq(c.sb.HDiagram.getSelection().id, wire.id, 'yeni tel seçilmedi');
+  const effect = trace();
+  ok(effect, 'oluşturma vurgusu yok');
+  eq(effect.getAttribute('pathLength'), '1', 'vurgu seviyesi yol uzunluğuna göre ölçeklenmemiş');
+  const before = effect.getAttribute('d');
+  c.select();
+  dragOn(c, titleBar(c), 0, 150);
+  c.draw();
+  eq(trace(), effect, 'seçim, sürükleme veya çizim animasyonu yeniden başlattı');
+  ok(effect.getAttribute('d') !== before, 'vurgu taşınan tele uymadı');
+  const wireGroup = byClass(c.svg, 'wire-group').find((n) => n.getAttribute('data-id') === wire.id);
+  eq(effect.getAttribute('d'), firstByClass(wireGroup, 'wire-line').getAttribute('d'),
+    'vurgu kablonun gerçek yolundan saptı');
+  eq(timers.size, 1, 'temizlik zamanlayıcısı yeniden başlatıldı');
+
+  effect.dispatch('animationend');
+  eq(trace(), null, 'tamamlanan vurgu görünür kaldı');
+  eq(timers.size, 0, 'tamamlanan vurgunun zamanlayıcısı temizlenmedi');
+  c.sb.HDiagram.setSelection({ type: 'wire', id: wire.id });
+  c.draw();
+  eq(trace(), null, 'aynı kablo yeniden vurgulandı');
+});
+
+t('Hareket azaltıldığında bağlantı doğar ve seçilir, geçici vurgu oluşmaz', () => {
+  const c = wiredLastPin();
+  c.sb.matchMedia = (query) => ({ matches: query === '(prefers-reduced-motion: reduce)' });
+  const timers = fakeMotionTimers(c);
+  const wire = connectFreePins(c);
+  eq(c.getState().wires.length, 2, 'hareket tercihi bağlantı kurulumunu etkiledi');
+  eq(c.sb.HDiagram.getSelection().id, wire.id, 'statik seçim geri bildirimi kayboldu');
+  eq(byClass(c.svg, 'wire-creation-trace').length, 0, 'hareket azaltma tercihi atlandı');
+  eq(timers.size, 0, 'hareket azaltma tercihinde animasyon zamanlayıcısı oluştu');
+});
+
+t('Tel hareketi sırasında azaltılmış hareket açılırsa yalnız geçici katman kalkar', () => {
+  const c = wiredLastPin();
+  const timers = fakeMotionTimers(c);
+  const listeners = new Set();
+  const preference = {
+    matches: false,
+    addEventListener(type, callback) { if (type === 'change') listeners.add(callback); },
+    removeEventListener(type, callback) { if (type === 'change') listeners.delete(callback); }
+  };
+  c.sb.matchMedia = () => preference;
+  const wire = connectFreePins(c);
+  eq(listeners.size, 1, 'aktif vurgu için tercih dinleyicisi yok');
+  preference.matches = true;
+  for (const change of listeners) change(preference);
+  eq(listeners.size, 0, 'geçici tercih dinleyicisi kalmış');
+  eq(timers.size, 0, 'geçici zamanlayıcı kalmış');
+  eq(byClass(c.svg, 'wire-creation-trace').length, 0, 'vurgu hâlâ açık');
+  eq(c.sb.HDiagram.getSelection().id, wire.id, 'tel seçimi kayboldu');
+  preference.matches = false;
+  c.draw();
+  eq(byClass(c.svg, 'wire-creation-trace').length, 0, 'tercihi geri almak eski vurgu başlattı');
+});
+
+t('Olay gelmediğinde, animasyon kesildiğinde ve proje değiştiğinde vurgu temizlenir', () => {
+  const c = wiredLastPin();
+  const timers = fakeMotionTimers(c);
+  const initial = JSON.parse(JSON.stringify(c.getState()));
+  connectFreePins(c);
+  const callback = [...timers][0];
+  ok(callback, 'animasyon bitişi için yedek temizlik yok');
+  callback();
+  eq(byClass(c.svg, 'wire-creation-trace').length, 0, 'yedek temizlik vurguyu kaldırmadı');
+
+  c.setState(JSON.parse(JSON.stringify(initial)));
+  connectFreePins(c);
+  firstByClass(c.svg, 'wire-creation-trace').dispatch('animationcancel');
+  eq(byClass(c.svg, 'wire-creation-trace').length, 0, 'kesilen animasyon vurguyu açık bıraktı');
+  eq(timers.size, 0, 'kesilen animasyonun zamanlayıcısı açık kaldı');
+
+  c.setState(initial);
+  connectFreePins(c);
+  c.setState(JSON.parse(JSON.stringify(c.getState())));
+  c.draw();
+  eq(byClass(c.svg, 'wire-creation-trace').length, 0, 'proje değiştiğinde vurgu açık kaldı');
+  eq(timers.size, 0, 'proje değiştiğinde zamanlayıcı açık kaldı');
 });
 
 t('Pin satır bandı seçim davranışını bozmuyor', () => {

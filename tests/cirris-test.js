@@ -42,13 +42,13 @@ const load = (rel) => vm.runInContext(fs.readFileSync(path.join(R, rel), 'utf8')
 ['core/version.js', 'data/colors.js', 'data/contacts.js', 'data/crimpspec.js', 'core/schema.js',
   'core/numbering.js', 'render/symbols.js', 'render/face.js', 'data/library.js', 'data/inserts.js',
   'data/wirespec.js', 'data/cables.js', 'core/migrate.js', 'data/teststd.js', 'core/derive.js',
-  'core/demo.js', 'core/drc.js', 'core/cirris.js',
+  'core/demo.js', 'core/drc.js', 'core/cirris.js', 'core/project-file.js',
   /* ui/cirris.js yalnızca CSV üretimi için yüklenir; dosya yüklenirken DOM'a
    * dokunmaz, DOM kullanan yollar bu pakette çağrılmaz. (v2.11.0'da ui/crimp.js
    * testlerin tamamen dışında kalmıştı; aynı boşluk burada bırakılmıyor.) */
   'ui/cirris.js'].forEach(load);
 
-const { HSchema, HDrc, HCirris, HDemo, HWireSpec, HMigrate, HCirrisUi } = sandbox;
+const { HSchema, HDrc, HCirris, HDemo, HWireSpec, HMigrate, HCirrisUi, HProjectFile } = sandbox;
 
 /* Kullanıcı için hazırlanan gerçek test kablajı (repo dışında, bir üst dizinde).
  * Yoksa ona bağlı testler atlanır — paket yine de çalışır. */
@@ -264,6 +264,39 @@ t('Ek noktalı ağda EN UZUN erişim çifti seçilir', () => {
   eq(pair, 'J1-J3');
 });
 
+t('En yüksek toplam limit, en yüksek bakır direncinden farklı bir çifti seçebilir', () => {
+  const s = empty();
+  const j1 = conn(s, 'J1', ['A']), j2 = conn(s, 'J2', ['A']), j3 = conn(s, 'J3', ['A']);
+  const sp1 = HSchema.addNode(s, { type: 'splice', refDes: 'SP1' });
+  const sp2 = HSchema.addNode(s, { type: 'splice', refDes: 'SP2' });
+  w(s, pinEnd(j2, 0), nodeEnd(sp1), { lengthMm: 1000 });
+  w(s, nodeEnd(sp1), nodeEnd(sp2), { lengthMm: 100 });
+  w(s, nodeEnd(sp2), pinEnd(j3, 0), { lengthMm: 800 });
+  w(s, pinEnd(j1, 0), nodeEnd(sp1), { lengthMm: 1000 });
+
+  const params = { contactMilliOhm: 20, strandFactor: 1, tolerancePct: 0, tempC: 20 };
+  const result = HCirris.analyze(s, params).nets[0];
+  eq(result.pathFrom.refDes, 'J1');
+  eq(result.pathTo.refDes, 'J3');
+  eq(result.contactCount, 4);
+  near(result.pathOhm, 0.100624, 1e-9);
+  near(result.contactOhm, 0.080000, 1e-9);
+  near(result.limitOhm, 0.180624, 1e-9);
+
+  // J2–J3 aynı sonuca sahiptir. Kablo sırası gösterilen çifti değiştirmez.
+  s.wires.reverse();
+  const reordered = HCirris.analyze(s, params).nets[0];
+  eq(reordered.pathFrom.refDes, 'J1');
+  eq(reordered.pathTo.refDes, 'J3');
+  near(reordered.limitOhm, 0.180624, 1e-9);
+
+  const noContact = HCirris.analyze(s, Object.assign({}, params, { contactMilliOhm: null })).nets[0];
+  eq(noContact.pathFrom.refDes, 'J1');
+  eq(noContact.pathTo.refDes, 'J2');
+  near(noContact.pathOhm, 0.105920, 1e-9);
+  eq(noContact.limitOhm, null);
+});
+
 t('Yol toplamı, ağdaki tüm bakırın toplamından KÜÇÜKTÜR', () => {
   const s = empty();
   const j1 = conn(s, 'J1', ['A']), j2 = conn(s, 'J2', ['A']), j3 = conn(s, 'J3', ['A']);
@@ -313,7 +346,7 @@ t('Kontak payı BOŞKEN limit üretilmez (uydurma değer yasağı)', () => {
   ok(n.pathOhm != null, 'iletken direnci yine de verilir');
   eq(n.limitOhm, null);
   eq(n.limitReason, 'kontak-payi-yok');
-  ok(n.notes.join(' ').indexOf('uydurulmaz') >= 0, 'gerekçe kullanıcıya yazılmalı');
+  ok(n.notes.join(' ').indexOf('Kontak direnci payı eksik') >= 0, 'gerekçe kullanıcıya yazılmalı');
 });
 
 t('Limit formülü: (bakır × örgü × sıcaklık + kontak) × (1 + pay)', () => {
@@ -322,7 +355,7 @@ t('Limit formülü: (bakır × örgü × sıcaklık + kontak) × (1 + pay)', () 
   w(s, pinEnd(j1, 0), pinEnd(j2, 0), { awg: '22', lengthMm: 1000 });
   const n = HCirris.analyze(s, { contactMilliOhm: 5, tolerancePct: 10, strandFactor: 1.08 }).nets[0];
   const bakir = 0.05296 * 1.08;                 /* 0,0571968 */
-  const kontak = 2 * 0.005;                     /* iki kavite → 0,010 */
+  const kontak = 2 * 0.005;                     /* iki pin → 0,010 */
   const beklenen = (bakir + kontak) * 1.10;     /* 0,07391648 */
   near(n.copperOhm, bakir, 1e-6, 'bakır');
   eq(n.contactCount, 2);
@@ -471,7 +504,7 @@ const TESTABILITY_IDS = ['net-no-access-point', 'net-single-access-point',
   'net-behind-component', 'shield-no-test-access', 'test-point-unnamed'];
 
 function testabilityFindings(s) {
-  return HDrc.check(s).findings.filter((f) => f.category === 'testability');
+  return HDrc.check(s, { profile: 'test' }).findings.filter((f) => f.category === 'testability');
 }
 
 t('Sağlıklı iki konektörlü ağ hiç bulgu üretmez', () => {
@@ -813,13 +846,13 @@ t('Atama DETERMİNİSTİKTİR — aynı proje iki kez, aynı sonuç', () => {
   eq(a, c, 'yeniden kurulan aynı proje');
 });
 
-t('Kabloya bağlı OLMAYAN kavite de numaralanır (izolasyon denetimi)', () => {
+t('Kabloya bağlı OLMAYAN pin de numaralanır (izolasyon denetimi)', () => {
   const s = empty();
   const j1 = conn(s, 'J1', ['SIG1', 'SIG2']), j2 = conn(s, 'J2', ['SIG1']);
   w(s, pinEnd(j1, 0), pinEnd(j2, 0));
   const r = amap(s);
   const b = rowOf(r, 'J1-2');
-  ok(b, 'boşta kalan kavite tabloda olmalı');
+  ok(b, 'boşta kalan pin tabloda olmalı');
   eq(b.wired, false);
   ok(b.point > 0, 'haritada olmayan noktaya kaçmış tel görülemez');
   eq(rowOf(r, 'J1-1').wired, true);
@@ -853,7 +886,7 @@ t('Otomatik sayaç ayrılmış numaraya çarpınca atlar', () => {
   eq(rowOf(r, 'J1-4').point, 2);
 });
 
-t('Boş / geçersiz değer yazmak elle atamayı GERİ ALIR', () => {
+t('Boş değer yazmak elle atamayı geri alır', () => {
   const s = empty();
   const j1 = conn(s, 'J1', ['SIG1', 'SIG2']);
   const pins = HSchema.signalPins(j1);
@@ -1045,6 +1078,140 @@ t('W-2201: adaptör kapasitesi 6 verilince iki adaptör aşar', () => {
   eq(f.length, 2, 'J1 ve J2 adaptörleri 7 nokta ister');
 });
 
+console.log('\n--- Ölçüm yöntemi, fiziksel nokta ve kapsam ---');
+
+t('Fikstür bütçesi yöntemi ve ölçüm belirsizliğini açıkça ister', () => {
+  const s = empty();
+  const j1 = conn(s, 'J1', ['A']), j2 = conn(s, 'J2', ['A']);
+  w(s, pinEnd(j1, 0), pinEnd(j2, 0), { lengthMm: 1000 });
+  const p = { contactMilliOhm: 5, strandFactor: 1, tolerancePct: 0 };
+  const base = HCirris.analyze(s, p);
+  near(base.nets[0].limitOhm, 0.06296);
+  eq(base.nets[0].fixtureAdjustedOhm, null);
+  eq(base.measurement.method, null);
+  eq(base.measurement.missing.length, 4);
+  const configured = Object.assign({}, p, {
+    measurementMethod: '2-wire', fixtureMilliOhm: '12,5',
+    meterUncertaintyMilliOhm: 1.5, meterResolutionMilliOhm: 0.1
+  });
+  const result = HCirris.analyze(s, configured);
+  eq(result.measurement.complete, true);
+  eq(result.summary.withFixtureEstimate, 1);
+  near(result.nets[0].fixtureAdjustedOhm, 0.07696);
+  const bad = HCirris.analyze(s, Object.assign({}, configured, {
+    measurementMethod: '3-wire', fixtureMilliOhm: -1, meterResolutionMilliOhm: 0
+  }));
+  eq(bad.measurement.issues.join(','), 'measurementMethod,fixtureMilliOhm,meterResolutionMilliOhm');
+  eq(bad.nets[0].fixtureAdjustedOhm, null);
+  const kelvin = HCirris.analyze(s, Object.assign({}, configured, {
+    measurementMethod: '4-wire', fixtureMilliOhm: 0
+  }));
+  eq(kelvin.measurement.complete, true);
+  near(kelvin.nets[0].fixtureAdjustedOhm, 0.06446);
+  eq(kelvin.summary.fixtureMapped, 0, 'bütçe fiziksel eşleme yerine geçmez');
+});
+
+t('Fiziksel eşleme boş, geçersiz ve girilmiş değerleri ayırır', () => {
+  const s = empty();
+  const j1 = conn(s, 'J1', ['A']), j2 = conn(s, 'J2', ['A']);
+  const a = pinEnd(j1, 0), b = pinEnd(j2, 0);
+  w(s, a, b);
+  HCirris.setAdapterId(j1, 'ADP-2');
+  HCirris.setPoint(j1, a.pinId, 12);
+  const before = HCirris.analyze(s, {});
+  const logical = before.adapters.rows.find((r) => r.pinId === a.pinId);
+  eq(logical.logicalAddress, 'ADP-2:12');
+  eq(logical.pointStatus, 'entered');
+  eq(logical.mappingStatus, 'unmapped');
+  eq(logical.physicalPoint, null);
+  eq(before.adapters.adapters.length, 2, 'varsayılan ADP-2 açıkça girilmiş ADP-2 ile birleşmez');
+  eq(before.nets[0].fixtureMapped, false);
+  eq(before.summary.calculable, 1);
+  eq(before.coverageIssues.filter((r) => r.code === 'fixture-endpoint-unmapped').length, 1);
+
+  eq(HCirris.setPhysicalPoint(j1, a.pinId, 42), 42);
+  eq(HCirris.setPhysicalPoint(j2, b.pinId, '58'), 58);
+  eq(HCirris.setPhysicalPoint(j1, a.pinId, 'hatalı'), null);
+  const entered = HCirris.analyze(s, {});
+  eq(entered.nets[0].pathFrom.physicalPoint, 42);
+  eq(entered.nets[0].pathTo.physicalPoint, 58);
+  eq(entered.summary.fixtureMapped, 1);
+  eq(entered.adapters.summary.physicalCount, 2);
+  HCirris.setPhysicalPoint(j1, a.pinId, '  ');
+  eq(HCirris.analyze(s, {}).nets[0].pathFrom.fixtureStatus, 'unmapped');
+});
+
+t('Fiziksel nokta farklı adaptörlerde de tekil ve cihaz kapasitesi içinde olmalı', () => {
+  const s = empty();
+  const j1 = conn(s, 'J1', ['A']), j2 = conn(s, 'J2', ['A']);
+  const a = pinEnd(j1, 0), b = pinEnd(j2, 0);
+  w(s, a, b);
+  HCirris.setPhysicalPoint(j1, a.pinId, 33);
+  HCirris.setPhysicalPoint(j2, b.pinId, 33);
+  const duplicate = HCirris.analyze(s, { testerPoints: 32 });
+  eq(issuesOf(duplicate.adapters, 'cihaz-noktasi-cakismasi').length, 1);
+  eq(issuesOf(duplicate.adapters, 'cihaz-kapasite-asimi').length, 2);
+  eq(duplicate.nets[0].pathFrom.physicalPoint, null, 'çakışan fiziksel adres ölçümde kullanılamaz');
+  eq(duplicate.nets[0].fixtureMapped, false);
+  j1.testAdapter.physicalPointMap[a.pinId] = true;
+  eq(issuesOf(amap(s), 'cihaz-noktasi-gecersiz').length, 1);
+  for (const invalid of [true, [], ' ', '1e2', '0x22', '9007199254740992', 2.01]) {
+    eq(HCirris.pointNo(invalid), null, String(invalid));
+  }
+  eq(HCirris.normalizeParams({ contactMilliOhm: ' ' }).contactMilliOhm, null);
+  eq(HCirris.normalizeParams({ contactMilliOhm: true }).contactMilliOhm, null);
+});
+
+t('Fiziksel nokta .mah turunda korunur ve eski mantıksal eşleme aynen kalır', () => {
+  const s = empty();
+  const j1 = conn(s, 'J1', ['A']), legacy = conn(s, 'J2', ['A']);
+  const a = pinEnd(j1, 0), b = pinEnd(legacy, 0);
+  HCirris.setPoint(j1, a.pinId, 5);
+  HCirris.setPhysicalPoint(j1, a.pinId, 31);
+  HCirris.setPoint(legacy, b.pinId, 2);
+  w(s, a, b);
+  const result = HProjectFile.read(HProjectFile.stringify(s), HMigrate.migrate).state;
+  eq(result.schemaVersion, s.schemaVersion);
+  eq(result.connectors[0].testAdapter.pointMap[a.pinId], 5);
+  eq(result.connectors[0].testAdapter.physicalPointMap[a.pinId], 31);
+  eq(result.connectors[1].testAdapter.pointMap[b.pinId], 2);
+  eq(result.connectors[1].testAdapter.physicalPointMap, undefined);
+  eq(HCirris.analyze(result, {}).nets[0].fixtureMapped, false);
+  eq(result.connectors[1].testAdapter.physicalPointMap, undefined, 'salt analiz eski kayda alan eklemez');
+});
+
+t('Tekil pin adayları ayrı gösterilir ve dallanma ucundan süreklilik çıkarılmaz', () => {
+  const s = empty();
+  const j1 = conn(s, 'J1', ['A', 'B']), j2 = conn(s, 'J2', ['A']);
+  const br = HSchema.addNode(s, { refDes: 'BP1', type: 'breakout' });
+  w(s, pinEnd(j1, 0), nodeEnd(br));
+  w(s, nodeEnd(br), pinEnd(j2, 0));
+  const result = HCirris.analyze(s, { contactMilliOhm: 5 });
+  eq(result.summary.calculable, 0);
+  eq(result.summary.insufficient, 2);
+  eq(result.coverageIssues.filter((r) => r.code === 'breakout-pairing-unknown').length, 2);
+  ok(result.coverageIssues.some((r) => r.code === 'no-continuity-nets'));
+  eq(result.singlePoints.length, 1, 'bağlanmamış kurgusal SH tekil nokta sayılmaz');
+  eq(result.singlePoints[0].pinId, pinEnd(j1, 1).pinId);
+  eq(result.singlePoints[0].expected, 'unconnected');
+  eq(result.singlePoints[0].physicalPoint, null);
+});
+
+t('Manuel terminal erişim noktası olarak kalır ve fiziksel adresi türetilmez', () => {
+  const s = empty();
+  const j1 = conn(s, 'J1', ['A']);
+  const terminal = HSchema.addTerminal(s, { refDes: 'T1' });
+  const a = pinEnd(j1, 0);
+  w(s, a, termEnd(terminal));
+  HCirris.setPhysicalPoint(j1, a.pinId, 1);
+  const result = HCirris.analyze(s, {});
+  const manual = result.nets[0].accessPoints.find((r) => r.kind === 'terminal');
+  eq(manual.fixtureStatus, 'manual');
+  eq(manual.physicalPoint, null);
+  eq(result.summary.calculable, 1);
+  eq(result.summary.fixtureMapped, 0);
+});
+
 /* ================= 13) GÖMÜLÜ BİLEŞEN TEST PARAMETRELERİ ================= */
 
 console.log('\n--- Bileşen tipine göre anlamlı parametre kümesi ---');
@@ -1185,6 +1352,71 @@ t('Tanınmayan tip: engellemez, bilgi bulgusu verir', () => {
   const f = res.issues.filter((x) => x.id === 'bilesen-tip-taninmadi');
   eq(f.length, 1);
   eq(f[0].severity, 'info');
+});
+
+t('Bileşenin iki bacağı aynı iletken ağıyla köprülenmişse ayrı ölçüm eksik kalır', () => {
+  const c = oneComp('resistor');
+  HCirris.setComponentTest(c.comp, 'expectedOhm', '47');
+  HCirris.setComponentTest(c.comp, 'tolerancePct', '5');
+  w(c.state, pinEnd(c.state.connectors[0], 0), pinEnd(c.state.connectors[1], 0));
+  const row = compRow(c.state, 'X1');
+  eq(row.reachability, 'bypassed');
+  eq(row.blocking, false);
+  eq(row.executionBlocking, true);
+  eq(row.ready, false);
+});
+
+t('Bileşenin boş bırakılmış kablo ucu topolojide erişilebilir sayılmaz', () => {
+  const c = oneComp('diode');
+  HCirris.setComponentTest(c.comp, 'forwardV', '0,72');
+  c.state.wires[1].endB = null;
+  const row = compRow(c.state, 'X1');
+  eq(row.reachability, 'unreachable');
+  eq(row.wiredLegs, 2);
+  eq(row.executionBlocking, true);
+  eq(row.ready, false);
+});
+
+t('Bileşen fiziksel fikstür ve anahtar koşulu tamamlanınca kapsanır', () => {
+  const c = oneComp('switch');
+  c.state.connectors.forEach((connector, i) => {
+    HCirris.setPhysicalPoint(connector, pinEnd(connector, 0).pinId, i + 1);
+  });
+  const unconfigured = HCirris.analyze(c.state, {}).components.rows[0];
+  eq(unconfigured.fixtureMapped, true);
+  eq(unconfigured.executionBlocking, true);
+  HCirris.setComponentTest(c.comp, 'note', 'Testte anahtar kapalı');
+  const row = HCirris.analyze(c.state, {}).components.rows[0];
+  eq(row.reachability, 'reachable');
+  eq(row.ready, true);
+  eq(row.executionBlocking, false);
+});
+
+t('Bilinmeyen bileşen açık devre olarak varsayılmaz', () => {
+  const c = oneComp('diode');
+  c.comp.type = 'constructor';
+  const row = compRow(c.state, 'X1');
+  eq(row.mode, 'unknown');
+  eq(row.reachability, 'unknown');
+  eq(row.executionBlocking, true);
+  eq(row.blocking, false);
+});
+
+t('Bileşen sayıları pozitif ve birimler büyük/küçük harfe duyarlı', () => {
+  const c = oneComp('resistor');
+  HCirris.setComponentTest(c.comp, 'expectedOhm', '-4');
+  HCirris.setComponentTest(c.comp, 'tolerancePct', '101');
+  eq(compRow(c.state, 'X1').invalid.join(','), 'expectedOhm,tolerancePct');
+  eq(HCirris.readOhmFromText('10 mΩ'), 0.01);
+  eq(HCirris.readOhmFromText('10 MΩ'), 10000000);
+  eq(HCirris.readTolFromText('-5%'), null);
+  c.comp.test.expectedOhm = [47];
+  c.comp.test.tolerancePct = true;
+  eq(compRow(c.state, 'X1').invalid.join(','), 'expectedOhm,tolerancePct');
+  const sw = oneComp('switch');
+  sw.comp.test = { note: { test: 'kapalı' } };
+  eq(compRow(sw.state, 'X1').executionBlocking, true);
+  eq(HCirris.componentDirection({ type: 'tvs' }).tr, 'Kutup bilgisi belirtilmedi');
 });
 
 console.log('\n--- Uydurma veri yasağı ---');
@@ -1361,23 +1593,31 @@ function csvOf(s) {
   return HCirrisUi.toCsv(s);
 }
 
-t('CSV üç tabloyu da içerir ve mevcut ağ tablosu korunur', () => {
+t('CSV ağ, adaptör, bileşen ve bulguları insan tarafından okunur taslak olarak taşıyor', () => {
   const csv = csvOf(HDemo.build());
   ok(csv.indexOf('1) AĞ TABLOSU') >= 0, 'ağ tablosu');
   ok(csv.indexOf('2) ADAPTÖR / TEST NOKTASI HARİTASI') >= 0, 'nokta haritası');
   ok(csv.indexOf('3) GÖMÜLÜ BİLEŞEN TEST PARAMETRELERİ') >= 0, 'bileşen tablosu');
   ok(csv.indexOf('4) BULGULAR') >= 0, 'bulgular');
-  /* v2.11.0 sütunları yerinde */
-  ok(csv.indexOf('Önerilen Üst Limit (Ω)') >= 0);
+  ok(csv.indexOf('Tasarım Tahmini (Ω)') >= 0);
+  ok(csv.indexOf('Ölçüm Paylarıyla Tahmin (Ω)') >= 0);
+  ok(csv.indexOf('İnsan tarafından okunur tezgâh taslağı') >= 0);
   ok(csv.indexOf('Ağ Toplam İletken Direnci (Ω)') >= 0);
   ok(csv.indexOf('Kontak Sayısı') >= 0);
 });
 
-t('CSV ağ satırlarına cihaz adresi sütunları eklendi', () => {
-  const csv = csvOf(HDemo.build());
-  ok(csv.indexOf('Erişim Noktaları (adaptör:nokta)') >= 0);
-  ok(csv.indexOf('Ölçüm Yolu (adaptör:nokta)') >= 0);
-  ok(csv.indexOf('ADP-1:1 ↔ ADP-2:1') >= 0, 'J1-A ↔ J2-A yolunun cihaz adresi');
+t('CSV yerel öneri ve fiziksel cihaz adresini ayrı gösterir', () => {
+  const s = HDemo.build();
+  const a = s.connectors[0];
+  const b = s.connectors[1];
+  const proposed = csvOf(s);
+  ok(proposed.includes('ADP-1:1 · yerel öneri ↔ ADP-2:1 · yerel öneri'));
+  ok(proposed.includes('Fiziksel Cihaz Noktası'));
+  HCirris.setPhysicalPoint(a, pinEnd(a, 0).pinId, 18);
+  HCirris.setPhysicalPoint(b, pinEnd(b, 0).pinId, 29);
+  const mapped = csvOf(s);
+  ok(mapped.includes('Cihaz 18 ↔ Cihaz 29'), 'fiziksel ölçüm yolu');
+  ok(mapped.includes('"18";"girildi · tezgâhta doğrulanacak"'));
 });
 
 t('CSV nokta haritası satırları ve adaptör özeti taşır', () => {
@@ -1388,7 +1628,7 @@ t('CSV nokta haritası satırları ve adaptör özeti taşır', () => {
 
 t('CSV tanımsız bileşeni açıkça bildirir ve uydurma değer yazmaz', () => {
   const csv = csvOf(HDemo.build());
-  ok(csv.indexOf('TANIMLANMADAN TEST PROGRAMI ÜRETİLEMEZ') >= 0);
+  ok(csv.indexOf('Test bilgisi veya erişim eksik') >= 0);
   ok(csv.indexOf('GİRİLMEDİ') >= 0, 'boş alan "GİRİLMEDİ" yazılır');
   ok(csv.indexOf('ilgisiz') >= 0, 'tip için anlamsız alan ayırt edilir');
 });
@@ -1497,23 +1737,27 @@ t('Sayfa çökmeden kurulur ve üç bölümü de içerir', () => {
   ok(txt.indexOf('Test Edilebilirlik Denetimi') >= 0, 'v2.11.0 denetimi korunmalı');
 });
 
-t('Cihaza dosya dışa aktarımının olmadığı notu KORUNUYOR', () => {
+t('Ekran taslağı ve tezgâh çıktısını ayrı tanımlar', () => {
   const txt = allText(renderPage(HDemo.build()));
-  ok(txt.indexOf('PROGRAM DOSYASI ÜRETMEZ') >= 0);
-  ok(txt.indexOf('yazılım sürümünü') >= 0, 'gerekçe: cihaz/sürüm bilinmiyor');
+  ok(txt.includes('çizimden bir çalışma taslağı hazırlar'));
+  ok(txt.includes('ölçüm sonucu ve üretim onayı Cirris tezgâhında hazırlanır'));
 });
 
 t('Mevcut ağ tablosu ve sütunları duruyor', () => {
   const box = renderPage(HDemo.build());
   const txt = allText(box);
-  ['Ağ / Sinyal', 'Erişim Noktaları', 'Yol Direnci', 'Önerilen Üst Limit', 'Kontak']
+  ['Ağ / Sinyal', 'Erişim Noktaları', 'Yol Direnci', 'Tasarım tahmini', 'Ölçüm paylarıyla tahmin', 'Kontak']
     .forEach((h) => ok(txt.indexOf(h) >= 0, h + ' sütunu kaybolmuş'));
   eq(tagsOf(box, 'table').length, 3, 'harita + bileşen + ağ tabloları');
 });
 
-t('Ağ tablosundaki erişim noktası artık cihaz adresini de gösterir', () => {
-  const txt = allText(renderPage(HDemo.build()));
-  ok(txt.indexOf('J1-A · ADP-1:1') >= 0, 'pin adı + nokta numarası birlikte');
+t('Ağ erişim noktası önce yerel öneri, eşlenince cihaz adresi gösterir', () => {
+  const s = HDemo.build();
+  const txt = allText(renderPage(s));
+  ok(txt.includes('J1-A · ADP-1:1 · yerel öneri'));
+  const j1 = s.connectors[0];
+  HCirris.setPhysicalPoint(j1, pinEnd(j1, 0).pinId, 34);
+  ok(allText(renderPage(s)).includes('J1-A · Cihaz 34'));
 });
 
 /* Nokta alanları data-point-input ile işaretlidir. Eskiden "sayısal ve alt
@@ -1540,10 +1784,88 @@ t('Nokta alanına yazmak PROJE VERİSİNİ değiştirir', () => {
   eq(rowOf(HCirris.adapterMap(s, {}), 'J1-A').source, 'manual');
 });
 
+t('Cihaz noktası alanı projeye fiziksel eşleme yazar, yerel numara ayrı kalır', () => {
+  const s = HDemo.build();
+  const box = renderPage(s);
+  const byAttr = (attr) => tagsOf(box, 'input').filter((n) => n.getAttribute(attr));
+  const physicalInputs = byAttr('data-physical-point-input');
+  eq(physicalInputs.length, 11);
+  ok(physicalInputs.every((n) => n.value === ''));
+  const pp = physicalInputs[0];
+  pp.value = '34';
+  pp.dispatch('change');
+  const j1 = s.connectors[0];
+  const id = pinEnd(j1, 0).pinId;
+  eq(HCirris.readTestAdapter(j1).physicalPointMap[id], 34);
+  eq(HCirris.readTestAdapter(j1).pointMap[id], undefined);
+  const local = byAttr('data-point-input')[0];
+  local.value = '12';
+  local.dispatch('change');
+  eq(HCirris.readTestAdapter(j1).pointMap[id], 12);
+  eq(HCirris.readTestAdapter(j1).physicalPointMap[id], 34);
+  ok(allText(box).includes('J1-A · Cihaz 34'));
+});
+
+t('Tezgâh yöntem ve bütçe profili projede saklanır, kullanıcı varsayılanı ayrı kalır', () => {
+  const s = HDemo.build();
+  const before = JSON.stringify(s);
+  const box = renderPage(s);
+  const setParameter = (title, value, tag) => {
+    const label = findAll(box, (n) => n.tagName === 'label' && allText(n).includes(title))[0];
+    ok(label, title + ' etiketli alan');
+    const input = tagsOf(label, tag || 'input')[0];
+    ok(input, title + ' giriş alanı');
+    input.value = value;
+    input.dispatch('change');
+  };
+  try {
+    setParameter('Direnç ölçüm yöntemi', '4-wire', 'select');
+    setParameter('Kalan fikstür direnci payı', '0');
+    setParameter('Cihaz belirsizlik payı', '1.5');
+    setParameter('Cihaz çözünürlüğü', '0.1');
+    const saved = s.cirrisProfile.params;
+    eq(saved.measurementMethod, '4-wire');
+    eq(saved.fixtureMilliOhm, 0);
+    eq(saved.meterUncertaintyMilliOhm, 1.5);
+    eq(saved.meterResolutionMilliOhm, 0.1);
+    const original = JSON.parse(before);
+    const portable = require('../app/src/renderer/core/project-file.js');
+    const restored = portable.read(portable.stringify(s), sandbox.HMigrate.migrate).state;
+    eq(HCirrisUi.configuredParams(restored).measurementMethod, '4-wire');
+    eq(HCirrisUi.configuredParams(original).measurementMethod, null);
+    eq(store['hd.cirris.params'], undefined);
+    ok(!allText(renderPage(s)).includes('Ölçüm paylarıyla hesaplama için ölçüm yöntemini'));
+    const defaults = findAll(box, (n) => n.tagName === 'button' && allText(n) === 'Kullanıcı varsayılanı yap')[0];
+    ok(defaults);
+    defaults.dispatch('click');
+    eq(JSON.parse(store['hd.cirris.params']).measurementMethod, '4-wire');
+    eq(HCirrisUi.configuredParams(original).measurementMethod, '4-wire');
+  } finally {
+    delete store['hd.cirris.params'];
+  }
+});
+
+t('Pin izi çizim etiketi, adaptör önerisi ve kayıtlı cihaz noktasını ayrı gösterir', () => {
+  const s = HDemo.build();
+  const conn = s.connectors[0];
+  const pin = HSchema.signalPins(conn)[0];
+  HCirris.setPhysicalPoint(conn, pin.id, 34);
+  const view = renderPage(s);
+  const control = findAll(view, n => n.tagName === 'button' &&
+    String(n.className).includes('cirris-trace-pin') && allText(n) === pin.num)[0];
+  ok(control);
+  control.dispatch('click');
+  const outline = findAll(view, n => String(n.className).includes('cirris-trace-chain'))[0];
+  ok(allText(outline).includes(conn.refDes + '-' + pin.num));
+  ok(allText(outline).includes('Adaptör / fikstür noktası'));
+  ok(allText(outline).includes('Kaydedilmiş cihaz kanalı'));
+  ok(allText(outline).includes('34'));
+});
+
 t('Adaptör adı alanına yazmak konektörleri aynı plakada toplar', () => {
   const s = HDemo.build();
   const box = renderPage(s);
-  const texts = tagsOf(box, 'input').filter((i) => i.type === 'text');
+  const texts = tagsOf(box, 'input').filter(i => i.className === 'cirris-adapter-id');
   ok(texts.length >= 3, 'her konektör için bir adaptör alanı');
   texts[0].value = 'PLAKA-A';
   texts[0].dispatch('change');
@@ -1590,7 +1912,7 @@ t('Bileşen tablosu yalnız tipe uyan alanları gösterir', () => {
   const txt = allText(box);
   ok(txt.indexOf('İleri gerilim *') >= 0, 'diyot için ileri gerilim ZORUNLU alan');
   ok(txt.indexOf('Beklenen direnç') < 0, 'diyot için direnç alanı gösterilmemeli');
-  ok(txt.indexOf('TANIMLANMADAN TEST PROGRAMI ÜRETİLEMEZ') >= 0);
+  ok(txt.indexOf('Test bilgisi eksik') >= 0);
   ok(txt.indexOf('veri sayfasından girilmelidir') >= 0, 'değerin nereden geleceği yazılmalı');
 });
 

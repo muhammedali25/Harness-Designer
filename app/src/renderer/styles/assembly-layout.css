@@ -1,0 +1,117 @@
+/* Manuel yerleşim, teknik kâğıdın kendi SVG'sinde geçici olarak görünür. */
+.assembly-layout-controls { flex-wrap: wrap; }
+.assembly-layout-status {
+  color: var(--fg-muted);
+  font-size: var(--assembly-ui-text, 12px);
+  white-space: nowrap;
+}
+.assembly-layout-hint {
+  color: var(--fg);
+  border-inline-start: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+  padding: 6px 9px;
+}
+.assembly-layout-editing { border-color: var(--accent); }
+.assembly-layout-editing [data-assembly-key],
+.assembly-layout-editing [data-assembly-key] * { cursor: grab; touch-action: none; }
+.assembly-layout-editing [data-assembly-key]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.assembly-layout-placing, .assembly-layout-placing * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.assembly-layout-placing .as-connection-trace { visibility: hidden; }
+.assembly-layout-preview-source { opacity: 0; }
+.assembly-layout-preview, .assembly-layout-preview-source { pointer-events: none; }
+
+
+.assembly-layout-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block: 0 var(--assembly-gap, 8px);
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+.assembly-layout-settings[hidden] { display: none; }
+.assembly-layout-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--assembly-ui-text, 12px);
+}
+.assembly-layout-choice select {
+  min-height: 32px;
+  min-width: 95px;
+  max-width: min(100%, 240px);
+  padding: 4px 7px;
+  color: var(--fg);
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.assembly-layout-choice select:focus-visible,
+.assembly-layout-settings .tbtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.assembly-layout-choice select:disabled { opacity: 0.65; }
+.assembly-layout-facing { margin-inline-start: auto; }
+.assembly-route-settings {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.assembly-sheet path.assembly-route-selected {
+  filter: drop-shadow(0 0 2px var(--accent)) drop-shadow(0 0 1px var(--accent));
+}
+.assembly-layout-settings .tbtn { min-height: 32px; }
+
+@media (max-width: 790px) {
+  .assembly-layout-facing { margin-inline-start: 0; }
+}
+
+@media print {
+  .assembly-layout-controls, .assembly-layout-settings, .assembly-layout-preview { display: none !important; }
+  .assembly-layout-preview-source { opacity: 1 !important; }
+  .assembly-sheet path.assembly-route-selected { filter: none; }
+  .assembly-layout-editing [data-assembly-key]:focus-visible { outline: none; }
+}
+
+.assembly-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--fg-muted);
+  font-size: var(--assembly-ui-text, 12px);
+}
+.assembly-scope select {
+  max-width: min(48vw, 325px);
+  min-height: 32px;
+  color: var(--fg);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.assembly-toolbar > .tbtn { min-height: 32px; font-size: var(--assembly-ui-text, 12px); }
+.assembly-production-links { margin-bottom: var(--assembly-gap, 8px); }
+.assembly-selection[hidden] { display: none; }
+@media (max-width: 700px) {
+  .assembly-layout-status { display: none; }
+  .assembly-toolbar { gap: 4px 8px; }
+  .assembly-toolbar .tbtn { padding-inline: 6px; }
+}
