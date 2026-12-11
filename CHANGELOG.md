@@ -5,6 +5,12 @@ Sürümler Git etiketleriyle izlenir; `versions/` yalnız tarihî kaynak kopyala
 
 ---
 
+## [3.0.0] - 2026-12-11
+
+- Montaj yerleşimi, hareketli demet kesiti, konektör yüzleri, Tezgâh Modu, Cirris ve Kural Denetimi yenilendi.
+- Dosya açma, çakışma denetimi ve eski proje uyumluluğu doğrulandı. Sürüm etiketi masaüstünde, tarayıcıda ve sunucu paketinde 3.0.0 olarak görünür.
+- 150 maddenin karşılığı [kapsam ve kabul listesinde](dokumanlar/KABUL-3.0.0.md) yer alır.
+
 ## [3.0.0-alpha] - 2026-11-30 — Montaj etkisi ve Tezgâh Modu
 
 - Montaj Çizimi’nde ölçülü segment değişiklikleri uygulanmadan önce tel güzergâhları, kesim boyları ve ortak kaplama üzerinden incelenir. Sayfa yerleşimi ve ölçülü değişiklik ayrı tutulur.

@@ -8,9 +8,9 @@ teknik resim üretir.
 Arayüz ve belge dili Türkçe/İngilizce olarak ayrı seçilir; kullanıcı notları ve mevcut test prosedürleri otomatik çevrilmez. Uygulama
 Electron ile masaüstünde, ya da `sunucu/` üzerinden iç ağda tarayıcıda çalışır.
 
-**Sürüm** 3.0.0a.1 · Paket sürümü `3.0.0-alpha.1`
+**Sürüm** 3.0.0
 
-[3.0.0a Montaj etkisi ve Tezgâh Modu](dokumanlar/DEGISIKLIKLER-3.0.0-alpha.md) · [2.31.8 Kural Denetimi ve Cirris](dokumanlar/DEGISIKLIKLER-2.31.8.md) · [2.31.7 Kütüphane düzeni ve genişletme](dokumanlar/DEGISIKLIKLER-2.31.7.md) · [2.31.6 Konektör yüzü düzenleme](dokumanlar/DEGISIKLIKLER-2.31.6.md)
+[3.0.0 sürüm notları](dokumanlar/DEGISIKLIKLER-3.0.0.md) · [150 madde kapsamı](dokumanlar/KABUL-3.0.0.md) · [2.31.8 Kural Denetimi ve Cirris](dokumanlar/DEGISIKLIKLER-2.31.8.md)
 
 [2.25.0 kütüphane denetimi](dokumanlar/KUTUPHANE-DENETIM-2.25.0.md) · [Çevrimdışı kayıt raporu](dokumanlar/KUTUPHANE-DENETIM-2.25.0.html) · [2.31.5 Bağlantı İzi ve hareket](dokumanlar/DEGISIKLIKLER-2.31.5.md) · [2.31.4 P2 iyileştirmeleri](dokumanlar/DEGISIKLIKLER-2.31.4.md) · [2.31.3 Üretim, veri ve arayüz düzeltmeleri](dokumanlar/DEGISIKLIKLER-2.31.3.md) · [2.31.2 Beş kritik düzeltme](dokumanlar/DEGISIKLIKLER-2.31.2.md) · [2.31.1 Kütüphane seçimi ve mavi şeritli logo](dokumanlar/DEGISIKLIKLER-2.31.1.md) · [2.31.0 Montaj ve Blok Şema yerleşimi](dokumanlar/DEGISIKLIKLER-2.31.0.md) · [2.30.0 Montaj’da elle yerleşim](dokumanlar/DEGISIKLIKLER-2.30.0.md) · [2.29.0 ortak kaplama ve soyma](dokumanlar/DEGISIKLIKLER-2.29.0.md) · [Bağlantı İzi oynatma](dokumanlar/BAGLANTI-IZI-2.28.0.gif) · [İş akışı denetimi](dokumanlar/IS-AKISI-DENETIMI-2.27.0.md) · [Aramalı konektör seçimi](dokumanlar/KONEKTOR-SECICI-2.23.0.md) · [XML kütüphanesi](dokumanlar/KUTUPHANE-XML.md) · [Yerel proje dosyaları](dokumanlar/MAH-PROJE-DOSYASI.md)
 

@@ -152,15 +152,16 @@ check('The UI loads feature commands through the published drawing and productio
   }
   assert.match(main, /HAssemblyImpactView\.mount\(boxEl/);
   assert.match(main, /HBenchUi\?\.init/);
-  assert.equal(app.HVersion.APP_VERSION, '3.0.0-alpha.1');
-  assert.equal(app.HVersion.DISPLAY_VERSION, '3.0.0a.1');
+  assert.equal(app.HVersion.APP_VERSION, '3.0.0');
+  assert.equal(app.HVersion.DISPLAY_VERSION, '3.0.0');
 });
 
 if (process.argv[2]) {
   const prior = load(path.resolve(process.argv[2]), false);
+  const priorVersion = prior.HVersion.APP_VERSION;
   const priorState = fixture(prior).state;
   priorState.bom.push({ id: 'qa-locked', locked: true, kind: 'other', partNumber: 'QA-EXTRA', qty: 3, ehsimStockNo: '00007' });
-  const oldV2 = prior.HProjectFile.stringify(priorState, '2.31.8');
+  const oldV2 = prior.HProjectFile.stringify(priorState, priorVersion);
   const oldV1 = prior.HProjectFile.stringify({
     schemaVersion: 1, meta: { projectName: 'Sentetik şema 1', revision: 'P' },
     connectors: [{ id: 'old-c', refDes: 'J1', pinCount: 1, pins: [{ id: 'old-p', num: 1, signal: 'STABLE' }] }],
@@ -168,8 +169,8 @@ if (process.argv[2]) {
     wires: [{ id: 'old-w', endA: { kind: 'connector', refId: 'old-c', pinId: 'old-p' },
       endB: { kind: 'looseEnd', refId: 'old-lead' }, lengthMm: 260, notes: 'Şema 1 notu' }]
   }, '2.7.0');
-  check('The verified 2.31.8 renderer writes legacy fixtures that 3.0.0a opens and rewrites without identity or material loss', () => {
-    assert.equal(prior.HVersion.APP_VERSION, '2.31.8');
+  check('The verified ' + priorVersion + ' renderer writes legacy fixtures that 3.0.0 opens and rewrites without identity or material loss', () => {
+    assert.ok(['2.31.8', '3.0.0-alpha', '3.0.0-alpha.1'].includes(priorVersion));
     for (const fixture of [oldV1, oldV2]) {
       const before = read(fixture);
       const after = read(mah.stringify(before));
@@ -187,7 +188,7 @@ if (process.argv[2]) {
   });
   if (process.argv[3]) {
     const folder = path.resolve(process.argv[3]);
-    fs.writeFileSync(path.join(folder, 'QA-Bes-Tel-Ortak-Makaron-2.31.8.mah'), oldV2);
+    fs.writeFileSync(path.join(folder, 'QA-Bes-Tel-Ortak-Makaron-' + priorVersion + '.mah'), oldV2);
     fs.writeFileSync(path.join(folder, 'QA-Eski-Sema-1.mah'), oldV1);
   }
 }
